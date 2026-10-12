@@ -12,43 +12,53 @@ public sealed class ControlExecutionCoordinatorTests
     [TestMethod]
     public async Task Official_cpu_frequency_at_owned_baseline_releases_without_duplicate_frequency_write()
     {
-        var provider = new PipelineProvider { ConfirmModes = true };
-        var runtime = new HomeServiceRuntime(provider);
-        await runtime.InitializeAsync(CancellationToken.None);
-        var sameValues = new CpuTuningPlan(null, null, null, null, null, null, null, null)
-        { AcMaxFrequencyMhz = provider.Ac, DcMaxFrequencyMhz = provider.Dc };
-        var manual = await runtime.ExecuteAsync(new SetCpuTuningCommand(Guid.NewGuid(), sameValues, true),
-            CancellationToken.None, userSid: "frequency-owner");
-        Assert.AreEqual(CommandState.Applied, manual.State);
-        Assert.IsTrue(manual.ExecutionState!.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
+        string root = Path.Combine(Path.GetTempPath(), "xisura-same-frequency-owner-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var provider = new PipelineProvider { ConfirmModes = true };
+            var runtime = new HomeServiceRuntime(provider, journal: new ControlExecutionJournal(root));
+            await runtime.InitializeAsync(CancellationToken.None);
+            var sameValues = new CpuTuningPlan(null, null, null, null, null, null, null, null)
+            { AcMaxFrequencyMhz = provider.Ac, DcMaxFrequencyMhz = provider.Dc };
+            var manual = await runtime.ExecuteAsync(new SetCpuTuningCommand(Guid.NewGuid(), sameValues, true),
+                CancellationToken.None, userSid: "frequency-owner");
+            Assert.AreEqual(CommandState.Applied, manual.State);
+            Assert.IsTrue(manual.ExecutionState!.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
+            Assert.IsTrue((await new ControlExecutionJournal(root).ReadAsync(CancellationToken.None))
+                .Current!.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
 
-        var key = PresetKey.Create(ControlModeId.Gaming, 2);
-        var preset = new PagePresetEnvelope(PagePresetEnvelope.CurrentSchemaVersion, ControlPageId.Performance,
-            key, "Official frequency", JsonSerializer.SerializeToElement(new
-            { useOfficialCpuPolicy = false, temperatureLimitC = 95, splWatts = 45, spptWatts = 65,
-                acMaxFrequencyMhz = provider.Ac, dcMaxFrequencyMhz = provider.Dc, isBoostEnabled = true,
-                windowsPowerSchemeId = provider.Scheme, acMinActiveCoresPercent = (int?)null,
-                dcMinActiveCoresPercent = (int?)null, negativeCurveOptimizer = (int?)null,
-                advancedCpuTuning = (object?)null }), DateTimeOffset.UtcNow)
-        { Revision = 1, Settings = new() { ["acMaxFrequencyMhz"] = SettingRequest.Official,
-            ["dcMaxFrequencyMhz"] = SettingRequest.Official } };
-        Assert.AreEqual(CommandState.Applied, (await runtime.ExecuteAsync(
-            new PublishPresetCatalogCommand(Guid.NewGuid(), 0, [preset]),
-            CancellationToken.None, userSid: "frequency-owner")).State);
-        int frequencyWrites = 0;
-        provider.AfterWrite = command => { if (command is SetCpuTuningBatchCommand) frequencyWrites++; };
-        Guid id = Guid.NewGuid();
-        var result = await runtime.ExecuteAsync(new ApplyControlRequestCommand(id, new(id, long.MaxValue,
-            ControlOrigin.PresetUse, ControlModeId.Gaming, PerformanceMode.Balanced,
-            [new(ControlPageId.Performance, true, key, 1)])), CancellationToken.None, userSid: "frequency-owner");
-        Assert.AreEqual(CommandState.Applied, result.State);
-        Assert.AreEqual(0, frequencyWrites);
-        Assert.AreEqual(3200, provider.Ac);
-        Assert.AreEqual(2400, provider.Dc);
-        CollectionAssert.Contains(result.ExecutionState!.Pages.Single().ConfirmedFields, "acMaxFrequencyMhz");
-        CollectionAssert.Contains(result.ExecutionState.Pages.Single().ConfirmedFields, "dcMaxFrequencyMhz");
-        Assert.IsFalse(result.ExecutionState.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
-        Assert.IsFalse(result.ExecutionState.Fields.ContainsKey("performance.dcMaxFrequencyMhz"));
+            var key = PresetKey.Create(ControlModeId.Gaming, 2);
+            var preset = new PagePresetEnvelope(PagePresetEnvelope.CurrentSchemaVersion, ControlPageId.Performance,
+                key, "Official frequency", JsonSerializer.SerializeToElement(new
+                { useOfficialCpuPolicy = false, temperatureLimitC = 95, splWatts = 45, spptWatts = 65,
+                    acMaxFrequencyMhz = provider.Ac, dcMaxFrequencyMhz = provider.Dc, isBoostEnabled = true,
+                    windowsPowerSchemeId = provider.Scheme, acMinActiveCoresPercent = (int?)null,
+                    dcMinActiveCoresPercent = (int?)null, negativeCurveOptimizer = (int?)null,
+                    advancedCpuTuning = (object?)null }), DateTimeOffset.UtcNow)
+            { Revision = 1, Settings = new() { ["acMaxFrequencyMhz"] = SettingRequest.Official,
+                ["dcMaxFrequencyMhz"] = SettingRequest.Official } };
+            Assert.AreEqual(CommandState.Applied, (await runtime.ExecuteAsync(
+                new PublishPresetCatalogCommand(Guid.NewGuid(), 0, [preset]),
+                CancellationToken.None, userSid: "frequency-owner")).State);
+            int frequencyWrites = 0;
+            provider.AfterWrite = command => { if (command is SetCpuTuningBatchCommand) frequencyWrites++; };
+            Guid id = Guid.NewGuid();
+            var result = await runtime.ExecuteAsync(new ApplyControlRequestCommand(id, new(id, long.MaxValue,
+                ControlOrigin.PresetUse, ControlModeId.Gaming, PerformanceMode.Balanced,
+                [new(ControlPageId.Performance, true, key, 1)])), CancellationToken.None, userSid: "frequency-owner");
+            Assert.AreEqual(CommandState.Applied, result.State);
+            Assert.AreEqual(0, frequencyWrites);
+            Assert.AreEqual(3200, provider.Ac);
+            Assert.AreEqual(2400, provider.Dc);
+            CollectionAssert.Contains(result.ExecutionState!.Pages.Single().ConfirmedFields, "acMaxFrequencyMhz");
+            CollectionAssert.Contains(result.ExecutionState.Pages.Single().ConfirmedFields, "dcMaxFrequencyMhz");
+            Assert.IsFalse(result.ExecutionState.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
+            Assert.IsFalse(result.ExecutionState.Fields.ContainsKey("performance.dcMaxFrequencyMhz"));
+            var persisted = await new ControlExecutionJournal(root).ReadAsync(CancellationToken.None);
+            Assert.IsFalse(persisted.Current!.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
+            Assert.IsFalse(persisted.Current.Fields.ContainsKey("performance.dcMaxFrequencyMhz"));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 
     [TestMethod]
