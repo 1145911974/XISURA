@@ -32,7 +32,7 @@ public sealed partial class FanWorkspaceV2
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { PresetToolbar.SetFollowPreset(IsFollowingPreset); await PresetToolbar.ShowStatusAsync("保存跟随设置失败"); return; }
         IsFollowingPreset = enabled;
-        if (Catalog is not null) await Catalog.FollowPreferenceChangedAsync(enabled);
+        if (Catalog is not null) await Catalog.FollowPreferenceChangedAsync(ControlPageId.Fan, enabled);
         if (!enabled) pendingFanFollowTarget = null;
     }
 

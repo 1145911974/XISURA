@@ -154,7 +154,7 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         }
 
         ApplyFollowPresetState(enabled);
-        if (Catalog is not null) await Catalog.FollowPreferenceChangedAsync(enabled);
+        if (Catalog is not null) await Catalog.FollowPreferenceChangedAsync(ControlPageId.Performance, enabled);
         FollowPresetChanged?.Invoke(this, enabled);
     }
 

@@ -80,7 +80,7 @@ public sealed partial class LightingWorkspaceV2
             UpdateActionAvailability();
         }
         if (!saved) return;
-        if (Catalog is not null) await Catalog.FollowPreferenceChangedAsync(requested);
+        if (Catalog is not null) await Catalog.FollowPreferenceChangedAsync(ControlPageId.Lighting, requested);
         await FollowCurrentPresetAsync();
     }
 

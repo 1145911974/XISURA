@@ -208,20 +208,34 @@ public sealed class PresetCatalogController(HomeControlSession session, ControlP
         { if (Current()) session.ReportOperationFailure(DescribeApplyFailure(error)); AppRuntimeLog.Write($"Preset request: {error}"); return null; }
     }
 
-    public async Task FollowPreferenceChangedAsync(bool enabled, CancellationToken token = default)
+    public async Task FollowPreferenceChangedAsync(ControlPageId page, bool enabled, CancellationToken token = default)
     {
+        bool Current()
+        {
+            var saved = preferences.Load();
+            return page switch
+            {
+                ControlPageId.Performance => saved.PerformanceFollowPreset == enabled,
+                ControlPageId.Gpu => saved.GpuFollowPreset == enabled,
+                ControlPageId.Fan => saved.FanFollowPreset == enabled,
+                ControlPageId.Lighting => saved.LightingFollowPreset == enabled,
+                _ => false
+            };
+        }
         try
         {
             await FlushAsync(token);
+            if (!Current()) return;
             var mode = CurrentLogicalMode();
-            await PublishAsync(mode, token);
+            await PublishAsync(mode, token, Current);
+            if (!Current()) return;
             FollowChanged?.Invoke();
             if (enabled && session.State?.Controls.AdaptiveAutomation?.Enabled != true)
                 await ApplyAsync(mode, session.State?.Controls.PerformanceMode ?? NativeModeFor(PresetKey.Create(mode, 2)),
-                    ControlOrigin.PresetUse, token: token);
+                    ControlOrigin.PresetUse, token: token, isCurrent: Current);
         }
         catch (Exception error)
-        { session.ReportOperationFailure("跟随配置尚未确认，请重试"); AppRuntimeLog.Write($"Preset follow configuration: {error}"); }
+        { if (Current()) session.ReportOperationFailure("跟随配置尚未确认，请重试"); AppRuntimeLog.Write($"Preset follow configuration: {error}"); }
     }
 
     public PerformanceMode NativeModeFor(PresetKey key) => AdaptiveTargetMap.HardwareModeFor(key, preferences.Load().CustomBaseModes);

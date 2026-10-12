@@ -222,6 +222,30 @@ public sealed class ControlPresetStoreTests
     }
 
     [TestMethod]
+    public async Task Superseded_follow_enable_does_not_publish_or_apply()
+    {
+        var paths = new RecordingPathProvider();
+        var preferences = new UserPreferencesStore(paths);
+        preferences.Update(current => current with { GpuFollowPreset = true });
+        await using var session = new HomeControlSession(
+            new ControlCenterClient("unused-stale-follow-" + Guid.NewGuid().ToString("N")),
+            automaticRestore: new AppliedConfigurationRestore(paths));
+        var catalog = new PresetCatalogController(session, new ControlPresetStore(paths), preferences);
+        int failures = 0;
+        session.NotificationRequested += _ => failures++;
+        bool superseded = false;
+        var key = PresetKey.Create(ControlModeId.Office, 2);
+        catalog.ScheduleSave(ControlPageId.Gpu, key, "draft", DefaultControlPresets.Create(ControlPageId.Gpu, key).Payload,
+            () => { preferences.Update(current => current with { GpuFollowPreset = false }); superseded = true; });
+
+        await catalog.FollowPreferenceChangedAsync(ControlPageId.Gpu, enabled: true);
+
+        Assert.IsTrue(superseded, "The newer toggle must arrive while the older request flushes.");
+        Assert.AreEqual(0, failures, "An obsolete toggle must not attempt a service request.");
+        Assert.IsFalse(preferences.Load().GpuFollowPreset);
+    }
+
+    [TestMethod]
     public async Task Corrupt_preset_json_is_quarantined_and_returns_factory_default()
     {
         var paths = new RecordingPathProvider();
