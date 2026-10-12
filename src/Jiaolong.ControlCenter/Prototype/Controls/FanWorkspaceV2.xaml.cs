@@ -78,17 +78,23 @@ public sealed partial class FanWorkspaceV2 : UserControl
                     ? "服务未报告 EC 自动目标上限能力。"
                     : automaticCeilingActive ? "当前 EC 自动目标上限已启用。" : "当前 EC 自动目标上限未启用。"
             };
-        UpdateMaximumRpmAvailability();
         UpdateFanPresetAvailability();
     }
-    private bool FanHardwareAvailable => session?.Status == HomeSessionStatus.Connected &&
-        session.State?.Capabilities.IsAvailable("fanControl") == true;
+    private static bool CanEditFanDraft(HomeSessionStatus? status, CapabilitySnapshot? capabilities, bool editingPreset) =>
+        editingPreset || status == HomeSessionStatus.Connected && capabilities?.IsAvailable("fanControl") == true;
+    private bool FanHardwareAvailable => CanEditFanDraft(session?.Status, session?.State?.Capabilities, false);
+    private bool FanDraftEditable => !savingPreset && !applyingPreset && !fanEditorLoading &&
+        CanEditFanDraft(session?.Status, session?.State?.Capabilities, PresetToolbar.IsEditingPreset);
 
     private void UpdateFanPresetAvailability()
     {
         bool idle = !savingPreset && !applyingPreset && !fanEditorLoading;
         PresetToolbar.SetActionAvailability(idle, idle && PresetToolbar.IsEditingPreset && FanHardwareAvailable);
-        if (PresetToolbar.IsEditingPreset) FanCurveWorkspace.SetEditingEnabled(idle);
+        bool editable = FanDraftEditable;
+        AutoStrategy.IsEnabled = FixedStrategy.IsEnabled = CurveStrategy.IsEnabled = editable;
+        FixedTarget.IsEnabled = FixedTargetSlider.IsEnabled = editable && FixedStrategy.IsChecked == true;
+        FanCurveWorkspace.SetEditingEnabled(editable && (PresetToolbar.IsEditingPreset || CurveStrategy.IsChecked == true));
+        UpdateMaximumRpmAvailability();
     }
     private readonly HashSet<PresetKey> dirtyPresets = [];
     private readonly HashSet<PresetKey> savedPresets = [];
@@ -548,11 +554,8 @@ public sealed partial class FanWorkspaceV2 : UserControl
     private void OnStrategyChanged(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded) return;
-        bool enabled = (sender as FrameworkElement)?.Tag?.ToString() == "Fixed";
-        if (FixedTarget is not null) FixedTarget.IsEnabled = enabled;
-        if (FixedTargetSlider is not null) FixedTargetSlider.IsEnabled = enabled;
         UpdateStrategyPanels();
-        UpdateMaximumRpmAvailability();
+        UpdateFanPresetAvailability();
         if (!PresetToolbar.IsEditingPreset && !importingPreset) UpdateLiveFanPresentation();
         if (FanCurveWorkspace is not null) MarkDraftChanged();
     }
@@ -611,7 +614,7 @@ public sealed partial class FanWorkspaceV2 : UserControl
     private void UpdateMaximumRpmAvailability()
     {
         if (MaximumRpmToggle is null || MaximumRpmTarget is null) return;
-        MaximumRpmToggle.IsEnabled = maximumRpmAvailable && AutoStrategy.IsChecked == true;
+        MaximumRpmToggle.IsEnabled = FanDraftEditable && maximumRpmAvailable && AutoStrategy.IsChecked == true;
         MaximumRpmTarget.IsEnabled = MaximumRpmToggle.IsEnabled && MaximumRpmToggle.IsOn;
     }
     private void OnMaximumRpmChanged(object sender, RoutedEventArgs e)

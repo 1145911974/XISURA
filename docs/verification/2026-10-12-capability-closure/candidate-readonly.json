@@ -1,0 +1,490 @@
+{
+  "capturedAtUtc": "2026-10-12T10:15:12.114446+00:00",
+  "command": "Jiaolong.Service.exe --print-home-state",
+  "uninstalledBuild": true,
+  "dependencyLayoutDiffers": true,
+  "state": {
+    "capabilities": {
+      "items": [
+        {
+          "key": "performanceMode",
+          "state": "available"
+        },
+        {
+          "key": "muxMode",
+          "state": "available"
+        },
+        {
+          "key": "cpuTuning",
+          "state": "available"
+        },
+        {
+          "key": "cpuTuning:curveOptimizer",
+          "state": "unavailable",
+          "reason": "curveOptimizerUnavailable"
+        },
+        {
+          "key": "cpuTuning:smu",
+          "state": "unavailable",
+          "reason": "advancedCpuProtocolUnavailable"
+        },
+        {
+          "key": "cpuTuning:pbo",
+          "state": "unavailable",
+          "reason": "pboScalarReadFailed"
+        },
+        {
+          "key": "fanControl",
+          "state": "unavailable",
+          "reason": "bldingDependencyDiagnosis:{\"dll\":\"missing\",\"dllVersion\":null,\"dllSignature\":\"unavailable\",\"driver\":\"missing\",\"driverVersion\":null,\"driverSignature\":\"unavailable\",\"driverService\":\"imagePathMismatch\",\"driverServiceState\":\"running\",\"protocolHandshake\":\"notAttempted(readOnlyDiagnosisDoesNotInitializeEC)\"}"
+        },
+        {
+          "key": "strongCooling",
+          "state": "available"
+        },
+        {
+          "key": "keyboardLighting",
+          "state": "available"
+        },
+        {
+          "key": "gpuVfCurve",
+          "state": "available"
+        },
+        {
+          "key": "gpuMemoryOffset",
+          "state": "available"
+        },
+        {
+          "key": "gpuCoreOffset",
+          "state": "available"
+        },
+        {
+          "key": "gpuFrequencyLimit",
+          "state": "unavailable",
+          "reason": "gpuClockLimitReadbackUnavailable"
+        },
+        {
+          "key": "quickSetting:wifi",
+          "state": "available"
+        },
+        {
+          "key": "quickSetting:bluetooth",
+          "state": "available"
+        },
+        {
+          "key": "quickSetting:touchpad",
+          "state": "available"
+        },
+        {
+          "key": "quickSetting:fnLock",
+          "state": "available"
+        },
+        {
+          "key": "quickSetting:lidLogo",
+          "state": "available"
+        },
+        {
+          "key": "monitoring",
+          "state": "available"
+        }
+      ],
+      "fields": [
+        {
+          "key": "acMaxFrequencyMhz",
+          "availability": "available",
+          "readable": true,
+          "writable": true,
+          "minimum": 0,
+          "maximum": 6000,
+          "step": 1,
+          "unit": "MHz",
+          "source": "windowsPowerApi",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1781584+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "dcMaxFrequencyMhz",
+          "availability": "available",
+          "readable": true,
+          "writable": true,
+          "minimum": 0,
+          "maximum": 6000,
+          "step": 1,
+          "unit": "MHz",
+          "source": "windowsPowerApi",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1782548+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "isBoostEnabled",
+          "availability": "available",
+          "readable": true,
+          "writable": true,
+          "unit": "",
+          "source": "windowsPowerApi",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.178255+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "windowsPowerSchemeId",
+          "availability": "available",
+          "readable": true,
+          "writable": true,
+          "unit": "",
+          "source": "windowsPowerApi",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1782554+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "acMinActiveCoresPercent",
+          "availability": "available",
+          "readable": true,
+          "writable": true,
+          "minimum": 0,
+          "maximum": 100,
+          "step": 1,
+          "unit": "%",
+          "source": "windowsPowerApi",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1782555+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "dcMinActiveCoresPercent",
+          "availability": "available",
+          "readable": true,
+          "writable": true,
+          "minimum": 0,
+          "maximum": 100,
+          "step": 1,
+          "unit": "%",
+          "source": "windowsPowerApi",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1782567+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "temperatureLimitC",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "unit": "°C",
+          "source": "oemModeSideEffectUnknown",
+          "nativeModeSideEffect": "Unknown",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "splWatts",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "unit": "W",
+          "source": "oemModeSideEffectUnknown",
+          "nativeModeSideEffect": "Unknown",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "spptWatts",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "unit": "W",
+          "source": "oemModeSideEffectUnknown",
+          "nativeModeSideEffect": "Unknown",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "negativeCurveOptimizer",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "minimum": -30,
+          "maximum": 0,
+          "step": 1,
+          "unit": "",
+          "source": "hardwareReadback",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "pboScalar",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "minimum": 1,
+          "maximum": 10,
+          "step": 1,
+          "unit": "",
+          "source": "hardwareReadback",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "advancedCpuTuning",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "unit": "",
+          "source": "advancedProtocolUnsupported",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "coreFrequencyLimitMhz",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "minimum": 210,
+          "maximum": 3105,
+          "step": 1,
+          "unit": "MHz",
+          "source": "nvidiaSmiRangeOnly",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "coreOffsetKhz",
+          "availability": "available",
+          "readable": true,
+          "writable": true,
+          "minimum": -200000,
+          "maximum": 200000,
+          "step": 1,
+          "unit": "kHz",
+          "source": "nvapiReadback",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1785086+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "memoryOffsetKhz",
+          "availability": "available",
+          "readable": true,
+          "writable": true,
+          "minimum": -200000,
+          "maximum": 200000,
+          "step": 1,
+          "unit": "kHz",
+          "source": "nvapiReadback",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1785087+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "vfOffsetsKhz",
+          "availability": "available",
+          "readable": true,
+          "writable": true,
+          "unit": "kHz",
+          "source": "nvapiReadback",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1785089+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "strategy",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "unit": "",
+          "source": "ecSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "maximumRpm",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "minimum": 1500,
+          "maximum": 6000,
+          "step": 1,
+          "unit": "",
+          "source": "ecSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "fixedRpm",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "minimum": 1500,
+          "maximum": 6000,
+          "step": 1,
+          "unit": "",
+          "source": "ecSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "cpu",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "unit": "",
+          "source": "ecSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "gpu",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "unit": "",
+          "source": "ecSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "shared",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "unit": "",
+          "source": "ecSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "isShared",
+          "availability": "unavailable",
+          "readable": false,
+          "writable": false,
+          "unit": "",
+          "source": "ecSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "strongCooling",
+          "availability": "available",
+          "readable": false,
+          "writable": true,
+          "unit": "",
+          "source": "ecSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1785106+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "effect",
+          "availability": "available",
+          "readable": false,
+          "writable": true,
+          "unit": "",
+          "source": "oemLightingSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1785108+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "brightness",
+          "availability": "available",
+          "readable": false,
+          "writable": true,
+          "minimum": 0,
+          "maximum": 3,
+          "step": 1,
+          "unit": "",
+          "source": "oemLightingSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1785109+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "hex",
+          "availability": "available",
+          "readable": false,
+          "writable": true,
+          "unit": "",
+          "source": "oemLightingSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.178511+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "speed",
+          "availability": "available",
+          "readable": false,
+          "writable": true,
+          "unit": "",
+          "source": "oemLightingSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1785111+08:00",
+          "hardwareEpoch": 0
+        },
+        {
+          "key": "logo",
+          "availability": "available",
+          "readable": false,
+          "writable": true,
+          "unit": "",
+          "source": "oemLightingSubmission",
+          "nativeModeSideEffect": "PreservesSelectedMode",
+          "verifiedAtUtc": "2026-10-12T18:13:10.1785112+08:00",
+          "hardwareEpoch": 0
+        }
+      ],
+      "isOnAcPower": true,
+      "identity": {
+        "boardProduct": "MRID6-23",
+        "biosVersion": "MRID6_23_P_V39",
+        "cpuModel": "AMD Ryzen 7 7745HX with Radeon Graphics",
+        "gpuName": "NVIDIA GeForce RTX 4070 Laptop GPU"
+      },
+      "supportState": "ready"
+    },
+    "mode": null,
+    "cpu": {
+      "maxFrequencyMhz": 4700,
+      "boostEnabled": true,
+      "enabledCoreCount": 8,
+      "windowsPowerSchemeId": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "acMaxFrequencyMhz": 4700,
+      "dcMaxFrequencyMhz": 3200,
+      "acMinActiveCoresPercent": 100,
+      "dcMinActiveCoresPercent": 17,
+      "acBoostMode": 2,
+      "dcBoostMode": 2,
+      "windowsPowerSchemeName": "平衡"
+    },
+    "gpuClockLimit": {
+      "minimumMhz": 210,
+      "maximumMhz": 3105,
+      "hasSubmission": false
+    },
+    "gpuOffsets": {
+      "core": 0,
+      "memory": 0,
+      "nodes": 127
+    },
+    "fanPlan": null,
+    "strongCooling": null,
+    "quickSettings": [
+      {
+        "setting": "wifi",
+        "enabled": true
+      },
+      {
+        "setting": "bluetooth",
+        "enabled": true
+      },
+      {
+        "setting": "touchpad"
+      },
+      {
+        "setting": "fnLock"
+      },
+      {
+        "setting": "lidLogo"
+      }
+    ],
+    "lighting": null
+  }
+}

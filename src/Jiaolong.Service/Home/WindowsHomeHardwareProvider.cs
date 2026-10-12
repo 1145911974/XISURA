@@ -236,6 +236,9 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
                 .GroupBy(item => item.Key, StringComparer.Ordinal)
                 .Select(group => group.Last())
                 .ToArray();
+            var gpuClockLimit = ReadProviderHardware(() => ReadGpuClockLimitLocked(cancellationToken));
+            var fields = CreateFieldCapabilities(items, cpuTuningState);
+            items = HomeCapabilityCatalog.WithFieldAvailability(items, fields);
             supportState = items.Any(item => item.Key != "monitoring" && item.State == CapabilityState.Available)
                 ? DeviceSupportState.Ready : DeviceSupportState.ReadOnly;
             if (supportState == DeviceSupportState.ReadOnly) reason = "hardwareInterfacesUnavailable";
@@ -243,7 +246,7 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
                 {
                     Identity = identity,
                     IsOnAcPower = ReadProviderHardware(() => SystemPowerStatusReader.Read()).AcPowerConnected,
-                    Fields = CreateFieldCapabilities(items, cpuTuningState),
+                    Fields = fields,
                     SupportState = supportState,
                     Reason = reason
                 };
@@ -280,7 +283,7 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
                     KeyboardLightingError = lightingError,
                     KeyboardLightingElapsedSeconds = appliedLighting is null ? null : lightingClock.Elapsed.TotalSeconds,
                     GpuVf = gpuVf,
-                    GpuClockLimit = ReadProviderHardware(() => ReadGpuClockLimitLocked(cancellationToken)),
+                    GpuClockLimit = gpuClockLimit,
                     FanEcControl = ReadProviderHardware(ReadFanEcControlLocked)
                 }
             });

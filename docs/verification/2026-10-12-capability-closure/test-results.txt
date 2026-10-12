@@ -1,0 +1,15 @@
+已通过! - 失败:     0，通过:     3，已跳过:     0，总计:     3，持续时间: 85 ms - Jiaolong.Architecture.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:    13，已跳过:     0，总计:    13，持续时间: 142 ms - Jiaolong.Diagnostics.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:    17，已跳过:     0，总计:    17，持续时间: 640 ms - Jiaolong.Contracts.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:     5，已跳过:     0，总计:     5，持续时间: 54 ms - Jiaolong.Automation.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   104，已跳过:     0，总计:   104，持续时间: 677 ms - Jiaolong.Hardware.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:    10，已跳过:     0，总计:    10，持续时间: 524 ms - Jiaolong.IntegrationTests.dll (net10.0)
+已通过! - 失败:     0，通过:   112，已跳过:     0，总计:   112，持续时间: 2 s - Jiaolong.Service.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:    15，已跳过:     0，总计:    15，持续时间: 12 s - Jiaolong.Installer.Tests.dll (net10.0)
+WINAPPSDKGENERATEPROJECTPRIFILE : warning : PRI257: 0xdef00522 - Resources found for language(s) 'zh-hans' but no resources found for default language(s): 'en-US'. Change the default language or qualify resources with the default language. http://go.microsoft.com/fwlink/?LinkId=231899 [C:\Users\Administrator\Documents\ChatGPT\蛟龙\.worktrees\release108\tests\Jiaolong.ControlCenter.UiTests\Jiaolong.ControlCenter.UiTests.csproj]
+WINAPPSDKGENERATEPROJECTPRIFILE : warning : PRI263: 0xdef01051 - No default or neutral resource given for 'Files/Jiaolong.ControlCenter.UiTests/MSTestAdapter.PlatformServices.resources.dll'. The application may throw an exception for certain user configurations when retrieving the resources. [C:\Users\Administrator\Documents\ChatGPT\蛟龙\.worktrees\release108\tests\Jiaolong.ControlCenter.UiTests\Jiaolong.ControlCenter.UiTests.csproj]
+已通过! - 失败:     0，通过:    12，已跳过:     0，总计:    12，持续时间: 60 ms - Jiaolong.ControlCenter.UiTests.dll (net10.0)
+已通过! - 失败:     0，通过:   468，已跳过:     0，总计:   468，持续时间: 4 s - Jiaolong.ControlCenter.Tests.dll (net10.0)
+已通过! - 失败:     0，通过:   469，已跳过:     0，总计:   469，持续时间: 4 s - Jiaolong.ControlCenter.Tests.dll (net10.0)
+
+最终代码变更后复验：2026-10-12，dotnet test Jiaolong.ControlCenter.slnx -c Release --no-restore --verbosity quiet，退出码 0；10 组共 761 项通过（Service.Tests 113，ControlCenter.Tests 469，其余 179）。

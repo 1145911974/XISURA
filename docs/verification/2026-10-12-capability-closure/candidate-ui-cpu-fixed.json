@@ -1,0 +1,932 @@
+[
+  {
+    "name": "Non Client Input Sink Window",
+    "id": "",
+    "type": "ControlType.Pane",
+    "enabled": true
+  },
+  {
+    "name": "AppWindow Custom Title Bar",
+    "id": "",
+    "type": "ControlType.Pane",
+    "enabled": true
+  },
+  {
+    "name": "Minimize",
+    "id": "Minimize",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "Maximize",
+    "id": "Maximize",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "Close",
+    "id": "Close",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Pane",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Pane",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "CurrentPlate",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "Have you tried turning it off and on again?",
+    "id": "",
+    "type": "ControlType.Group",
+    "enabled": true
+  },
+  {
+    "name": "Have you tried turning it off and on again?",
+    "id": "",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "Nav.Home",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "NavHomeIcon",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "主页",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "Nav.Performance",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "NavPerformanceIcon",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "性能",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "Nav.Gpu",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "NavGpuIcon",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "显卡",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "Nav.Fan",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "NavFanIcon",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "风扇",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "Nav.Lighting",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "NavLightingIcon",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "灯光",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "Nav.Automation",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "NavAutomationIcon",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "自动",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "Nav.Settings",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "NavSettingsIcon",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "设置",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "快捷菜单",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "编辑快捷菜单",
+    "id": "EditQuickMenuButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "Wi-Fi已开启",
+    "id": "",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "蓝牙已开启",
+    "id": "",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "触控板已开启",
+    "id": "",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "Fn已开启",
+    "id": "",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "背板灯已开启",
+    "id": "",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "CapsLock已关闭",
+    "id": "",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "Win键已开启",
+    "id": "",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "一键强冷已开启",
+    "id": "",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "",
+    "type": "ControlType.Image",
+    "enabled": true
+  },
+  {
+    "name": "接口读回 · GPU 上限未应用（当前限制未读回）",
+    "id": "HomeModeVerificationText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "PerformancePageScrollViewer",
+    "type": "ControlType.Pane",
+    "enabled": true
+  },
+  {
+    "name": "性能控制",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "精确调校 CPU 性能、平衡性能、温度与功耗",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "使用预设，展开选择模式与预设",
+    "id": "PerformancePresetPicker",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "使用预设",
+    "id": "SelectionText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "有未保存的更改",
+    "id": "PresetStatusText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "更多预设操作",
+    "id": "MoreButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "当前电脑 · 手动设置",
+    "id": "PagePresetContextText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "基础调校",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "当前值",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "推荐值",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "温度墙",
+    "id": "TitleText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "温度墙说明",
+    "id": "HelpButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "?",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "当前只读 · 本机温限写入尚未验证",
+    "id": "DescriptionText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "99",
+    "id": "CurrentText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "45",
+    "id": "MinimumText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "100",
+    "id": "MaximumText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "InputSlider",
+    "type": "ControlType.Slider",
+    "enabled": false
+  },
+  {
+    "name": "温度墙",
+    "id": "ValueBox",
+    "type": "ControlType.Edit",
+    "enabled": false
+  },
+  {
+    "name": "°C",
+    "id": "UnitText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "持续功耗",
+    "id": "TitleText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "持续功耗说明",
+    "id": "HelpButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "?",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "当前只读 · 本机持续功率写入尚未验证",
+    "id": "DescriptionText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "45",
+    "id": "CurrentText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "45",
+    "id": "MinimumText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "75",
+    "id": "MaximumText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "InputSlider",
+    "type": "ControlType.Slider",
+    "enabled": false
+  },
+  {
+    "name": "持续功耗",
+    "id": "ValueBox",
+    "type": "ControlType.Edit",
+    "enabled": false
+  },
+  {
+    "name": "W",
+    "id": "UnitText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "短时功耗",
+    "id": "TitleText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "短时功耗说明",
+    "id": "HelpButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "?",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "当前只读 · 本机短时功率写入尚未验证",
+    "id": "DescriptionText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "55",
+    "id": "CurrentText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "45",
+    "id": "MinimumText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "75",
+    "id": "MaximumText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "InputSlider",
+    "type": "ControlType.Slider",
+    "enabled": false
+  },
+  {
+    "name": "短时功耗",
+    "id": "ValueBox",
+    "type": "ControlType.Edit",
+    "enabled": false
+  },
+  {
+    "name": "W",
+    "id": "UnitText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "频率上限",
+    "id": "TitleText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "频率上限说明",
+    "id": "HelpButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "?",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "最高频率",
+    "id": "DescriptionText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "4.7",
+    "id": "CurrentText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "1.5",
+    "id": "MinimumText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "5.4",
+    "id": "MaximumText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "InputSlider",
+    "type": "ControlType.Slider",
+    "enabled": true
+  },
+  {
+    "name": "频率上限",
+    "id": "ValueBox",
+    "type": "ControlType.Edit",
+    "enabled": true
+  },
+  {
+    "name": "GHz",
+    "id": "UnitText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "AC",
+    "id": "FrequencyAcButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "AC",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "DC",
+    "id": "FrequencyDcButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "DC",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "曲线优化",
+    "id": "TitleText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "曲线优化说明",
+    "id": "HelpButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "?",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "全核负偏移",
+    "id": "DescriptionText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "-30",
+    "id": "CurrentText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "-30",
+    "id": "MinimumText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "0",
+    "id": "MaximumText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "InputSlider",
+    "type": "ControlType.Slider",
+    "enabled": true
+  },
+  {
+    "name": "曲线优化",
+    "id": "ValueBox",
+    "type": "ControlType.Edit",
+    "enabled": true
+  },
+  {
+    "name": "步",
+    "id": "UnitText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "曲线优化控制方式",
+    "id": "CurveModeSelector",
+    "type": "ControlType.ComboBox",
+    "enabled": true
+  },
+  {
+    "name": "CPU 运行边界",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "连接正常",
+    "id": "ConnectionText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "限值已硬件读回",
+    "id": "BoundarySourceText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "CPU",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "实时",
+    "id": "ChipStatusText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "70 °C",
+    "id": "TemperatureText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "CPU 温度",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "上限 99°C",
+    "id": "TemperatureLimitText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "32 W",
+    "id": "PowerText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "封装功耗",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "上限 45 W",
+    "id": "PowerLimitText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "2300 MHz",
+    "id": "FrequencyText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "核心频率（平滑）",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "上限 4700 MHz",
+    "id": "FrequencyLimitText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "881 mV",
+    "id": "VoltageText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "核心电压",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "刻度 2000 mV · 自动",
+    "id": "VoltageLimitText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "CPU Boost（睿频加速）",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "CPU Boost说明",
+    "id": "HelpButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "?",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "CPU Boost",
+    "id": "BoostToggle",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "Windows 电源计划",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "Windows 电源计划说明",
+    "id": "HelpButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "?",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "选择 Windows 电源计划",
+    "id": "PowerPlanSelector",
+    "type": "ControlType.ComboBox",
+    "enabled": true
+  },
+  {
+    "name": "当前电源状态",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "已接通电源（AC）",
+    "id": "PowerStateText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "当前控制来源",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "硬件回读",
+    "id": "ControlSourceText",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "展开高级 CPU 调校",
+    "id": "PerformanceV2AdvancedButton",
+    "type": "ControlType.Button",
+    "enabled": true
+  },
+  {
+    "name": "高级 CPU 调校",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "Ryzen SMU",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "|",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "PBO / 曲线优化",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "|",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "逐核心调节",
+    "id": "",
+    "type": "ControlType.Text",
+    "enabled": true
+  },
+  {
+    "name": "",
+    "id": "WindowTitleBar",
+    "type": "ControlType.TitleBar",
+    "enabled": true
+  }
+]

@@ -1,0 +1,3696 @@
+{
+  "capturedAtUtc": "2026-10-12T10:20:39.6990671+00:00",
+  "candidatePid": 34824,
+  "pages": {
+    "Performance": [
+      {
+        "name": "Minimize",
+        "id": "Minimize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Maximize",
+        "id": "Maximize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Close",
+        "id": "Close",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Home",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "主页",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Performance",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "性能",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Gpu",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "显卡",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Fan",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "风扇",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Lighting",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "灯光",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Automation",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "自动",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Settings",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "设置",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "快捷菜单",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑快捷菜单",
+        "id": "EditQuickMenuButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Wi-Fi已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "蓝牙已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "触控板已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Fn已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "背板灯已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "CapsLock已关闭",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Win键已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "一键强冷已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "接口读回 · GPU 上限未应用（当前限制未读回）",
+        "id": "HomeModeVerificationText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "性能控制",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "精确调校 CPU 性能、平衡性能、温度与功耗",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "使用预设，展开选择模式与预设",
+        "id": "PerformancePresetPicker",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "使用预设",
+        "id": "SelectionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "有未保存的更改",
+        "id": "PresetStatusText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "更多预设操作",
+        "id": "MoreButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "当前电脑 · 手动设置",
+        "id": "PagePresetContextText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "基础调校",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前值",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "推荐值",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "温度墙",
+        "id": "TitleText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "温度墙说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前只读 · 本机温限写入尚未验证",
+        "id": "DescriptionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "45",
+        "id": "MinimumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "100",
+        "id": "MaximumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputSlider",
+        "type": "ControlType.Slider",
+        "enabled": false
+      },
+      {
+        "name": "温度墙",
+        "id": "ValueBox",
+        "type": "ControlType.Edit",
+        "enabled": false
+      },
+      {
+        "name": "°C",
+        "id": "UnitText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "持续功耗",
+        "id": "TitleText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "持续功耗说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前只读 · 本机持续功率写入尚未验证",
+        "id": "DescriptionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "45",
+        "id": "MinimumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "75",
+        "id": "MaximumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputSlider",
+        "type": "ControlType.Slider",
+        "enabled": false
+      },
+      {
+        "name": "持续功耗",
+        "id": "ValueBox",
+        "type": "ControlType.Edit",
+        "enabled": false
+      },
+      {
+        "name": "W",
+        "id": "UnitText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "短时功耗",
+        "id": "TitleText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "短时功耗说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前只读 · 本机短时功率写入尚未验证",
+        "id": "DescriptionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "45",
+        "id": "MinimumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "75",
+        "id": "MaximumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputSlider",
+        "type": "ControlType.Slider",
+        "enabled": false
+      },
+      {
+        "name": "短时功耗",
+        "id": "ValueBox",
+        "type": "ControlType.Edit",
+        "enabled": false
+      },
+      {
+        "name": "W",
+        "id": "UnitText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "频率上限",
+        "id": "TitleText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "频率上限说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "最高频率",
+        "id": "DescriptionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "1.5",
+        "id": "MinimumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "5.4",
+        "id": "MaximumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputSlider",
+        "type": "ControlType.Slider",
+        "enabled": false
+      },
+      {
+        "name": "频率上限",
+        "id": "ValueBox",
+        "type": "ControlType.Edit",
+        "enabled": false
+      },
+      {
+        "name": "GHz",
+        "id": "UnitText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "AC",
+        "id": "FrequencyAcButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "AC",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "DC",
+        "id": "FrequencyDcButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "DC",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "曲线优化",
+        "id": "TitleText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "曲线优化说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "全核负偏移",
+        "id": "DescriptionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "-30",
+        "id": "MinimumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "0",
+        "id": "MaximumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputSlider",
+        "type": "ControlType.Slider",
+        "enabled": false
+      },
+      {
+        "name": "曲线优化",
+        "id": "ValueBox",
+        "type": "ControlType.Edit",
+        "enabled": false
+      },
+      {
+        "name": "步",
+        "id": "UnitText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "曲线优化控制方式",
+        "id": "CurveModeSelector",
+        "type": "ControlType.ComboBox",
+        "enabled": true
+      },
+      {
+        "name": "CPU 运行边界",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "连接正常",
+        "id": "ConnectionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "限值已硬件读回",
+        "id": "BoundarySourceText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "CPU",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "实时",
+        "id": "ChipStatusText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "70 °C",
+        "id": "TemperatureText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "CPU 温度",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "上限 99°C",
+        "id": "TemperatureLimitText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "29 W",
+        "id": "PowerText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "封装功耗",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "上限 45 W",
+        "id": "PowerLimitText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "2100 MHz",
+        "id": "FrequencyText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "核心频率（平滑）",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "上限 4700 MHz",
+        "id": "FrequencyLimitText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "814 mV",
+        "id": "VoltageText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "核心电压",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "刻度 2000 mV · 自动",
+        "id": "VoltageLimitText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "CPU Boost（睿频加速）",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "CPU Boost说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "CPU Boost",
+        "id": "BoostToggle",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Windows 电源计划",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "Windows 电源计划说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "选择 Windows 电源计划",
+        "id": "PowerPlanSelector",
+        "type": "ControlType.ComboBox",
+        "enabled": true
+      },
+      {
+        "name": "当前电源状态",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "已接通电源（AC）",
+        "id": "PowerStateText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前控制来源",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "硬件回读",
+        "id": "ControlSourceText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "展开高级 CPU 调校",
+        "id": "PerformanceV2AdvancedButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "高级 CPU 调校",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "Ryzen SMU",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "|",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "PBO / 曲线优化",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "|",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "逐核心调节",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      }
+    ],
+    "Gpu": [
+      {
+        "name": "Minimize",
+        "id": "Minimize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Maximize",
+        "id": "Maximize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Close",
+        "id": "Close",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Home",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "主页",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Performance",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "性能",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Gpu",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "显卡",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Fan",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "风扇",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Lighting",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "灯光",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Automation",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "自动",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Settings",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "设置",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "快捷菜单",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑快捷菜单",
+        "id": "EditQuickMenuButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Wi-Fi已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "蓝牙已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "触控板已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Fn已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "背板灯已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "CapsLock已关闭",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Win键已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "一键强冷已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "接口读回 · GPU 上限未应用（当前限制未读回）",
+        "id": "HomeModeVerificationText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "显卡",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "调节显卡输出与性能，查看实时运行状态",
+        "id": "GpuCapabilityNoticeText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "使用预设，展开选择模式与预设",
+        "id": "PerformancePresetPicker",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "使用预设",
+        "id": "SelectionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "有未保存的更改",
+        "id": "PresetStatusText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "更多预设操作",
+        "id": "MoreButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "当前电脑 · 手动设置　｜　已提交：办公模式 · 性能 · 部分设置未读回",
+        "id": "PagePresetContextText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "HybridButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "混合输出",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "DiscreteButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "独显直连",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前生效模式",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "混合输出",
+        "id": "CurrentModeText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "已设置模式",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "混合输出",
+        "id": "ConfiguredModeText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "主屏 · 笔记本内屏",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "混合输出 · dGPU ↝ iGPU",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "2560 × 1600",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "内接显示 · TL160ADMP11-0",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "主屏 · 内屏",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "内接显示  2560×1600",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "dGPU",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "RTX 4070",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "iGPU",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "AMD",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GPU 概览",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "连接正常",
+        "id": "MonitorText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GPU 温度",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "53",
+        "id": "TemperatureText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "°C",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GPU 利用率",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "0",
+        "id": "UsageText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "%",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GPU 功耗",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "15",
+        "id": "PowerText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "W",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "显存占用",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "0.2 / 8.0",
+        "id": "MemoryText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GB",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "最近 60 秒",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "温度 (°C)",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GPU 利用率 (%)",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GPU 功耗 (W)",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "100",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "50",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "0",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "60 秒前",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "现在",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "实时工作点",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "实时工作点说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "MHz",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "mV",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "3000",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "1500",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "0",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "1400",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "1000",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "600",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "24 秒前",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "现在",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "LIVE",
+        "id": "OperatingPointLabel",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "核心电压",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "810 mV",
+        "id": "GpuCoreVoltageText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "核心频率",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "1980 MHz",
+        "id": "GpuCoreFrequencyText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "P-State",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "P0",
+        "id": "GpuPStateText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "!",
+        "id": "PerformanceLimitStatusGlyph",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "近期限制原因",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GPU 空闲",
+        "id": "PerformanceLimitReasonText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "频率调节",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前 80 / 最高 140 W",
+        "id": "GpuPowerCeilingText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "频率上限 (MHz)",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "核心频率上限说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前锁频未读回 · 暂停写入",
+        "id": "CoreLiveUnknown",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputBox",
+        "type": "ControlType.Edit",
+        "enabled": false
+      },
+      {
+        "name": "1800",
+        "id": "MinimumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "2685",
+        "id": "MaximumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputSlider",
+        "type": "ControlType.Slider",
+        "enabled": false
+      },
+      {
+        "name": "核心偏移 (MHz)",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "核心频率偏移说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputBox",
+        "type": "ControlType.Edit",
+        "enabled": true
+      },
+      {
+        "name": "-200",
+        "id": "MinimumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "200",
+        "id": "MaximumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputSlider",
+        "type": "ControlType.Slider",
+        "enabled": true
+      },
+      {
+        "name": "显存偏移 (MHz)",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "显存偏移说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputBox",
+        "type": "ControlType.Edit",
+        "enabled": true
+      },
+      {
+        "name": "-200",
+        "id": "MinimumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "200",
+        "id": "MaximumText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputSlider",
+        "type": "ControlType.Slider",
+        "enabled": true
+      },
+      {
+        "name": "电压 / 频率曲线",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "电压频率曲线说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "基础曲线模式",
+        "id": "BasicModeButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "基础",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "线性曲线模式",
+        "id": "LinearModeButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "线性",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "手动曲线模式",
+        "id": "ManualModeButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "手动",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "线性模式 · 关键控制点",
+        "id": "ModeSummaryText",
+        "type": "ControlType.Text",
+        "enabled": true
+      }
+    ],
+    "Fan": [
+      {
+        "name": "Minimize",
+        "id": "Minimize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Maximize",
+        "id": "Maximize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Close",
+        "id": "Close",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Home",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "主页",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Performance",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "性能",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Gpu",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "显卡",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Fan",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "风扇",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Lighting",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "灯光",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Automation",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "自动",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Settings",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "设置",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "快捷菜单",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑快捷菜单",
+        "id": "EditQuickMenuButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Wi-Fi已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "蓝牙已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "触控板已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Fn已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "背板灯已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "CapsLock已关闭",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Win键已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "一键强冷已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "接口读回 · GPU 上限未应用（当前限制未读回）",
+        "id": "HomeModeVerificationText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "风扇",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "调节双风扇转速与温度响应曲线",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "使用预设，展开选择模式与预设",
+        "id": "PerformancePresetPicker",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "使用预设",
+        "id": "SelectionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "有未保存的更改",
+        "id": "PresetStatusText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "更多预设操作",
+        "id": "MoreButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "当前电脑 · 手动设置",
+        "id": "PagePresetContextText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "风扇总览",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "风扇总览说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "实时转速与温度",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "CPU 风扇",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "-- RPM",
+        "id": "CpuRpmText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "-- °C",
+        "id": "CpuTemperatureText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "RPM",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "7000",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "5600",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "4200",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "2800",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "1400",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "0",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GPU 风扇",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "-- RPM",
+        "id": "GpuRpmText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "-- °C",
+        "id": "GpuTemperatureText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "RPM",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "7000",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "5600",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "4200",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "2800",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "1400",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "0",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "温度响应曲线",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "温度响应曲线说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前编辑：EC 自动控制 · 参考曲线未运行",
+        "id": "EditingPresetText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "CPU",
+        "id": "CpuSeriesButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "CPU",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GPU",
+        "id": "GpuSeriesButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "GPU",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "独立双曲线",
+        "id": "IndependentButton",
+        "type": "ControlType.Button",
+        "enabled": false
+      },
+      {
+        "name": "独立双曲线",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "双扇共用一条",
+        "id": "SharedButton",
+        "type": "ControlType.Button",
+        "enabled": false
+      },
+      {
+        "name": "双扇共用一条",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "恢复推荐曲线",
+        "id": "RestoreCurveButton",
+        "type": "ControlType.Button",
+        "enabled": false
+      },
+      {
+        "name": "恢复推荐曲线",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "目标转速 (%)",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "虚线：推荐曲线",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "温度 (°C)",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "＋ 添加节点",
+        "id": "AddNodeButton",
+        "type": "ControlType.Button",
+        "enabled": false
+      },
+      {
+        "name": "＋ 添加节点",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "删除节点",
+        "id": "DeleteButton",
+        "type": "ControlType.Button",
+        "enabled": false
+      },
+      {
+        "name": "删除节点",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "双扇 · 节点 5 / 8",
+        "id": "SelectedNodeText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "70°C 本档建议至少 64% · 高温低转速保存时提醒",
+        "id": "RecommendationText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "空白处按下加点 · 拖动定位",
+        "id": "EditHint",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "温度 (°C)",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputBox",
+        "type": "ControlType.Edit",
+        "enabled": false
+      },
+      {
+        "name": "目标转速 (%)",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputBox",
+        "type": "ControlType.Edit",
+        "enabled": false
+      },
+      {
+        "name": "控制策略",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "控制策略说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "EC 自动",
+        "id": "AutoStrategy",
+        "type": "ControlType.RadioButton",
+        "enabled": true
+      },
+      {
+        "name": "限制 EC 自动目标转速",
+        "id": "MaximumRpmToggle",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "目标",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "RPM",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "固定转速",
+        "id": "FixedStrategy",
+        "type": "ControlType.RadioButton",
+        "enabled": true
+      },
+      {
+        "name": "目标",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "RPM",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "温度曲线",
+        "id": "CurveStrategy",
+        "type": "ControlType.RadioButton",
+        "enabled": true
+      },
+      {
+        "name": "即时散热",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "强冷",
+        "id": "StrongCoolingButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "强冷",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      }
+    ],
+    "Lighting": [
+      {
+        "name": "Minimize",
+        "id": "Minimize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Maximize",
+        "id": "Maximize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Close",
+        "id": "Close",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Home",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "主页",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Performance",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "性能",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Gpu",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "显卡",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Fan",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "风扇",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Lighting",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "灯光",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Automation",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "自动",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Settings",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "设置",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "快捷菜单",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑快捷菜单",
+        "id": "EditQuickMenuButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Wi-Fi已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "蓝牙已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "触控板已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Fn已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "背板灯已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "CapsLock已关闭",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Win键已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "一键强冷已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "接口读回 · GPU 上限未应用（当前限制未读回）",
+        "id": "HomeModeVerificationText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "灯光",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "设置键盘与机身灯光效果",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "使用预设，展开选择模式与预设",
+        "id": "PerformancePresetPicker",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "使用预设",
+        "id": "SelectionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "有未保存的更改",
+        "id": "PresetStatusText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "更多预设操作",
+        "id": "MoreButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "当前电脑 · 手动设置",
+        "id": "PagePresetContextText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "设备预览",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "蛟龙 16 Pro · 2023",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "硬件读回：常亮 · #00D8FF · 亮度 3 档 · A 面标志 开",
+        "id": "HardwareStatusText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "灯效与亮度",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "灯效规则说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "常亮",
+        "id": "StaticButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "常亮",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "渐变",
+        "id": "GradientButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "渐变",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "循环",
+        "id": "CycleButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "循环",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "亮度",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "键盘亮度说明",
+        "id": "HelpButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "?",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "键盘亮度，0 关闭，1 低，2 中，3 高",
+        "id": "BrightnessSlider",
+        "type": "ControlType.Slider",
+        "enabled": true
+      },
+      {
+        "name": "关闭",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "低",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "中",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "高",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "变色速度",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "1×",
+        "id": "SpeedValueText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "变色速度，0.5 至 2 倍",
+        "id": "SpeedSlider",
+        "type": "ControlType.Slider",
+        "enabled": false
+      },
+      {
+        "name": "慢 · 0.5×",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "快 · 2×",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "整把键盘统一变色",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "灯光颜色",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "恢复默认",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "恢复默认",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "十六进制颜色",
+        "id": "HexInput",
+        "type": "ControlType.Edit",
+        "enabled": true
+      },
+      {
+        "name": "R",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputBox",
+        "type": "ControlType.Edit",
+        "enabled": true
+      },
+      {
+        "name": "G",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputBox",
+        "type": "ControlType.Edit",
+        "enabled": true
+      },
+      {
+        "name": "B",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "InputBox",
+        "type": "ControlType.Edit",
+        "enabled": true
+      },
+      {
+        "name": "选择颜色 #00D7E8",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "选择颜色 #FF244F",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "选择颜色 #FF8A24",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "选择颜色 #FFD92F",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "选择颜色 #39E67B",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "选择颜色 #386BFF",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "标志与恢复",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "A 面标志",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "仅支持开关",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "A 面标志",
+        "id": "LogoToggle",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "启动时恢复",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "恢复上次成功应用的设置",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "自动",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "唤醒后恢复",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "唤醒后恢复已使用灯效",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "自动",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      }
+    ],
+    "Automation": [
+      {
+        "name": "Minimize",
+        "id": "Minimize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Maximize",
+        "id": "Maximize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Close",
+        "id": "Close",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Home",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "主页",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Performance",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "性能",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Gpu",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "显卡",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Fan",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "风扇",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Lighting",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "灯光",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Automation",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "自动",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Settings",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "设置",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "快捷菜单",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑快捷菜单",
+        "id": "EditQuickMenuButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Wi-Fi已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "蓝牙已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "触控板已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Fn已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "背板灯已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "CapsLock已关闭",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Win键已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "一键强冷已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "接口读回 · GPU 上限未应用（当前限制未读回）",
+        "id": "HomeModeVerificationText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "自动调度",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "按负载、电源与应用状态选择已保存的模式预设",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "自动调度已关闭",
+        "id": "ServiceControlStatusText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "恢复当前方案的推荐目标映射和候选条件",
+        "id": "RestoreMapButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "恢复推荐",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "保存正在编辑方案的目标映射和候选条件",
+        "id": "SaveMapButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "保存方案",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前判定",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "展开当前判定依据",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "查看依据  ⌄",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "当前模式",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "办公",
+        "id": "CurrentModeText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "以服务状态为准",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "候选模式",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "未开启",
+        "id": "CandidateModeText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "等待有效判定",
+        "id": "CandidateDetailText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "判定原因",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "自动调度已关闭",
+        "id": "DecisionReasonText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "负载与应用状态作为判定依据",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "AC 供电",
+        "id": "PowerText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "CPU",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "12%",
+        "id": "CpuLoadText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "GPU",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "0%",
+        "id": "GpuLoadText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "热余量 18°\nCPU 67° · GPU 53°",
+        "id": "ThermalMarginText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "调度策略",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "选择自动调度的总体策略，不同策略在性能、噪声与切换时机上有所侧重。",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "选择安静优先策略",
+        "id": "Auto.Strategy.Quiet",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "安静优先",
+        "id": "QuietStrategyName",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "低噪、慢切换",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "优先控制噪声，适合日常办公与轻度使用",
+        "id": "QuietStrategyNote",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑安静优先昵称备注和图标",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "选择均衡自适应策略",
+        "id": "Auto.Strategy.Balanced",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "均衡自适应",
+        "id": "BalancedStrategyName",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "推荐",
+        "id": "BalancedBadge",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "兼顾性能与噪声",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "根据负载与应用状态智能切换，平衡体验",
+        "id": "BalancedStrategyNote",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑均衡自适应昵称备注和图标",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "选择响应优先策略",
+        "id": "Auto.Strategy.Response",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "响应优先",
+        "id": "ResponseStrategyName",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "快速响应、较少等待",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "更快切换到高性能，适合游戏与高负载场景",
+        "id": "ResponseStrategyNote",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑响应优先昵称备注和图标",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "目标映射",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "查看交流电目标映射",
+        "id": "AcMapButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "交流电",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "查看电池目标映射",
+        "id": "DcMapButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "电池",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "为不同使用场景选择要切换的目标模式预设。",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "办公",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑办公目标",
+        "id": "Auto.Target.Office",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "办公 · 均衡",
+        "id": "OfficeTargetText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "已引用",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "游戏",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑游戏目标",
+        "id": "Auto.Target.Game",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "游戏 · 均衡",
+        "id": "GameTargetText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "已引用",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "狂飙",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑狂飙目标",
+        "id": "Auto.Target.Turbo",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "狂飙 · 均衡",
+        "id": "TurboTargetText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "按温度门槛判定",
+        "id": "TurboTargetStatusText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "触发条件",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "满足以下条件时，评估对应的目标模式。",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑当前策略的候选触发阈值",
+        "id": "Auto.EditConditions",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "编辑条件",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "进入游戏",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "CPU ≥ 60% 或 GPU ≥ 60% · 连续 8 秒",
+        "id": "GameConditionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "进入狂飙",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "CPU ≥ 85% 或 GPU ≥ 90% · 连续 15 秒",
+        "id": "TurboConditionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "回到办公",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "低负载 · 连续 20 秒",
+        "id": "OfficeConditionText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "展开应用规则与决策记录状态",
+        "id": "Auto.RulesDetails",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "应用规则与决策记录",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "展开",
+        "id": "RulesExpansionLabel",
+        "type": "ControlType.Text",
+        "enabled": true
+      }
+    ],
+    "Settings": [
+      {
+        "name": "Minimize",
+        "id": "Minimize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Maximize",
+        "id": "Maximize",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Close",
+        "id": "Close",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Home",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "主页",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Performance",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "性能",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Gpu",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "显卡",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Fan",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "风扇",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Lighting",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "灯光",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Automation",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "自动",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "Nav.Settings",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "设置",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "快捷菜单",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑快捷菜单",
+        "id": "EditQuickMenuButton",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Wi-Fi已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "蓝牙已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "触控板已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Fn已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "背板灯已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "CapsLock已关闭",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "Win键已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "一键强冷已开启",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "接口读回 · GPU 上限未应用（当前限制未读回）",
+        "id": "HomeModeVerificationText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "设置",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "调整日常使用偏好，管理快捷菜单与本机运行状态",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "本机与应用",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "应用行为",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "开机启动",
+        "id": "SettingsStartupToggle",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "记住窗口大小",
+        "id": "SettingsRememberWindowSizeToggle",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "托盘驻留规则",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "关闭窗口后客户端隐藏到托盘；退出客户端后，系统服务继续按负载、温度与供电调度。前台应用及空闲规则需要客户端在线；关闭首页自动开关可停止调度。",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "快捷菜单",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "主菜单 9/9 项 · 快捷台 6/6 项，各自独立编辑与排序。",
+        "id": "SettingsQuickMenuSummary",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑主菜单九宫格",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "主菜单九宫格",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "编辑快捷台六宫格",
+        "id": "",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "快捷台六宫格",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "外观",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "选择 Logo 样式",
+        "id": "SettingsLogoStyleSelector",
+        "type": "ControlType.ComboBox",
+        "enabled": true
+      },
+      {
+        "name": "更改后立即显示，并记住下次启动时的选择",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "运行状态",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "硬件服务 IPC 已连接",
+        "id": "SettingsServiceStatusText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "运行时长",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "0 天 1 小时 47 分钟",
+        "id": "SettingsServiceUptimeText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "最近配置",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "10-09 10:19",
+        "id": "SettingsLastConfigurationText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "待处理",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "无待处理项",
+        "id": "SettingsPendingConfigurationText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "展开设备与服务",
+        "id": "SettingsDeviceFirmwareHeader",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "设备与服务",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "设备已识别",
+        "id": "SettingsCapabilityBadgeText",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "SettingsDeviceFirmwareChevron",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "展开项目与支持",
+        "id": "SettingsProjectSupportHeader",
+        "type": "ControlType.Button",
+        "enabled": true
+      },
+      {
+        "name": "项目与支持",
+        "id": "",
+        "type": "ControlType.Text",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "id": "SettingsProjectSupportChevron",
+        "type": "ControlType.Text",
+        "enabled": true
+      }
+    ]
+  }
+}

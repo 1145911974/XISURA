@@ -1,0 +1,68 @@
+# 本机功能闭合检查 — 2026-10-12
+
+分支 `codex/read-only-field-clarity-110`，起点 `3b8e0d9`（含 `ed893d1`）。遵循 karpathy-guidelines 最小修复。**未达到正式版全功能标准，未安装/发布下一版；安装版仍为 1.0.109.0。**
+
+## 本轮修复及验证
+
+- 109 IPC 复现：`cpuTuning:smu`、`gpuFrequencyLimit` 总体 Available，字段却不可写；OEM 模式副作用未知却报告 PreservesSelectedMode。
+- 服务按字段汇总：高级 SMU 可读时 ReadOnly/advancedProtocolUnsupported；GPU 锁频 Unavailable/gpuClockLimitReadbackUnavailable。OEM 三字段副作用改为 Unknown。独立 Windows/CO/PBO/GPU 偏移能力不受整体降级影响。
+- 风扇能力降级但计划不变时，实时策略/固定 RPM/曲线/自动上限统一刷新门禁；离线预设草稿保留编辑能力。GPU 偏移缺读回、错误或范围无交集时禁用实时编辑。
+- 本机候选 UI 复现 CPU 全部数值为空且频率/CO 误禁用：PerformanceParameterRowV2 在 Loaded 前缓存值，Loaded 时 SetValue 相等优化跳过首次填充。改为 SetValueCore 刷新缓存。本机重启候选后 UIA 确认频率与 CO 编辑器启用，OEM 三编辑器禁用；截图见 candidate-cpu-fixed.png。
+- 6 个新增回归均先失败后通过。最终修复后重新运行完整解决方案：10 组 761 项通过。UiTests 是契约测试，不是实体交互验收。既有 PRI257/PRI263 资源警告保留。
+- 候选窗口实际运行并巡检七页；系统仅一个主屏，按约定使用主屏。巡检前后服务 command-journal 字节数不变；未操作模式、硬件滑杆、预设 Use 或自动开关。
+- 候选服务分别非提权/提权执行 `--print-home-state`。提权结果：SMU ReadOnly、PBO Available、GPU 锁频 Unavailable、OEM Unknown。未安装目录缺 Blding DLL/驱动文件，因此它报告 fanControl Unavailable；不能据此判安装版风扇失效。未替换运行中的服务。
+- 109 空闲基线（19:45，本机单次 20.05 秒，无受控负载）：客户端 CPU 0.297 秒、工作集 254.3 MiB、私有内存 146.5 MiB；服务 CPU 0 秒、工作集 133.6 MiB、私有内存 70.7 MiB。仅作后续同条件对照起点，尚无优化结论。
+
+## 控件 → 能力 → 原因 → 证据/缺口
+
+|页/控制项|字段/门禁|本机证据与剩余验收|
+|---|---|---|
+|主页办公/游戏/狂飙|performanceMode；Connected|复用 stable109 软件与实体 Fn 02/00/01、45/55→60/120→82/120W 对照；持续性能仍未验收|
+|主页 Wi-Fi/蓝牙/触控板/Fn/背板灯|各 quickSetting 键和当前状态|IPC 可读；触控板/Fn 硬件 false 按锁定位转换为 UI 开启，源码/回归一致；本轮没有操作实体功能|
+|CPU AC/DC 频率、Boost、电源计划、停放|各 Windows 字段|IPC 4700/3200MHz、Boost=true、平衡计划、停放100/17%；修复后频率编辑器可用；本轮没有逐项改值/恢复|
+|CPU 温限/SPL/SPPT|temperatureLimitC/splWatts/spptWatts|99°C、45/55W 可读；oemModeSideEffectUnknown，只读；任意写入、副作用和精确恢复缺证据|
+|CPU CO/PBO|negativeCurveOptimizer/pboScalar；独立能力|IPC 8核均-30、scalar=1；历史 scalar 1→2→1；CO 编辑器实窗恢复可用；不推定持续稳定性|
+|CPU 高级 SMU|advancedCpuTuning|高级值可读但 advancedProtocolUnsupported；RSMU/PPT/温限/VID 等完整独立快照和恢复未具备|
+|GPU MUX|muxMode；重启影响确认|IPC Hybrid 可读；本轮未切换/重启|
+|GPU 绝对锁频|coreFrequencyLimitMhz|210–3105MHz 是范围，非当前锁定值；无独立当前锁范围读回，保持禁用|
+|GPU 核心/显存偏移、V/F|coreOffsetKhz/memoryOffsetKhz/vfOffsetsKhz|IPC 偏移0/0、127节点可读；候选两偏移编辑器启用；服务字段/汇总现对错误、越界读回降级；未再次写入|
+|GPU 功率/任意电压|未暴露可写字段|历史提权 NVML 不支持、NVAPI power表空；电压成功码无持久曲线变化；仍未实现，不能删去承诺或称闭合|
+|风扇策略/固定/曲线/自动上限|fanControl；策略条件及上限能力|安装版 Available；EC submission 非实际RPM控制值读回。固定仅 Fixed，自动上限仅 Auto且开关开启；候选可见策略启用，降级回归通过；真实响应/恢复待验收|
+|强冷|strongCooling；非空状态|IPC true；候选可用；本轮未切换|
+|灯光亮度/颜色/效果/速度/logo|keyboardLighting 与独立状态|IPC Fixed/亮度3/青色；候选亮度/颜色可编辑，固定效果速度禁用符合条件；未做灯光写入/恢复|
+|自动策略|连接、恢复完成、独立配置能力|本机自动关闭；只巡检页面，持续负载和游戏退出计时未验收|
+|设置/诊断|本地配置；离线导出独立|页面可见；未重做升级、首次安装、自启或离线导出|
+
+## 协议检索边界
+
+- GPU 功率 NVML 通用 get/constraints/set/get/restore API 存在，但本机历史探测不支持。
+- NVIDIA 提供锁频 set/reset；reset 默认值不能恢复未知既有锁值。运行频率不是锁定范围读回。
+- V/F 频率节点可写不能证明绝对电压可写。RyzenAdj Dragon Range 写入候选仅是第三方实现，不是本机任意限值验收。
+- [NVML commands](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceCommands.html)、[queries](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceQueries.html)、[NVIDIA-SMI](https://docs.nvidia.com/deploy/nvidia-smi/index.html)、[RyzenAdj api.c](https://github.com/FlyGoat/RyzenAdj/blob/master/lib/api.c)。历史矩阵位于原开发工作树 tools/capability-probes/b-capability-matrix.json；其中旧 Tctl verified 措辞不能覆盖当前副作用未知结论。
+
+## D0–D7 / A、B、C / G1–G10
+
+|项/顺序|源码与测试证据|本机未闭合部分|
+|---|---|---|
+|D0 / A / G3、G8、G10|109 Fn独立对照；模式协调回归|游戏/持续性能、V38/4060|
+|D1 / A / G8、G10|WindowsCpuPowerSnapshotTests：Windows-only不捕获SMU；OEM仍需基线|18预设逐项写入/恢复、DC现场、原问题设备|
+|D2 / A / G3、G10|HomeServiceRuntimeTests：NoMutation不Diagnose；Unknown仍读回|真实拒绝p95、各驱动失败路径|
+|D3 / A/B / G6、G8|GpuPowerQualityTests：590W隔离、合法尖峰保留|4060异常源、持续游戏遥测|
+|D4 / B/C / G8、G9|OfficialDependencyProbe/PawnIO/Blding生命周期测试|干净安装授权依赖、现场握手/修复|
+|D5 / A/B / G5、G8|ContentDialogCoordinator取消/去重测试|实窗并发失败/关闭压力|
+|D6 / B/C / G8、G9|DiagnosticPaths统一；诊断导出/错误字段回归|真实IPC离线完整包、ACL、采样缺口|
+|D7 / B/C / G9|IME目标检查、15秒退避与限额源码|目标缺失/激活失败现场；无专门IME回归|
+|G1、G2|默认迁移/保存并发/草稿回归|72项及18默认真实迁移、输入期间遥测/保存flush|
+|G3、G4、G5|意图收敛、归属恢复、四页跟随回归|20次操作、外部接管、四页隐藏/切槽/关闭|
+|G6、G7、G8|自适应、风扇、按字段降级回归及本轮修复|实际响应、持续负载、异机兼容|
+|G9、G10|安装/诊断/完整fake事务回归|首次安装、自启/重连/恢复、正式实机集成|
+
+**游戏测试暂缓；此前睡眠无法唤醒，未自行重试。** 缺失协议保持禁用。既定全功能标准不变；若最终硬件确实无法支持，必须先向用户说明并共同界定范围，不能自行缩减承诺。
+
+## 接续
+
+1. 优先查明 CPU 任意 OEM 限值的已知协议、副作用与精确恢复；无证据不写。GPU绝对锁频/功率/电压保留同等门槛。
+2. 对可用字段补逐项实体效果与恢复，按上述 D/G 清单记录；UI可编辑和单测通过仅为部分证据。
+3. 全部达到标准后才正式打包、安装、发布。此次保留精简JSON/UIA/CPU截图和测试摘要；临时脚本、截图、构建产物在验收记录完成后清理。
+
+清理状态：最终测试后 `dotnet clean -c Release` 成功；检查发现 bin/obj 仍有生成文件。自动审批此前拒绝批量删除，本轮又拒绝仅针对已列出的 C: Temp `xisura-*110*` 临时文件删除（均仅返回 blocked by policy）；未绕过审批，残余产物尚存。候选进程已结束；已安装 1.0.109 客户端在 19:36 重新启动，20 秒后仍有响应；服务仍 Running。final-installed-state.json 是重启客户端前快照。独立键盘灯 WMI 读取在当前非提权会话返回拒绝访问，不能据 IPC 状态认定实体读回已验收。

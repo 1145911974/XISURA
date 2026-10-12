@@ -1,8 +1,67 @@
+using System.Reflection;
+using Jiaolong.Contracts.Models;
+using Jiaolong_ControlCenter.Prototype.Controls;
+using Jiaolong_ControlCenter.Services;
+
 namespace Jiaolong.ControlCenter.Tests;
 
 [TestClass]
 public sealed class AuditRemediationTests
 {
+    [TestMethod]
+    public void Parameter_row_flushes_preload_readback_without_the_equal_value_shortcut()
+    {
+        var code = Read("Controls/PerformanceParameterRowV2.xaml.cs");
+        StringAssert.Contains(code, "SetValueCore(hasPendingValue ? pendingValue : null);");
+        Assert.IsFalse(code.Contains("SetValue(hasPendingValue ? pendingValue : null);", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void Fan_live_editor_tracks_capability_downgrade_but_offline_drafts_remain_editable()
+    {
+        var type = typeof(FanWorkspaceV2);
+        var method = type.GetMethod("CanEditFanDraft", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.IsNotNull(method);
+        var capabilities = new CapabilitySnapshot(
+            [new("fanControl", CapabilityState.Available, null)]);
+        bool CanEdit(HomeSessionStatus? status, CapabilitySnapshot? caps, bool draft) =>
+            (bool)method.Invoke(null, [status, caps, draft])!;
+        var connected = HomeSessionStatus.Connected;
+        Assert.IsTrue(CanEdit(connected, capabilities, false));
+        foreach (var state in new[] { CapabilityState.ReadOnly, CapabilityState.Unavailable })
+        {
+            var downgraded = capabilities with { Items = [new("fanControl", state, "dependencyUnavailable")] };
+            Assert.IsFalse(CanEdit(connected, downgraded, false));
+            Assert.IsTrue(CanEdit(connected, downgraded, true));
+        }
+        Assert.IsFalse(CanEdit(null, capabilities, false));
+        Assert.IsFalse(CanEdit(connected, null, false));
+        Assert.IsTrue(CanEdit(null, null, true));
+        Assert.IsTrue(CanEdit(connected, capabilities, false));
+    }
+
+    [TestMethod]
+    public void Gpu_offset_editor_requires_current_values_and_a_usable_driver_range()
+    {
+        var type = typeof(GpuWorkspaceV2);
+        var method = type.GetMethod("HasOffsetReadback", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.IsNotNull(method);
+        var hardware = new GpuVfState([], -200000, 200000, null)
+        { CoreOffsetKhz = 0, CoreMinimumOffsetKhz = -100000, CoreMaximumOffsetKhz = 100000,
+          MemoryOffsetKhz = 0, MemoryMinimumOffsetKhz = -100000, MemoryMaximumOffsetKhz = 100000 };
+        bool Ready(GpuVfState? value, bool memory) => (bool)method.Invoke(null, [value, memory])!;
+        foreach (bool memory in new[] { false, true })
+        {
+            Assert.IsTrue(Ready(hardware, memory));
+            Assert.IsFalse(Ready(null, memory));
+            Assert.IsFalse(Ready(hardware with { Error = "readFailed" }, memory));
+            Assert.IsFalse(Ready(hardware with { CoreOffsetKhz = null, MemoryOffsetKhz = null }, memory));
+            Assert.IsFalse(Ready(hardware with { CoreMaximumOffsetKhz = null, MemoryMaximumOffsetKhz = null }, memory));
+            Assert.IsFalse(Ready(hardware with { CoreMinimumOffsetKhz = 300000, MemoryMinimumOffsetKhz = 300000 }, memory));
+            Assert.IsTrue(Ready(hardware, memory));
+        }
+    }
+
     [TestMethod]
     public void Unknown_gpu_readback_keeps_a_target_editor_without_claiming_a_live_value()
     {

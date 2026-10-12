@@ -396,19 +396,33 @@ public sealed partial class GpuWorkspaceV2 : UserControl
         CoreValueBox.IsEnabled = available;
     }
 
+    private static bool HasOffsetReadback(GpuVfState? hardware, bool memory)
+    {
+        if (hardware is null || hardware.Error is not null) return false;
+        int? offset = memory ? hardware.MemoryOffsetKhz : hardware.CoreOffsetKhz;
+        int? minimum = memory ? hardware.MemoryMinimumOffsetKhz : hardware.CoreMinimumOffsetKhz;
+        int? maximum = memory ? hardware.MemoryMaximumOffsetKhz : hardware.CoreMaximumOffsetKhz;
+        return offset.HasValue && minimum.HasValue && maximum.HasValue &&
+            Math.Max(-200000, minimum.Value) <= Math.Min(200000, maximum.Value) &&
+            offset.Value >= minimum.Value && offset.Value <= maximum.Value;
+    }
+
     private void ApplyMemoryOffsetState(GpuVfState? hardware, bool capabilityAvailable)
     {
-        memoryReady = capabilityAvailable && hardware is
-        {
-            MemoryOffsetKhz: not null, MemoryMinimumOffsetKhz: not null, MemoryMaximumOffsetKhz: not null
-        } && hardware.Error is null;
+        memoryReady = capabilityAvailable && HasOffsetReadback(hardware, memory: true);
         if (!memoryReady)
         {
-            MemoryRail.IsEnabled = MemoryValueBox.IsEnabled = capabilityAvailable && !memoryPending;
+            MemoryRail.IsEnabled = MemoryValueBox.IsEnabled = false;
             SetGpuHelpState(MemoryOffsetHelp, "硬件偏移不可用");
             return;
         }
         int offset = hardware!.MemoryOffsetKhz!.Value;
+        memorySynchronizing = true;
+        MemoryValueBox.Minimum = MemoryRail.Minimum = Math.Max(-200, hardware.MemoryMinimumOffsetKhz!.Value / 1000d);
+        MemoryValueBox.Maximum = MemoryRail.Maximum = Math.Min(200, hardware.MemoryMaximumOffsetKhz!.Value / 1000d);
+        MemoryRail.LimitValue = MemoryRail.Maximum;
+        MemoryRail.Configure();
+        memorySynchronizing = false;
         if (memoryAppliedKhz != offset && !memoryDraftDirty && !memoryPending)
         {
             memorySynchronizing = true;
@@ -437,14 +451,10 @@ public sealed partial class GpuWorkspaceV2 : UserControl
 
     private void ApplyCoreOffsetState(GpuVfState? hardware, bool capabilityAvailable)
     {
-        coreOffsetReady = capabilityAvailable && hardware is
-        {
-            CoreOffsetKhz: not null, CoreMinimumOffsetKhz: not null, CoreMaximumOffsetKhz: not null,
-            Error: null
-        } && hardware.CoreMinimumOffsetKhz <= hardware.CoreMaximumOffsetKhz;
+        coreOffsetReady = capabilityAvailable && HasOffsetReadback(hardware, memory: false);
         if (!coreOffsetReady)
         {
-            CoreOffsetRail.IsEnabled = CoreOffsetValueBox.IsEnabled = capabilityAvailable && !coreOffsetPending;
+            CoreOffsetRail.IsEnabled = CoreOffsetValueBox.IsEnabled = false;
             SetGpuHelpState(CoreOffsetHelp, "硬件偏移不可用");
             return;
         }
