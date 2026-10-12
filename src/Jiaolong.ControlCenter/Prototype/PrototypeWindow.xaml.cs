@@ -79,6 +79,7 @@ public sealed partial class PrototypeWindow : Window
     private TrayQuickConsoleWindow? trayQuickConsole;
     private TrayContextMenuWindow? trayContextMenu;
     private bool allowClose;
+    private bool exitPending;
     private Task? shutdownTask;
 
     public PrototypeWindow(string? acceptancePage = null, bool acceptanceSecondaryDisplay = false)
@@ -760,7 +761,17 @@ public sealed partial class PrototypeWindow : Window
 
     private async void ExitFromTray()
     {
-        if (allowClose) return;
+        if (allowClose || exitPending) return;
+        exitPending = true;
+        try { await presetCatalog.FlushAsync(); }
+        catch (Exception error)
+        {
+            exitPending = false;
+            AppRuntimeLog.Write($"Preset exit flush: {error}");
+            RestoreExistingWindow();
+            homeSession.ReportOperationFailure("预设未能保存，已取消退出；请检查存储后重试");
+            return;
+        }
         // Normalize while every island is alive; a minimized window cannot safely
         // regain focus when WinUI later destroys its retained popup windows.
         try
@@ -769,6 +780,7 @@ public sealed partial class PrototypeWindow : Window
         }
         catch { }
         allowClose = true;
+        exitPending = false;
         SaveWindowSizeIfEnabled();
         homeSession.StateChanged -= OnHomeStateChanged;
         homeSession.TelemetryUpdated -= OnHomeTelemetryUpdated;
