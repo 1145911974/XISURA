@@ -218,7 +218,9 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
     {
         liveEditApplying = true;
         SetInteractionAvailability(false);
+        bool wasFollowing = IsFollowingPreset;
         bool manualCommitted = false;
+        bool confirmedRestored = false;
         try
         {
             if (PrepareManualControlAsync is { } prepare && !await prepare()) return;
@@ -229,8 +231,18 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
                     manualCommitted = true;
                     ApplyFollowPresetState(false);
                     PresetToolbar.SetFollowPreset(false);
-                });
-            if (manualCommitted && Catalog is not null) await Catalog.PublishManualLiveAsync();
+                },
+                afterResult: result => confirmedRestored = IsConfirmedNoLiveMutation(result));
+            if (manualCommitted)
+            {
+                if (confirmedRestored && wasFollowing)
+                {
+                    followPreferences.Update(saved => saved with { PerformanceFollowPreset = true });
+                    ApplyFollowPresetState(true);
+                    PresetToolbar.SetFollowPreset(true);
+                }
+                if (Catalog is not null) await Catalog.PublishManualLiveAsync();
+            }
         }
         catch (Exception ex)
         {
@@ -249,6 +261,10 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
             SetInteractionAvailability(currentState is not null);
         }
     }
+
+    internal static bool IsConfirmedNoLiveMutation(CommandResult result) =>
+        result.State != CommandState.RecoveryRequired &&
+        (result.Mutation == HardwareMutation.NoMutation || result.State == CommandState.RolledBack);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int key);
@@ -730,7 +746,8 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         PresetKey? presetKey = null,
         Func<bool>? isCurrentRequest = null,
         CancellationToken queueCancellationToken = default,
-        Action? beforeSubmit = null)
+        Action? beforeSubmit = null,
+        Action<CommandResult>? afterResult = null)
     {
         if (applyInProgress || session is null || currentState is null ||
             !PerformanceCommandFactory.HasPresetTargets(draft))
@@ -843,6 +860,7 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
             { NativeMode = nativeMode };
             beforeSubmit?.Invoke();
             CommandResult result = await session.ExecuteAsync(batch, CancellationToken.None, queueCancellationToken);
+            afterResult?.Invoke(result);
             if (result.State != CommandState.Applied || result.Error is not null)
             {
                 AppRuntimeLog.Write($"[{DateTimeOffset.Now:O}] Performance preset batch: {JsonSerializer.Serialize(result)}\n");
