@@ -40,13 +40,14 @@
 - NVIDIA 提供锁频 set/reset；reset 默认值不能恢复未知既有锁值。运行频率不是锁定范围读回。
 - V/F 频率节点可写不能证明绝对电压可写。RyzenAdj Dragon Range 写入候选仅是第三方实现，不是本机任意限值验收。
 - [NVML commands](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceCommands.html)、[queries](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceQueries.html)、[NVIDIA-SMI](https://docs.nvidia.com/deploy/nvidia-smi/index.html)、[RyzenAdj api.c](https://github.com/FlyGoat/RyzenAdj/blob/master/lib/api.c)。历史矩阵位于原开发工作树 tools/capability-probes/b-capability-matrix.json；其中旧 Tctl verified 措辞不能覆盖当前副作用未知结论。
+- 本机原厂签名控制中心 0.3.14 静态 IL 核对见 `oem-cpu-protocol-static.md`：方法 23 的 `[4,温限]`、`[2,SPL]`、`[3,SPPT]` 与现有编码一致；原厂只读模式、本地缓存保存限值。XISURA 的 SMU 性能表另能独立读取三项，历史预设模式切换记录可交叉核对；任意单字段写入与完整恢复仍未实测。未执行原厂程序或 WMI 写入，OEM 门禁不变。
 
 ## D0–D7 / A、B、C / G1–G10
 
 |项/顺序|源码与测试证据|本机未闭合部分|
 |---|---|---|
 |D0 / A / G3、G8、G10|109 Fn独立对照；模式协调回归|游戏/持续性能、V38/4060|
-|D1 / A / G8、G10|WindowsCpuPowerSnapshotTests：Windows-only不捕获SMU；OEM仍需基线|18预设逐项写入/恢复、DC现场、原问题设备|
+|D1 / A / G8、G10|WindowsCpuPowerSnapshotTests：Windows-only不捕获SMU；原厂签名二进制静态核对确认 MI 写入格式及本地缓存；XISURA 的 SMU 表提供预设模式下独立读数|任意单字段写入后的 SMU 读回、模式副作用与恢复，18预设逐项写入/恢复、DC现场、原问题设备|
 |D2 / A / G3、G10|HomeServiceRuntimeTests：NoMutation不Diagnose；Unknown仍读回|真实拒绝p95、各驱动失败路径|
 |D3 / A/B / G6、G8|GpuPowerQualityTests：590W隔离、合法尖峰保留|4060异常源、持续游戏遥测|
 |D4 / B/C / G8、G9|OfficialDependencyProbe/PawnIO/Blding生命周期测试|干净安装授权依赖、现场握手/修复|
