@@ -218,12 +218,19 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
     {
         liveEditApplying = true;
         SetInteractionAvailability(false);
+        bool adaptiveWasEnabled = false;
+        bool manualPrepared = false;
         bool wasFollowing = IsFollowingPreset;
         bool manualCommitted = false;
         bool confirmedRestored = false;
         try
         {
-            if (PrepareManualControlAsync is { } prepare && !await prepare()) return;
+            adaptiveWasEnabled = followPreferences.Load().AdaptiveModeEnabled;
+            if (PrepareManualControlAsync is { } prepare)
+            {
+                if (!await prepare()) return;
+                manualPrepared = true;
+            }
             await ApplySavedDraftAsync(draft, XamlRoot, requireComplete: false, presetKey: null,
                 beforeSubmit: () =>
                 {
@@ -242,6 +249,11 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
                     PresetToolbar.SetFollowPreset(true);
                 }
                 if (Catalog is not null) await Catalog.PublishManualLiveAsync();
+            }
+            else if (manualPrepared && adaptiveWasEnabled && !followPreferences.Load().AdaptiveModeEnabled)
+            {
+                string detail = PresetToolbar.StatusDetail;
+                await PresetToolbar.ShowStatusAsync($"{(string.IsNullOrWhiteSpace(detail) ? "CPU 未提交" : detail)}；自适应已暂停，可在主页重新开启");
             }
         }
         catch (Exception ex)
