@@ -40,6 +40,11 @@ public sealed class ControlExecutionCoordinatorTests
             Assert.AreEqual(CommandState.Applied, (await runtime.ExecuteAsync(
                 new PublishPresetCatalogCommand(Guid.NewGuid(), 0, [preset]),
                 CancellationToken.None, userSid: "frequency-owner")).State);
+            var confirmedMode = await runtime.ExecuteAsync(
+                new SetPerformanceModeCommand(Guid.NewGuid(), PerformanceMode.Balanced),
+                CancellationToken.None, userSid: "frequency-owner");
+            Assert.AreEqual(PerformanceMode.Balanced, confirmedMode.VerifiedPerformanceMode);
+            int writesBeforeRelease = provider.Writes;
             int frequencyWrites = 0;
             provider.AfterWrite = command => { if (command is SetCpuTuningBatchCommand) frequencyWrites++; };
             Guid id = Guid.NewGuid();
@@ -47,6 +52,8 @@ public sealed class ControlExecutionCoordinatorTests
                 ControlOrigin.PresetUse, ControlModeId.Gaming, PerformanceMode.Balanced,
                 [new(ControlPageId.Performance, true, key, 1)])), CancellationToken.None, userSid: "frequency-owner");
             Assert.AreEqual(CommandState.Applied, result.State);
+            Assert.AreEqual(HardwareMutation.NoMutation, result.Mutation);
+            Assert.AreEqual(writesBeforeRelease, provider.Writes, "Ownership-only release must not dispatch hardware writes.");
             Assert.AreEqual(0, frequencyWrites);
             Assert.AreEqual(3200, provider.Ac);
             Assert.AreEqual(2400, provider.Dc);
