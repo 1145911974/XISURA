@@ -17,3 +17,5 @@
 脚本随后增加了前后 AC/DC 执行状态对照；此修改尚未进行写入复测。只读预检读到 CPU 89°C、101°C，均在写入前拒绝；同时只读进程采样显示 `007FirstLight.exe` 在运行且占用较多 CPU。未操作该游戏进程，待机器空闲且满足温度门槛后再做后续验收。
 
 源码核对：服务 `ExecuteTrackedCommandAsync` 将直接命令的目标字段登记为 `manualLive`；正常 CPU 实时编辑另经客户端 `RecordManualLive` 关闭预设跟随，再发布手动控制。本脚本直接调用 IPC，未走客户端偏好流程；当前“执行状态 `manualLive`、偏好仍跟随”的组合是脚本造成的测试状态，不能据此推断正常界面逻辑正确或错误。脚本已增加归属预检，现有 AC/DC 字段有归属时拒绝再次写入；当前只读预检同时因已有归属和 101°C 拒绝。下一步需在正常客户端中核对跟随恢复、服务归属与实际设置，恢复完成前不重复此脚本写入。
+
+2026-10-13 只读恢复核对：服务执行日志当前仅两项归属 `performance.acMaxFrequencyMhz`、`performance.dcMaxFrequencyMhz`，均为 `manualLive`、基线=最后写入=4700/3200MHz；Windows 实值仍一致。当前逻辑模式 `gaming`、原生模式 `balanced`，但原生模式确认状态为 `submittedUnverified`；客户端偏好保持性能页跟随和 Gaming 2 槽位。已保存 Gaming 2 性能预设把两项频率设为 `Official`，但同时把 Boost 设为 `true`、CO 设为 `-30`；服务 `ApplyControlRequest` 还可能重新应用原生模式。故直接应用该预设不是已证实的纯归属清理，不能仅凭当前数值相同就执行。服务有内部按字段 `Official` 恢复路径，但没有核实可独立、安全调用的现成客户端命令；保持当前值和归属，直到能验证精确前置条件、无关字段不写入、失败恢复和独立读回。
