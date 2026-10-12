@@ -25,9 +25,9 @@
 |CPU CO/PBO|negativeCurveOptimizer/pboScalar；独立能力|IPC 8核均-30、scalar=1；历史 scalar 1→2→1；CO 编辑器实窗恢复可用；不推定持续稳定性|
 |CPU 高级 SMU|advancedCpuTuning|高级值可读但 advancedProtocolUnsupported；RSMU/PPT/温限/VID 等完整独立快照和恢复未具备|
 |GPU MUX|muxMode；重启影响确认|IPC Hybrid 可读；本轮未切换/重启|
-|GPU 绝对锁频|coreFrequencyLimitMhz|210–3105MHz 是范围，非当前锁定值；无独立当前锁范围读回，保持禁用|
+|GPU 绝对锁频|coreFrequencyLimitMhz|210–3105MHz 是范围，非当前锁定值；驱动 617.14 当前频率 1980MHz、最大 3105MHz，均非锁定范围读回；保持禁用，见 `gpu-driver-readonly.md`|
 |GPU 核心/显存偏移、V/F|coreOffsetKhz/memoryOffsetKhz/vfOffsetsKhz|IPC 偏移0/0、127节点可读；候选两偏移编辑器启用；服务字段/汇总现对错误、越界读回降级；未再次写入|
-|GPU 功率/任意电压|未暴露可写字段|历史提权 NVML 不支持、NVAPI power表空；电压成功码无持久曲线变化；仍未实现，不能删去承诺或称闭合|
+|GPU 功率/任意电压|未暴露可写字段|历史提权 NVML 不支持、NVAPI power表空；本机驱动软件请求功率上限 N/A，动态当前上限约 107W 非恢复基线；电压成功码无持久曲线变化；仍未实现，见 `gpu-driver-readonly.md`|
 |风扇策略/固定/曲线/自动上限|fanControl；策略条件及上限能力|安装版 Available；EC submission 非实际RPM控制值读回。固定仅 Fixed，自动上限仅 Auto且开关开启；候选可见策略启用，降级回归通过；真实响应/恢复待验收|
 |强冷|strongCooling；非空状态|IPC true；候选可用；本轮未切换|
 |灯光亮度/颜色/效果/速度/logo|keyboardLighting 与独立状态|IPC Fixed/亮度3/青色；候选亮度/颜色可编辑，固定效果速度禁用符合条件；未做灯光写入/恢复|
