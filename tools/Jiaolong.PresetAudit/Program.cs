@@ -3,9 +3,11 @@ using System.Text.Json;
 using Jiaolong.Contracts.Models;
 using Jiaolong_ControlCenter.Services;
 
-if (args.Length != 1 || !Path.IsPathFullyQualified(args[0]) || !Directory.Exists(args[0]))
+bool simulateSave = args.Length == 2 && args[1] == "--simulate-save";
+if (args.Length is < 1 or > 2 || (args.Length == 2 && !simulateSave) ||
+    !Path.IsPathFullyQualified(args[0]) || !Directory.Exists(args[0]))
 {
-    Console.Error.WriteLine("Usage: Jiaolong.PresetAudit <absolute existing local config directory>");
+    Console.Error.WriteLine("Usage: Jiaolong.PresetAudit <absolute existing local config directory> [--simulate-save]");
     return 2;
 }
 
@@ -14,6 +16,8 @@ var files = new Dictionary<string, string>();
 var errors = new List<string>();
 var migrations = new List<object>();
 int storedCount = 0, defaultCount = 0, legacyCount = 0, modifiedCount = 0, preservedModifiedCount = 0;
+int savedCopyCount = 0, preservedCopyCount = 0;
+bool scratchCleaned = false;
 
 foreach (var page in Enum.GetValues<ControlPageId>())
 {
@@ -72,6 +76,55 @@ foreach (var page in Enum.GetValues<ControlPageId>())
         errors.Add($"Unknown stored key: {page}/{extra}");
 }
 
+if (simulateSave && errors.Count == 0)
+{
+    var tempRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp");
+    var scratchPath = Path.Combine(tempRoot, "JiaolongPresetAudit-" + Guid.NewGuid().ToString("N"));
+    if (!tempRoot.StartsWith(@"C:\", StringComparison.OrdinalIgnoreCase) || !Directory.Exists(tempRoot) ||
+        Directory.Exists(scratchPath))
+        throw new InvalidOperationException("Exclusive C: scratch directory unavailable.");
+    var scratch = Directory.CreateDirectory(scratchPath);
+    try
+    {
+        if (!scratch.FullName.StartsWith(@"C:\", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Scratch directory must be on C:.");
+        var copyDirectory = Path.Combine(scratch.FullName, "Jiaolong Control Center");
+        Directory.CreateDirectory(copyDirectory);
+        foreach (var path in files.Keys)
+            File.Copy(path, Path.Combine(copyDirectory, Path.GetFileName(path)));
+        var copyStore = new ControlPresetStore(new AuditCopyPaths(scratch.FullName));
+        foreach (var page in Enum.GetValues<ControlPageId>())
+            foreach (var key in PresetKey.All)
+            {
+                var before = await copyStore.LoadAsync(page, key, CancellationToken.None)
+                    ?? throw new InvalidDataException($"Copy load missing: {page}/{key}");
+                await copyStore.SaveAsync(before, CancellationToken.None);
+                savedCopyCount++;
+                var after = await copyStore.LoadAsync(page, key, CancellationToken.None)
+                    ?? throw new InvalidDataException($"Copy save missing: {page}/{key}");
+                bool preserved = after.Page == before.Page && after.Key == before.Key &&
+                    after.SchemaVersion == before.SchemaVersion && after.FactoryRevision == before.FactoryRevision &&
+                    after.UserModified == before.UserModified && after.DisplayName == before.DisplayName &&
+                    after.SavedAtUtc == before.SavedAtUtc && after.Revision > before.Revision &&
+                    JsonElement.DeepEquals(after.Payload, before.Payload) &&
+                    JsonElement.DeepEquals(JsonSerializer.SerializeToElement(after.Settings, options),
+                        JsonSerializer.SerializeToElement(before.Settings, options)) &&
+                    PresetValidation.Validate(after).IsValid;
+                if (preserved) preservedCopyCount++;
+                else errors.Add($"Copy save changed preset content: {page}/{key.Mode}:{key.Slot}");
+            }
+    }
+    catch (Exception error)
+    { errors.Add($"Copy save failed: {error.Message}"); }
+    finally
+    {
+        // Only this run's exclusively created C: scratch directory contains generated copies.
+        if (scratch.FullName.StartsWith(@"C:\", StringComparison.OrdinalIgnoreCase))
+            try { scratch.Delete(recursive: true); scratchCleaned = true; }
+            catch (Exception error) { errors.Add($"Scratch cleanup failed: {error.Message}"); }
+    }
+}
+
 foreach (var (path, originalHash) in files)
     if (Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(path))) != originalHash)
         errors.Add($"Source changed during audit: {Path.GetFileName(path)}");
@@ -81,6 +134,14 @@ Console.WriteLine(JsonSerializer.Serialize(new
     capturedAtUtc = DateTimeOffset.UtcNow,
     sourceFiles = files.Select(item => new { name = Path.GetFileName(item.Key), sha256 = item.Value }),
     expected = 72, storedCount, defaultCount, legacyCount, modifiedCount, preservedModifiedCount,
-    migrationChanges = migrations, errors
+    simulateSave, savedCopyCount, preservedCopyCount, scratchCleaned, migrationChanges = migrations, errors
 }, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true }));
-return errors.Count == 0 && storedCount + defaultCount == 72 ? 0 : 1;
+return errors.Count == 0 && storedCount + defaultCount == 72 &&
+    (!simulateSave || savedCopyCount == 72 && preservedCopyCount == 72 && scratchCleaned) ? 0 : 1;
+
+sealed class AuditCopyPaths(string root) : IUserPreferencesPathProvider
+{
+    public string LocalAppDataRoot => root;
+    public string ProgramDataRoot => root;
+    public void RecordWrite(string path) { }
+}
