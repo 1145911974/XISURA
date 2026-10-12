@@ -1,0 +1,17 @@
+# AC CPU 最高频率受控往返（部分验收）
+
+2026-10-12 23:11 北京时间，已安装 **1.0.109.0** 服务仍在运行；自适应关闭，客户端未运行，AC 供电，CPU 温度低于 75°C。运行 `tools/Test-WindowsCpuFrequencyRoundTrip.ps1 -Trial`，仅通过服务现有 `SetCpuTuningCommand` 调节已知 Windows 电源字段；没有调用 OEM/SMU 写入、游戏或睡眠。脚本先只读核对 MRID6-23/V39、服务与 `powercfg /qh` 的原值一致。
+
+| 检查 | 原值 | 短暂设置 | 恢复后 |
+|---|---:|---:|---:|
+| AC 最高频率，`powercfg /qh` 独立读回 | 4700 MHz | 4600 MHz | 4700 MHz |
+| DC 最高频率 | 3200 MHz | 3200 MHz | 3200 MHz |
+| Boost 模式 AC/DC | 2/2 | 2/2 | 2/2 |
+| 最低活动核心比例 AC/DC | 100/17% | 100/17% | 100/17% |
+| 活动方案 | 平衡 GUID `381b4222-f694-41f0-9685-ff5bb260df2e` | 相同 | 相同 |
+
+服务命令日志 `C:\ProgramData\JiaolongControlCenter\Diagnostics\Logs\command-journal.ndjson` 中，应用操作 `49f0e7d4-fd6d-4c7f-a77d-deb810925045` 与恢复操作 `1f3b219d-9e76-47a5-92d9-5c49e36ea3b7` 均为 `command.applied`、无错误；这仅是服务回执，实际 AC 值由脚本另用 Windows `powercfg` 核对。脚本退出码 0；安装版偏好文件 SHA-256 仍为 `32508DE8584E3E94428CEEEE5FBEEEBA872FB795A5C5EE03250FE48AA7027A06`。首次试行因请求信封与命令 `operationId` 不一致，在写入前被 `unauthorizedClient` 拒绝，独立读回仍为原值；脚本已改为使用同一 ID 后才完成上述往返。
+
+**剩余边界：**这证明 Windows 频率设置可经服务改值、独立读回并恢复设置值；没有在受控负载下证明实际 CPU 频率/性能变化，也没有验证候选版 UI。服务当前执行状态记录 AC/DC 字段为 `manualLive`，基线与最后写入均为原值；首次写入前未捕获归属快照，故不能证明服务内部归属也已恢复。后续验收须先记录归属，再通过正常客户端操作验证跟随/手动接管与恢复，不能把本次记为完整功能通过。
+
+脚本随后增加了前后 AC/DC 执行状态对照；此修改尚未进行写入复测。两次只读预检分别读到 CPU 89°C、101°C，均在写入前拒绝；同时只读进程采样显示用户的 `007FirstLight.exe` 在运行且占用较多 CPU。未操作该游戏进程，待机器空闲且满足温度门槛后再做后续验收。
