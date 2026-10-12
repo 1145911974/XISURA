@@ -78,6 +78,9 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
     private bool pboCapabilityAvailable;
     private bool curveOptimizerCapabilityAvailable;
     private bool cpuTuningCapabilityAvailable;
+    private bool temperatureLimitFieldWritable;
+    private bool splFieldWritable;
+    private bool spptFieldWritable;
     private bool? acPowerConnected;
     private IReadOnlyList<(Guid Id, string Name)> powerSchemes = [];
     private Guid? activePowerSchemeId;
@@ -334,8 +337,11 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         acPowerConnected = snapshot.Telemetry?.AcPowerConnected;
         bool available = IsCapabilityAvailable(snapshot, "cpuTuning");
         cpuTuningCapabilityAvailable = available;
+        temperatureLimitFieldWritable = CanEditField(snapshot.Capabilities, "temperatureLimitC", oemLimit: true);
+        splFieldWritable = CanEditField(snapshot.Capabilities, "splWatts", oemLimit: true);
+        spptFieldWritable = CanEditField(snapshot.Capabilities, "spptWatts", oemLimit: true);
         advancedCapabilityAvailable =
-            IsCapabilityAvailable(snapshot, "cpuTuning:smu");
+            IsCapabilityAvailable(snapshot, "cpuTuning:smu") && CanEditField(snapshot.Capabilities, "advancedCpuTuning", oemLimit: false);
         pboCapabilityAvailable = IsCapabilityAvailable(snapshot, "cpuTuning:pbo");
         curveOptimizerCapabilityAvailable = IsCapabilityAvailable(snapshot, "cpuTuning:curveOptimizer");
         currentState = available ? snapshot.Controls.CpuTuning : null;
@@ -399,10 +405,10 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         UpdateCoreTopology(state?.EnabledCoreCount);
         UpdatePowerSchemeSelection();
         ControlSourceText.Text = state is null ? "未连接" : "硬件回读";
-        TemperatureRow.SetDescription("CPU 最高温度限制");
-        SustainedPowerRow.SetDescription(state?.SplWatts is int actualSpl
+        TemperatureRow.SetDescription(temperatureLimitFieldWritable ? "CPU 最高温度限制" : "当前只读 · 本机温限写入尚未验证");
+        SustainedPowerRow.SetDescription(!splFieldWritable ? "当前只读 · 本机持续功率写入尚未验证" : state?.SplWatts is int actualSpl
             ? $"当前硬件 {actualSpl} W" : "长时间稳定运行功耗");
-        BurstPowerRow.SetDescription(state?.SpptWatts is int actualSppt
+        BurstPowerRow.SetDescription(!spptFieldWritable ? "当前只读 · 本机短时功率写入尚未验证" : state?.SpptWatts is int actualSppt
             ? $"当前硬件 {actualSppt} W" : "短时加速最大功耗");
         TemperatureRow.SetHelpCurrentValue(state?.TemperatureLimitC is int temperature
             ? $"硬件温限 {temperature} °C" : "硬件未提供当前温限；编辑值是预设配置，参考值不代表当前设置。");
@@ -497,19 +503,28 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         OnUserDraftEdited();
     }
 
+    private static bool CanEditField(CapabilitySnapshot capabilities, string key, bool oemLimit)
+    {
+        var field = capabilities.Fields.FirstOrDefault(item => item.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+        if (field is null || field.HardwareEpoch <= 0 || !field.Readable ||
+            !PresetValidation.IsVerifiedWritable(field, field.HardwareEpoch)) return false;
+        return !oemLimit || capabilities.IsOnAcPower is true &&
+            field.NativeModeSideEffect == "PreservesSelectedMode" && field.Minimum is not null && field.Maximum is not null;
+    }
+
     private void SetInteractionAvailability(bool available)
     {
         PresetToolbar.IsEnabled = !applyInProgress && !liveEditApplying && !presetEditorLoading;
         CurveModeSelector.IsEnabled = curveOptimizerCapabilityAvailable && !applyInProgress && !liveEditApplying && !presetEditorLoading;
         CurveOptimizerRow.SetEditorEnabled(curveOptimizerCapabilityAvailable && !applyInProgress && !liveEditApplying && !presetEditorLoading &&
             AdvancedWorkspace.CurveMode == CpuCurveOptimizerMode.AllCore);
-        bool temperatureWritable = cpuTuningCapabilityAvailable && acPowerConnected is true &&
+        bool temperatureWritable = cpuTuningCapabilityAvailable && temperatureLimitFieldWritable && acPowerConnected is true &&
             !applyInProgress && !liveEditApplying && !presetEditorLoading && session?.Status == HomeSessionStatus.Connected;
         TemperatureRow.SetEditorEnabled(temperatureWritable);
         bool powerWritable = cpuTuningCapabilityAvailable && acPowerConnected is true &&
             !applyInProgress && !liveEditApplying && !presetEditorLoading && session?.Status == HomeSessionStatus.Connected;
-        SustainedPowerRow.SetEditorEnabled(powerWritable);
-        BurstPowerRow.SetEditorEnabled(powerWritable);
+        SustainedPowerRow.SetEditorEnabled(powerWritable && splFieldWritable);
+        BurstPowerRow.SetEditorEnabled(powerWritable && spptFieldWritable);
         bool frequencyAvailable = available && acFrequencyMhz is not null && dcFrequencyMhz is not null;
         FrequencyRow.SetEditorEnabled(frequencyAvailable && !applyInProgress && !liveEditApplying && !presetEditorLoading);
         FrequencyAcButton.IsEnabled = frequencyAvailable && !applyInProgress && !liveEditApplying && !presetEditorLoading;

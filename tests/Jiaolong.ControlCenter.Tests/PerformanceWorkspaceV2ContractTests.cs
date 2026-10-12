@@ -1,4 +1,7 @@
 using System.Xml.Linq;
+using System.Reflection;
+using Jiaolong.Contracts.Models;
+using Jiaolong_ControlCenter.Prototype.Controls;
 using Jiaolong_ControlCenter.ViewModels;
 
 namespace Jiaolong.ControlCenter.Tests;
@@ -6,6 +9,28 @@ namespace Jiaolong.ControlCenter.Tests;
 [TestClass]
 public sealed class PerformanceWorkspaceV2ContractTests
 {
+    [TestMethod]
+    public void Numeric_editors_follow_verified_field_writability_and_oem_safety()
+    {
+        var method = typeof(PerformanceWorkspaceV2).GetMethod("CanEditField", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.IsNotNull(method);
+        bool Editable(CapabilitySnapshot capabilities, string key, bool oem) =>
+            (bool)method.Invoke(null, [capabilities, key, oem])!;
+
+        var verified = new FieldCapability("splWatts", CapabilityState.Available, true, true, 45, 75, 1,
+            "W", "hardwareReadback", "PreservesSelectedMode", DateTimeOffset.UtcNow, 1);
+        var capabilities = new CapabilitySnapshot([new("cpuTuning", CapabilityState.Available, null)])
+        { IsOnAcPower = true, Fields = [verified] };
+        Assert.IsTrue(Editable(capabilities, "splWatts", true));
+        Assert.IsFalse(Editable(capabilities with { Fields = [verified with { Writable = false }] }, "splWatts", true));
+        Assert.IsFalse(Editable(capabilities with { IsOnAcPower = false }, "splWatts", true));
+        Assert.IsFalse(Editable(capabilities with { Fields = [verified with { NativeModeSideEffect = "Unknown" }] }, "splWatts", true));
+        Assert.IsFalse(Editable(capabilities with { Fields = [verified with { Minimum = null }] }, "splWatts", true));
+        Assert.IsFalse(Editable(capabilities with { Fields = [verified with { VerifiedAtUtc = null }] }, "splWatts", true));
+        Assert.IsTrue(Editable(capabilities with { Fields = [verified with { Key = "advancedCpuTuning", Minimum = null, Maximum = null }] },
+            "advancedCpuTuning", false));
+    }
+
     [TestMethod]
     public void Replacement_workspace_preserves_the_window_integration_contract()
     {
