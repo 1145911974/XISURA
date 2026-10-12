@@ -45,6 +45,9 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        var retention = homeRuntime is not null && telemetryRingBuffer is not null
+            ? RetainTelemetryAsync(cancellationToken)
+            : Task.CompletedTask;
         while (!cancellationToken.IsCancellationRequested)
         {
             NamedPipeServerStream? candidate = null;
@@ -74,6 +77,28 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
                 {
                     if (candidate is not null && ReferenceEquals(server, candidate)) server = null;
                 }
+            }
+        }
+        try { await retention; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+    }
+
+    private async Task RetainTelemetryAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        while (await timer.WaitForNextTickAsync(cancellationToken))
+        {
+            try
+            {
+                telemetryRingBuffer!.Add(await homeRuntime!.ReadTelemetryAsync(cancellationToken));
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger?.LogDebug(exception, "Diagnostic telemetry retention sample failed.");
             }
         }
     }
@@ -243,8 +268,6 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
             {
                 continue;
             }
-
-            telemetryRingBuffer?.Add(snapshot);
 
             var message = new EventEnvelope(
                 new ProtocolVersion(1, 0),

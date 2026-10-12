@@ -4,6 +4,7 @@ using System.Text.Json;
 using Jiaolong.Contracts.Commands;
 using Jiaolong.Contracts.Models;
 using Jiaolong.Contracts.Protocol;
+using Jiaolong.Diagnostics;
 using Jiaolong.Service.Home;
 using Jiaolong.Service.Ipc;
 
@@ -12,6 +13,29 @@ namespace Jiaolong.Service.Tests;
 [TestClass]
 public sealed class NamedPipeServiceHostTests
 {
+    [TestMethod]
+    public async Task Running_service_retains_telemetry_without_a_subscriber()
+    {
+        var buffer = new TelemetryRingBuffer();
+        var host = new NamedPipeServiceHost(
+            $"Jiaolong.Test.{Guid.NewGuid():N}",
+            homeRuntime: new HomeServiceRuntime(new TelemetryProvider()),
+            telemetryRingBuffer: buffer);
+        using var cancellation = new CancellationTokenSource();
+        var hostTask = host.RunAsync(cancellation.Token);
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(2300));
+            Assert.IsTrue(buffer.Snapshot().Count >= 2, "The diagnostic history must fill while the client is closed.");
+        }
+        finally
+        {
+            cancellation.Cancel();
+            await host.DisposeAsync();
+            try { await hostTask; } catch (OperationCanceledException) { }
+        }
+    }
+
     [TestMethod]
     public async Task A_persistent_client_does_not_block_the_next_connection()
     {
