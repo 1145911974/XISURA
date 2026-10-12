@@ -192,6 +192,36 @@ public sealed class ControlPresetStoreTests
     }
 
     [TestMethod]
+    public async Task Failed_autosave_keeps_latest_draft_until_flush_can_retry()
+    {
+        var paths = new RecordingPathProvider();
+        var directory = Path.Combine(paths.LocalAppDataRoot, "Jiaolong Control Center");
+        var blocker = Path.Combine(directory, "control-presets-gpu.json");
+        Directory.CreateDirectory(blocker);
+        try
+        {
+            await using var session = new HomeControlSession(
+                new ControlCenterClient("unused-preset-retry-" + Guid.NewGuid().ToString("N")),
+                automaticRestore: new AppliedConfigurationRestore(paths));
+            var store = new ControlPresetStore(paths);
+            var catalog = new PresetCatalogController(session, store, new UserPreferencesStore(paths));
+            var key = PresetKey.Create(ControlModeId.Office, 2);
+            catalog.ScheduleSave(ControlPageId.Gpu, key, "first", JsonSerializer.SerializeToElement(new { CoreOffsetKhz = 5000 }));
+            catalog.ScheduleSave(ControlPageId.Gpu, key, "latest", JsonSerializer.SerializeToElement(new { CoreOffsetKhz = 10000 }));
+
+            await Assert.ThrowsAsync<IOException>(() => catalog.FlushAsync());
+            Assert.IsFalse(File.Exists(blocker));
+            Directory.Delete(blocker);
+            await catalog.FlushAsync();
+
+            var saved = await store.LoadAsync(ControlPageId.Gpu, key, CancellationToken.None);
+            Assert.IsNotNull(saved);
+            Assert.AreEqual(10000, saved.Settings["coreOffsetKhz"].Value!.Value.GetInt32());
+        }
+        finally { Directory.Delete(paths.LocalAppDataRoot, recursive: true); }
+    }
+
+    [TestMethod]
     public async Task Corrupt_preset_json_is_quarantined_and_returns_factory_default()
     {
         var paths = new RecordingPathProvider();
