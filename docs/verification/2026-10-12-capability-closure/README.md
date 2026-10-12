@@ -13,6 +13,7 @@
 - 候选服务分别非提权/提权执行 `--print-home-state`。提权结果：SMU ReadOnly、PBO Available、GPU 锁频 Unavailable、OEM Unknown。未安装目录缺 Blding DLL/驱动文件，因此它报告 fanControl Unavailable；不能据此判安装版风扇失效。未替换运行中的服务。
 - 109 空闲基线（19:45，本机单次 20.05 秒，无受控负载）：客户端 CPU 0.297 秒、工作集 254.3 MiB、私有内存 146.5 MiB；服务 CPU 0 秒、工作集 133.6 MiB、私有内存 70.7 MiB。仅作后续同条件对照起点，尚无优化结论。
 - 109 服务后续 6 点空闲采样：服务 CPU 计数均 0%、工作集 66.3 MiB、私有字节 75.3 MiB；游戏进程不存在且系统 CPU ≤20%。方法与门槛见 `idle-service-resource-baseline.md`；与上条采样条件/时点不同，不能推断内存优化。
+- 109 服务空闲热态遥测 6 点：平衡模式、自适应关闭、AC 供电下 CPU 59–64°C、GPU 50°C、双风扇 2665–2691 RPM；仅服务遥测和转速证据，见 `idle-thermal-telemetry-baseline.md`，不作噪声或优化结论。
 - `tools/Jiaolong.PresetAudit` 只读审计本机四页预设：72 项均可由当前迁移逻辑解析并验证；26 项存储、46 项默认生成，5 项旧 schema 1 升至 2，9 项用户修改值/字段意图/名称/时间均保留；原四文件运行前后 SHA-256 一致。详见 `installed-presets-readonly.json`。这不证明实际保存、应用或硬件恢复。
 - 同一工具的 `--simulate-save` 在 C: 临时副本上使用候选 `ControlPresetStore` 逐项保存并重读 72 项，72 项内容/设置意图/名称/时间均保留且修订号递增；原四文件哈希与首次只读审计一致，临时副本已清理。详见 `installed-presets-copy-save.json`。这验证本机数据迁移和写盘路径，不证明服务发布、预设应用或硬件效果。
 - 偏好损坏路径核对：`UserPreferencesStore.Update` 对无效 JSON 严格拒绝并保留原文件；GPU/风扇跟随开关及档位记忆现在捕获该异常并提示保存失败，避免异步界面事件异常退出。本机偏好文件只读解析正常（CPU/GPU 跟随开、风扇/灯光跟随关、自适应关），SHA-256 `32508DE8584E3E94428CEEEE5FBEEEBA872FB795A5C5EE03250FE48AA7027A06`。本次全解 763 项通过；未修改安装版偏好或发出硬件命令。
