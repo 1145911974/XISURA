@@ -232,7 +232,9 @@ public sealed class ControlPresetStoreTests
             automaticRestore: new AppliedConfigurationRestore(paths));
         var catalog = new PresetCatalogController(session, new ControlPresetStore(paths), preferences);
         int failures = 0;
+        int resyncs = 0;
         session.NotificationRequested += _ => failures++;
+        catalog.FollowChanged += () => resyncs++;
         bool superseded = false;
         var key = PresetKey.Create(ControlModeId.Office, 2);
         catalog.ScheduleSave(ControlPageId.Gpu, key, "draft", DefaultControlPresets.Create(ControlPageId.Gpu, key).Payload,
@@ -242,7 +244,30 @@ public sealed class ControlPresetStoreTests
 
         Assert.IsTrue(superseded, "The newer toggle must arrive while the older request flushes.");
         Assert.AreEqual(0, failures, "An obsolete toggle must not attempt a service request.");
+        Assert.AreEqual(0, resyncs, "An obsolete toggle must not reconfigure automation.");
         Assert.IsFalse(preferences.Load().GpuFollowPreset);
+    }
+
+    [TestMethod]
+    public async Task Failed_follow_publication_still_requests_automation_resync()
+    {
+        var paths = new RecordingPathProvider();
+        var preferences = new UserPreferencesStore(paths);
+        preferences.Update(current => current with { GpuFollowPreset = false });
+        await using var session = new HomeControlSession(
+            new ControlCenterClient("unused-follow-resync-" + Guid.NewGuid().ToString("N")),
+            automaticRestore: new AppliedConfigurationRestore(paths));
+        var catalog = new PresetCatalogController(session, new ControlPresetStore(paths), preferences);
+        int resyncs = 0, failures = 0;
+        catalog.FollowChanged += () => resyncs++;
+        session.NotificationRequested += _ => failures++;
+        preferences.Update(current => current with { GpuFollowPreset = true });
+
+        await catalog.FollowPreferenceChangedAsync(ControlPageId.Gpu, enabled: true, token: new CancellationToken(true));
+
+        Assert.AreEqual(1, resyncs, "A persisted follow request must remain pending for service reconnect.");
+        Assert.AreEqual(1, failures, "The current request must not appear confirmed while publication failed.");
+        Assert.IsTrue(preferences.Load().GpuFollowPreset);
     }
 
     [TestMethod]

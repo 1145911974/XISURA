@@ -14,6 +14,7 @@ public sealed partial class AutomationWorkspaceV2
     private readonly DispatcherTimer serviceContextTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly CancellationTokenSource serviceClientLifetime = new();
     private bool servicePublishPending = true;
+    private bool followConfigurationPending;
     private bool servicePublishBusy;
     private readonly SemaphoreSlim serviceConfigurationGate = new(1, 1);
     private bool contextBusy;
@@ -37,7 +38,11 @@ public sealed partial class AutomationWorkspaceV2
         servicePresetReader = reader;
         RequestServiceConfiguration();
     }
-    public void RefreshFollowConfiguration() => RequestServiceConfiguration();
+    public void RefreshFollowConfiguration()
+    {
+        followConfigurationPending = true;
+        RequestServiceConfiguration();
+    }
 
     private void RequestServiceConfiguration()
     {
@@ -56,7 +61,7 @@ public sealed partial class AutomationWorkspaceV2
             serviceAutomationStatus = automationService?.State?.Controls.AdaptiveAutomation;
             autoEnabled = serviceAutomationStatus?.Enabled == true;
             // Reconnection observes the persisted service switch; it never reenables stale UI preferences.
-            servicePublishPending = false;
+            servicePublishPending = followConfigurationPending;
         }
         wasServiceConnected = connected;
         if (!connected || serviceClientLifetime.IsCancellationRequested) return;
@@ -82,6 +87,7 @@ public sealed partial class AutomationWorkspaceV2
             await ConfirmServiceConfigurationAsync(configuration, serviceClientLifetime.Token);
             if (revision != configurationRevision) return false;
             servicePublishPending = false;
+            followConfigurationPending = false;
             serviceSubmissionError = null;
             return true;
         }

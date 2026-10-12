@@ -229,13 +229,14 @@ public sealed class PresetCatalogController(HomeControlSession session, ControlP
             var mode = CurrentLogicalMode();
             await PublishAsync(mode, token, Current);
             if (!Current()) return;
-            FollowChanged?.Invoke();
             if (enabled && session.State?.Controls.AdaptiveAutomation?.Enabled != true)
                 await ApplyAsync(mode, session.State?.Controls.PerformanceMode ?? NativeModeFor(PresetKey.Create(mode, 2)),
                     ControlOrigin.PresetUse, token: token, isCurrent: Current);
         }
         catch (Exception error)
         { if (Current()) session.ReportOperationFailure("跟随配置尚未确认，请重试"); AppRuntimeLog.Write($"Preset follow configuration: {error}"); }
+        finally
+        { if (Current()) FollowChanged?.Invoke(); }
     }
 
     public PerformanceMode NativeModeFor(PresetKey key) => AdaptiveTargetMap.HardwareModeFor(key, preferences.Load().CustomBaseModes);
