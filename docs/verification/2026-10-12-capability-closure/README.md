@@ -24,7 +24,7 @@
 |---|---|---|
 |主页办公/游戏/狂飙|performanceMode；Connected|复用 stable109 软件与实体 Fn 02/00/01、45/55→60/120→82/120W 对照；持续性能仍未验收|
 |主页 Wi-Fi/蓝牙/触控板/Fn/背板灯|各 quickSetting 键和当前状态|IPC 可读；触控板/Fn 硬件 false 按锁定位转换为 UI 开启，源码/回归一致；本轮没有操作实体功能|
-|CPU AC/DC 频率、Boost、电源计划、停放|各 Windows 字段|IPC 4700/3200MHz、Boost=true、平衡计划、停放100/17%；修复后频率编辑器可用；本轮没有逐项改值/恢复|
+|CPU AC/DC 频率、Boost、电源计划、停放|各 Windows 字段|实时服务 IPC 与 Windows `powercfg /qh` 独立读取一致：4700/3200MHz、Boost 模式2/2、平衡方案、停放100/17%；修复后频率编辑器可用；逐项改值/恢复待验收，见 `windows-cpu-readonly.md`|
 |CPU 温限/SPL/SPPT|temperatureLimitC/splWatts/spptWatts|99°C、45/55W 可读；oemModeSideEffectUnknown，只读；任意写入、副作用和精确恢复缺证据|
 |CPU CO/PBO|negativeCurveOptimizer/pboScalar；独立能力|IPC 8核均-30、scalar=1；历史 scalar 1→2→1；CO 编辑器实窗恢复可用；不推定持续稳定性|
 |CPU 高级 SMU|advancedCpuTuning|高级值可读但 advancedProtocolUnsupported；RSMU/PPT/温限/VID 等完整独立快照和恢复未具备|
