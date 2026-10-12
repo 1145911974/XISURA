@@ -341,7 +341,7 @@ public sealed partial class GpuWorkspaceV2
             if (livePreset is null && skipped.Count == 0)
             {
                 try { followPreferences.Update(value => value with { GpuPresetSlots = new(value.GpuPresetSlots) { [key.Mode.ToString()] = key.Slot } }); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await PresetToolbar.ShowStatusAsync("配置已提交，但记忆档位保存失败"); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { await PresetToolbar.ShowStatusAsync("配置已提交，但记忆档位保存失败"); }
             }
             UpdateGpuActiveBadge(activeSession.State);
             if (appliedGpuPreset is not null && !GpuPresetMatchesReadback(appliedGpuPreset, activeSession.State))

@@ -508,7 +508,7 @@ public sealed partial class FanWorkspaceV2 : UserControl
             if (succeeded && liveState is null)
             {
                 try { followPreferences.Update(value => value with { FanPresetSlots = new(value.FanPresetSlots) { [key.Mode.ToString()] = key.Slot } }); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await PresetToolbar.ShowStatusAsync("配置已应用，但记忆档位保存失败"); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { await PresetToolbar.ShowStatusAsync("配置已应用，但记忆档位保存失败"); }
             }
             if (session.State is { } confirmed) UpdateFanActiveBadge(confirmed);
             else PresetToolbar.SetConfirmedActivePreset(null);

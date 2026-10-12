@@ -29,7 +29,7 @@ public sealed partial class FanWorkspaceV2
     {
         if (applyingPreset || savingPreset) { PresetToolbar.SetFollowPreset(IsFollowingPreset); return; }
         try { followPreferences.Update(value => value with { FanFollowPreset = enabled }); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         { PresetToolbar.SetFollowPreset(IsFollowingPreset); await PresetToolbar.ShowStatusAsync("保存跟随设置失败"); return; }
         IsFollowingPreset = enabled;
         if (Catalog is not null) await Catalog.FollowPreferenceChangedAsync(ControlPageId.Fan, enabled);
