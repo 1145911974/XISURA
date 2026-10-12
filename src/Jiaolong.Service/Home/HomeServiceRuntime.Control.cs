@@ -244,7 +244,17 @@ public sealed partial class HomeServiceRuntime
                 if (!matches || owned.Baseline is null && owned.BaselineDetails is null || capability is not { Writable: true, Readable: true } ||
                     field is "temperatureLimitC" or "splWatts" or "spptWatts" && capability.NativeModeSideEffect != "PreservesSelectedMode")
                 { skipped.Add(field); continue; }
-                values[field] = owned.Baseline ?? owned.LastWritten!;
+                var baseline = owned.Baseline ?? owned.LastWritten!;
+                if (page.Selection.Page == ControlPageId.Performance &&
+                    (field is "acMaxFrequencyMhz" or "dcMaxFrequencyMhz") &&
+                    current.TryGetValue(field, out var currentFrequency) && ControlPlanCompiler.Same(currentFrequency, baseline))
+                {
+                    // An owned Windows cap already at baseline needs ownership release, not another power write.
+                    if (retireExternal) ownedFields.Remove(key);
+                    unchanged.Add(field);
+                    continue;
+                }
+                values[field] = baseline;
             }
             else if (current.TryGetValue(field, out var value) && FieldMatches(field, value, setting, controls.CpuTuning) ||
                 owned is { State: ApplyState.SubmittedUnverified } && !FieldReadable(field) && owned.Epoch == Execution.HardwareEpoch &&
