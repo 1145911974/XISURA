@@ -93,6 +93,8 @@ $report.cpuExecutionBefore = [ordered]@{
     dc = $state.controls.executionState.fields.'performance.dcMaxFrequencyMhz'
 }
 $reasons = @()
+if ($null -ne $report.cpuExecutionBefore.ac -or $null -ne $report.cpuExecutionBefore.dc)
+{ $reasons += 'cpuExecutionAlreadyOwned' }
 if ((Get-CimInstance Win32_BaseBoard).Product -ne 'MRID6-23' -or
     (Get-CimInstance Win32_BIOS).SMBIOSBIOSVersion -ne 'MRID6_23_P_V39') { $reasons += 'deviceIdentity' }
 if ($before.Scheme -ne '381b4222-f694-41f0-9685-ff5bb260df2e' -or
