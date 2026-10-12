@@ -12,3 +12,5 @@
 | Applications Clocks | `Requested functionality has been deprecated` | 不能替代当前锁频状态 |
 
 字段定义见 [NVIDIA-SMI 官方指南](https://docs.nvidia.com/deploy/nvidia-smi/index.html)；[NVML 查询](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceQueries.html)与[锁频命令](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceCommands.html)是通用 API，可能返回 `NOT_SUPPORTED`。本机尚无 GPU 功率软件请求上限或当前锁频范围的可用读回，不能据默认/最大范围或瞬时频率解锁写入。既有 GPU 偏移/VF 独立能力不受此结论替代。
+
+原厂程序只读静态核对：本机签名有效的 `蛟龙游戏控制中心.dll`（SHA-256 `9CF8AA88492862C55A2918B59C95C26A7A675CC547BAC3C43B1FB6878E347A79`）的 `MainWindow.Set_GPUCoreClock` 将滑杆值交给 `KaronOC.dll` 的 `ChangePstatesLevel0Settings(grClockOffset, memClockOffset)`；先调用 `GetPstatesLevel0Settings` 读取两个偏移，再保留原显存偏移写入核心偏移，最后写本地 `AppMachineInfo`。签名有效的 `KaronOC.dll`（SHA-256 `6EDFBF9B35FAAA3187F30085C8DAA20A4CB3D682E273C5190F709ACCC058DEE6`）的导出表只有上述两个 P-state 0 偏移函数。使用本机 `ildasm.exe` 和 `dumpbin.exe /exports`；未加载 DLL、启动原厂程序或发送 GPU 写入。此原厂路径仅补强**核心频率偏移**接口证据，不提供绝对锁频、功率上限或电压控制及其恢复读回；不能由“GPU 时钟”滑杆名称推断成绝对锁频。
