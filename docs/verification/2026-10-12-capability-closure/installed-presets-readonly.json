@@ -1,0 +1,70 @@
+{
+  "capturedAtUtc": "2026-10-12T12:01:55.0225653+00:00",
+  "sourceFiles": [
+    {
+      "name": "control-presets-performance.json",
+      "sha256": "9D6CB685736DC4639E537B57224615A2CB4C897B8447D10BB8B0CE0BEEEE92D4"
+    },
+    {
+      "name": "control-presets-gpu.json",
+      "sha256": "9C517BF5364C5EAA1E23D04918BAE81798CDD7C385A49D871262740C0A2C6F9C"
+    },
+    {
+      "name": "control-presets-fan.json",
+      "sha256": "A20E38FB766CD20F1EBEF9CCCD0A791906472DD8B3EFE6075F6EDC4ABBBC5472"
+    },
+    {
+      "name": "control-presets-lighting.json",
+      "sha256": "7E3B958A6A2C9B04FBAF0659871C1118E087E4F650DB543FB94A0B46437228A6"
+    }
+  ],
+  "expected": 72,
+  "storedCount": 26,
+  "defaultCount": 46,
+  "legacyCount": 5,
+  "modifiedCount": 9,
+  "preservedModifiedCount": 9,
+  "migrationChanges": [
+    {
+      "page": "gpu",
+      "key": "Turbo:2",
+      "fromSchema": 1,
+      "toSchema": 2,
+      "fromModified": true,
+      "toModified": true
+    },
+    {
+      "page": "fan",
+      "key": "Office:2",
+      "fromSchema": 1,
+      "toSchema": 2,
+      "fromModified": true,
+      "toModified": true
+    },
+    {
+      "page": "fan",
+      "key": "Gaming:2",
+      "fromSchema": 1,
+      "toSchema": 2,
+      "fromModified": true,
+      "toModified": true
+    },
+    {
+      "page": "fan",
+      "key": "Turbo:2",
+      "fromSchema": 1,
+      "toSchema": 2,
+      "fromModified": true,
+      "toModified": true
+    },
+    {
+      "page": "lighting",
+      "key": "Gaming:1",
+      "fromSchema": 1,
+      "toSchema": 2,
+      "fromModified": true,
+      "toModified": true
+    }
+  ],
+  "errors": []
+}
