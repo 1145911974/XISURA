@@ -218,14 +218,19 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
     {
         liveEditApplying = true;
         SetInteractionAvailability(false);
+        bool manualCommitted = false;
         try
         {
             if (PrepareManualControlAsync is { } prepare && !await prepare()) return;
-            Catalog?.RecordManualLive(ControlPageId.Performance);
-            ApplyFollowPresetState(false);
-            PresetToolbar.SetFollowPreset(false);
-            await ApplySavedDraftAsync(draft, XamlRoot, requireComplete: false, presetKey: null);
-            if (Catalog is not null) await Catalog.PublishManualLiveAsync();
+            await ApplySavedDraftAsync(draft, XamlRoot, requireComplete: false, presetKey: null,
+                beforeSubmit: () =>
+                {
+                    Catalog?.RecordManualLive(ControlPageId.Performance);
+                    manualCommitted = true;
+                    ApplyFollowPresetState(false);
+                    PresetToolbar.SetFollowPreset(false);
+                });
+            if (manualCommitted && Catalog is not null) await Catalog.PublishManualLiveAsync();
         }
         catch (Exception ex)
         {
@@ -724,7 +729,8 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         bool requireComplete = false,
         PresetKey? presetKey = null,
         Func<bool>? isCurrentRequest = null,
-        CancellationToken queueCancellationToken = default)
+        CancellationToken queueCancellationToken = default,
+        Action? beforeSubmit = null)
     {
         if (applyInProgress || session is null || currentState is null ||
             !PerformanceCommandFactory.HasPresetTargets(draft))
@@ -835,6 +841,7 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
             var batch = new SetCpuTuningBatchCommand(Guid.NewGuid(), commandPlan.Steps
                 .Select(step => ((SetCpuTuningCommand)step.Command).Plan).ToArray(), true)
             { NativeMode = nativeMode };
+            beforeSubmit?.Invoke();
             CommandResult result = await session.ExecuteAsync(batch, CancellationToken.None, queueCancellationToken);
             if (result.State != CommandState.Applied || result.Error is not null)
             {
