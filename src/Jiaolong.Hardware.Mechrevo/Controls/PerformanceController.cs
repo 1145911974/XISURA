@@ -284,10 +284,12 @@ public sealed class PerformanceController(
                 attemptedMutation ? CommandState.RecoveryRequired : CommandState.Rejected, snapshots,
                 Failure(attemptedMutation ? ErrorCode.HardwareWriteFailed : ErrorCode.CancelledBeforeApply, error), false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException error) when (cancellationToken.IsCancellationRequested)
         {
-            if (nativeModeAttempted || attempted.Count > 0)
-                await RestoreAsync(attempted, snapshots, CancellationToken.None, nativeModeAttempted ? restoreNativeMode : null);
+            if ((nativeModeAttempted || attempted.Count > 0) &&
+                !await RestoreAsync(attempted, snapshots, CancellationToken.None, nativeModeAttempted ? restoreNativeMode : null))
+                return new CpuTuningTransactionResult(operationId, CommandState.RecoveryRequired, snapshots,
+                    Failure(ErrorCode.RollbackFailed, error), HardwareReadBackConfirmed: false);
             throw;
         }
         catch (CpuTuningReadBackException error)
@@ -296,7 +298,7 @@ public sealed class PerformanceController(
                 nativeModeAttempted ? restoreNativeMode : null);
             return new CpuTuningTransactionResult(
                 operationId,
-                rollbackFailed && !IsHardwareAccessAllowed() ? CommandState.RecoveryRequired : CommandState.RolledBack,
+                rollbackFailed ? CommandState.RecoveryRequired : CommandState.RolledBack,
                 new Dictionary<CpuTuningField, object?>(snapshots),
                 Failure(
                     rollbackFailed ? ErrorCode.RollbackFailed : ErrorCode.ReadBackMismatch,
@@ -311,7 +313,7 @@ public sealed class PerformanceController(
                 nativeModeAttempted ? restoreNativeMode : null);
             return new CpuTuningTransactionResult(
                 operationId,
-                rollbackFailed && !IsHardwareAccessAllowed() ? CommandState.RecoveryRequired : CommandState.RolledBack,
+                rollbackFailed ? CommandState.RecoveryRequired : CommandState.RolledBack,
                 new Dictionary<CpuTuningField, object?>(snapshots),
                 Failure(
                     rollbackFailed ? ErrorCode.RollbackFailed : ErrorCode.HardwareWriteFailed,
