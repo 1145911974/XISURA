@@ -572,12 +572,7 @@ public sealed partial class PrototypePageWorkspace : UserControl
                 await using (var archive = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
                     await Jiaolong.Diagnostics.SupportDiagnosticBundle.WriteAsync(archive, entries, serviceExport?.FilePath, deadline.Token);
                 await using (var source = new FileStream(temporary, FileMode.Open, FileAccess.Read, FileShare.Read))
-                await using (var target = new FileStream(destination.Path, FileMode.Create, FileAccess.Write, FileShare.None))
-                {
-                    target.SetLength(0);
-                    await source.CopyToAsync(target, deadline.Token);
-                    await target.FlushAsync(deadline.Token);
-                }
+                    await DiagnosticDestinationCopy.CopyAsync(source, destination.Path, deadline.Token);
                 SettingsStatusText.Text = "诊断日志已导出，可将 ZIP 文件发送给作者排查。";
             }
             finally
