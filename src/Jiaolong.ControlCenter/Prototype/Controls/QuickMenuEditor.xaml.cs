@@ -96,10 +96,7 @@ public sealed partial class QuickMenuEditor : UserControl
     private void OnPreviewDragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
     {
         var reordered = QuickMenuPreviewLayout.ToLayout(PreviewItems, maxItems);
-        layout = reordered with
-        {
-            Order = reordered.EnabledOrder.Concat(layout.Order.Where(kind => !reordered.EnabledOrder.Contains(kind))).ToArray()
-        };
+        layout = layout.WithReorderedEnabled(reordered.EnabledOrder);
         suppressOptionChanged = true;
         try
         {

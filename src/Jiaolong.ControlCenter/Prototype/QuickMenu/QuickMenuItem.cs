@@ -128,8 +128,20 @@ public sealed record QuickMenuLayout(IReadOnlyList<QuickSettingKind> EnabledOrde
         var result = EnabledOrder.Where(candidate => candidate != kind).ToList();
         if (!EnabledOrder.Contains(kind)) return this;
         result.Insert(Math.Clamp(index, 0, result.Count), kind);
-        var order = result.Concat(Order.Where(candidate => !result.Contains(candidate))).ToArray();
-        return new QuickMenuLayout(result.Take(MaxEnabledItems).ToArray()) { Order = order };
+        return WithReorderedEnabled(result);
+    }
+
+    public QuickMenuLayout WithReorderedEnabled(IReadOnlyList<QuickSettingKind> enabledOrder)
+    {
+        if (enabledOrder.Count != EnabledOrder.Count || !enabledOrder.ToHashSet().SetEquals(EnabledOrder))
+            throw new ArgumentException("Reordering must keep the same enabled shortcuts.", nameof(enabledOrder));
+
+        var enabled = EnabledOrder.ToHashSet();
+        var remaining = new Queue<QuickSettingKind>(enabledOrder);
+        var order = Order.Select(kind => enabled.Contains(kind) ? remaining.Dequeue() : kind)
+            .Concat(remaining)
+            .ToArray();
+        return new QuickMenuLayout(enabledOrder.ToArray()) { Order = order };
     }
 
     public static QuickMenuLayout FromPersisted(
