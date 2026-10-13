@@ -564,7 +564,11 @@ public sealed partial class PrototypePageWorkspace : UserControl
                     }
                 }
                 else entries["service-export-status.txt"] = "IPC 未连接；已导出本地诊断，服务端遥测未收集。";
-                temporary = Path.Combine(Path.GetTempPath(), $"xisura-diagnostics-{Guid.NewGuid():N}.zip");
+                // TEMP may point to a data drive; keep transient exports in the user's local profile.
+                var stagingDirectory = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp");
+                Directory.CreateDirectory(stagingDirectory);
+                temporary = Path.Combine(stagingDirectory, $"xisura-diagnostics-{Guid.NewGuid():N}.zip");
                 await using (var archive = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
                     await Jiaolong.Diagnostics.SupportDiagnosticBundle.WriteAsync(archive, entries, serviceExport?.FilePath, deadline.Token);
                 await using (var source = new FileStream(temporary, FileMode.Open, FileAccess.Read, FileShare.Read))
