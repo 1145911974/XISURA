@@ -650,6 +650,45 @@ public sealed class HomeServiceRuntimeTests
         Assert.IsTrue(unverified.ExecutionState!.Fields.ContainsKey("performance.acMinActiveCoresPercent"));
     }
 
+    [TestMethod]
+    public async Task Boost_ownership_retires_only_after_exact_ac_dc_modes_return()
+    {
+        foreach (int originalDcMode in new[] { 2, 5 })
+        {
+            var state = AvailableState("cpuTuning");
+            state = state with { Capabilities = state.Capabilities with { Fields =
+            [new("isBoostEnabled", CapabilityState.Available, true, true, null, null, null, "", "windowsPowerApi",
+                "PreservesSelectedMode", DateTimeOffset.UtcNow, 0)] } };
+            var provider = new FakeProvider(state) { FollowBoostWrites = true };
+            provider.LiveControls = provider.LiveControls with
+            { CpuTuning = new(null, null, null, 3200, true, null, Guid.NewGuid(), null, null)
+                { AcBoostMode = 2, DcBoostMode = originalDcMode } };
+            var runtime = new HomeServiceRuntime(provider);
+            var owner = Guid.NewGuid();
+
+            var disabled = await runtime.ExecuteAsync(new SetCpuTuningCommand(Guid.NewGuid(),
+                new(null, null, null, null, false, null, null, null), true), CancellationToken.None, owner);
+            Assert.AreEqual(CommandState.Applied, disabled.State);
+            Assert.IsTrue(disabled.ExecutionState!.Fields.ContainsKey("performance.isBoostEnabled"));
+
+            var enabled = await runtime.ExecuteAsync(new SetCpuTuningCommand(Guid.NewGuid(),
+                new(null, null, null, null, true, null, null, null), true), CancellationToken.None, owner);
+            Assert.AreEqual(CommandState.Applied, enabled.State);
+            Assert.AreEqual(originalDcMode != 2,
+                enabled.ExecutionState!.Fields.ContainsKey("performance.isBoostEnabled"));
+
+            if (originalDcMode == 2)
+            {
+                var noReadback = new FakeProvider(state) { LiveControls = provider.LiveControls };
+                var unverified = await new HomeServiceRuntime(noReadback).ExecuteAsync(new SetCpuTuningCommand(
+                    Guid.NewGuid(), new(null, null, null, null, false, null, null, null), true),
+                    CancellationToken.None, Guid.NewGuid());
+                Assert.AreEqual(CommandState.Applied, unverified.State);
+                Assert.IsTrue(unverified.ExecutionState!.Fields.ContainsKey("performance.isBoostEnabled"));
+            }
+        }
+    }
+
     private static HomeHardwareState ReadOnlyState() => new(
         new CapabilitySnapshot(Array.Empty<CapabilityDescriptor>()),
         DeviceSupportState.ReadOnly,
@@ -884,6 +923,7 @@ public sealed class HomeServiceRuntimeTests
         public bool FollowModeWrites { get; init; }
         public bool FollowFanWrites { get; init; }
         public bool FollowParkingWrites { get; init; }
+        public bool FollowBoostWrites { get; init; }
         public bool FanEcReadbackAvailable { get; init; } = true;
         public byte FanEcReleaseTarget { get; init; }
         public int FanEcReleaseAgeSeconds { get; init; }
@@ -939,6 +979,11 @@ public sealed class HomeServiceRuntimeTests
                 LiveControls = LiveControls with { CpuTuning = cpu with
                     { AcMinActiveCoresPercent = parking.Plan.AcMinActiveCoresPercent,
                         DcMinActiveCoresPercent = parking.Plan.DcMinActiveCoresPercent } };
+            if (FollowBoostWrites && command is SetCpuTuningCommand { Plan.BoostEnabled: bool enabled } &&
+                LiveControls.CpuTuning is { } boostCpu)
+                LiveControls = LiveControls with { CpuTuning = boostCpu with { BoostEnabled = enabled,
+                    AcBoostMode = enabled ? boostCpu.AcBoostMode == 0 ? 2 : boostCpu.AcBoostMode : 0,
+                    DcBoostMode = enabled ? boostCpu.DcBoostMode == 0 ? 2 : boostCpu.DcBoostMode : 0 } };
             return Task.FromResult(new CommandResult(command.OperationId, ResultState, State.Telemetry, RequiredUserAction.None, ReplyError, false)
                 { VerifiedPerformanceMode = VerifiedMode, Mutation = Mutation, ModeEvidence = ReplyEvidence });
         }

@@ -29,7 +29,7 @@
 |---|---|---|
 |主页办公/游戏/狂飙|performanceMode；Connected|复用 stable109 软件与实体 Fn 02/00/01、45/55→60/120→82/120W 对照；持续性能仍未验收|
 |主页 Wi-Fi/蓝牙/触控板/Fn/背板灯|各 quickSetting 键和当前状态|IPC 可读；触控板/Fn 硬件 false 按锁定位转换为 UI 开启，源码/回归一致；本轮没有操作实体功能|
-|CPU AC/DC 频率、Boost、电源计划、停放|各 Windows 字段|早前 AC 最高频率经 109 服务 4700→4600→4700MHz；本轮预检已变 3200MHz，来源未知，未改回。AC 核心停泊经 109 服务 100→99→100%，Windows 独立读回和恢复通过；109 手动归属残留，候选修复仅回归通过。Boost、电源计划和 DC 效果未试，见 `windows-cpu-frequency-roundtrip.md`、`cpu-parking-ac-roundtrip.md`|
+|CPU AC/DC 频率、Boost、电源计划、停放|各 Windows 字段|早前 AC 最高频率经 109 服务 4700→4600→4700MHz；本轮预检已变 3200MHz，来源未知，未改回。AC 核心停泊 100→99→100%、Boost AC/DC 模式 2/2→0/0→2/2 均经 109 服务和 Windows 独立读回；109 手动归属残留，候选修复仅回归通过。电源计划、DC 停泊现场效果和 Boost 受控负载效果待，见 `windows-cpu-frequency-roundtrip.md`、`cpu-parking-ac-roundtrip.md`、`cpu-boost-roundtrip.md`|
 |CPU 温限/SPL/SPPT|temperatureLimitC/splWatts/spptWatts|99°C、45/55W 可读；oemModeSideEffectUnknown，只读；任意写入、副作用和精确恢复缺证据|
 |CPU CO/PBO|negativeCurveOptimizer/pboScalar；独立能力|IPC 8核均-30、scalar=1；历史 scalar 1→2→1；CO 编辑器实窗恢复可用；不推定持续稳定性|
 |CPU 高级 SMU|advancedCpuTuning|高级值可读但 advancedProtocolUnsupported；RSMU/PPT/温限/VID 等完整独立快照和恢复未具备|

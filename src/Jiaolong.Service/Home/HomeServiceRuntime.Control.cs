@@ -331,6 +331,11 @@ public sealed partial class HomeServiceRuntime
                 ownedFields[key] is { State: ApplyState.Confirmed, Baseline: { } baseline } &&
                 after.TryGetValue(field, out var observed) && FieldMatches(field, observed, baseline, afterControls.CpuTuning))
                 ownedFields.Remove(key);
+            // Boost's bool can match while the original AC/DC mode indices still differ.
+            if (page == ControlPageId.Performance && field == "isBoostEnabled" &&
+                ownedFields[key] is { State: ApplyState.Confirmed, BaselineDetails: { } boostBaseline } &&
+                SameRestoration(boostBaseline, CaptureCpuRestoration(field, afterControls.CpuTuning)))
+                ownedFields.Remove(key);
             if (fanReleased) ownedFields.Remove(key);
         }
         Volatile.Write(ref controlExecutionState, controlExecutionState! with { Fields = SnapshotFields(),

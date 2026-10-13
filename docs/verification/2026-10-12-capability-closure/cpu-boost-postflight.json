@@ -1,0 +1,45 @@
+{
+  "capturedAtUtc": "2026-10-13T11:23:04.1132911+00:00",
+  "trial": false,
+  "before": {
+    "Scheme": "381b4222-f694-41f0-9685-ff5bb260df2e",
+    "AcBoost": 2,
+    "DcBoost": 2,
+    "AcMax": 3200,
+    "DcMax": 3200,
+    "AcParking": 100,
+    "DcParking": 17
+  },
+  "preflightReasons": [
+    "boostAlreadyOwned"
+  ],
+  "boostExecutionBefore": {
+    "ownerOperationId": "14efb0d2-a78b-4b84-83c0-ccf1ec3c275c",
+    "origin": "manualLive",
+    "baseline": {
+      "intent": "set",
+      "value": true
+    },
+    "lastWritten": {
+      "intent": "set",
+      "value": true
+    },
+    "writeState": "confirmed",
+    "baselineDetails": {
+      "acBoostMode": 2,
+      "dcBoostMode": 2
+    },
+    "lastWrittenDetails": {
+      "acBoostMode": 2,
+      "dcBoostMode": 2
+    }
+  },
+  "apply": null,
+  "applied": null,
+  "restore": null,
+  "restored": null,
+  "serviceRestored": null,
+  "boostExecutionAfter": null,
+  "preferencesUnchanged": null,
+  "error": null
+}
