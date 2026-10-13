@@ -340,6 +340,8 @@ public sealed partial class HomeServiceRuntime
                 ownedFields.Remove(key);
             if (fanReleased) ownedFields.Remove(key);
         }
+        if (fanReleased && afterControls.StrongCooling is false)
+            ownedFields.Remove(FieldKey(ControlPageId.Fan, "strongCooling"));
         Volatile.Write(ref controlExecutionState, controlExecutionState! with { Fields = SnapshotFields(),
             Pages = [new(page, null, 0, result.State == CommandState.RecoveryRequired ? ApplyState.Unknown :
                 result.Error is not null ? ApplyState.Failed : ApplyState.SubmittedUnverified, [], [], [], result.Error?.Code.ToString())] });

@@ -144,6 +144,12 @@ try {
         ([DateTimeOffset]::UtcNow-[DateTimeOffset]$report.RegistersApplied.CapturedAtUtc).TotalSeconds -ge 5)) {
         throw 'Independent CPU/GPU curve targets not confirmed by fresh EC readback'
     }
+    if ($StrongCooling -and ($report.RegistersApplied.CpuTarget -ne 68 -or
+        $report.RegistersApplied.GpuTarget -ne 68 -or
+        ([DateTimeOffset]::UtcNow-[DateTimeOffset]$report.RegistersApplied.CapturedAtUtc).TotalSeconds -ge 5 -or
+        (Request 'getDeviceState' @{}).controls.strongCooling -ne $true)) {
+        throw 'Strong cooling lacked fresh EC targets or firmware state readback'
+    }
     for ($second=1; $second -le $SampleSeconds; $second++) {
         Start-Sleep -Seconds 1
         $sample=Snapshot
@@ -169,6 +175,13 @@ try {
             if (-not $report.ChannelSeparationConfirmed) { throw 'Independent curve targets lacked distinct channel response' }
         }
     }
+    if ($StrongCooling) {
+        $report.PeakCpuRpm=($report.Samples.cpuFanRpm | Measure-Object -Maximum).Maximum
+        $report.PeakGpuRpm=($report.Samples.gpuFanRpm | Measure-Object -Maximum).Maximum
+        $report.RpmRiseConfirmed=$report.PeakCpuRpm -ge [Math]::Max(4500,$report.Before.cpuFanRpm+1200) -and
+            $report.PeakGpuRpm -ge [Math]::Max(4500,$report.Before.gpuFanRpm+1200)
+        if (-not $report.RpmRiseConfirmed) { throw 'Strong cooling lacked dual-fan tachometer response' }
+    }
     if ($DisconnectRelease) {
         $script:trialPipe.Dispose(); $script:trialPipe=$null
         Start-Sleep -Seconds 2
@@ -193,7 +206,7 @@ try {
             [Math]::Abs($report.SettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le 500
         if (-not $report.RpmRestored) { throw 'Fan RPM did not return near the baseline' }
     }
-    if ($IndependentCurves) {
+    if ($IndependentCurves -or $StrongCooling) {
         $report.SettledSamples=@()
         for ($attempt=1; $attempt -le 10; $attempt++) {
             Start-Sleep -Seconds 2
@@ -204,10 +217,14 @@ try {
                 [Math]::Abs($report.SettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le 500
             if ($report.RpmRestored) { break }
         }
-        if (-not $report.RpmRestored) { throw 'Curve release did not restore both fan speeds within 20 seconds' }
+        if (-not $report.RpmRestored) { throw 'Fan release did not restore both fan speeds within 20 seconds' }
     }
-    if ($StrongCooling) { $report.StrongCoolingAfter=(Request 'getDeviceState' @{}).controls.strongCooling }
+    if ($StrongCooling) {
+        $report.StrongCoolingAfter=(Request 'getDeviceState' @{}).controls.strongCooling
+        if ($report.StrongCoolingAfter -ne $false) { throw 'Strong cooling firmware state did not restore to off' }
+    }
     $report.ModeAfter=CurrentMode
+    if ($report.ModeAfter -ne $report.ModeBefore) { throw 'Performance mode changed during fan trial' }
 } catch {
     $report.Error=$_.Exception.ToString()
 } finally {
@@ -220,7 +237,7 @@ try {
                     ($report.FallbackRegisters.Control -band 0x0A) -eq 0 -and
                     $report.FallbackRegisters.CpuTarget -eq 0 -and $report.FallbackRegisters.GpuTarget -eq 0
                 if (-not $report.FallbackRegistersReleased) { throw 'Fallback EC release not independently confirmed' }
-                if ($IndependentCurves) {
+                if ($IndependentCurves -or $StrongCooling) {
                     for ($attempt=1; $attempt -le 10; $attempt++) {
                         Start-Sleep -Seconds 2
                         $report.FallbackSettledAfter=Snapshot
@@ -228,7 +245,11 @@ try {
                             [Math]::Abs($report.FallbackSettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le 500
                         if ($report.FallbackRpmRestored) { break }
                     }
-                    if (-not $report.FallbackRpmRestored) { throw 'Fallback curve release did not restore both fan speeds within 20 seconds' }
+                    if (-not $report.FallbackRpmRestored) { throw 'Fallback release did not restore both fan speeds within 20 seconds' }
+                }
+                if ($StrongCooling) {
+                    $report.FallbackStrongCoolingAfter=(Request 'getDeviceState' @{}).controls.strongCooling
+                    if ($report.FallbackStrongCoolingAfter -ne $false) { throw 'Fallback strong cooling firmware state did not restore to off' }
                 }
             }
         } catch { $report.FallbackReleaseError=$_.Exception.ToString() }

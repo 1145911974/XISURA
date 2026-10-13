@@ -612,6 +612,40 @@ public sealed class HomeServiceRuntimeTests
     }
 
     [TestMethod]
+    public async Task Strong_cooling_release_retires_ownership_only_after_ec_and_firmware_restore()
+    {
+        foreach (var (ecAvailable, stillCooling, readbackAgeSeconds, shouldRetire) in new[]
+        {
+            (true, false, 0, true),
+            (true, true, 0, false),
+            (false, false, 0, false),
+            (true, false, 60, false)
+        })
+        {
+            var state = AvailableState("strongCooling");
+            state = state with { Capabilities = state.Capabilities with { Items =
+                [.. state.Capabilities.Items, new CapabilityDescriptor("fanControl", CapabilityState.Available, null)] } };
+            var provider = new FakeProvider(state)
+            { FollowStrongCoolingWrites = true, FanEcReadbackAvailable = ecAvailable,
+                StrongCoolingStaysOnRelease = stillCooling, FanEcReleaseAgeSeconds = readbackAgeSeconds };
+            provider.LiveControls = provider.LiveControls with { StrongCooling = false };
+            var runtime = new HomeServiceRuntime(provider);
+            var owner = Guid.NewGuid();
+
+            var applied = await runtime.ExecuteAsync(
+                new SetStrongCoolingCommand(Guid.NewGuid(), true), CancellationToken.None, owner);
+            Assert.AreEqual(CommandState.Applied, applied.State);
+            Assert.IsTrue(applied.ExecutionState!.Fields.ContainsKey("fan.strongCooling"));
+
+            var released = await runtime.ExecuteAsync(
+                new ReleaseFanControlCommand(Guid.NewGuid(), ReleaseReason.UserRequested), CancellationToken.None, owner);
+            Assert.AreEqual(CommandState.Applied, released.State);
+            Assert.AreEqual(shouldRetire,
+                !released.ExecutionState!.Fields.ContainsKey("fan.strongCooling"));
+        }
+    }
+
+    [TestMethod]
     public async Task Parking_restored_to_confirmed_baseline_retires_manual_ownership()
     {
         var state = AvailableState("cpuTuning");
@@ -953,6 +987,8 @@ public sealed class HomeServiceRuntimeTests
         public PerformanceMode? VerifiedMode { get; init; }
         public bool FollowModeWrites { get; init; }
         public bool FollowFanWrites { get; init; }
+        public bool FollowStrongCoolingWrites { get; init; }
+        public bool StrongCoolingStaysOnRelease { get; init; }
         public bool FollowParkingWrites { get; init; }
         public bool FollowFrequencyWrites { get; init; }
         public bool FollowBoostWrites { get; init; }
@@ -1007,6 +1043,15 @@ public sealed class HomeServiceRuntimeTests
                 LiveControls = LiveControls with { ActiveFanControlPlan = null,
                     FanEcControl = FanEcReadbackAvailable ? new(DateTimeOffset.UtcNow.AddSeconds(-FanEcReleaseAgeSeconds),
                         0, 0, FanEcReleaseTarget, FanEcReleaseTarget, 0) : null };
+            if (FollowStrongCoolingWrites && command is SetStrongCoolingCommand cooling)
+                LiveControls = LiveControls with { StrongCooling = cooling.Enabled,
+                    FanEcControl = FanEcReadbackAvailable ? new(DateTimeOffset.UtcNow, 0, 0,
+                        cooling.Enabled ? (byte)68 : (byte)0, cooling.Enabled ? (byte)68 : (byte)0, 0) : null };
+            if (FollowStrongCoolingWrites && command is ReleaseFanControlCommand)
+                LiveControls = LiveControls with { StrongCooling = StrongCoolingStaysOnRelease,
+                    ActiveFanControlPlan = null,
+                    FanEcControl = FanEcReadbackAvailable ? new(DateTimeOffset.UtcNow.AddSeconds(-FanEcReleaseAgeSeconds),
+                        0, 0, 0, 0, 0) : null };
             if (FollowParkingWrites && command is SetCpuTuningCommand parking && LiveControls.CpuTuning is { } cpu)
                 LiveControls = LiveControls with { CpuTuning = cpu with
                     { AcMinActiveCoresPercent = parking.Plan.AcMinActiveCoresPercent,
