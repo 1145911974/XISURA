@@ -247,10 +247,16 @@ public sealed partial class WindowsHomeHardwareProvider
                 // A failed NVAPI call may have partially applied the table; always inspect before deciding recovery.
                 nvapi.WriteDeltas(gpu, mask, command.OffsetsKhz);
                 EnsureGpuWriteAccess(cancellationToken);
-                if (!nvapi.ReadDeltas(gpu, mask, 127).SequenceEqual(command.OffsetsKhz))
+                if (!nvapi.ReadDeltas(gpu, mask, 127).SequenceEqual(command.OffsetsKhz) ||
+                    nvapi.ReadPstate0MemoryOffset(gpu) != pstateBefore)
                     throw new InvalidDataException("GPU V/F readback mismatch");
                 gpuVfCacheAt = DateTimeOffset.MinValue;
-                ReadGpuVfLocked(CancellationToken.None, force: true);
+                var refreshed = ReadGpuVfLocked(CancellationToken.None, force: true);
+                if (refreshed.Error is not null ||
+                    refreshed.CoreOffsetKhz != pstateBefore.CorePstateOffsetKhz ||
+                    refreshed.MemoryOffsetKhz != pstateBefore.OffsetKhz ||
+                    !refreshed.Nodes.Select(node => node.OffsetKhz).SequenceEqual(command.OffsetsKhz))
+                    throw new InvalidDataException("GPU V/F state refresh mismatch");
                 EnsureGpuWriteAccess(cancellationToken);
                 ClearGpuRecoverySnapshots();
                 return new CommandResult(command.OperationId, CommandState.Applied, null, RequiredUserAction.None, null, false)
@@ -271,7 +277,12 @@ public sealed partial class WindowsHomeHardwareProvider
                         if (!nvapi.ReadDeltas(gpu, mask, 127).SequenceEqual(before) ||
                             gpuPstateRecoverySnapshot is { } expectedPstate && nvapi.ReadPstate0MemoryOffset(gpu) != expectedPstate) continue;
                         gpuVfCacheAt = DateTimeOffset.MinValue;
-                        ReadGpuVfLocked(CancellationToken.None, force: true);
+                        var refreshed = ReadGpuVfLocked(CancellationToken.None, force: true);
+                        if (refreshed.Error is not null ||
+                            !refreshed.Nodes.Select(node => node.OffsetKhz).SequenceEqual(before) ||
+                            gpuPstateRecoverySnapshot is { } originalPstate &&
+                            (refreshed.CoreOffsetKhz != originalPstate.CorePstateOffsetKhz ||
+                             refreshed.MemoryOffsetKhz != originalPstate.OffsetKhz)) continue;
                         EnsureGpuWriteAccess(CancellationToken.None);
                         ClearGpuRecoverySnapshots();
                         return GpuRolledBack(command, exception);
@@ -358,7 +369,10 @@ public sealed partial class WindowsHomeHardwareProvider
                     throw new InvalidDataException("GPU P0 offset or adjacent state readback mismatch");
                 gpuVfCacheAt = DateTimeOffset.MinValue;
                 var refreshed = ReadGpuVfLocked(CancellationToken.None, force: true);
-                if ((core ? refreshed.CoreOffsetKhz : refreshed.MemoryOffsetKhz) != target)
+                if (refreshed.Error is not null ||
+                    refreshed.CoreOffsetKhz != expectedState.CorePstateOffsetKhz ||
+                    refreshed.MemoryOffsetKhz != expectedState.OffsetKhz ||
+                    !refreshed.Nodes.Select(node => node.OffsetKhz).SequenceEqual(expectedCurve))
                     throw new InvalidDataException("GPU P0 offset state refresh mismatch");
                 EnsureGpuWriteAccess(cancellationToken);
                 ClearGpuRecoverySnapshots();
@@ -382,7 +396,11 @@ public sealed partial class WindowsHomeHardwareProvider
                         if (nvapi.ReadPstate0MemoryOffset(gpu) != before ||
                             !nvapi.ReadDeltas(gpu, mask, 127).SequenceEqual(originalCurve)) continue;
                         gpuVfCacheAt = DateTimeOffset.MinValue;
-                        ReadGpuVfLocked(CancellationToken.None, force: true);
+                        var refreshed = ReadGpuVfLocked(CancellationToken.None, force: true);
+                        if (refreshed.Error is not null ||
+                            refreshed.CoreOffsetKhz != before.CorePstateOffsetKhz ||
+                            refreshed.MemoryOffsetKhz != before.OffsetKhz ||
+                            !refreshed.Nodes.Select(node => node.OffsetKhz).SequenceEqual(originalCurve)) continue;
                         EnsureGpuWriteAccess(CancellationToken.None);
                         ClearGpuRecoverySnapshots();
                         return GpuRolledBack(command, exception);

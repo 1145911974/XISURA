@@ -131,6 +131,33 @@ public sealed class GpuVfLifecycleTests
         }
     }
 
+    [TestMethod]
+    public void Failed_state_refresh_keeps_gpu_recovery_pending_after_raw_offset_restore()
+    {
+        var bus = new FakeGpu { FailFirstWrite = true, FailRefreshAfterRollback = true };
+        using var provider = Provider(bus);
+        var command = new SetGpuCoreOffsetCommand(Guid.NewGuid(), 0, 10_000, true)
+        { ExpectedVfOffsetsKhz = bus.Offsets.ToArray() };
+
+        var result = (CommandResult)Invoke(provider, "ExecuteGpuCoreOffsetLocked", command, CancellationToken.None)!;
+
+        Assert.AreEqual(CommandState.RecoveryRequired, result.State);
+        Assert.AreEqual(HardwareMutation.Unknown, result.Mutation);
+        Assert.AreEqual(0, bus.CoreOffset);
+        Assert.IsNotNull(Field(provider, "gpuVfRecoveryOffsets"));
+        Assert.IsNotNull(Field(provider, "gpuPstateRecoverySnapshot"));
+
+        var curveBus = new FakeGpu { FailRefreshAfterWrite = true };
+        using var curveProvider = Provider(curveBus);
+        var baseline = curveBus.Offsets.ToArray();
+        var curveCommand = new SetGpuVfCurveCommand(Guid.NewGuid(), baseline,
+            baseline.Select((value, index) => index == 0 ? 0 : value + 10_000).ToArray(), true);
+        var curveResult = (CommandResult)Invoke(curveProvider, "ExecuteGpuVfLocked", curveCommand, CancellationToken.None)!;
+        Assert.AreEqual(CommandState.RecoveryRequired, curveResult.State);
+        CollectionAssert.AreEqual(baseline, curveBus.Offsets);
+        Assert.IsNotNull(Field(curveProvider, "gpuVfRecoveryOffsets"));
+    }
+
     private static WindowsHomeHardwareProvider Provider(FakeGpu bus, ILogger<WindowsHomeHardwareProvider>? logger = null)
     {
         var provider = new WindowsHomeHardwareProvider(bus.Create, () => true, _ => 45);
@@ -164,7 +191,7 @@ public sealed class GpuVfLifecycleTests
 
     internal sealed class FakeGpu
     {
-        public bool Allowed = true, ReadAllowed = true, FailFirstWrite;
+        public bool Allowed = true, ReadAllowed = true, FailFirstWrite, FailRefreshAfterRollback, FailRefreshAfterWrite;
         public string? PauseStage;
         public Action? OnPause;
         public Action? BeforeWrite;
@@ -198,6 +225,8 @@ public sealed class GpuVfLifecycleTests
                 else
                 {
                     Reads++;
+                    if ((FailRefreshAfterRollback && Writes >= 3 || FailRefreshAfterWrite && Writes >= 1) && function == 559119060u)
+                        throw new IOException("fakeRefreshFailed");
                     switch (function)
                     {
                         case 559119060u:
