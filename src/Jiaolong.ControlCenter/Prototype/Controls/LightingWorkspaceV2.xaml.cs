@@ -154,7 +154,7 @@ public sealed partial class LightingWorkspaceV2 : UserControl
                 else PresetToolbar.SetSubmittedPreset(key);
                 if (!PresetToolbar.IsEditingPreset) { draft = independentDraft!; Render(); }
                 await PresetToolbar.ShowTransientStatusAsync(result.ExecutionState?.Pages.FirstOrDefault(p => p.Page == ControlPageId.Lighting)?.State == Jiaolong.Contracts.Models.ApplyState.Confirmed
-                    ? "灯光已应用" : "已提交，实际生效未确认");
+                    ? "灯光指令已确认；实际发光待目视确认" : "已提交，实际生效未确认");
             }
             else if (result.Error is null) session.ReportOperationFailure("灯光设置未确认生效，请重试或导出日志反馈。");
         }
