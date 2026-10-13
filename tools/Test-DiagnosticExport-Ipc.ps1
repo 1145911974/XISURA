@@ -121,11 +121,23 @@ try {
             }
         }
         if ($checksumLines.Count -ne $expectedEntries.Count - 1) { throw 'Archive checksum count mismatch' }
+        $identifierLeaks = @($content.Keys | Where-Object { $_ -ne 'checksums.sha256' } | Where-Object {
+            $body = [Text.Encoding]::UTF8.GetString($content[$_])
+            $body.Contains($userSid, [StringComparison]::OrdinalIgnoreCase) -or
+            $body -match "(?i)\b$([regex]::Escape([Environment]::UserName))\b" -or
+            $body -match '(?i)[A-Z]:\\{1,2}Users\\{1,2}'
+        } | Sort-Object)
+        foreach ($name in @('versions.json', 'fingerprint.json', 'capabilities.json')) {
+            if ($content[$name].Length -eq 0) { throw "Diagnostic entry is empty: $name" }
+            [Text.Encoding]::UTF8.GetString($content[$name]) | ConvertFrom-Json | Out-Null
+        }
         $health = [Text.Encoding]::UTF8.GetString($content['service-health.json']) | ConvertFrom-Json
         $telemetry = [Text.Encoding]::UTF8.GetString($content['telemetry-60s.json']) | ConvertFrom-Json
         $coverage = $health.telemetryCoverage
-        if ($null -eq $coverage -or $coverage.requestedSeconds -ne 60 -or
+        if ($null -eq $health.controlPipeline -or $null -eq $coverage -or $coverage.requestedSeconds -ne 60 -or
             $coverage.sampleCount -ne @($telemetry).Count) { throw 'Telemetry coverage metadata mismatch' }
+        $logLineCount = @([Text.Encoding]::UTF8.GetString($content['logs.ndjson']).Split("`n") |
+            Where-Object { $_.Trim() }).Count
         $sampleCount = @($telemetry).Count
         $actualSeconds = $coverage.actualSeconds
         $maximumGapMs = $coverage.maximumGapMs
@@ -139,6 +151,8 @@ try {
     [pscustomobject]@{ installedVersion = (Get-Item 'C:\Program Files\Jiaolong Control Center\Jiaolong.Service.exe').VersionInfo.ProductVersion;
         entryCount = $entryNames.Count; checksumsVerified = $checksumLines.Count; copyHashMatched = $true;
         aclProtected = $acl.AreAccessRulesProtected; aclAllowedSids = $allowedSids;
+        personalIdentifierLeaks = $identifierLeaks;
+        diagnosticLogLines = $logLineCount;
         telemetrySamples = $sampleCount; actualSeconds = $actualSeconds;
         maximumGapMs = $maximumGapMs;
         gapsOverTwoSeconds = $gapsOverTwoSeconds; stageDeleted = $stageDeleted }
