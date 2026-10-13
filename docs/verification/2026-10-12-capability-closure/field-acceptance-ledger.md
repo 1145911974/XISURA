@@ -21,14 +21,14 @@
 |CPU：Windows 电源计划|`windowsPowerSchemeId` 可写|当前 Balanced 可读；切换及恢复待。|
 |CPU：曲线优化沿用 BIOS/全核/逐核|CO 字段能力与模式约束|全核 8 核 -30 读回；逐核编辑及安全恢复、长期稳定性待。沿用 BIOS 不等于撤销旧写入。|
 |高级 CPU：STAPM|`advancedCpuTuning`，`advancedProtocolUnsupported`|只读；协议和完整快照/恢复待。|
-|高级 CPU：Fast PPT|同上|只读；协议和恢复待。|
+|高级 CPU：Fast PPT|同上|只读；当前与 PPT 共用 PM 表索引 2，独立读回及恢复待。|
 |高级 CPU：Slow PPT|同上|只读；协议和恢复待。|
-|高级 CPU：PPT|同上|只读；协议和恢复待。|
-|高级 CPU：VRM|同上|只读；协议和恢复待。|
-|高级 CPU：TDC|同上|只读；协议和恢复待。|
+|高级 CPU：PPT|同上|只读；当前与 Fast PPT 共用 PM 表索引 2，独立读回及恢复待。|
+|高级 CPU：VRM|同上|只读；当前与 TDC 共用 PM 表索引 8，独立读回及恢复待。|
+|高级 CPU：TDC|同上|只读；当前与 VRM 共用 PM 表索引 8，独立读回及恢复待。|
 |高级 CPU：EDC|同上|只读；协议和恢复待。|
-|高级 CPU：MP1 温限|同上|只读；协议和恢复待。|
-|高级 CPU：RSMU 温限|同上|只读；协议和恢复待。|
+|高级 CPU：MP1 温限|同上|只读；当前与 RSMU 温限共用 PM 表索引 10，独立读回及恢复待。|
+|高级 CPU：RSMU 温限|同上|只读；当前与 MP1 温限共用 PM 表索引 10，独立读回及恢复待。|
 |高级 CPU：AC 核心停泊|Windows parking 可写|初值 100% 经 `powercfg` 读回；往返及恢复待。|
 |高级 CPU：DC 核心停泊|Windows parking 可写|初值 17% 经 `powercfg` 读回；电池现场往返待。|
 |高级 CPU：PBO Scalar|`pboScalar` 独立能力|当前 1，历史 1→2→1；本轮实体往返及稳定性待。|

@@ -11,6 +11,8 @@
 
 XISURA 另有独立 SMU 性能表读数：`PawnIoCurveOptimizerTransport.ReadLimitSnapshot` 读取表版本 `0x540108`，`RyzenSmuAdvancedLimits.DecodeSnapshot` 将索引 10/6/2 映射为温限/SPL/SPPT。`candidate-elevated-readonly.json` 为 `99°C / 45W / 55W`；原开发工作树 `docs/verification/2026-10-12-stable109/{gaming,turbo}-roundtrip109.json` 显示办公 `45/55W`、游戏 `60/120W`、狂飙 `82/120W`，恢复办公后回到 `45/55W`。这些记录验证**预设模式切换时**读数可随之变化；尚未测试任意单字段写入后的映射、模式副作用及精确恢复。
 
+高级字段的当前解码还有三组读回别名：`FastPptWatts`/`PptWatts` 均取 PM 表索引 2，`VrmCurrentMilliamps`/`TdcCurrentMilliamps` 均取索引 8，`Mp1TemperatureC`/`RsmuTemperatureC` 均取索引 10；对应写入却使用不同的 MP1/RSMU 命令。故同一 PM 表值不能证明每组中两个命令分别生效，也不足以构成逐字段恢复证据。当前 `advancedProtocolUnsupported` 门禁正确；后续须找到可区分的独立读数或效果证据。
+
 结论：原厂签名程序补强了写入**格式**证据，XISURA 已有独立的 SMU 读数来源，但任意写入的实际效果和恢复尚未闭合。`cpuTuning:smu`/OEM 单字段仍按当前只读与 Unknown 门禁处理；不得用原厂滑杆存在、同一接口成功返回或模式预设读数变化直接解锁。下一步须在可恢复事务中逐字段验证写入、SMU 读回、模式变化及完整恢复。
 
 候选事务层另修正恢复状态：回滚失败一律返回 `RecoveryRequired`；取消发生在写入之后且恢复失败时，也返回 `RecoveryRequired`/`RollbackFailed`，避免把未恢复状态报成 `RolledBack` 或仅报取消。测试先复现两个旧行为，再以模拟失败路径通过 15 项 CPU 事务/协议测试。这是失败报告的源码验证，**不证明本机 OEM 单字段写入或恢复安全**；字段仍只读。
