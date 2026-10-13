@@ -15,7 +15,7 @@
 |CPU：温度墙|`temperatureLimitC`，`oemModeSideEffectUnknown` 只读|99°C 可读；任意单字段协议、副作用与恢复待。|
 |CPU：持续功耗 SPL|`splWatts`，同上只读|45W 模式值可读；任意写入/恢复待。|
 |CPU：短时功耗 SPPT|`spptWatts`，同上只读|55W 模式值可读；任意写入/恢复待。|
-|CPU：AC 频率上限|`acMaxFrequencyMhz` 可写|4700→4600→4700MHz，经 Windows `powercfg` 独立读回并恢复；安装版服务归属仍残留，候选释放修复未安装。|
+|CPU：AC 频率上限|`acMaxFrequencyMhz` 可写|109 服务 4700→4600→4700MHz，Windows 独立读回；109 归属残留，候选同计划原值确认读回后立即清除归属，安装待验。随后当前值变 3200MHz，来源未明；保留日志窗口无服务 CPU 命令，见 `windows-cpu-frequency-roundtrip.md`。|
 |CPU：DC 频率上限|`dcMaxFrequencyMhz` 可写|3200MHz 初值与 `powercfg` 一致；电池现场往返待。|
 |CPU：Boost|`boostEnabled` 可写|109 服务 AC/DC 模式 2/2→0/0→2/2，Windows 独立读回与偏好恢复；109 手动归属残留。候选仅在原始双模式精确恢复时清除归属，回归通过，安装实机及受控负载效果待。见 `cpu-boost-roundtrip.md`。|
 |CPU：Windows 电源计划|`windowsPowerSchemeId` 可写|当前 Balanced 可读；切换及恢复待。2026-10-13 交流最大频率已由早前 4700 变为 3200 MHz，来源未知，未擅自恢复。|

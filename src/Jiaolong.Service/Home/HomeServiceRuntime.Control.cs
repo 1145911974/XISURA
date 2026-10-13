@@ -327,8 +327,10 @@ public sealed partial class HomeServiceRuntime
                 intended.TryGetValue(field, out var desired) && FieldMatches(field, after.GetValueOrDefault(field), desired, afterControls.CpuTuning)
                 ? ApplyState.Confirmed : result.Error is not null ? ApplyState.Unknown : ApplyState.SubmittedUnverified };
             if ((page == ControlPageId.Gpu && field is ("coreOffsetKhz" or "memoryOffsetKhz" or "vfOffsetsKhz") ||
-                 page == ControlPageId.Performance && field is ("acMinActiveCoresPercent" or "dcMinActiveCoresPercent")) &&
-                ownedFields[key] is { State: ApplyState.Confirmed, Baseline: { } baseline } &&
+                 page == ControlPageId.Performance && field is ("acMaxFrequencyMhz" or "dcMaxFrequencyMhz" or
+                     "acMinActiveCoresPercent" or "dcMinActiveCoresPercent")) &&
+                ownedFields[key] is { State: ApplyState.Confirmed, Baseline: { } baseline } owner &&
+                (page != ControlPageId.Performance || owner.Scheme == afterControls.CpuTuning?.WindowsPowerSchemeId) &&
                 after.TryGetValue(field, out var observed) && FieldMatches(field, observed, baseline, afterControls.CpuTuning))
                 ownedFields.Remove(key);
             // Boost's bool can match while the original AC/DC mode indices still differ.

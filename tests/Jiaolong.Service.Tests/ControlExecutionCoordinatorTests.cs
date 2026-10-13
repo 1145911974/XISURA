@@ -55,7 +55,7 @@ public sealed class ControlExecutionCoordinatorTests
     }
 
     [TestMethod]
-    public async Task Official_cpu_frequency_at_owned_baseline_releases_without_duplicate_frequency_write()
+    public async Task Official_cpu_frequency_at_baseline_skips_duplicate_frequency_write()
     {
         string root = Path.Combine(Path.GetTempPath(), "xisura-same-frequency-owner-" + Guid.NewGuid().ToString("N"));
         try
@@ -68,8 +68,8 @@ public sealed class ControlExecutionCoordinatorTests
             var manual = await runtime.ExecuteAsync(new SetCpuTuningCommand(Guid.NewGuid(), sameValues, true),
                 CancellationToken.None, userSid: "frequency-owner");
             Assert.AreEqual(CommandState.Applied, manual.State);
-            Assert.IsTrue(manual.ExecutionState!.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
-            Assert.IsTrue((await new ControlExecutionJournal(root).ReadAsync(CancellationToken.None))
+            Assert.IsFalse(manual.ExecutionState!.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
+            Assert.IsFalse((await new ControlExecutionJournal(root).ReadAsync(CancellationToken.None))
                 .Current!.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
 
             var key = PresetKey.Create(ControlModeId.Gaming, 2);

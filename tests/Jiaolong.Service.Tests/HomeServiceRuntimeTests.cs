@@ -651,6 +651,37 @@ public sealed class HomeServiceRuntimeTests
     }
 
     [TestMethod]
+    public async Task Frequency_restored_to_confirmed_baseline_retires_manual_ownership()
+    {
+        var state = AvailableState("cpuTuning");
+        state = state with { Capabilities = state.Capabilities with { Fields =
+        [
+            new("acMaxFrequencyMhz", CapabilityState.Available, true, true, 0, 6000, 100, "MHz", "windowsPowerApi", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0),
+            new("dcMaxFrequencyMhz", CapabilityState.Available, true, true, 0, 6000, 100, "MHz", "windowsPowerApi", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0)
+        ] } };
+        var provider = new FakeProvider(state) { FollowFrequencyWrites = true };
+        provider.LiveControls = provider.LiveControls with
+        { CpuTuning = new(null, null, null, 4700, true, null, Guid.NewGuid(), null, null)
+            { AcMaxFrequencyMhz = 4700, DcMaxFrequencyMhz = 3200 } };
+        var runtime = new HomeServiceRuntime(provider);
+        var owner = Guid.NewGuid();
+
+        var applied = await runtime.ExecuteAsync(new SetCpuTuningCommand(Guid.NewGuid(),
+            new(null, null, null, null, null, null, null, null)
+            { AcMaxFrequencyMhz = 4600, DcMaxFrequencyMhz = 3200 }, true), CancellationToken.None, owner);
+        Assert.AreEqual(CommandState.Applied, applied.State);
+        Assert.IsTrue(applied.ExecutionState!.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
+        Assert.IsFalse(applied.ExecutionState.Fields.ContainsKey("performance.dcMaxFrequencyMhz"));
+
+        var restored = await runtime.ExecuteAsync(new SetCpuTuningCommand(Guid.NewGuid(),
+            new(null, null, null, null, null, null, null, null)
+            { AcMaxFrequencyMhz = 4700, DcMaxFrequencyMhz = 3200 }, true), CancellationToken.None, owner);
+        Assert.AreEqual(CommandState.Applied, restored.State);
+        Assert.IsFalse(restored.ExecutionState!.Fields.ContainsKey("performance.acMaxFrequencyMhz"));
+        Assert.IsFalse(restored.ExecutionState.Fields.ContainsKey("performance.dcMaxFrequencyMhz"));
+    }
+
+    [TestMethod]
     public async Task Boost_ownership_retires_only_after_exact_ac_dc_modes_return()
     {
         foreach (int originalDcMode in new[] { 2, 5 })
@@ -923,6 +954,7 @@ public sealed class HomeServiceRuntimeTests
         public bool FollowModeWrites { get; init; }
         public bool FollowFanWrites { get; init; }
         public bool FollowParkingWrites { get; init; }
+        public bool FollowFrequencyWrites { get; init; }
         public bool FollowBoostWrites { get; init; }
         public bool FanEcReadbackAvailable { get; init; } = true;
         public byte FanEcReleaseTarget { get; init; }
@@ -979,6 +1011,10 @@ public sealed class HomeServiceRuntimeTests
                 LiveControls = LiveControls with { CpuTuning = cpu with
                     { AcMinActiveCoresPercent = parking.Plan.AcMinActiveCoresPercent,
                         DcMinActiveCoresPercent = parking.Plan.DcMinActiveCoresPercent } };
+            if (FollowFrequencyWrites && command is SetCpuTuningCommand frequency && LiveControls.CpuTuning is { } frequencyCpu)
+                LiveControls = LiveControls with { CpuTuning = frequencyCpu with
+                    { AcMaxFrequencyMhz = frequency.Plan.AcMaxFrequencyMhz,
+                        DcMaxFrequencyMhz = frequency.Plan.DcMaxFrequencyMhz } };
             if (FollowBoostWrites && command is SetCpuTuningCommand { Plan.BoostEnabled: bool enabled } &&
                 LiveControls.CpuTuning is { } boostCpu)
                 LiveControls = LiveControls with { CpuTuning = boostCpu with { BoostEnabled = enabled,

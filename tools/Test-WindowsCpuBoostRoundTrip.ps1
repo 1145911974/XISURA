@@ -96,6 +96,10 @@ if ($state.telemetry.acPowerConnected -ne $true -or $null -eq $state.telemetry.c
 { $reasons += 'powerThermalOrStaleTelemetry' }
 $report = [ordered]@{ capturedAtUtc=[DateTimeOffset]::UtcNow; trial=[bool]$Trial; before=$before;
     preflightReasons=$reasons; boostExecutionBefore=$state.controls.executionState.fields.'performance.isBoostEnabled';
+    frequencyExecutionBefore=[ordered]@{
+        ac=$state.controls.executionState.fields.'performance.acMaxFrequencyMhz';
+        dc=$state.controls.executionState.fields.'performance.dcMaxFrequencyMhz' };
+    performanceMode=$state.controls.performanceMode;
     apply=$null; applied=$null; restore=$null; restored=$null; serviceRestored=$null;
     boostExecutionAfter=$null; preferencesUnchanged=$null; error=$null }
 if (-not $Trial) { $report | ConvertTo-Json -Depth 6; exit 0 }
