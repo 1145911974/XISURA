@@ -15,4 +15,4 @@ XISURA 另有独立 SMU 性能表读数：`PawnIoCurveOptimizerTransport.ReadLim
 
 结论：原厂签名程序补强了写入**格式**证据，XISURA 已有独立的 SMU 读数来源，但任意写入的实际效果和恢复尚未闭合。`cpuTuning:smu`/OEM 单字段仍按当前只读与 Unknown 门禁处理；不得用原厂滑杆存在、同一接口成功返回或模式预设读数变化直接解锁。下一步须在可恢复事务中逐字段验证写入、SMU 读回、模式变化及完整恢复。
 
-候选事务层另修正恢复状态：回滚失败一律返回 `RecoveryRequired`；取消发生在写入之后且恢复失败时，也返回 `RecoveryRequired`/`RollbackFailed`，避免把未恢复状态报成 `RolledBack` 或仅报取消。测试先复现两个旧行为，再以模拟失败路径通过 15 项 CPU 事务/协议测试。这是失败报告的源码验证，**不证明本机 OEM 单字段写入或恢复安全**；字段仍只读。
+候选事务层另修正恢复状态：回滚失败一律返回 `RecoveryRequired`；取消发生在写入之后且恢复失败时，也返回 `RecoveryRequired`/`RollbackFailed`，避免把未恢复状态报成 `RolledBack` 或仅报取消。测试先复现两个旧行为，再以模拟失败路径通过 15 项 CPU 事务/协议测试；相关服务测试 31 项通过。这是失败报告的源码验证，**不证明本机 OEM 单字段写入或恢复安全**；字段仍只读。
