@@ -486,25 +486,31 @@ public sealed partial class FanWorkspaceV2 : UserControl
                     FixedRpm = state.Strategy == "Fixed" ? state.FixedRpm : null,
                     MaximumRpm = automaticCeilingRequested ? state.MaximumRpm : null
                 }, RiskConfirmed: true) { PreserveStrongCooling = preserveStrongCooling };
-            if (!preserveStrongCooling) pendingFanFollowTarget = null;
-            Catalog?.RecordManualLive(ControlPageId.Fan);
-            IsFollowingPreset = false;
-            PresetToolbar.SetFollowPreset(false);
             var result = await session.ExecuteAsync(command, CancellationToken.None);
-            if (Catalog is not null) await Catalog.PublishManualLiveAsync();
             if (preserveStrongCooling && result.Error?.Code == Jiaolong.Contracts.Errors.ErrorCode.CommandInProgress)
             {
                 pendingFanFollowTarget = key;
                 return false;
             }
             bool succeeded = result.State == CommandState.Applied && result.Error is null;
+            if (succeeded)
+            {
+                if (!preserveStrongCooling) pendingFanFollowTarget = null;
+                Catalog?.RecordManualLive(ControlPageId.Fan);
+                IsFollowingPreset = false;
+                PresetToolbar.SetFollowPreset(false);
+                if (Catalog is not null) await Catalog.PublishManualLiveAsync();
+            }
             if (succeeded) await PresetToolbar.ShowStatusAsync(
                 state.Strategy == "Auto"
                     ? automaticCeilingRequested ? $"已设置 EC 自动最大目标转速 {state.MaximumRpm} RPM；实际 RPM 请查看风扇总览" : "已交还 EC 自动控制"
                     : "指令已下发 · 请查看实际 RPM");
             else if (result.Error is null) session.ReportOperationFailure("风扇设置未确认生效，请重试或导出日志反馈。");
-            appliedFanPreset = succeeded && liveState is null ? state : null;
-            appliedFanKey = appliedFanPreset is null ? null : key;
+            if (succeeded)
+            {
+                appliedFanPreset = liveState is null ? state : null;
+                appliedFanKey = appliedFanPreset is null ? null : key;
+            }
             if (succeeded && liveState is null)
             {
                 try { followPreferences.Update(value => value with { FanPresetSlots = new(value.FanPresetSlots) { [key.Mode.ToString()] = key.Slot } }); }
