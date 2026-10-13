@@ -579,6 +579,38 @@ public sealed class HomeServiceRuntimeTests
         Assert.AreEqual(4, provider.ExecuteCount);
     }
 
+    [TestMethod]
+    public async Task Fan_release_retires_manual_fields_only_with_ec_release_readback()
+    {
+        foreach (var (readbackAvailable, remainingTarget, readbackAgeSeconds, shouldRetire) in new[]
+        {
+            (true, (byte)0, 0, true),
+            (false, (byte)0, 0, false),
+            (true, (byte)1, 0, false),
+            (true, (byte)0, 60, false)
+        })
+        {
+            var provider = new FakeProvider(AvailableState("fanControl"))
+            { FollowFanWrites = true, FanEcReadbackAvailable = readbackAvailable,
+                FanEcReleaseTarget = remainingTarget, FanEcReleaseAgeSeconds = readbackAgeSeconds };
+            var runtime = new HomeServiceRuntime(provider);
+            var owner = Guid.NewGuid();
+            var plan = new FanControlPlan([new FanPoint(30, 43), new FanPoint(100, 43)])
+            { Strategy = "Fixed", FixedRpm = 3500 };
+
+            var applied = await runtime.ExecuteAsync(
+                new SetFanControlCommand(Guid.NewGuid(), plan, true), CancellationToken.None, owner);
+            Assert.AreEqual(CommandState.Applied, applied.State);
+            Assert.IsTrue(applied.ExecutionState!.Fields.ContainsKey("fan.strategy"));
+
+            var released = await runtime.ExecuteAsync(
+                new ReleaseFanControlCommand(Guid.NewGuid(), ReleaseReason.UserRequested), CancellationToken.None, owner);
+            Assert.AreEqual(CommandState.Applied, released.State);
+            Assert.AreEqual(shouldRetire ? 0 : 5,
+                released.ExecutionState!.Fields.Keys.Count(key => key.StartsWith("fan.", StringComparison.Ordinal)));
+        }
+    }
+
     private static HomeHardwareState ReadOnlyState() => new(
         new CapabilitySnapshot(Array.Empty<CapabilityDescriptor>()),
         DeviceSupportState.ReadOnly,
@@ -811,6 +843,10 @@ public sealed class HomeServiceRuntimeTests
         public HardwareSnapshot? LiveTelemetry { get; set; }
         public PerformanceMode? VerifiedMode { get; init; }
         public bool FollowModeWrites { get; init; }
+        public bool FollowFanWrites { get; init; }
+        public bool FanEcReadbackAvailable { get; init; } = true;
+        public byte FanEcReleaseTarget { get; init; }
+        public int FanEcReleaseAgeSeconds { get; init; }
         public Task<HardwareSnapshot>? PendingTelemetry { get; init; }
 
         public Task<HomeHardwareState> DiagnoseAsync(CancellationToken cancellationToken)
@@ -852,6 +888,13 @@ public sealed class HomeServiceRuntimeTests
                 LiveControls = LiveControls with { PerformanceMode = mode.Mode };
             if (FollowModeWrites && command is ReleaseFanControlCommand)
                 LiveControls = LiveControls with { StrongCooling = false, ActiveFanControlPlan = null };
+            if (FollowFanWrites && command is SetFanControlCommand fan)
+                LiveControls = LiveControls with { ActiveFanControlPlan = fan.Plan,
+                    FanEcControl = FanEcReadbackAvailable ? new(DateTimeOffset.UtcNow, 0, 0, 35, 35, 0) : null };
+            if (FollowFanWrites && command is ReleaseFanControlCommand)
+                LiveControls = LiveControls with { ActiveFanControlPlan = null,
+                    FanEcControl = FanEcReadbackAvailable ? new(DateTimeOffset.UtcNow.AddSeconds(-FanEcReleaseAgeSeconds),
+                        0, 0, FanEcReleaseTarget, FanEcReleaseTarget, 0) : null };
             return Task.FromResult(new CommandResult(command.OperationId, ResultState, State.Telemetry, RequiredUserAction.None, ReplyError, false)
                 { VerifiedPerformanceMode = VerifiedMode, Mutation = Mutation, ModeEvidence = ReplyEvidence });
         }

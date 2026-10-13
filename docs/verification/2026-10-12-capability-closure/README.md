@@ -37,8 +37,8 @@
 |GPU 绝对锁频|coreFrequencyLimitMhz|210–3105MHz 是范围，非当前锁定值；驱动 617.14 当前频率 1980MHz、最大 3105MHz，均非锁定范围读回；保持禁用，见 `gpu-driver-readonly.md`|
 |GPU 核心/显存偏移、V/F|coreOffsetKhz/memoryOffsetKhz/vfOffsetsKhz|核心偏移已在 109 实机做 0→+10000→0 kHz 短时往返，原厂签名 DLL 独立读数一致，曲线恢复；109 手动所有权残留，候选修复仅通过模拟回归。显存偏移、独立 V/F 曲线、实窗及负载效果待，见 `gpu-core-offset-roundtrip.md`|
 |GPU 功率/任意电压|未暴露可写字段|历史提权 NVML 不支持、NVAPI power表空；本机驱动软件请求功率上限 N/A，动态当前上限约 107W 非恢复基线；电压成功码无持久曲线变化；仍未实现，见 `gpu-driver-readonly.md`|
-|风扇策略/固定/曲线/自动上限|fanControl；策略条件及上限能力|安装版 Available；EC submission 非实际RPM控制值读回。固定仅 Fixed，自动上限仅 Auto且开关开启；候选可见策略启用，降级回归通过；本机当前强冷=True，安全门禁拒绝覆盖，真实响应/恢复待验收，见 `fan-control-preflight.md`|
-|强冷|strongCooling；非空状态|IPC true；候选可用；本轮未切换|
+|风扇策略/固定/曲线/自动上限|fanControl；策略条件及上限能力|安装版 Available；固定 3500 RPM 已在强冷关闭的新基线下完成双扇升速、EC 目标读回、释放及转速恢复。109 释放即时回包归属未清，随后系统重启后归属为 0，重启前清除时机未知；候选即时状态修复只通过回归。EC 自动、曲线、上限及最终安装版待，见 `fan-control-preflight.md`、`fan-fixed-3500-roundtrip.md`|
+|强冷|strongCooling；非空状态|早前 IPC 为 True，固定风扇试验前后为 False，变化来源未知；候选可用，本轮未主动切换，实际升速与恢复待验收|
 |灯光亮度/颜色/效果/速度/logo|keyboardLighting 与独立状态|IPC Fixed/亮度3/青色；候选亮度/颜色可编辑，固定效果速度禁用符合条件；未做灯光写入/恢复|
 |自动策略|连接、恢复完成、独立配置能力|本机自动关闭；只巡检页面，持续负载和游戏退出计时未验收|
 |设置/诊断|本地配置；离线导出独立|候选 UI 实窗 Logo 样式与记住窗口尺寸的保存/重启/原配置恢复已验，见 `settings-preferences-ui.md`；109 服务 IPC 包及候选 UI 新建/覆盖导出已验，见 `diagnostic-export-ui.md`。中途失败恢复仅模拟测试；离线完整包、候选服务采样、升级、首次安装、自启仍待|

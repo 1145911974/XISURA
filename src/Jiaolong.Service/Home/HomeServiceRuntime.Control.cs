@@ -303,10 +303,17 @@ public sealed partial class HomeServiceRuntime
         }
         SetPendingLegacy(command, beforeControls.PerformanceMode);
         await PersistExecutionAsync(command.OperationId, true, token);
+        var dispatchStartedUtc = DateTimeOffset.UtcNow;
         var result = await ExecuteHardwareDirectAsync(command, token, connectionId);
         EnsureControlHardwareAccess();
         var afterControls = State.Controls;
         var after = ControlPlanCompiler.Read(page, afterControls);
+        // A successful release retires manual ownership only when a fresh EC read confirms both targets are clear.
+        bool fanReleased = command is ReleaseFanControlCommand && result is { State: CommandState.Applied, Error: null } &&
+            afterControls.ActiveFanControlPlan is null && afterControls.FanEcControl is { } ec &&
+            ec.CapturedAtUtc >= dispatchStartedUtc && (ec.Control & 0x0A) == 0 && ec.CpuTarget == 0 && ec.GpuTarget == 0 &&
+            (beforeControls.FanEcControl?.ExpectedInitialization is not byte expected ||
+                (ec.Initialization & 0x80) == (expected & 0x80));
         foreach (string field in CommandFields(command))
         {
             string key = FieldKey(page, field);
@@ -323,6 +330,7 @@ public sealed partial class HomeServiceRuntime
                 ownedFields[key] is { State: ApplyState.Confirmed, Baseline: { } baseline } &&
                 after.TryGetValue(field, out var observed) && FieldMatches(field, observed, baseline, afterControls.CpuTuning))
                 ownedFields.Remove(key);
+            if (fanReleased) ownedFields.Remove(key);
         }
         Volatile.Write(ref controlExecutionState, controlExecutionState! with { Fields = SnapshotFields(),
             Pages = [new(page, null, 0, result.State == CommandState.RecoveryRequired ? ApplyState.Unknown :
