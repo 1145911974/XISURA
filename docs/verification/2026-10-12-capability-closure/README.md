@@ -37,7 +37,7 @@
 |GPU 绝对锁频|coreFrequencyLimitMhz|210–3105MHz 是范围，非当前锁定值；驱动 617.14 当前频率 1980MHz、最大 3105MHz，均非锁定范围读回；保持禁用，见 `gpu-driver-readonly.md`|
 |GPU 核心/显存偏移、V/F|coreOffsetKhz/memoryOffsetKhz/vfOffsetsKhz|核心偏移已在 109 实机做 0→+10000→0 kHz 短时往返，原厂签名 DLL 独立读数一致，曲线恢复；109 手动所有权残留，候选修复仅通过模拟回归。显存偏移、独立 V/F 曲线、实窗及负载效果待，见 `gpu-core-offset-roundtrip.md`|
 |GPU 功率/任意电压|未暴露可写字段|历史提权 NVML 不支持、NVAPI power表空；本机驱动软件请求功率上限 N/A，动态当前上限约 107W 非恢复基线；电压成功码无持久曲线变化；仍未实现，见 `gpu-driver-readonly.md`|
-|风扇策略/固定/曲线/自动上限|fanControl；策略条件及上限能力|109 固定 3500 RPM 双扇升速、EC 目标读回、释放恢复；平坦双通道曲线及 CPU/GPU 反向高低目标也有独立 EC/转速响应与恢复。109 释放即时回包归属未清，候选修复只通过回归；温度插值、联动 UI、EC 自动、上限及最终安装版待，见 `fan-fixed-3500-roundtrip.md`、`fan-independent-curves-roundtrip.md`|
+|风扇策略/固定/曲线/自动上限|fanControl；策略条件及上限能力|109 固定 3500 RPM、独立曲线及 Auto 上限 3000/1800 RPM 均有本机 EC/转速与释放证据；未触及上限时 Auto 保持 EC 0/0，触发时双扇降至约 1770 RPM。109 释放即时回包归属未清，候选修复只通过回归；温度插值、联动 UI、上限开关及最终安装版待，见 `fan-fixed-3500-roundtrip.md`、`fan-independent-curves-roundtrip.md`、`fan-auto-ceiling-roundtrip.md`|
 |强冷|strongCooling；非空状态|109 服务已从 False→True→False 完成本机 EC 68/68、双扇实际升速、释放与恢复。109 释放归属残留，候选修复仅回归通过；此前状态变化来源及 UI/长期温噪仍待，见 `fan-strong-cooling-roundtrip.md`|
 |灯光亮度/颜色/效果/速度/logo|keyboardLighting 与独立状态|IPC Fixed/亮度3/青色；候选亮度/颜色可编辑，固定效果速度禁用符合条件；未做灯光写入/恢复|
 |自动策略|连接、恢复完成、独立配置能力|本机自动关闭；只巡检页面，持续负载和游戏退出计时未验收|

@@ -1,10 +1,14 @@
-param([string]$Result, [switch]$PreflightOnly, [switch]$StrongCooling, [switch]$IndependentCurves, [switch]$DisconnectRelease,
+param([string]$Result, [switch]$PreflightOnly, [switch]$StrongCooling, [switch]$IndependentCurves, [switch]$AutomaticCeiling, [switch]$DisconnectRelease,
     [ValidateRange(3500,5800)][int]$TargetRpm=3500, [ValidateRange(1,20)][int]$SampleSeconds=8,
-    [ValidateRange(0,100)][int]$CpuCurvePercent=100, [ValidateRange(0,100)][int]$GpuCurvePercent=95)
+    [ValidateRange(0,100)][int]$CpuCurvePercent=100, [ValidateRange(0,100)][int]$GpuCurvePercent=95,
+    [ValidateRange(1800,5800)][int]$CeilingRpm=1800)
 $ErrorActionPreference = 'Stop'
-if ($StrongCooling -and $IndependentCurves) { throw 'Choose strong cooling or independent curves, not both' }
+if (([int][bool]$StrongCooling+[int][bool]$IndependentCurves+[int][bool]$AutomaticCeiling) -gt 1) {
+    throw 'Choose only one fan strategy for a trial'
+}
 if (-not $IndependentCurves -and ($PSBoundParameters.ContainsKey('CpuCurvePercent') -or
     $PSBoundParameters.ContainsKey('GpuCurvePercent'))) { throw 'Curve percentages require -IndependentCurves' }
+if (-not $AutomaticCeiling -and $PSBoundParameters.ContainsKey('CeilingRpm')) { throw 'Ceiling RPM requires -AutomaticCeiling' }
 if (Get-Process -Name '007FirstLight' -ErrorAction SilentlyContinue) { throw 'Fan trial refused: game test is paused' }
 $taskName = 'JiaoLongPlus'
 $configPath = 'F:\JiaoLong7.3\AppSettings.json'
@@ -109,8 +113,16 @@ try {
     $lowestTarget=if($IndependentCurves){100*[Math]::Min($cpuCurveEc,$gpuCurveEc)}else{$TargetRpm}
     if ($report.Before.acPowerConnected -ne $true -or $report.Before.cpuTemperatureC -ge 85 -or
         $report.Before.gpuTemperatureC -ge 80 -or $report.Before.cpuFanRpm -lt 500 -or
-        $report.Before.gpuFanRpm -lt 500 -or $report.Before.cpuFanRpm -ge ($lowestTarget-200) -or $report.Before.gpuFanRpm -ge ($lowestTarget-200)) {
+        $report.Before.gpuFanRpm -lt 500 -or (-not $AutomaticCeiling -and
+        ($report.Before.cpuFanRpm -ge ($lowestTarget-200) -or $report.Before.gpuFanRpm -ge ($lowestTarget-200)))) {
         throw 'AC, thermal, or RPM preflight refused'
+    }
+    if ($AutomaticCeiling) {
+        if ($report.Before.cpuTemperatureC -ge 70 -or $report.Before.gpuTemperatureC -ge 65) {
+            throw 'Automatic ceiling thermal preflight refused'
+        }
+        $report.CeilingExpectedActive=$report.Before.cpuFanRpm -gt $CeilingRpm+100 -or
+            $report.Before.gpuFanRpm -gt $CeilingRpm+100
     }
     if ($taskWasRunning) { Stop-ScheduledTask -TaskName $taskName }
     $deadline=[DateTime]::UtcNow.AddSeconds(15)
@@ -129,6 +141,11 @@ try {
         $payload.plan=[ordered]@{points=@(@{temperatureC=30;percent=$CpuCurvePercent},@{temperatureC=100;percent=$CpuCurvePercent});
             gpuPoints=@(@{temperatureC=30;percent=$GpuCurvePercent},@{temperatureC=100;percent=$GpuCurvePercent});strategy='Curve';fixedRpm=$null}
         $report.TargetCpuRpm=100*$cpuCurveEc; $report.TargetGpuRpm=100*$gpuCurveEc
+    }
+    if ($AutomaticCeiling) {
+        $payload.plan=[ordered]@{points=@(@{temperatureC=30;percent=43},@{temperatureC=100;percent=43});
+            gpuPoints=$null;strategy='Auto';fixedRpm=$null;maximumRpm=$CeilingRpm}
+        $report.TargetCpuRpm=$CeilingRpm; $report.TargetGpuRpm=$CeilingRpm
     }
     if ($StrongCooling) {
         $payload=[ordered]@{type='setStrongCooling';operationId=[Guid]::NewGuid();enabled=$true}
@@ -150,13 +167,31 @@ try {
         (Request 'getDeviceState' @{}).controls.strongCooling -ne $true)) {
         throw 'Strong cooling lacked fresh EC targets or firmware state readback'
     }
+    if ($AutomaticCeiling) {
+        $report.ActiveFanPlanApplied=(Request 'getDeviceState' @{}).controls.activeFanControlPlan
+        if ($report.ActiveFanPlanApplied.strategy -ne 'Auto' -or
+            $report.ActiveFanPlanApplied.maximumRpm -ne $CeilingRpm) {
+            throw 'Automatic ceiling plan was not retained by the service'
+        }
+        $expectedEc=if($report.CeilingExpectedActive){[int][Math]::Floor($CeilingRpm/100)}else{0}
+        if ($report.RegistersApplied.CpuTarget -ne $expectedEc -or
+            $report.RegistersApplied.GpuTarget -ne $expectedEc -or
+            ([DateTimeOffset]::UtcNow-[DateTimeOffset]$report.RegistersApplied.CapturedAtUtc).TotalSeconds -ge 5) {
+            throw 'Automatic ceiling EC target did not match the intervention condition'
+        }
+    }
     for ($second=1; $second -le $SampleSeconds; $second++) {
         Start-Sleep -Seconds 1
         $sample=Snapshot
         $report.Samples+=@{second=$second;cpuTemperatureC=$sample.cpuTemperatureC;gpuTemperatureC=$sample.gpuTemperatureC;cpuFanRpm=$sample.cpuFanRpm;gpuFanRpm=$sample.gpuFanRpm}
         if ($sample.cpuTemperatureC -ge 90 -or $sample.gpuTemperatureC -ge 84 -or $sample.acPowerConnected -ne $true) { throw 'Thermal or AC guard stopped trial' }
+        if ($AutomaticCeiling -and ($sample.cpuTemperatureC -ge 75 -or $sample.gpuTemperatureC -ge 70 -or
+            $sample.cpuTemperatureC-$report.Before.cpuTemperatureC -ge 5 -or
+            $sample.gpuTemperatureC-$report.Before.gpuTemperatureC -ge 5)) {
+            throw 'Automatic ceiling temperature guard stopped trial'
+        }
     }
-    if (-not ($StrongCooling -or $IndependentCurves)) {
+    if (-not ($StrongCooling -or $IndependentCurves -or $AutomaticCeiling)) {
         $last=$report.Samples[-1]
         $report.RpmRiseConfirmed=$last.cpuFanRpm -ge ($report.Before.cpuFanRpm+400) -and
             $last.gpuFanRpm -ge ($report.Before.gpuFanRpm+400)
@@ -182,6 +217,13 @@ try {
             $report.PeakGpuRpm -ge [Math]::Max(4500,$report.Before.gpuFanRpm+1200)
         if (-not $report.RpmRiseConfirmed) { throw 'Strong cooling lacked dual-fan tachometer response' }
     }
+    if ($AutomaticCeiling -and $report.CeilingExpectedActive) {
+        $report.LowestCpuRpm=($report.Samples.cpuFanRpm | Measure-Object -Minimum).Minimum
+        $report.LowestGpuRpm=($report.Samples.gpuFanRpm | Measure-Object -Minimum).Minimum
+        $report.CeilingResponseConfirmed=$report.LowestCpuRpm -le [Math]::Min($CeilingRpm+200,$report.Before.cpuFanRpm-200) -and
+            $report.LowestGpuRpm -le [Math]::Min($CeilingRpm+200,$report.Before.gpuFanRpm-200)
+        if (-not $report.CeilingResponseConfirmed) { throw 'Automatic ceiling lacked dual-fan slowdown' }
+    }
     if ($DisconnectRelease) {
         $script:trialPipe.Dispose(); $script:trialPipe=$null
         Start-Sleep -Seconds 2
@@ -199,22 +241,23 @@ try {
         ([DateTimeOffset]::UtcNow-[DateTimeOffset]$report.RegistersAfter.CapturedAtUtc).TotalSeconds -lt 5
     if (-not $report.RegistersReleased) { throw 'EC target/control release or initialization restore not confirmed' }
     $touched=$false
-    if (-not ($StrongCooling -or $IndependentCurves)) {
+    if (-not ($StrongCooling -or $IndependentCurves -or $AutomaticCeiling)) {
         Start-Sleep -Seconds 8
         $report.SettledAfter=Snapshot
         $report.RpmRestored=[Math]::Abs($report.SettledAfter.cpuFanRpm-$report.Before.cpuFanRpm) -le 500 -and
             [Math]::Abs($report.SettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le 500
         if (-not $report.RpmRestored) { throw 'Fan RPM did not return near the baseline' }
     }
-    if ($IndependentCurves -or $StrongCooling) {
+    if ($IndependentCurves -or $StrongCooling -or $AutomaticCeiling) {
         $report.SettledSamples=@()
         for ($attempt=1; $attempt -le 10; $attempt++) {
             Start-Sleep -Seconds 2
             $report.SettledAfter=Snapshot
             $report.SettledSamples+=@{second=$attempt*2;cpuFanRpm=$report.SettledAfter.cpuFanRpm;
                 gpuFanRpm=$report.SettledAfter.gpuFanRpm}
-            $report.RpmRestored=[Math]::Abs($report.SettledAfter.cpuFanRpm-$report.Before.cpuFanRpm) -le 500 -and
-                [Math]::Abs($report.SettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le 500
+            $restoreTolerance=if($AutomaticCeiling -and $report.CeilingExpectedActive){250}else{500}
+            $report.RpmRestored=[Math]::Abs($report.SettledAfter.cpuFanRpm-$report.Before.cpuFanRpm) -le $restoreTolerance -and
+                [Math]::Abs($report.SettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le $restoreTolerance
             if ($report.RpmRestored) { break }
         }
         if (-not $report.RpmRestored) { throw 'Fan release did not restore both fan speeds within 20 seconds' }
@@ -222,6 +265,10 @@ try {
     if ($StrongCooling) {
         $report.StrongCoolingAfter=(Request 'getDeviceState' @{}).controls.strongCooling
         if ($report.StrongCoolingAfter -ne $false) { throw 'Strong cooling firmware state did not restore to off' }
+    }
+    if ($AutomaticCeiling) {
+        $report.ActiveFanPlanAfter=(Request 'getDeviceState' @{}).controls.activeFanControlPlan
+        if ($null -ne $report.ActiveFanPlanAfter) { throw 'Automatic ceiling plan remained active after release' }
     }
     $report.ModeAfter=CurrentMode
     if ($report.ModeAfter -ne $report.ModeBefore) { throw 'Performance mode changed during fan trial' }
@@ -237,12 +284,13 @@ try {
                     ($report.FallbackRegisters.Control -band 0x0A) -eq 0 -and
                     $report.FallbackRegisters.CpuTarget -eq 0 -and $report.FallbackRegisters.GpuTarget -eq 0
                 if (-not $report.FallbackRegistersReleased) { throw 'Fallback EC release not independently confirmed' }
-                if ($IndependentCurves -or $StrongCooling) {
+                if ($IndependentCurves -or $StrongCooling -or $AutomaticCeiling) {
                     for ($attempt=1; $attempt -le 10; $attempt++) {
                         Start-Sleep -Seconds 2
                         $report.FallbackSettledAfter=Snapshot
-                        $report.FallbackRpmRestored=[Math]::Abs($report.FallbackSettledAfter.cpuFanRpm-$report.Before.cpuFanRpm) -le 500 -and
-                            [Math]::Abs($report.FallbackSettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le 500
+                        $restoreTolerance=if($AutomaticCeiling -and $report.CeilingExpectedActive){250}else{500}
+                        $report.FallbackRpmRestored=[Math]::Abs($report.FallbackSettledAfter.cpuFanRpm-$report.Before.cpuFanRpm) -le $restoreTolerance -and
+                            [Math]::Abs($report.FallbackSettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le $restoreTolerance
                         if ($report.FallbackRpmRestored) { break }
                     }
                     if (-not $report.FallbackRpmRestored) { throw 'Fallback release did not restore both fan speeds within 20 seconds' }
