@@ -493,16 +493,28 @@ public sealed partial class FanWorkspaceV2 : UserControl
                 return false;
             }
             bool succeeded = result.State == CommandState.Applied && result.Error is null;
+            bool followPreferenceSaved = true;
             if (succeeded)
             {
-                if (!preserveStrongCooling) pendingFanFollowTarget = null;
-                Catalog?.RecordManualLive(ControlPageId.Fan);
-                IsFollowingPreset = false;
-                PresetToolbar.SetFollowPreset(false);
-                if (Catalog is not null) await Catalog.PublishManualLiveAsync();
+                try
+                {
+                    if (Catalog is null)
+                        followPreferences.Update(value => value with { FanFollowPreset = false, AdaptiveModeEnabled = false });
+                    else Catalog.RecordManualLive(ControlPageId.Fan);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+                { followPreferenceSaved = false; AppRuntimeLog.Write($"Fan follow preference save: {ex}"); }
+                if (followPreferenceSaved)
+                {
+                    if (!preserveStrongCooling) pendingFanFollowTarget = null;
+                    IsFollowingPreset = false;
+                    PresetToolbar.SetFollowPreset(false);
+                    if (Catalog is not null) await Catalog.PublishManualLiveAsync();
+                }
             }
             if (succeeded) await PresetToolbar.ShowStatusAsync(
-                state.Strategy == "Auto"
+                !followPreferenceSaved ? "风扇指令已下发，但跟随状态未保存；请检查自动调度"
+                : state.Strategy == "Auto"
                     ? automaticCeilingRequested ? $"已设置 EC 自动最大目标转速 {state.MaximumRpm} RPM；实际 RPM 请查看风扇总览" : "已交还 EC 自动控制"
                     : "指令已下发 · 请查看实际 RPM");
             else if (result.Error is null) session.ReportOperationFailure("风扇设置未确认生效，请重试或导出日志反馈。");
