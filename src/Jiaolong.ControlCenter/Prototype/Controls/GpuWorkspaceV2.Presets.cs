@@ -315,7 +315,7 @@ public sealed partial class GpuWorkspaceV2
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot, Title = "使用 GPU 预设",
-                Content = $"将按顺序提交 {actions.Count} 项；未应用项：{(skipped.Count == 0 ? "无" : string.Join("、", skipped))}。每步成功后不会自动回滚，后续失败时已应用项保留。功耗和限频未读回时无法恢复未知旧值。",
+                Content = $"将按顺序提交 {actions.Count} 项；跳过项：{(skipped.Count == 0 ? "无" : string.Join("、", skipped))}。已提交操作不会自动回滚；后续失败时可能保留硬件效果。功耗和限频未读回时无法恢复未知旧值。",
                 PrimaryButtonText = "确认应用", CloseButtonText = "取消", DefaultButton = ContentDialogButton.Close
             };
             if (!automatic && await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(dialog) != ContentDialogResult.Primary) return false;
@@ -324,7 +324,7 @@ public sealed partial class GpuWorkspaceV2
                 var result = await action.Apply();
                 if (result.State != CommandState.Applied || result.Error is not null)
                 {
-                    await PresetToolbar.ShowStatusAsync($"已应用 {applied}/{actions.Count} 项；{action.Name}失败，后续未应用。未应用项：{string.Join("、", skipped)}；已应用项保留");
+                    await PresetToolbar.ShowStatusAsync($"已提交 {applied}/{actions.Count} 项；{action.Name}失败，后续未提交。跳过：{(skipped.Count == 0 ? "无" : string.Join("、", skipped))}；请核查硬件读回");
                     return false;
                 }
                 applied++;
@@ -349,10 +349,10 @@ public sealed partial class GpuWorkspaceV2
                 PresetToolbar.SetCurrentPreset(null);
                 PresetToolbar.SetSubmittedPreset(key);
             }
-            await PresetToolbar.ShowStatusAsync($"已提交 {applied} 项；未应用项：{(skipped.Count == 0 ? "无" : string.Join("、", skipped))}。驱动状态将随后刷新");
+            await PresetToolbar.ShowStatusAsync($"已提交 {applied} 项；未提交项：{(skipped.Count == 0 ? "无" : string.Join("、", skipped))}。驱动状态将随后刷新");
             return skipped.Count == 0;
         }
-        catch { await PresetToolbar.ShowStatusAsync($"已应用 {applied}/{actions.Count} 项；请求中断，已应用项保留"); return false; }
+        catch { await PresetToolbar.ShowStatusAsync($"已提交 {applied}/{actions.Count} 项；请求中断，硬件效果请核查"); return false; }
         finally
         {
             gpuPresetApplying = false;
