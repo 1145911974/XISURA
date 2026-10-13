@@ -1,6 +1,10 @@
 param([string]$Result, [switch]$PreflightOnly, [switch]$StrongCooling, [switch]$IndependentCurves, [switch]$DisconnectRelease,
-    [ValidateRange(3500,5800)][int]$TargetRpm=3500, [ValidateRange(1,10)][int]$SampleSeconds=8)
+    [ValidateRange(3500,5800)][int]$TargetRpm=3500, [ValidateRange(1,20)][int]$SampleSeconds=8,
+    [ValidateRange(0,100)][int]$CpuCurvePercent=100, [ValidateRange(0,100)][int]$GpuCurvePercent=95)
 $ErrorActionPreference = 'Stop'
+if ($StrongCooling -and $IndependentCurves) { throw 'Choose strong cooling or independent curves, not both' }
+if (-not $IndependentCurves -and ($PSBoundParameters.ContainsKey('CpuCurvePercent') -or
+    $PSBoundParameters.ContainsKey('GpuCurvePercent'))) { throw 'Curve percentages require -IndependentCurves' }
 if (Get-Process -Name '007FirstLight' -ErrorAction SilentlyContinue) { throw 'Fan trial refused: game test is paused' }
 $taskName = 'JiaoLongPlus'
 $configPath = 'F:\JiaoLong7.3\AppSettings.json'
@@ -100,7 +104,9 @@ try {
     if ($null -ne $beforeControls.activeFanControlPlan -or $beforeControls.strongCooling -ne $false) {
         throw 'Existing fan or strong cooling control requires an explicit restore plan'
     }
-    $lowestTarget=if($IndependentCurves){5600}else{$TargetRpm}
+    $cpuCurveEc=[Math]::Min(58,[Math]::Max(18,[int][Math]::Round((1800+$CpuCurvePercent*40)/100)))
+    $gpuCurveEc=[Math]::Min(58,[Math]::Max(18,[int][Math]::Round((1800+$GpuCurvePercent*40)/100)))
+    $lowestTarget=if($IndependentCurves){100*[Math]::Min($cpuCurveEc,$gpuCurveEc)}else{$TargetRpm}
     if ($report.Before.acPowerConnected -ne $true -or $report.Before.cpuTemperatureC -ge 85 -or
         $report.Before.gpuTemperatureC -ge 80 -or $report.Before.cpuFanRpm -lt 500 -or
         $report.Before.gpuFanRpm -lt 500 -or $report.Before.cpuFanRpm -ge ($lowestTarget-200) -or $report.Before.gpuFanRpm -ge ($lowestTarget-200)) {
@@ -120,9 +126,9 @@ try {
         points=@(@{temperatureC=30;percent=43},@{temperatureC=100;percent=43});
         gpuPoints=$null;strategy='Fixed';fixedRpm=$TargetRpm};riskConfirmed=$true}
     if ($IndependentCurves) {
-        $payload.plan=[ordered]@{points=@(@{temperatureC=30;percent=100},@{temperatureC=100;percent=100});
-            gpuPoints=@(@{temperatureC=30;percent=95},@{temperatureC=100;percent=95});strategy='Curve';fixedRpm=$null}
-        $report.TargetCpuRpm=5800; $report.TargetGpuRpm=5600
+        $payload.plan=[ordered]@{points=@(@{temperatureC=30;percent=$CpuCurvePercent},@{temperatureC=100;percent=$CpuCurvePercent});
+            gpuPoints=@(@{temperatureC=30;percent=$GpuCurvePercent},@{temperatureC=100;percent=$GpuCurvePercent});strategy='Curve';fixedRpm=$null}
+        $report.TargetCpuRpm=100*$cpuCurveEc; $report.TargetGpuRpm=100*$gpuCurveEc
     }
     if ($StrongCooling) {
         $payload=[ordered]@{type='setStrongCooling';operationId=[Guid]::NewGuid();enabled=$true}
@@ -133,6 +139,11 @@ try {
     if ($report.Apply.state -ne 'applied') { throw "Fan command rejected: $($report.Apply.error.code)" }
     $report.RegistersApplied=(Request 'getDeviceState' @{}).controls.fanEcControl
     if ($null -eq $report.RegistersApplied) { throw 'Applied fan command has no independent EC register readback' }
+    if ($IndependentCurves -and ($report.RegistersApplied.CpuTarget -ne $cpuCurveEc -or
+        $report.RegistersApplied.GpuTarget -ne $gpuCurveEc -or
+        ([DateTimeOffset]::UtcNow-[DateTimeOffset]$report.RegistersApplied.CapturedAtUtc).TotalSeconds -ge 5)) {
+        throw 'Independent CPU/GPU curve targets not confirmed by fresh EC readback'
+    }
     for ($second=1; $second -le $SampleSeconds; $second++) {
         Start-Sleep -Seconds 1
         $sample=Snapshot
@@ -144,6 +155,19 @@ try {
         $report.RpmRiseConfirmed=$last.cpuFanRpm -ge ($report.Before.cpuFanRpm+400) -and
             $last.gpuFanRpm -ge ($report.Before.gpuFanRpm+400)
         if (-not $report.RpmRiseConfirmed) { throw 'Independent tachometer did not confirm fan speed increase' }
+    }
+    if ($IndependentCurves) {
+        $report.PeakCpuRpm=($report.Samples.cpuFanRpm | Measure-Object -Maximum).Maximum
+        $report.PeakGpuRpm=($report.Samples.gpuFanRpm | Measure-Object -Maximum).Maximum
+        $report.RpmRiseConfirmed=$report.PeakCpuRpm -ge [Math]::Max($report.TargetCpuRpm*0.8,$report.Before.cpuFanRpm+400) -and
+            $report.PeakGpuRpm -ge [Math]::Max($report.TargetGpuRpm*0.8,$report.Before.gpuFanRpm+400)
+        if (-not $report.RpmRiseConfirmed) { throw 'Independent curve targets lacked dual-fan tachometer response' }
+        if ([Math]::Abs($report.TargetCpuRpm-$report.TargetGpuRpm) -ge 1000) {
+            $report.ChannelSeparationConfirmed=if($report.TargetCpuRpm -gt $report.TargetGpuRpm){
+                $report.PeakCpuRpm-$report.PeakGpuRpm -ge 500
+            }else{$report.PeakGpuRpm-$report.PeakCpuRpm -ge 500}
+            if (-not $report.ChannelSeparationConfirmed) { throw 'Independent curve targets lacked distinct channel response' }
+        }
     }
     if ($DisconnectRelease) {
         $script:trialPipe.Dispose(); $script:trialPipe=$null
@@ -169,6 +193,19 @@ try {
             [Math]::Abs($report.SettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le 500
         if (-not $report.RpmRestored) { throw 'Fan RPM did not return near the baseline' }
     }
+    if ($IndependentCurves) {
+        $report.SettledSamples=@()
+        for ($attempt=1; $attempt -le 10; $attempt++) {
+            Start-Sleep -Seconds 2
+            $report.SettledAfter=Snapshot
+            $report.SettledSamples+=@{second=$attempt*2;cpuFanRpm=$report.SettledAfter.cpuFanRpm;
+                gpuFanRpm=$report.SettledAfter.gpuFanRpm}
+            $report.RpmRestored=[Math]::Abs($report.SettledAfter.cpuFanRpm-$report.Before.cpuFanRpm) -le 500 -and
+                [Math]::Abs($report.SettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le 500
+            if ($report.RpmRestored) { break }
+        }
+        if (-not $report.RpmRestored) { throw 'Curve release did not restore both fan speeds within 20 seconds' }
+    }
     if ($StrongCooling) { $report.StrongCoolingAfter=(Request 'getDeviceState' @{}).controls.strongCooling }
     $report.ModeAfter=CurrentMode
 } catch {
@@ -183,6 +220,16 @@ try {
                     ($report.FallbackRegisters.Control -band 0x0A) -eq 0 -and
                     $report.FallbackRegisters.CpuTarget -eq 0 -and $report.FallbackRegisters.GpuTarget -eq 0
                 if (-not $report.FallbackRegistersReleased) { throw 'Fallback EC release not independently confirmed' }
+                if ($IndependentCurves) {
+                    for ($attempt=1; $attempt -le 10; $attempt++) {
+                        Start-Sleep -Seconds 2
+                        $report.FallbackSettledAfter=Snapshot
+                        $report.FallbackRpmRestored=[Math]::Abs($report.FallbackSettledAfter.cpuFanRpm-$report.Before.cpuFanRpm) -le 500 -and
+                            [Math]::Abs($report.FallbackSettledAfter.gpuFanRpm-$report.Before.gpuFanRpm) -le 500
+                        if ($report.FallbackRpmRestored) { break }
+                    }
+                    if (-not $report.FallbackRpmRestored) { throw 'Fallback curve release did not restore both fan speeds within 20 seconds' }
+                }
             }
         } catch { $report.FallbackReleaseError=$_.Exception.ToString() }
     }

@@ -1,0 +1,584 @@
+{
+  "StartedAtUtc": "2026-10-13T11:56:49.8395167+00:00",
+  "Before": {
+    "capturedAtUtc": "2026-10-13T19:56:50.0069367+08:00",
+    "hardwareState": "normal",
+    "cpuTemperatureC": 58,
+    "gpuTemperatureC": 50,
+    "cpuPowerWatts": 17,
+    "gpuPowerWatts": 14,
+    "cpuUsagePercent": 4.150000095367432,
+    "cpuUsageObservedAtUtc": "2026-10-13T19:56:24.1884663+08:00",
+    "gpuUsageObservedAtUtc": "2026-10-13T19:56:24.1884663+08:00",
+    "cpuTemperatureObservedAtUtc": "2026-10-13T19:56:50.0069483+08:00",
+    "gpuTemperatureObservedAtUtc": "2026-10-13T19:56:24.1884663+08:00",
+    "batterySaver": false,
+    "cpuFrequencyMhz": 611.3611111111111,
+    "cpuVoltageVolts": 1.0187499523162842,
+    "gpuUsagePercent": 0,
+    "gpuFrequencyMhz": 1980,
+    "gpuCoreVoltageVolts": 0.8100000023841858,
+    "gpuPerformanceState": "P0",
+    "gpuPerformanceLimitReason": "GPU 空闲",
+    "gpuEnforcedPowerLimitWatts": 120,
+    "gpuMaximumPowerLimitWatts": 140,
+    "gpuPowerRawWatts": 14.343999862670898,
+    "gpuPowerRawObservedAtUtc": "2026-10-13T19:56:24.1884663+08:00",
+    "gpuPowerObservedAtUtc": "2026-10-13T19:56:49.9839654+08:00",
+    "gpuPowerRawSource": "LibreHardwareMonitor:NVIDIA GeForce RTX 4070 Laptop GPU/GPU Package",
+    "gpuPowerSource": "nvidia-smi",
+    "gpuPowerUnit": "W",
+    "gpuPowerQuality": "good",
+    "gpuPowerRawQuality": "invalid",
+    "gpuPowerSelectionReason": "sensorUnavailableOrStale",
+    "gpuMemoryUsedGb": 0.505859375,
+    "gpuMemoryTotalGb": 7.99609375,
+    "memoryUsedGb": 15.441829681396484,
+    "memoryTotalGb": 47.17629623413086,
+    "systemDriveUsedGb": 273.2115669250488,
+    "systemDriveTotalGb": 298.05761337280273,
+    "allDrivesUsedGb": 1391.869010925293,
+    "allDrivesTotalGb": 1882.1344528198242,
+    "cpuFanRpm": 2213,
+    "gpuFanRpm": 2227,
+    "biosVersion": "MRID6_23_P_V39",
+    "acPowerConnected": true,
+    "batteryPercent": 100
+  },
+  "Apply": {
+    "operationId": "494e3790-acf1-48a5-a73c-91fe83d55474",
+    "state": "applied",
+    "requiredAction": 0,
+    "isReplay": false,
+    "mutation": 0,
+    "executionState": {
+      "generation": 9,
+      "hardwareEpoch": 639274842990558328,
+      "configurationRevision": 0,
+      "logicalMode": "gaming",
+      "nativeMode": "balanced",
+      "pages": [
+        {
+          "page": "fan",
+          "revision": 0,
+          "state": "submittedUnverified",
+          "confirmedFields": [],
+          "unverifiedFields": [],
+          "skippedFields": []
+        }
+      ],
+      "fields": {
+        "performance.acMinActiveCoresPercent": {
+          "ownerOperationId": "e96f3350-f2e8-4480-9b4b-352339387d20",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": 100
+          },
+          "lastWritten": {
+            "intent": "set",
+            "value": 100
+          },
+          "writeState": "confirmed"
+        },
+        "performance.dcMinActiveCoresPercent": {
+          "ownerOperationId": "e96f3350-f2e8-4480-9b4b-352339387d20",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": 17
+          },
+          "lastWritten": {
+            "intent": "set",
+            "value": 17
+          },
+          "writeState": "confirmed"
+        },
+        "performance.isBoostEnabled": {
+          "ownerOperationId": "14efb0d2-a78b-4b84-83c0-ccf1ec3c275c",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": true
+          },
+          "lastWritten": {
+            "intent": "set",
+            "value": true
+          },
+          "writeState": "confirmed",
+          "baselineDetails": {
+            "acBoostMode": 2,
+            "dcBoostMode": 2
+          },
+          "lastWrittenDetails": {
+            "acBoostMode": 2,
+            "dcBoostMode": 2
+          }
+        },
+        "fan.strategy": {
+          "ownerOperationId": "494e3790-acf1-48a5-a73c-91fe83d55474",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": "Auto"
+          },
+          "lastWritten": {
+            "intent": "set",
+            "value": "Curve"
+          },
+          "writeState": "submittedUnverified"
+        },
+        "fan.maximumRpm": {
+          "ownerOperationId": "494e3790-acf1-48a5-a73c-91fe83d55474",
+          "origin": "manualLive",
+          "writeState": "submittedUnverified"
+        },
+        "fan.fixedRpm": {
+          "ownerOperationId": "494e3790-acf1-48a5-a73c-91fe83d55474",
+          "origin": "manualLive",
+          "writeState": "submittedUnverified"
+        },
+        "fan.cpu": {
+          "ownerOperationId": "494e3790-acf1-48a5-a73c-91fe83d55474",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": [
+              {
+                "temperature": 30,
+                "targetPercent": 100
+              },
+              {
+                "temperature": 100,
+                "targetPercent": 100
+              }
+            ]
+          },
+          "writeState": "submittedUnverified"
+        },
+        "fan.gpu": {
+          "ownerOperationId": "494e3790-acf1-48a5-a73c-91fe83d55474",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": [
+              {
+                "temperature": 30,
+                "targetPercent": 43
+              },
+              {
+                "temperature": 100,
+                "targetPercent": 43
+              }
+            ]
+          },
+          "writeState": "submittedUnverified"
+        }
+      },
+      "nativeModeApplyState": "submittedUnverified"
+    }
+  },
+  "Samples": [
+    {
+      "cpuTemperatureC": 58,
+      "second": 1,
+      "cpuFanRpm": 2289,
+      "gpuFanRpm": 2321,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 58,
+      "second": 2,
+      "cpuFanRpm": 2513,
+      "gpuFanRpm": 2551,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 58,
+      "second": 3,
+      "cpuFanRpm": 2844,
+      "gpuFanRpm": 2867,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 58,
+      "second": 4,
+      "cpuFanRpm": 3067,
+      "gpuFanRpm": 3058,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 58,
+      "second": 5,
+      "cpuFanRpm": 3276,
+      "gpuFanRpm": 3267,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 58,
+      "second": 6,
+      "cpuFanRpm": 3558,
+      "gpuFanRpm": 3455,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 58,
+      "second": 7,
+      "cpuFanRpm": 3750,
+      "gpuFanRpm": 3483,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 58,
+      "second": 8,
+      "cpuFanRpm": 3941,
+      "gpuFanRpm": 3466,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 58,
+      "second": 9,
+      "cpuFanRpm": 4236,
+      "gpuFanRpm": 3461,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 57,
+      "second": 10,
+      "cpuFanRpm": 4418,
+      "gpuFanRpm": 3489,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 57,
+      "second": 11,
+      "cpuFanRpm": 4578,
+      "gpuFanRpm": 3461,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 57,
+      "second": 12,
+      "cpuFanRpm": 4781,
+      "gpuFanRpm": 3444,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 57,
+      "second": 13,
+      "cpuFanRpm": 4956,
+      "gpuFanRpm": 3564,
+      "gpuTemperatureC": 50
+    },
+    {
+      "cpuTemperatureC": 57,
+      "second": 14,
+      "cpuFanRpm": 5195,
+      "gpuFanRpm": 3455,
+      "gpuTemperatureC": 49
+    },
+    {
+      "cpuTemperatureC": 57,
+      "second": 15,
+      "cpuFanRpm": 5350,
+      "gpuFanRpm": 3455,
+      "gpuTemperatureC": 49
+    }
+  ],
+  "Release": {
+    "operationId": "b4654e40-d7e4-4894-81ec-71ff672c2977",
+    "state": "applied",
+    "requiredAction": 0,
+    "isReplay": false,
+    "mutation": 0,
+    "executionState": {
+      "generation": 10,
+      "hardwareEpoch": 639274842990558328,
+      "configurationRevision": 0,
+      "logicalMode": "gaming",
+      "nativeMode": "balanced",
+      "pages": [
+        {
+          "page": "fan",
+          "revision": 0,
+          "state": "submittedUnverified",
+          "confirmedFields": [],
+          "unverifiedFields": [],
+          "skippedFields": []
+        }
+      ],
+      "fields": {
+        "performance.acMinActiveCoresPercent": {
+          "ownerOperationId": "e96f3350-f2e8-4480-9b4b-352339387d20",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": 100
+          },
+          "lastWritten": {
+            "intent": "set",
+            "value": 100
+          },
+          "writeState": "confirmed"
+        },
+        "performance.dcMinActiveCoresPercent": {
+          "ownerOperationId": "e96f3350-f2e8-4480-9b4b-352339387d20",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": 17
+          },
+          "lastWritten": {
+            "intent": "set",
+            "value": 17
+          },
+          "writeState": "confirmed"
+        },
+        "performance.isBoostEnabled": {
+          "ownerOperationId": "14efb0d2-a78b-4b84-83c0-ccf1ec3c275c",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": true
+          },
+          "lastWritten": {
+            "intent": "set",
+            "value": true
+          },
+          "writeState": "confirmed",
+          "baselineDetails": {
+            "acBoostMode": 2,
+            "dcBoostMode": 2
+          },
+          "lastWrittenDetails": {
+            "acBoostMode": 2,
+            "dcBoostMode": 2
+          }
+        },
+        "fan.strategy": {
+          "ownerOperationId": "b4654e40-d7e4-4894-81ec-71ff672c2977",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": "Auto"
+          },
+          "lastWritten": {
+            "intent": "set",
+            "value": "Auto"
+          },
+          "writeState": "submittedUnverified"
+        },
+        "fan.maximumRpm": {
+          "ownerOperationId": "b4654e40-d7e4-4894-81ec-71ff672c2977",
+          "origin": "manualLive",
+          "writeState": "submittedUnverified"
+        },
+        "fan.fixedRpm": {
+          "ownerOperationId": "b4654e40-d7e4-4894-81ec-71ff672c2977",
+          "origin": "manualLive",
+          "writeState": "submittedUnverified"
+        },
+        "fan.cpu": {
+          "ownerOperationId": "b4654e40-d7e4-4894-81ec-71ff672c2977",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": [
+              {
+                "temperature": 30,
+                "targetPercent": 100
+              },
+              {
+                "temperature": 100,
+                "targetPercent": 100
+              }
+            ]
+          },
+          "writeState": "submittedUnverified"
+        },
+        "fan.gpu": {
+          "ownerOperationId": "b4654e40-d7e4-4894-81ec-71ff672c2977",
+          "origin": "manualLive",
+          "baseline": {
+            "intent": "set",
+            "value": [
+              {
+                "temperature": 30,
+                "targetPercent": 43
+              },
+              {
+                "temperature": 100,
+                "targetPercent": 43
+              }
+            ]
+          },
+          "writeState": "submittedUnverified"
+        }
+      },
+      "nativeModeApplyState": "submittedUnverified"
+    }
+  },
+  "TaskRestored": true,
+  "ConfigUnchanged": true,
+  "ServiceRunning": true,
+  "ModeBefore": "balanced",
+  "StrongCoolingBefore": false,
+  "ActiveFanPlanBefore": null,
+  "TargetCpuRpm": 5800,
+  "TargetGpuRpm": 3500,
+  "RegistersApplied": {
+    "capturedAtUtc": "2026-10-13T19:56:51.0486729+08:00",
+    "initialization": 0,
+    "control": 0,
+    "cpuTarget": 58,
+    "gpuTarget": 35,
+    "expectedInitialization": 0
+  },
+  "PeakCpuRpm": 5350.0,
+  "PeakGpuRpm": 3564.0,
+  "RpmRiseConfirmed": true,
+  "ChannelSeparationConfirmed": true,
+  "After": {
+    "capturedAtUtc": "2026-10-13T19:57:08.8487796+08:00",
+    "hardwareState": "normal",
+    "cpuTemperatureC": 57,
+    "gpuTemperatureC": 49,
+    "cpuPowerWatts": 17,
+    "gpuPowerWatts": 14,
+    "cpuUsagePercent": 4.570000171661377,
+    "cpuUsageObservedAtUtc": "2026-10-13T19:57:08.4363527+08:00",
+    "gpuUsageObservedAtUtc": "2026-10-13T19:57:08.4363527+08:00",
+    "cpuTemperatureObservedAtUtc": "2026-10-13T19:57:08.8487934+08:00",
+    "gpuTemperatureObservedAtUtc": "2026-10-13T19:57:08.4363527+08:00",
+    "batterySaver": false,
+    "cpuFrequencyMhz": 620.9722222222222,
+    "cpuVoltageVolts": 1.0187499523162842,
+    "gpuUsagePercent": 0,
+    "gpuFrequencyMhz": 1980,
+    "gpuCoreVoltageVolts": 0.8100000023841858,
+    "gpuPerformanceState": "P0",
+    "gpuPerformanceLimitReason": "GPU 空闲",
+    "gpuEnforcedPowerLimitWatts": 120,
+    "gpuMaximumPowerLimitWatts": 140,
+    "gpuPowerRawWatts": 14.258000373840332,
+    "gpuPowerRawObservedAtUtc": "2026-10-13T19:57:08.4363527+08:00",
+    "gpuPowerObservedAtUtc": "2026-10-13T19:57:08.4363527+08:00",
+    "gpuPowerRawSource": "LibreHardwareMonitor:NVIDIA GeForce RTX 4070 Laptop GPU/GPU Package",
+    "gpuPowerSource": "LibreHardwareMonitor",
+    "gpuPowerUnit": "W",
+    "gpuPowerQuality": "good",
+    "gpuPowerRawQuality": "good",
+    "gpuPowerSelectionReason": "freshSensorWithinDriverRangeOrUnbounded",
+    "gpuMemoryUsedGb": 0.505859375,
+    "gpuMemoryTotalGb": 7.99609375,
+    "memoryUsedGb": 15.436420440673828,
+    "memoryTotalGb": 47.17629623413086,
+    "systemDriveUsedGb": 273.2115669250488,
+    "systemDriveTotalGb": 298.05761337280273,
+    "allDrivesUsedGb": 1391.869010925293,
+    "allDrivesTotalGb": 1882.1344528198242,
+    "cpuFanRpm": 5445,
+    "gpuFanRpm": 3506,
+    "biosVersion": "MRID6_23_P_V39",
+    "acPowerConnected": true,
+    "batteryPercent": 100
+  },
+  "RegistersAfter": {
+    "capturedAtUtc": "2026-10-13T19:57:08.6611394+08:00",
+    "initialization": 0,
+    "control": 0,
+    "cpuTarget": 0,
+    "gpuTarget": 0
+  },
+  "RegistersReleased": true,
+  "SettledSamples": [
+    {
+      "second": 2,
+      "cpuFanRpm": 5377,
+      "gpuFanRpm": 3218
+    },
+    {
+      "second": 4,
+      "cpuFanRpm": 5049,
+      "gpuFanRpm": 2782
+    },
+    {
+      "second": 6,
+      "cpuFanRpm": 4627,
+      "gpuFanRpm": 2255
+    },
+    {
+      "second": 8,
+      "cpuFanRpm": 4244,
+      "gpuFanRpm": 2222
+    },
+    {
+      "second": 10,
+      "cpuFanRpm": 3899,
+      "gpuFanRpm": 2227
+    },
+    {
+      "second": 12,
+      "cpuFanRpm": 3401,
+      "gpuFanRpm": 2234
+    },
+    {
+      "second": 14,
+      "cpuFanRpm": 3007,
+      "gpuFanRpm": 2227
+    },
+    {
+      "second": 16,
+      "cpuFanRpm": 2579,
+      "gpuFanRpm": 2227
+    }
+  ],
+  "SettledAfter": {
+    "capturedAtUtc": "2026-10-13T19:57:26.5652198+08:00",
+    "hardwareState": "normal",
+    "cpuTemperatureC": 56,
+    "gpuTemperatureC": 48,
+    "cpuPowerWatts": 17,
+    "gpuPowerWatts": 14,
+    "cpuUsagePercent": 4.420000076293945,
+    "cpuUsageObservedAtUtc": "2026-10-13T19:57:24.3333304+08:00",
+    "gpuUsageObservedAtUtc": "2026-10-13T19:57:24.3333304+08:00",
+    "cpuTemperatureObservedAtUtc": "2026-10-13T19:57:26.5652314+08:00",
+    "gpuTemperatureObservedAtUtc": "2026-10-13T19:57:24.3333304+08:00",
+    "batterySaver": false,
+    "cpuFrequencyMhz": 596.9444444444445,
+    "cpuVoltageVolts": 0.956250011920929,
+    "gpuUsagePercent": 0,
+    "gpuFrequencyMhz": 1980,
+    "gpuCoreVoltageVolts": 0.8100000023841858,
+    "gpuPerformanceState": "P0",
+    "gpuPerformanceLimitReason": "GPU 空闲",
+    "gpuEnforcedPowerLimitWatts": 120,
+    "gpuMaximumPowerLimitWatts": 140,
+    "gpuPowerRawWatts": 14.053000450134277,
+    "gpuPowerRawObservedAtUtc": "2026-10-13T19:57:24.3333304+08:00",
+    "gpuPowerObservedAtUtc": "2026-10-13T19:57:24.3333304+08:00",
+    "gpuPowerRawSource": "LibreHardwareMonitor:NVIDIA GeForce RTX 4070 Laptop GPU/GPU Package",
+    "gpuPowerSource": "LibreHardwareMonitor",
+    "gpuPowerUnit": "W",
+    "gpuPowerQuality": "good",
+    "gpuPowerRawQuality": "good",
+    "gpuPowerSelectionReason": "freshSensorWithinDriverRangeOrUnbounded",
+    "gpuMemoryUsedGb": 0.505859375,
+    "gpuMemoryTotalGb": 7.99609375,
+    "memoryUsedGb": 15.44614028930664,
+    "memoryTotalGb": 47.17629623413086,
+    "systemDriveUsedGb": 273.2115669250488,
+    "systemDriveTotalGb": 298.05761337280273,
+    "allDrivesUsedGb": 1391.869010925293,
+    "allDrivesTotalGb": 1882.1344528198242,
+    "cpuFanRpm": 2579,
+    "gpuFanRpm": 2227,
+    "biosVersion": "MRID6_23_P_V39",
+    "acPowerConnected": true,
+    "batteryPercent": 100
+  },
+  "RpmRestored": true,
+  "ModeAfter": "balanced",
+  "FinishedAtUtc": "2026-10-13T11:57:27.5534816+00:00"
+}
