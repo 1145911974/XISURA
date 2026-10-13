@@ -1,0 +1,44 @@
+{
+  "capturedAtUtc": "2026-10-13T11:02:24.0423417+00:00",
+  "trial": true,
+  "before": {
+    "Scheme": "381b4222-f694-41f0-9685-ff5bb260df2e",
+    "Ac": 100,
+    "Dc": 17,
+    "AcMax": 3200,
+    "DcMax": 3200,
+    "AcBoost": 2,
+    "DcBoost": 2
+  },
+  "apply": {
+    "state": "applied",
+    "error": null,
+    "mutation": 0
+  },
+  "applied": {
+    "Scheme": "381b4222-f694-41f0-9685-ff5bb260df2e",
+    "Ac": 99,
+    "Dc": 17,
+    "AcMax": 3200,
+    "DcMax": 3200,
+    "AcBoost": 2,
+    "DcBoost": 2
+  },
+  "restore": {
+    "state": "applied",
+    "error": null,
+    "mutation": 0
+  },
+  "restored": {
+    "Scheme": "381b4222-f694-41f0-9685-ff5bb260df2e",
+    "Ac": 100,
+    "Dc": 17,
+    "AcMax": 3200,
+    "DcMax": 3200,
+    "AcBoost": 2,
+    "DcBoost": 2
+  },
+  "serviceRestored": true,
+  "preferencesUnchanged": true,
+  "error": null
+}

@@ -611,6 +611,45 @@ public sealed class HomeServiceRuntimeTests
         }
     }
 
+    [TestMethod]
+    public async Task Parking_restored_to_confirmed_baseline_retires_manual_ownership()
+    {
+        var state = AvailableState("cpuTuning");
+        state = state with { Capabilities = state.Capabilities with { Fields =
+        [
+            new("acMinActiveCoresPercent", CapabilityState.Available, true, true, 0, 100, 1, "%", "windowsPowerApi", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0),
+            new("dcMinActiveCoresPercent", CapabilityState.Available, true, true, 0, 100, 1, "%", "windowsPowerApi", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0)
+        ] } };
+        var provider = new FakeProvider(state) { FollowParkingWrites = true };
+        provider.LiveControls = provider.LiveControls with
+        { CpuTuning = new(null, null, null, 3200, true, null, Guid.NewGuid(), null, null)
+            { AcMinActiveCoresPercent = 100, DcMinActiveCoresPercent = 17 } };
+        var runtime = new HomeServiceRuntime(provider);
+        var owner = Guid.NewGuid();
+
+        var applied = await runtime.ExecuteAsync(new SetCpuTuningCommand(Guid.NewGuid(),
+            new(null, null, null, null, null, null, null, null)
+            { AcMinActiveCoresPercent = 99, DcMinActiveCoresPercent = 17 }, true), CancellationToken.None, owner);
+        Assert.AreEqual(CommandState.Applied, applied.State);
+        Assert.IsTrue(applied.ExecutionState!.Fields.ContainsKey("performance.acMinActiveCoresPercent"));
+        Assert.IsFalse(applied.ExecutionState.Fields.ContainsKey("performance.dcMinActiveCoresPercent"));
+
+        var restored = await runtime.ExecuteAsync(new SetCpuTuningCommand(Guid.NewGuid(),
+            new(null, null, null, null, null, null, null, null)
+            { AcMinActiveCoresPercent = 100, DcMinActiveCoresPercent = 17 }, true), CancellationToken.None, owner);
+        Assert.AreEqual(CommandState.Applied, restored.State);
+        Assert.IsFalse(restored.ExecutionState!.Fields.ContainsKey("performance.acMinActiveCoresPercent"));
+        Assert.IsFalse(restored.ExecutionState.Fields.ContainsKey("performance.dcMinActiveCoresPercent"));
+
+        var noReadback = new FakeProvider(state);
+        noReadback.LiveControls = provider.LiveControls;
+        var unverified = await new HomeServiceRuntime(noReadback).ExecuteAsync(new SetCpuTuningCommand(Guid.NewGuid(),
+            new(null, null, null, null, null, null, null, null)
+            { AcMinActiveCoresPercent = 99, DcMinActiveCoresPercent = 17 }, true), CancellationToken.None, Guid.NewGuid());
+        Assert.AreEqual(CommandState.Applied, unverified.State);
+        Assert.IsTrue(unverified.ExecutionState!.Fields.ContainsKey("performance.acMinActiveCoresPercent"));
+    }
+
     private static HomeHardwareState ReadOnlyState() => new(
         new CapabilitySnapshot(Array.Empty<CapabilityDescriptor>()),
         DeviceSupportState.ReadOnly,
@@ -844,6 +883,7 @@ public sealed class HomeServiceRuntimeTests
         public PerformanceMode? VerifiedMode { get; init; }
         public bool FollowModeWrites { get; init; }
         public bool FollowFanWrites { get; init; }
+        public bool FollowParkingWrites { get; init; }
         public bool FanEcReadbackAvailable { get; init; } = true;
         public byte FanEcReleaseTarget { get; init; }
         public int FanEcReleaseAgeSeconds { get; init; }
@@ -895,6 +935,10 @@ public sealed class HomeServiceRuntimeTests
                 LiveControls = LiveControls with { ActiveFanControlPlan = null,
                     FanEcControl = FanEcReadbackAvailable ? new(DateTimeOffset.UtcNow.AddSeconds(-FanEcReleaseAgeSeconds),
                         0, 0, FanEcReleaseTarget, FanEcReleaseTarget, 0) : null };
+            if (FollowParkingWrites && command is SetCpuTuningCommand parking && LiveControls.CpuTuning is { } cpu)
+                LiveControls = LiveControls with { CpuTuning = cpu with
+                    { AcMinActiveCoresPercent = parking.Plan.AcMinActiveCoresPercent,
+                        DcMinActiveCoresPercent = parking.Plan.DcMinActiveCoresPercent } };
             return Task.FromResult(new CommandResult(command.OperationId, ResultState, State.Telemetry, RequiredUserAction.None, ReplyError, false)
                 { VerifiedPerformanceMode = VerifiedMode, Mutation = Mutation, ModeEvidence = ReplyEvidence });
         }

@@ -1,0 +1,51 @@
+{
+  "capturedAtUtc": "2026-10-13T11:03:56.705451+00:00",
+  "trial": false,
+  "before": {
+    "Scheme": "381b4222-f694-41f0-9685-ff5bb260df2e",
+    "Ac": 100,
+    "Dc": 17,
+    "AcMax": 3200,
+    "DcMax": 3200,
+    "AcBoost": 2,
+    "DcBoost": 2
+  },
+  "preflightReasons": [
+    "parkingAlreadyOwned"
+  ],
+  "parkingExecutionBefore": {
+    "ac": {
+      "ownerOperationId": "e96f3350-f2e8-4480-9b4b-352339387d20",
+      "origin": "manualLive",
+      "baseline": {
+        "intent": "set",
+        "value": 100
+      },
+      "lastWritten": {
+        "intent": "set",
+        "value": 100
+      },
+      "writeState": "confirmed"
+    },
+    "dc": {
+      "ownerOperationId": "e96f3350-f2e8-4480-9b4b-352339387d20",
+      "origin": "manualLive",
+      "baseline": {
+        "intent": "set",
+        "value": 17
+      },
+      "lastWritten": {
+        "intent": "set",
+        "value": 17
+      },
+      "writeState": "confirmed"
+    }
+  },
+  "apply": null,
+  "applied": null,
+  "restore": null,
+  "restored": null,
+  "serviceRestored": null,
+  "preferencesUnchanged": null,
+  "error": null
+}
