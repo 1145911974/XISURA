@@ -1,0 +1,71 @@
+{
+  "servicePid": 6012,
+  "mode": "balanced",
+  "adaptiveEnabled": false,
+  "strongCooling": true,
+  "samples": 6,
+  "intervalSeconds": 5,
+  "maxSystemCpuPercent": 20,
+  "readings": [
+    {
+      "capturedAtUtc": "2026-10-13T08:59:57.9592147+08:00",
+      "systemCpuPercent": 6.0,
+      "serviceCpuPercent": 0.0,
+      "servicePrivateBytes": 90537984,
+      "cpuC": 66.0,
+      "gpuC": 52.0,
+      "cpuFanRpm": 2675,
+      "gpuFanRpm": 2675
+    },
+    {
+      "capturedAtUtc": "2026-10-13T09:00:04.565265+08:00",
+      "systemCpuPercent": 2.0,
+      "serviceCpuPercent": 0.0,
+      "servicePrivateBytes": 90689536,
+      "cpuC": 63.0,
+      "gpuC": 52.0,
+      "cpuFanRpm": 2675,
+      "gpuFanRpm": 2668
+    },
+    {
+      "capturedAtUtc": "2026-10-13T09:00:11.174772+08:00",
+      "systemCpuPercent": 10.0,
+      "serviceCpuPercent": 0.0,
+      "servicePrivateBytes": 90910720,
+      "cpuC": 62.0,
+      "gpuC": 51.0,
+      "cpuFanRpm": 2671,
+      "gpuFanRpm": 2685
+    },
+    {
+      "capturedAtUtc": "2026-10-13T09:00:17.7473282+08:00",
+      "systemCpuPercent": 9.0,
+      "serviceCpuPercent": 0.0,
+      "servicePrivateBytes": 91045888,
+      "cpuC": 61.0,
+      "gpuC": 51.0,
+      "cpuFanRpm": 2671,
+      "gpuFanRpm": 2665
+    },
+    {
+      "capturedAtUtc": "2026-10-13T09:00:24.3207361+08:00",
+      "systemCpuPercent": 9.0,
+      "serviceCpuPercent": 0.0,
+      "servicePrivateBytes": 91201536,
+      "cpuC": 61.0,
+      "gpuC": 51.0,
+      "cpuFanRpm": 2671,
+      "gpuFanRpm": 2671
+    },
+    {
+      "capturedAtUtc": "2026-10-13T09:00:30.8921962+08:00",
+      "systemCpuPercent": 1.0,
+      "serviceCpuPercent": 0.0,
+      "servicePrivateBytes": 91283456,
+      "cpuC": 61.0,
+      "gpuC": 51.0,
+      "cpuFanRpm": 2671,
+      "gpuFanRpm": 2662
+    }
+  ]
+}

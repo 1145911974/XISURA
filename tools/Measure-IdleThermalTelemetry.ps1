@@ -51,6 +51,7 @@ $rows = @()
 $servicePid = $null
 $mode = $null
 $adaptive = $null
+$strongCooling = $null
 for ($i = 0; $i -lt $Samples; $i++) {
     if (Get-Process -Name '007FirstLight' -ErrorAction SilentlyContinue) { throw 'Idle sample refused: game process is running' }
     $service = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process |
@@ -75,14 +76,18 @@ for ($i = 0; $i -lt $Samples; $i++) {
         }
     }
     if ($null -ne $mode -and $mode -ne $state.controls.performanceMode -or
-        $null -ne $adaptive -and $adaptive -ne $state.controls.adaptiveAutomation.enabled) {
-        throw 'Idle sample refused: mode or automation changed'
+        $null -ne $adaptive -and $adaptive -ne $state.controls.adaptiveAutomation.enabled -or
+        $null -ne $strongCooling -and $strongCooling -ne $state.controls.strongCooling) {
+        throw 'Idle sample refused: mode, automation or strong cooling changed'
     }
     $mode = $state.controls.performanceMode
     $adaptive = $state.controls.adaptiveAutomation.enabled
+    $strongCooling = $state.controls.strongCooling
     $rows += [pscustomobject]@{
         capturedAtUtc = $telemetry.capturedAtUtc
         systemCpuPercent = $systemCpu
+        serviceCpuPercent = [double]$service[0].PercentProcessorTime
+        servicePrivateBytes = [long]$service[0].PrivateBytes
         cpuC = [double]$telemetry.cpuTemperatureC
         gpuC = [double]$telemetry.gpuTemperatureC
         cpuFanRpm = [int]$telemetry.cpuFanRpm
@@ -90,6 +95,6 @@ for ($i = 0; $i -lt $Samples; $i++) {
     }
     if ($i -lt $Samples - 1) { Start-Sleep -Seconds $IntervalSeconds }
 }
-[ordered]@{ servicePid = $servicePid; mode = $mode; adaptiveEnabled = $adaptive;
+[ordered]@{ servicePid = $servicePid; mode = $mode; adaptiveEnabled = $adaptive; strongCooling = $strongCooling;
     samples = $Samples; intervalSeconds = $IntervalSeconds; maxSystemCpuPercent = $MaxSystemCpuPercent;
     readings = $rows } | ConvertTo-Json -Depth 4
