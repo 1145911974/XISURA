@@ -10,6 +10,51 @@ namespace Jiaolong.Service.Tests;
 public sealed class ControlExecutionCoordinatorTests
 {
     [TestMethod]
+    public async Task Direct_gpu_tuning_return_to_owned_baseline_releases_manual_ownership()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "xisura-gpu-owner-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var provider = new PipelineProvider();
+            var runtime = new HomeServiceRuntime(provider, journal: new ControlExecutionJournal(root));
+            await runtime.InitializeAsync(CancellationToken.None);
+            var beforeCurve = provider.GpuDeltas.ToArray();
+            var targetCurve = beforeCurve.Select((value, index) => index == 0 ? value : value + 10_000).ToArray();
+            (string Field, HardwareCommand Apply, HardwareCommand Restore)[] cases = [
+                ("coreOffsetKhz", new SetGpuCoreOffsetCommand(Guid.NewGuid(), 0, 10_000, true),
+                    new SetGpuCoreOffsetCommand(Guid.NewGuid(), 10_000, 0, true)),
+                ("memoryOffsetKhz", new SetGpuMemoryOffsetCommand(Guid.NewGuid(), 0, 10_000, true),
+                    new SetGpuMemoryOffsetCommand(Guid.NewGuid(), 10_000, 0, true)),
+                ("vfOffsetsKhz", new SetGpuVfCurveCommand(Guid.NewGuid(), beforeCurve, targetCurve, true),
+                    new SetGpuVfCurveCommand(Guid.NewGuid(), targetCurve, beforeCurve, true))
+            ];
+            foreach (var (field, apply, restore) in cases)
+            {
+                var applied = await runtime.ExecuteAsync(apply, CancellationToken.None, userSid: "gpu-owner");
+                Assert.AreEqual(CommandState.Applied, applied.State, field);
+                Assert.IsTrue(applied.ExecutionState!.Fields.ContainsKey("gpu." + field), field);
+                var restored = await runtime.ExecuteAsync(restore, CancellationToken.None, userSid: "gpu-owner");
+                Assert.AreEqual(CommandState.Applied, restored.State, field);
+                Assert.IsFalse(restored.ExecutionState!.Fields.ContainsKey("gpu." + field), field);
+                Assert.IsFalse((await new ControlExecutionJournal(root).ReadAsync(CancellationToken.None))
+                    .Current!.Fields.ContainsKey("gpu." + field), field);
+            }
+            await runtime.ExecuteAsync(new SetGpuCoreOffsetCommand(Guid.NewGuid(), 0, 10_000, true),
+                CancellationToken.None, userSid: "gpu-owner");
+            var changed = await runtime.ExecuteAsync(new SetGpuCoreOffsetCommand(Guid.NewGuid(), 10_000, 20_000, true),
+                CancellationToken.None, userSid: "gpu-owner");
+            Assert.IsTrue(changed.ExecutionState!.Fields.ContainsKey("gpu.coreOffsetKhz"), "Non-baseline edits retain ownership.");
+            var reset = await runtime.ExecuteAsync(new SetGpuCoreOffsetCommand(Guid.NewGuid(), 20_000, 0, true),
+                CancellationToken.None, userSid: "gpu-owner");
+            Assert.IsFalse(reset.ExecutionState!.Fields.ContainsKey("gpu.coreOffsetKhz"));
+            Assert.AreEqual(0, provider.GpuCoreOffset);
+            Assert.AreEqual(0, provider.GpuMemoryOffset);
+            CollectionAssert.AreEqual(beforeCurve, provider.GpuDeltas);
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [TestMethod]
     public async Task Official_cpu_frequency_at_owned_baseline_releases_without_duplicate_frequency_write()
     {
         string root = Path.Combine(Path.GetTempPath(), "xisura-same-frequency-owner-" + Guid.NewGuid().ToString("N"));
@@ -653,7 +698,8 @@ public sealed class ControlExecutionCoordinatorTests
 
     private sealed class PipelineProvider : IHomeHardwareProvider
     {
-        public int Ac = 3200, Dc = 2400, Writes, GpuClockWrites;
+        public int Ac = 3200, Dc = 2400, Writes, GpuClockWrites, GpuCoreOffset, GpuMemoryOffset;
+        public int[] GpuDeltas = new int[127];
         public int BaselineReads;
         public Action? AfterBaseline;
         public Action<HardwareCommand>? AfterWrite;
@@ -678,8 +724,10 @@ public sealed class ControlExecutionCoordinatorTests
             Cores.Values.Distinct().Count() == 1 ? Cores.Values.First() : null, "hardwareReadback")
           { AcMaxFrequencyMhz = Ac, DcMaxFrequencyMhz = Dc, AcBoostMode = AcBoost, DcBoostMode = DcBoost,
             PerCoreCurveOptimizer = new Dictionary<int, int>(Cores), PboScalar = Pbo },
-          GpuClockLimit = new(210, 3105, null, false, null) };
-        private HomeHardwareState Snapshot => new(new([new("performanceMode", CapabilityState.Available, null), new("cpuTuning", CapabilityState.Available, null), new("gpuFrequencyLimit", CapabilityState.Available, null), new("fanControl", AllowBranch ? CapabilityState.Available : CapabilityState.Unavailable, null), new("strongCooling", AllowBranch ? CapabilityState.Available : CapabilityState.Unavailable, null)])
+          GpuClockLimit = new(210, 3105, null, false, null),
+          GpuVf = new(Enumerable.Range(0, 127).Select(index => new GpuVfNode(400 + index * 5, 1500, GpuDeltas[index])).ToArray(),
+              -200_000, 200_000, null) { CoreOffsetKhz = GpuCoreOffset, MemoryOffsetKhz = GpuMemoryOffset } };
+        private HomeHardwareState Snapshot => new(new([new("performanceMode", CapabilityState.Available, null), new("cpuTuning", CapabilityState.Available, null), new("gpuFrequencyLimit", CapabilityState.Available, null), new("gpuCoreOffset", CapabilityState.Available, null), new("gpuMemoryOffset", CapabilityState.Available, null), new("gpuVfCurve", CapabilityState.Available, null), new("fanControl", AllowBranch ? CapabilityState.Available : CapabilityState.Unavailable, null), new("strongCooling", AllowBranch ? CapabilityState.Available : CapabilityState.Unavailable, null)])
         { Fields = [new("dcMaxFrequencyMhz", AllowFrequency ? CapabilityState.Available : CapabilityState.ReadOnly, true, AllowFrequency,
             0, 6000, 1, "MHz", "windowsPowerApi", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0),
             new("strategy", AllowBranch ? CapabilityState.Available : CapabilityState.Unavailable, ReadFan, AllowBranch, null, null, null, "", "verifiedFan", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0),
@@ -692,6 +740,9 @@ public sealed class ControlExecutionCoordinatorTests
             new("isBoostEnabled", AllowBoost ? CapabilityState.Available : CapabilityState.Unavailable, true, AllowBoost, null, null, null, "", "windowsPowerApi", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0),
             new("negativeCurveOptimizer", AllowCurve ? CapabilityState.Available : CapabilityState.Unavailable, AllowCurve, AllowCurve, -30, 0, 1, "", "hardwareReadback", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0),
             new("pboScalar", AllowPbo ? CapabilityState.Available : CapabilityState.Unavailable, AllowPbo, AllowPbo, 1, 10, 1, "", "hardwareReadback", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0),
+            new("coreOffsetKhz", CapabilityState.Available, true, true, -200_000, 200_000, 1, "kHz", "nvapi", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0),
+            new("memoryOffsetKhz", CapabilityState.Available, true, true, -200_000, 200_000, 1, "kHz", "nvapi", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0),
+            new("vfOffsetsKhz", CapabilityState.Available, true, true, -200_000, 200_000, 1, "kHz", "nvapi", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0),
             new("coreFrequencyLimitMhz", AllowGpuClock ? CapabilityState.Available : CapabilityState.Unavailable, false, AllowGpuClock,
                 210, 3105, 1, "MHz", "driverSubmission", "PreservesSelectedMode", DateTimeOffset.UtcNow, 0)] },
             DeviceSupportState.Ready, null, new("fake", "fake", AllowBranch ? CpuModel : "fake", "fake"), null) { Controls = Controls };
@@ -723,6 +774,9 @@ public sealed class ControlExecutionCoordinatorTests
             switch (command)
             { case SetPerformanceModeCommand request: Mode = request.Mode; break;
               case SetGpuFrequencyLimitCommand: GpuClockWrites++; break;
+              case SetGpuCoreOffsetCommand gpu: GpuCoreOffset = gpu.OffsetKhz; break;
+              case SetGpuMemoryOffsetCommand gpu: GpuMemoryOffset = gpu.OffsetKhz; break;
+              case SetGpuVfCurveCommand gpu: GpuDeltas = gpu.OffsetsKhz.ToArray(); break;
               case SetFanControlCommand fan: FanPlan = fan.Plan; StrongCooling = false; break;
               case ReleaseFanControlCommand: FanPlan = null; StrongCooling = false; break;
               case SetStrongCoolingCommand cooling: StrongCooling = cooling.Enabled; break;

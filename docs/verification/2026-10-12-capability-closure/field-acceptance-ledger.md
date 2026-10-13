@@ -35,7 +35,7 @@
 |高级 CPU：逐核 CO 编辑|`perCoreCurveOptimizer` 条件可用|候选编辑器逻辑有回归；逐核实体效果/恢复待。|
 |GPU：混合/独显直连|`muxMode`，重启影响确认|Hybrid 可读；切换、重启后的独立显示路由与恢复待。|
 |GPU：核心频率上限|`coreFrequencyLimitMhz`，`gpuClockLimitReadbackUnavailable` 禁用|驱动范围不是当前锁定值；不得按滑杆范围解锁。|
-|GPU：核心频率偏移|`coreOffsetKhz` 条件可写|服务与签名原厂 DLL 均读到 0；候选失败刷新保留恢复状态的逻辑回归有，非零写入、独立读回/恢复待。|
+|GPU：核心频率偏移|`coreOffsetKhz` 条件可写|109 服务 0→+10000→0 kHz，签名原厂 DLL 独立读数同序，曲线/显存/偏好恢复；109 手动所有权残留，候选修复仅通过模拟回归，实窗及负载效果待。见 `gpu-core-offset-roundtrip.md`。|
 |GPU：显存偏移|`memoryOffsetKhz` 条件可写|服务与签名原厂 DLL 均读到 0；候选失败刷新保留恢复状态的逻辑回归有，非零写入、独立读回/恢复待。|
 |GPU：127 点 V/F 曲线|`vfOffsetsKhz` 条件可写|节点及错误状态可读；候选失败刷新保留恢复状态的逻辑回归有，非零应用、实际曲线、恢复待。|
 |GPU：V/F 曲线重置|曲线出厂重置能力|按钮逻辑可见；实际重置前后独立曲线与原配置恢复待。|
