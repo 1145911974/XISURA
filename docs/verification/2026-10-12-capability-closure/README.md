@@ -1,5 +1,7 @@
 # 本机功能闭合检查 — 2026-10-12
 
+逐项可见控件、字段门禁与实机效果/恢复缺口见 `field-acceptance-ledger.md`。
+
 分支 `codex/read-only-field-clarity-110`，起点 `3b8e0d9`（含 `ed893d1`）。遵循 karpathy-guidelines 最小修复。**未达到正式版全功能标准，未安装/发布下一版；安装版仍为 1.0.109.0。**
 
 ## 本轮修复及验证
