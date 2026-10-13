@@ -40,7 +40,7 @@ public sealed record UserPreferences(bool MinimizeToTrayOnClose, string Theme, b
 
     public QuickMenuLayout ResolveTrayQuickMenuLayout() =>
         TrayQuickMenuEnabled is null && TrayQuickMenuOrder is null
-            ? QuickMenuLayout.FromPersisted(QuickMenuEnabled ?? [], QuickMenuOrder ?? [], maxItems: 6)
+            ? QuickMenuLayout.FromPersisted(QuickMenuEnabled ?? [], QuickMenuOrder?.Take(6).ToArray() ?? [], maxItems: 6)
             : QuickMenuLayout.FromPersisted(TrayQuickMenuEnabled ?? [], TrayQuickMenuOrder ?? [],
                 maxItems: 6, useDefaultWhenEmpty: false);
 }

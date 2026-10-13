@@ -117,6 +117,18 @@ public sealed class QuickMenuEditorTests
     }
 
     [TestMethod]
+    public void Hidden_quick_item_recovers_its_prior_position_after_reopen()
+    {
+        var original = QuickMenuLayout.FromPersisted(
+            ["Touchpad", "FnLock", "LidLogo"], ["Touchpad", "FnLock", "LidLogo"], maxItems: 6);
+        var hidden = original.Toggle(QuickSettingKind.Touchpad, false, maxItems: 6);
+        CollectionAssert.AreEqual(new[] { "Touchpad", "FnLock", "LidLogo" }, hidden.ToPersistedOrder());
+        var reopened = QuickMenuLayout.FromPersisted(hidden.ToPersistedEnabled(), hidden.ToPersistedOrder(), maxItems: 6);
+        var restored = reopened.Toggle(QuickSettingKind.Touchpad, true, maxItems: 6);
+        CollectionAssert.AreEqual(original.EnabledOrder.ToArray(), restored.EnabledOrder.ToArray());
+    }
+
+    [TestMethod]
     public void Layout_caps_enabled_items_at_the_three_by_three_grid_limit()
     {
         var layout = QuickMenuLayout.Default

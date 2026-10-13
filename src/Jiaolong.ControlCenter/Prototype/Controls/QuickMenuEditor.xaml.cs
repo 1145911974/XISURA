@@ -32,7 +32,7 @@ public sealed partial class QuickMenuEditor : UserControl
         this.maxItems = maxItems;
         SelectionLimitText.Text = $"最多选择 {maxItems} 项";
         PreviewSurface.Height = PreviewGrid.Height = maxItems <= 6 ? 164 : 238;
-        layout = new QuickMenuLayout(value.EnabledOrder.Distinct().Take(maxItems).ToArray());
+        layout = new QuickMenuLayout(value.EnabledOrder.Distinct().Take(maxItems).ToArray()) { Order = value.Order };
         var nextOptions = new ObservableCollection<QuickMenuOption>();
         foreach (var item in QuickMenuCatalog.CreateDefault())
         {
@@ -95,7 +95,11 @@ public sealed partial class QuickMenuEditor : UserControl
 
     private void OnPreviewDragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
     {
-        layout = QuickMenuPreviewLayout.ToLayout(PreviewItems, maxItems);
+        var reordered = QuickMenuPreviewLayout.ToLayout(PreviewItems, maxItems);
+        layout = reordered with
+        {
+            Order = reordered.EnabledOrder.Concat(layout.Order.Where(kind => !reordered.EnabledOrder.Contains(kind))).ToArray()
+        };
         suppressOptionChanged = true;
         try
         {
