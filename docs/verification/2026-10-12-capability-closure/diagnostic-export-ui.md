@@ -8,4 +8,6 @@
 
 客户端通过托盘“退出”正常关闭。退出后模式安静、自适应关闭、GPU 核心/显存偏移 0/0、GPU 曲线哈希 `8D01F6D05CFF5B89868521B6C4CB00FC7A47F4FB804E556E296F7BFC63975027`、灯光值、偏好/恢复文件哈希和服务 PID 均与启动前相同。未做游戏、睡眠或灯光目视测试。
 
-本轮 ZIP 位于 `C:\Users\Administrator\AppData\Local\Temp\XISURA-acceptance-b7471e38b29049c2a6c5a1c70c4e04f1.zip`。自动审批审查以“blocked by policy”拒绝删除该已核验的生成文件，故暂留 C: Temp；不要将其提交到仓库。覆盖已有目标文件的**实窗**行为、服务断开时的离线完整包、候选服务独立留存和最终安装版导出仍待验收。
+13:55–13:58 复验**覆盖已有目标**：候选 UI 重建 0 警告/0 错误，旧 ZIP 在点击保存后、确认覆盖前仍保持 SHA-256 `D147450966F1E82467F440B563397F66BD77D4C1FEA854510BA1D3A07325813B`。Windows 弹出“确认另存为”，明确显示测试 ZIP 文件名；确认后目标变为 88,456 字节，SHA-256 `95E73E73475BB4465F7BA50C7E2C57155D4AD5DECC93367E958AC53D632D732B`。新 ZIP 16 个条目、15 条 SHA-256 校验及 8 个 JSON 解析全部通过；界面显示成功且按钮可再次使用，本轮客户端组合暂存及服务暂存 ZIP 均无残留。新包扫描仍未发现当前用户 SID 或 `C:\Users\` 路径；一次 `Administrator` 仍在 OEM 版本字符串。候选 UI 经托盘正常退出，模式、灯光、GPU 偏移/曲线、两份配置哈希和服务 PID 与复验前一致。
+
+测试 ZIP 位于 `C:\Users\Administrator\AppData\Local\Temp\XISURA-acceptance-b7471e38b29049c2a6c5a1c70c4e04f1.zip`。自动审批审查以“blocked by policy”拒绝删除该已核验的生成文件，故暂留 C: Temp；不要将其提交到仓库。中途复制失败仅有模拟回归，服务断开时的离线完整包、候选服务独立留存和最终安装版导出仍待验收。
