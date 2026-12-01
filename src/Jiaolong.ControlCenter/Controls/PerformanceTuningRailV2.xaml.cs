@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Input;
 using Windows.UI.ViewManagement;
 
 namespace Jiaolong_ControlCenter.Controls;
@@ -14,12 +16,14 @@ public sealed partial class PerformanceTuningRailV2 : UserControl
     private double? currentValue;
     private Storyboard? recommendationStoryboard;
     private TaskCompletionSource? recommendationCompletion;
+    private uint? draggingPointerId;
 
     public PerformanceTuningRailV2()
     {
         InitializeComponent();
         Loaded += OnLoaded;
-        Unloaded += (_, _) => StopRecommendationAnimation();
+        Unloaded += (_, _) => { StopRecommendationAnimation(); EndRailDrag(); };
+        IsEnabledChanged += (_, _) => { if (!IsEnabled) EndRailDrag(); };
     }
 
     public double Minimum { get; set; }
@@ -120,7 +124,7 @@ public sealed partial class PerformanceTuningRailV2 : UserControl
 
     private void OnInputValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        if (synchronizing || !IsLoaded || InputSlider.FocusState == FocusState.Unfocused)
+        if (synchronizing || !IsLoaded || draggingPointerId is null && InputSlider.FocusState == FocusState.Unfocused)
             return;
 
         currentValue = e.NewValue;
@@ -129,6 +133,72 @@ public sealed partial class PerformanceTuningRailV2 : UserControl
     }
 
     private void OnInputSizeChanged(object sender, SizeChangedEventArgs e) => UpdateVisuals();
+
+    private void OnRailPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (!IsEnabled || !InputSlider.IsEnabled || draggingPointerId is not null ||
+            e.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !e.GetCurrentPoint(PointerSurface).Properties.IsLeftButtonPressed)
+            return;
+        if (!PointerSurface.CapturePointer(e.Pointer)) return;
+        draggingPointerId = e.Pointer.PointerId;
+        InputSlider.Focus(FocusState.Programmatic);
+        ThumbScale.ScaleX = ThumbScale.ScaleY = 1.3;
+        CoreScale.ScaleX = CoreScale.ScaleY = 1.25;
+        SetFromPointer(e);
+        e.Handled = true;
+    }
+
+    private void OnRailPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (draggingPointerId != e.Pointer.PointerId) return;
+        SetFromPointer(e);
+        e.Handled = true;
+    }
+
+    private void OnRailPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (draggingPointerId != e.Pointer.PointerId) return;
+        SetFromPointer(e);
+        EndRailDrag();
+        e.Handled = true;
+    }
+
+    private void OnRailPointerCanceled(object sender, PointerRoutedEventArgs e)
+    {
+        if (draggingPointerId != e.Pointer.PointerId) return;
+        EndRailDrag();
+    }
+
+    private void OnRailPointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        if (draggingPointerId == e.Pointer.PointerId) EndRailDrag();
+    }
+
+    private void EndRailDrag()
+    {
+        bool captured = draggingPointerId is not null;
+        draggingPointerId = null;
+        ThumbScale.ScaleX = ThumbScale.ScaleY = 1d;
+        CoreScale.ScaleX = CoreScale.ScaleY = 1d;
+        if (captured) PointerSurface.ReleasePointerCaptures();
+    }
+
+    private void SetFromPointer(PointerRoutedEventArgs e)
+    {
+        double width = PointerSurface.ActualWidth;
+        if (width <= ThumbDiameter || Maximum <= Minimum) return;
+        InputSlider.Value = PointerValue(e.GetCurrentPoint(PointerSurface).Position.X, width, Minimum, Maximum, StepFrequency);
+    }
+
+    internal static double PointerValue(double x, double width, double minimum, double maximum, double step)
+    {
+        if (width <= ThumbDiameter || maximum <= minimum) return minimum;
+        double progress = Math.Clamp((x - ThumbDiameter / 2d) / (width - ThumbDiameter), 0d, 1d);
+        double value = minimum + progress * (maximum - minimum);
+        if (step > 0d && double.IsFinite(step))
+            value = minimum + Math.Round((value - minimum) / step, MidpointRounding.AwayFromZero) * step;
+        return Math.Clamp(value, minimum, maximum);
+    }
 
     private void UpdateLabels()
     {

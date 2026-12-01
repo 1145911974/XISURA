@@ -1,0 +1,22 @@
+# Installed managed DLL static review
+
+Read-only PEReader inspection, 2026-10-28. Reproduce with `static-mailbox-review.ps1`; output: `static-mailbox-review.txt`. No assembly execution, hardware object construction, driver load, build, or hardware sampling.
+
+- CIM identifies running `JiaolongControlService` PID 41828 at `C:\Program Files\Jiaolong Control Center\Jiaolong.Service.exe`.
+- Installed Service assembly: 1.0.113.0, SHA256 `69953DE2D78B4B400BC15113F4770601FF3F836AD13A31A94E5ADECD68C136F6`.
+- Installed LHM assembly: 0.9.6.0, SHA256 `984B539048880D37257A5EDEAB36378152C54943069F400D68A34565292D35DA`.
+
+## Findings
+
+1. **Installed service already holds the common lock.** Its transport constructor stores `Global\Access_PCI`; `ReadLimitSnapshot` IL0034 acquires it before resolve/update/read and releases it in the finally handler IL01AC. `WriteAdvancedLimit` IL0034 acquires it before command submission and releases it at IL00C0. These are installed binary observations, independent of today's `ReadPmTableCapture` change. See report lines 5-116.
+2. **LHM uses that same global name.** `Mutexes.Open` IL000F embeds `Global\Access_PCI`; wrapper Resolve/Update/Read each waits and releases separately. Consequently its refresh/read pair has an inter-operation window, but the individual mailbox commands cannot interleave with this service's transaction when both participants successfully use the mutex. See report lines 120-163. LHM `WaitMutex` returns true when its mutex is null in the reviewed official source; successful mutex creation is a condition, not established by this static inspection.
+3. **Installed LHM normal polling does not refresh this table layout.** `RyzenSMU` constructor embeds four dictionary keys: 0x001E0004, 0x00240903, 0x00380805, 0x00540004. Neither 0x00540105 nor 0x00540108 is present. `IsPmTableLayoutDefined` uses `ContainsKey`; `Processor.UpdateSensors` IL076C calls it, IL0771 branches to IL084D if false, skipping `GetPmTable` IL0781. See report lines 171-185. Initialization still resolves version/base; an explicit report call or another consumer can use a different path. This finding excludes the particular automatic polling branch, not every LHM invocation.
+4. **Project capture cannot reuse an earlier managed table.** Current `ReadPmTableCapture` allocates fresh metadata/raw arrays, requires resolve + successful refresh + read, and decodes the same raw array. `CopyNativeResponse` requires an exact byte count. File: `src/Jiaolong.Service/Home/PawnIoCurveOptimizerTransport.cs`, lines 385-416, 618-623. Provider caching is separate: `WindowsHomeHardwareProvider.cs`, lines 834-860, allows a one-second snapshot reuse and clears the snapshot before a fresh read/failure. This bound cannot by itself explain minutes of 65/120 alternation.
+
+## Causality boundaries
+
+- The project Raphael mailbox constants (0x03B10524/0x03B10570/0x03B10A40) equal the PM mailbox in the reviewed PawnIO source. The actual 0x540105 PPT setter routes to MP1 command 0x3E without RSMU fallback (`RyzenSmuAdvancedLimits.cs`, lines 59-67), using a distinct mailbox triplet. Both still share PCI access and the global lock. "All direct PPT writes use the PM mailbox" would be inaccurate.
+- LHM's refresh/read lock gap permits another *completed* transaction between those operations; it does not alone supply a 65W/120W setter, corrupt a command, or establish the observed drift's cause. A write by another participant could also occur before/after the project's fully locked capture.
+- The reviewed PawnIO helper treats nonzero OK response as command completion and then copies DRAM QWORDs; it exposes no refresh sequence/freshness marker. The managed code cannot prove that firmware delivered newly updated or semantically correct contents. Wrong DRAM contents, asynchronous firmware behavior, or an uncooperative external writer remain hypotheses requiring observation at a real transition.
+- Generic "LHM periodic 0x03 refresh caused the drift" is weakened by finding 3. Testable prediction: that specific polling branch must actually be entered for the active layout before it can explain the event. A trace showing no such call during a transition falsifies that route.
+- The managed DLL checks do not prove the embedded PawnIO binary equals the reviewed module source commit, prove firmware command semantics, recover the historical module in PID 41828's memory, or rule out processes/drivers that ignore `Global\Access_PCI`.

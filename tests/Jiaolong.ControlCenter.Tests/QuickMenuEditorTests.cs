@@ -7,6 +7,26 @@ namespace Jiaolong.ControlCenter.Tests;
 public sealed class QuickMenuEditorTests
 {
     [TestMethod]
+    public void Unavailable_shortcut_explains_recovery_or_missing_dependency()
+    {
+        Assert.AreEqual("上次控制恢复未完成，此功能暂时无法调整。", QuickMenuCatalog.UnavailableMessage("clientSessionRecoveryRequired", false));
+        Assert.AreEqual("此功能所需的驱动未就绪。", QuickMenuCatalog.UnavailableMessage("dependencyMissing", false));
+        Assert.AreEqual("此功能所需的驱动未就绪。", QuickMenuCatalog.UnavailableMessage("pawnIoDependencyDiagnosis:missing", false));
+        Assert.AreEqual("后台服务未连接，此功能暂时无法调整。", QuickMenuCatalog.UnavailableMessage(null, true));
+        Assert.AreEqual("当前设备未提供此功能所需的接口。", QuickMenuCatalog.UnavailableMessage(null, false));
+    }
+    [TestMethod]
+    public void Interactive_radios_remain_available_during_unrelated_session_recovery_only_with_capability()
+    {
+        foreach (var kind in new[] { QuickSettingKind.Wifi, QuickSettingKind.Bluetooth })
+        {
+            Assert.IsTrue(QuickMenuCatalog.IsInteractiveRadioAvailable(kind, true, true));
+            Assert.IsFalse(QuickMenuCatalog.IsInteractiveRadioAvailable(kind, false, true));
+            Assert.IsFalse(QuickMenuCatalog.IsInteractiveRadioAvailable(kind, true, false));
+        }
+        Assert.IsFalse(QuickMenuCatalog.IsInteractiveRadioAvailable(QuickSettingKind.Touchpad, true, true));
+    }
+    [TestMethod]
     public void Windows_local_shortcuts_can_be_added_without_hardware_service_capabilities()
     {
         foreach (var item in QuickMenuCatalog.CreateDefault())

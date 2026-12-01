@@ -1,0 +1,1222 @@
+CapturedAt=2026-11-03T10:11:54.4286534+08:00
+FILE=C:\Program Files\Jiaolong Control Center\Jiaolong.ControlCenter.dll
+SHA256=415D5CD7AAC7BEBF06D4920D01E5024EF6100689DCC33623167BDF5BE40CD88A
+AssemblyVersion=1.0.113.0
+METHOD=Jiaolong_ControlCenter.Services.HomeControlSession::.ctor; ILBytes=243
+IL0000: ldarg.0 
+IL0001: ldc.i4.1 
+IL0002: ldc.i4.1 
+IL0003: newobj System.Threading.SemaphoreSlim::.ctor
+IL0008: stfld modeCommandGate
+IL000D: ldarg.0 
+IL000E: ldnull 
+IL000F: newobj Jiaolong_ControlCenter.Services.UserPreferencesStore::.ctor
+IL0014: stfld preferences
+IL0019: ldarg.0 
+IL001A: newobj System.Threading.CancellationTokenSource::.ctor
+IL001F: stfld lifetime
+IL0024: ldarg.0 
+IL0025: ldc.i4.1 
+IL0026: ldc.i4.1 
+IL0027: newobj System.Threading.SemaphoreSlim::.ctor
+IL002C: stfld controlStateGate
+IL0031: ldarg.0 
+IL0032: newobj System.Object::.ctor
+IL0037: stfld gate
+IL003C: ldarg.0 
+IL003D: call System.Object::.ctor
+IL0042: ldarg.0 
+IL0043: ldarg.1 
+IL0044: dup 
+IL0045: brtrue.s IL004E
+IL0047: pop 
+IL0048: ldnull 
+IL0049: newobj Jiaolong_ControlCenter.Services.ControlCenterClient::.ctor
+IL004E: stfld client
+IL0053: ldarg.0 
+IL0054: ldarg.0 
+IL0055: ldfld client
+IL005A: callvirt Jiaolong_ControlCenter.Services.ControlCenterClient::CreatePeer
+IL005F: stfld modeClient
+IL0064: ldarg.s 05
+IL0066: brfalse.s IL00BF
+IL0068: ldarg.0 
+IL0069: ldfld client
+IL006E: callvirt Jiaolong_ControlCenter.Services.ControlCenterClient::RequireControlServiceIdentity
+IL0073: ldnull 
+IL0074: newobj Jiaolong_ControlCenter.Services.ExitDeviceDefaultsStore::.ctor
+IL0079: stloc.0 
+IL007A: ldarg.0 
+IL007B: ldarg.0 
+IL007C: ldfld client
+IL0081: ldftn Jiaolong_ControlCenter.Services.ControlCenterClient::BeginClientSessionAsync
+IL0087: newobj TypeSpecification::.ctor
+IL008C: ldarg.0 
+IL008D: ldfld client
+IL0092: ldftn Jiaolong_ControlCenter.Services.ControlCenterClient::ConfigureClientSessionAsync
+IL0098: newobj TypeSpecification::.ctor
+IL009D: ldarg.0 
+IL009E: ldftn Jiaolong_ControlCenter.Services.HomeControlSession::<.ctor>b__30_0
+IL00A4: newobj TypeSpecification::.ctor
+IL00A9: ldloc.0 
+IL00AA: ldftn Jiaolong_ControlCenter.Services.ExitDeviceDefaultsStore::Load
+IL00B0: newobj TypeSpecification::.ctor
+IL00B5: newobj Jiaolong_ControlCenter.Services.ClientControlSessionLifecycle::.ctor
+IL00BA: stfld controlSession
+IL00BF: ldarg.0 
+IL00C0: ldarg.2 
+IL00C1: dup 
+IL00C2: brtrue.s IL00CA
+IL00C4: pop 
+IL00C5: newobj Jiaolong_ControlCenter.Services.WindowsInteractiveRadioController::.ctor
+IL00CA: stfld radioController
+IL00CF: ldarg.0 
+IL00D0: ldarg.3 
+IL00D1: dup 
+IL00D2: brtrue.s IL00DB
+IL00D4: pop 
+IL00D5: ldnull 
+IL00D6: newobj Jiaolong_ControlCenter.Services.AppliedConfigurationRestore::.ctor
+IL00DB: stfld automaticRestore
+IL00E0: ldarg.0 
+IL00E1: ldarg.s 04
+IL00E3: dup 
+IL00E4: brtrue.s IL00ED
+IL00E6: pop 
+IL00E7: ldnull 
+IL00E8: newobj Jiaolong_ControlCenter.Services.DeviceSchedulingBaselineStore::.ctor
+IL00ED: stfld schedulingBaselineStore
+IL00F2: ret 
+METHOD=Jiaolong_ControlCenter.Services.HomeControlSession::StartAsync; ILBytes=63
+IL0000: ldloca.s 00
+IL0002: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::Create
+IL0007: stfld <>t__builder
+IL000C: ldloca.s 00
+IL000E: ldarg.0 
+IL000F: stfld <>4__this
+IL0014: ldloca.s 00
+IL0016: ldarg.1 
+IL0017: stfld cancellationToken
+IL001C: ldloca.s 00
+IL001E: ldc.i4.m1 
+IL001F: stfld <>1__state
+IL0024: ldloca.s 00
+IL0026: ldflda <>t__builder
+IL002B: ldloca.s 00
+IL002D: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::Start
+IL0032: ldloca.s 00
+IL0034: ldflda <>t__builder
+IL0039: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::get_Task
+IL003E: ret 
+METHOD=Jiaolong_ControlCenter.Services.HomeControlSession::RestoreWhenReadyAsync; ILBytes=88
+IL0000: ldloca.s 00
+IL0002: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::Create
+IL0007: stfld <>t__builder
+IL000C: ldloca.s 00
+IL000E: ldarg.0 
+IL000F: stfld <>4__this
+IL0014: ldloca.s 00
+IL0016: ldarg.1 
+IL0017: stfld previous
+IL001C: ldloca.s 00
+IL001E: ldarg.2 
+IL001F: stfld previousCancellation
+IL0024: ldloca.s 00
+IL0026: ldarg.3 
+IL0027: stfld version
+IL002C: ldloca.s 00
+IL002E: ldarg.s 04
+IL0030: stfld cancellationToken
+IL0035: ldloca.s 00
+IL0037: ldc.i4.m1 
+IL0038: stfld <>1__state
+IL003D: ldloca.s 00
+IL003F: ldflda <>t__builder
+IL0044: ldloca.s 00
+IL0046: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::Start
+IL004B: ldloca.s 00
+IL004D: ldflda <>t__builder
+IL0052: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::get_Task
+IL0057: ret 
+METHOD=Jiaolong_ControlCenter.Prototype.PrototypeWindow::.ctor; ILBytes=1577
+IL0000: ldarg.0 
+IL0001: newobj Jiaolong_ControlCenter.Services.RuntimeWindowIcon::.ctor
+IL0006: stfld runtimeWindowIcon
+IL000B: ldarg.0 
+IL000C: newobj TypeSpecification::.ctor
+IL0011: stfld trayPresetCatalog
+IL0016: ldarg.0 
+IL0017: newobj TypeSpecification::.ctor
+IL001C: stfld savedPerformanceDrafts
+IL0021: ldarg.0 
+IL0022: newobj Jiaolong_ControlCenter.Prototype.PrototypeState::.ctor
+IL0027: stfld state
+IL002C: ldarg.0 
+IL002D: call Jiaolong_ControlCenter.Prototype.ModeMotionProfile::get_Final
+IL0032: stfld motionProfile
+IL0037: ldarg.0 
+IL0038: ldnull 
+IL0039: newobj Jiaolong_ControlCenter.Prototype.ModeBackgroundSelector::.ctor
+IL003E: stfld backgrounds
+IL0043: ldarg.0 
+IL0044: newobj Jiaolong_ControlCenter.Prototype.WindowChromeSubscription::.ctor
+IL0049: stfld chromeSubscription
+IL004E: ldarg.0 
+IL004F: newobj Windows.UI.ViewManagement.AccessibilitySettings::.ctor
+IL0054: stfld accessibilitySettings
+IL0059: ldarg.0 
+IL005A: ldnull 
+IL005B: ldnull 
+IL005C: ldnull 
+IL005D: ldnull 
+IL005E: ldc.i4.1 
+IL005F: newobj Jiaolong_ControlCenter.Services.HomeControlSession::.ctor
+IL0064: stfld homeSession
+IL0069: ldarg.0 
+IL006A: newobj Jiaolong_ControlCenter.Services.KeyboardIndicatorService::.ctor
+IL006F: stfld keyboardIndicators
+IL0074: ldarg.0 
+IL0075: ldnull 
+IL0076: ldnull 
+IL0077: newobj Jiaolong_ControlCenter.Services.WindowsKeyLockController::.ctor
+IL007C: stfld windowsKeyLock
+IL0081: ldarg.0 
+IL0082: ldnull 
+IL0083: newobj Jiaolong_ControlCenter.Services.WindowsDisplayPowerController::.ctor
+IL0088: stfld displayPowerController
+IL008D: ldarg.0 
+IL008E: newobj Jiaolong_ControlCenter.Prototype.PrototypeAppliedModeState::.ctor
+IL0093: stfld appliedMode
+IL0098: ldarg.0 
+IL0099: newobj Jiaolong_ControlCenter.Prototype.PrototypeModeReconciliation::.ctor
+IL009E: stfld modeReconciliation
+IL00A3: ldarg.0 
+IL00A4: newobj Jiaolong_ControlCenter.Prototype.PendingQuickSettingStates::.ctor
+IL00A9: stfld pendingQuickSettings
+IL00AE: ldarg.0 
+IL00AF: newobj System.Threading.CancellationTokenSource::.ctor
+IL00B4: stfld lifetimeCancellation
+IL00B9: ldarg.0 
+IL00BA: ldnull 
+IL00BB: newobj Jiaolong_ControlCenter.Services.UserPreferencesStore::.ctor
+IL00C0: stfld preferences
+IL00C5: ldarg.0 
+IL00C6: ldc.i4.0 
+IL00C7: ldstr system
+IL00CC: ldc.i4.0 
+IL00CD: newobj Jiaolong_ControlCenter.Services.UserPreferences::.ctor
+IL00D2: stfld userPreferences
+IL00D7: ldarg.0 
+IL00D8: newobj Jiaolong_ControlCenter.Prototype.ModeColorTransitionController::.ctor
+IL00DD: stfld modeColorTransition
+IL00E2: ldarg.0 
+IL00E3: newobj Jiaolong_ControlCenter.Prototype.PrototypePageTransitionController::.ctor
+IL00E8: stfld pageTransitions
+IL00ED: ldarg.0 
+IL00EE: ldstr Home
+IL00F3: newobj Jiaolong_ControlCenter.Prototype.PrototypePageNavigationState::.ctor
+IL00F8: stfld pageNavigation
+IL00FD: ldarg.0 
+IL00FE: newobj System.Diagnostics.Stopwatch::.ctor
+IL0103: stfld modeColorClock
+IL0108: ldarg.0 
+IL0109: call System.Array::Empty
+IL010E: stfld modeColorKeys
+IL0113: ldarg.0 
+IL0114: ldstr Normal
+IL0119: stfld turboTier
+IL011E: ldarg.0 
+IL011F: ldstr Profile1
+IL0124: stfld customProfile
+IL0129: ldarg.0 
+IL012A: ldstr Home
+IL012F: stfld activePage
+IL0134: ldarg.0 
+IL0135: call Microsoft.UI.Xaml.Window::.ctor
+IL013A: ldarg.0 
+IL013B: ldarg.1 
+IL013C: stfld acceptancePage
+IL0141: ldarg.0 
+IL0142: ldarg.2 
+IL0143: brtrue.s IL014C
+IL0145: call Jiaolong_ControlCenter.Prototype.PrototypeWindowChrome::get_IsCandidateBuild
+IL014A: br.s IL014D
+IL014C: ldc.i4.1 
+IL014D: stfld acceptanceSecondaryDisplay
+IL0152: ldarg.0 
+IL0153: ldarg.0 
+IL0154: ldfld motionProfile
+IL0159: newobj Jiaolong_ControlCenter.Prototype.ModeTransitionController::.ctor
+IL015E: stfld transitions
+IL0163: ldarg.0 
+IL0164: ldarg.0 
+IL0165: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::ApplyStrongCoolingAsync
+IL016B: newobj TypeSpecification::.ctor
+IL0170: newobj Jiaolong_ControlCenter.Prototype.PrototypeStrongCoolingCommandCoordinator::.ctor
+IL0175: stfld strongCoolingCommands
+IL017A: ldarg.0 
+IL017B: call Jiaolong_ControlCenter.Prototype.PrototypeWindow::InitializeComponent
+IL0180: ldarg.0 
+IL0181: ldarg.0 
+IL0182: ldfld homeSession
+IL0187: ldnull 
+IL0188: ldnull 
+IL0189: newobj Jiaolong_ControlCenter.Services.PresetCatalogController::.ctor
+IL018E: stfld presetCatalog
+IL0193: ldarg.0 
+IL0194: ldfld presetCatalog
+IL0199: ldarg.0 
+IL019A: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::<.ctor>b__102_0
+IL01A0: newobj TypeSpecification::.ctor
+IL01A5: callvirt Jiaolong_ControlCenter.Services.PresetCatalogController::add_Saved
+IL01AA: ldarg.0 
+IL01AB: ldarg.0 
+IL01AC: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::HandleTrayCommand
+IL01B2: newobj TypeSpecification::.ctor
+IL01B7: ldarg.0 
+IL01B8: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::<.ctor>b__102_1
+IL01BE: newobj TypeSpecification::.ctor
+IL01C3: newobj Jiaolong_ControlCenter.Services.TrayIconService::.ctor
+IL01C8: stfld tray
+IL01CD: ldarg.0 
+IL01CE: ldfld tray
+IL01D3: ldarg.0 
+IL01D4: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::ShowTrayContextMenu
+IL01DA: newobj TypeSpecification::.ctor
+IL01DF: callvirt Jiaolong_ControlCenter.Services.TrayIconService::add_ContextMenuRequested
+IL01E4: ldarg.0 
+IL01E5: ldfld tray
+IL01EA: ldarg.0 
+IL01EB: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::<.ctor>b__102_2
+IL01F1: newobj TypeSpecification::.ctor
+IL01F6: callvirt Jiaolong_ControlCenter.Services.TrayIconService::add_QuickConsoleRequested
+IL01FB: ldarg.0 
+IL01FC: ldarg.0 
+IL01FD: ldfld preferences
+IL0202: callvirt Jiaolong_ControlCenter.Services.UserPreferencesStore::Load
+IL0207: stfld userPreferences
+IL020C: ldarg.0 
+IL020D: ldfld userPreferences
+IL0212: callvirt Jiaolong_ControlCenter.Services.UserPreferences::get_ReduceMotion
+IL0217: brtrue.s IL0234
+IL0219: newobj Jiaolong_ControlCenter.Services.MotionSettingsService::.ctor
+IL021E: call Jiaolong_ControlCenter.Services.MotionSettingsService::get_IsReducedMotionEnabled
+IL0223: brtrue.s IL0234
+IL0225: newobj Windows.UI.ViewManagement.UISettings::.ctor
+IL022A: call Windows.UI.ViewManagement.UISettings::get_AnimationsEnabled
+IL022F: ldc.i4.0 
+IL0230: ceq 
+IL0232: br.s IL0235
+IL0234: ldc.i4.1 
+IL0235: stloc.0 
+IL0236: call Microsoft.UI.Xaml.Application::get_Current
+IL023B: callvirt Microsoft.UI.Xaml.Application::get_Resources
+IL0240: ldstr ControlStateTransitionDuration
+IL0245: ldloc.0 
+IL0246: brtrue.s IL0255
+IL0248: ldc.i4 180
+IL024D: conv.i8 
+IL024E: call System.TimeSpan::FromMilliseconds
+IL0253: br.s IL025A
+IL0255: ldsfld System.TimeSpan::Zero
+IL025A: newobj Microsoft.UI.Xaml.Duration::.ctor
+IL025F: box Microsoft.UI.Xaml.Duration
+IL0264: callvirt Microsoft.UI.Xaml.ResourceDictionary::set_Item
+IL0269: ldarg.0 
+IL026A: ldloc.0 
+IL026B: call Jiaolong_ControlCenter.Prototype.PrototypeMotionProfile::Resolve
+IL0270: stfld motion
+IL0275: ldarg.0 
+IL0276: ldfld Sidebar
+IL027B: ldarg.0 
+IL027C: ldfld motion
+IL0281: callvirt Jiaolong_ControlCenter.Prototype.PrototypeMotionTokens::get_Translation
+IL0286: ldc.r8 00-00-00-00-00-00-00-00
+IL028F: cgt.un 
+IL0291: ldc.i4.0 
+IL0292: ceq 
+IL0294: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeSidebar::set_ReducedMotion
+IL0299: ldarg.0 
+IL029A: ldfld Sidebar
+IL029F: ldarg.0 
+IL02A0: ldfld motion
+IL02A5: callvirt Jiaolong_ControlCenter.Prototype.PrototypeMotionTokens::get_Page
+IL02AA: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeSidebar::set_NavigationDuration
+IL02AF: ldarg.0 
+IL02B0: ldfld Hero
+IL02B5: ldarg.0 
+IL02B6: ldfld motion
+IL02BB: callvirt Jiaolong_ControlCenter.Prototype.PrototypeMotionTokens::get_Translation
+IL02C0: ldc.r8 00-00-00-00-00-00-00-00
+IL02C9: cgt.un 
+IL02CB: ldc.i4.0 
+IL02CC: ceq 
+IL02CE: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeHero::set_ReducedMotion
+IL02D3: ldarg.0 
+IL02D4: ldfld HomeMonitorGrid
+IL02D9: ldarg.0 
+IL02DA: ldfld motion
+IL02DF: callvirt Jiaolong_ControlCenter.Prototype.PrototypeMotionTokens::get_Translation
+IL02E4: ldc.r8 00-00-00-00-00-00-00-00
+IL02ED: cgt.un 
+IL02EF: ldc.i4.0 
+IL02F0: ceq 
+IL02F2: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeMonitorGrid::set_ReducedMotion
+IL02F7: ldarg.0 
+IL02F8: ldfld PerformanceWorkspace
+IL02FD: ldarg.0 
+IL02FE: ldfld homeSession
+IL0303: callvirt Jiaolong_ControlCenter.Prototype.Controls.PerformanceWorkspace::AttachSession
+IL0308: ldarg.0 
+IL0309: ldfld PerformanceWorkspaceV2Preview
+IL030E: ldarg.0 
+IL030F: ldfld homeSession
+IL0314: callvirt Jiaolong_ControlCenter.Prototype.Controls.PerformanceWorkspaceV2::AttachSession
+IL0319: ldarg.0 
+IL031A: ldfld PerformanceWorkspaceV2Preview
+IL031F: ldarg.0 
+IL0320: ldfld presetCatalog
+IL0325: callvirt Jiaolong_ControlCenter.Prototype.Controls.PerformanceWorkspaceV2::set_Catalog
+IL032A: ldarg.0 
+IL032B: ldfld PerformanceWorkspaceV2Preview
+IL0330: ldarg.0 
+IL0331: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::<.ctor>b__102_3
+IL0337: newobj TypeSpecification::.ctor
+IL033C: callvirt Jiaolong_ControlCenter.Prototype.Controls.PerformanceWorkspaceV2::SetPresetActivator
+IL0341: ldarg.0 
+IL0342: ldfld GpuWorkspaceV2
+IL0347: ldarg.0 
+IL0348: ldfld presetCatalog
+IL034D: callvirt Jiaolong_ControlCenter.Prototype.Controls.GpuWorkspaceV2::set_Catalog
+IL0352: ldarg.0 
+IL0353: ldfld PageWorkspace
+IL0358: ldarg.0 
+IL0359: ldfld presetCatalog
+IL035E: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::AttachPresetCatalog
+IL0363: ldarg.0 
+IL0364: ldfld GpuWorkspaceV2
+IL0369: ldarg.0 
+IL036A: ldfld homeSession
+IL036F: callvirt Jiaolong_ControlCenter.Prototype.Controls.GpuWorkspaceV2::AttachSession
+IL0374: ldarg.0 
+IL0375: ldfld PageWorkspace
+IL037A: ldarg.0 
+IL037B: ldfld homeSession
+IL0380: ldarg.0 
+IL0381: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::AttachSession
+IL0386: ldarg.0 
+IL0387: ldfld PageWorkspace
+IL038C: ldarg.0 
+IL038D: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::<.ctor>b__102_4
+IL0393: newobj System.Action::.ctor
+IL0398: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::add_TrayQuickMenuChanged
+IL039D: ldarg.0 
+IL039E: ldfld PerformanceWorkspaceV2Preview
+IL03A3: ldarg.0 
+IL03A4: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::<.ctor>b__102_5
+IL03AA: newobj TypeSpecification::.ctor
+IL03AF: callvirt Jiaolong_ControlCenter.Prototype.Controls.PerformanceWorkspaceV2::set_PrepareManualControlAsync
+IL03B4: ldarg.0 
+IL03B5: ldfld PerformanceWorkspaceV2Preview
+IL03BA: ldarg.0 
+IL03BB: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::InvalidateSavedPerformancePreset
+IL03C1: newobj TypeSpecification::.ctor
+IL03C6: callvirt Jiaolong_ControlCenter.Prototype.Controls.PerformanceWorkspaceV2::add_PresetSaved
+IL03CB: ldarg.0 
+IL03CC: ldfld PerformanceWorkspaceV2Preview
+IL03D1: ldloca.s 01
+IL03D3: initobj token:0x1B0000AA
+IL03D9: ldloc.1 
+IL03DA: callvirt Jiaolong_ControlCenter.Prototype.Controls.PerformanceWorkspaceV2::SetConfirmedActivePreset
+IL03DF: ldarg.0 
+IL03E0: ldfld PageWorkspace
+IL03E5: ldarg.0 
+IL03E6: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::ApplyLogoStyle
+IL03EC: newobj TypeSpecification::.ctor
+IL03F1: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::add_LogoStyleChanged
+IL03F6: ldarg.0 
+IL03F7: ldfld PageWorkspace
+IL03FC: ldarg.0 
+IL03FD: ldfld presetCatalog
+IL0402: ldftn Jiaolong_ControlCenter.Services.PresetCatalogController::ReadAutomaticServicePresetsAsync
+IL0408: newobj TypeSpecification::.ctor
+IL040D: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::SetAutomaticPresetReader
+IL0412: ldarg.0 
+IL0413: ldfld PageWorkspace
+IL0418: ldarg.0 
+IL0419: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnStrongCoolingChanged
+IL041F: newobj TypeSpecification::.ctor
+IL0424: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::add_StrongCoolingRequested
+IL0429: ldarg.0 
+IL042A: ldfld PageWorkspace
+IL042F: ldarg.0 
+IL0430: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::<.ctor>b__102_6
+IL0436: newobj TypeSpecification::.ctor
+IL043B: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::add_LidLogoRequested
+IL0440: ldarg.0 
+IL0441: ldfld PageWorkspace
+IL0446: ldarg.0 
+IL0447: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnRememberWindowSizeChanged
+IL044D: newobj TypeSpecification::.ctor
+IL0452: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::add_RememberWindowSizeChanged
+IL0457: ldarg.0 
+IL0458: ldfld PageWorkspace
+IL045D: ldarg.0 
+IL045E: ldfld Sidebar
+IL0463: ldftn Jiaolong_ControlCenter.Prototype.Controls.HomeSidebar::OpenQuickMenuEditor
+IL0469: newobj System.Action::.ctor
+IL046E: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::add_QuickMenuEditorRequested
+IL0473: ldarg.0 
+IL0474: ldfld PerformanceWorkspaceV2Preview
+IL0479: ldloc.0 
+IL047A: callvirt Jiaolong_ControlCenter.Prototype.Controls.PerformanceWorkspaceV2::set_ReducedMotion
+IL047F: ldarg.0 
+IL0480: ldfld GpuWorkspaceV2
+IL0485: ldloc.0 
+IL0486: callvirt Jiaolong_ControlCenter.Prototype.Controls.GpuWorkspaceV2::set_ReducedMotion
+IL048B: ldarg.0 
+IL048C: ldfld PageWorkspace
+IL0491: ldloc.0 
+IL0492: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::SetReducedMotion
+IL0497: ldarg.0 
+IL0498: ldfld HomeModeBar
+IL049D: ldc.i4.0 
+IL049E: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeModeBar::SetHardwareAvailability
+IL04A3: ldarg.0 
+IL04A4: ldfld Hero
+IL04A9: ldc.i4.0 
+IL04AA: newobj TypeSpecification::.ctor
+IL04AF: ldc.i4.0 
+IL04B0: ldc.i4.0 
+IL04B1: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeHero::ApplyAdaptiveModeState
+IL04B6: ldarg.0 
+IL04B7: ldfld PageWorkspace
+IL04BC: ldarg.0 
+IL04BD: ldfld userPreferences
+IL04C2: callvirt Jiaolong_ControlCenter.Services.UserPreferences::get_AdaptiveModeEnabled
+IL04C7: callvirt Jiaolong_ControlCenter.Prototype.Controls.PrototypePageWorkspace::SetAutomationEnabled
+IL04CC: ldarg.0 
+IL04CD: call Jiaolong_ControlCenter.Prototype.PrototypeWindow::ConfigureWindow
+IL04D2: ldarg.0 
+IL04D3: ldfld Sidebar
+IL04D8: ldarg.0 
+IL04D9: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnNavigationRequested
+IL04DF: newobj TypeSpecification::.ctor
+IL04E4: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeSidebar::add_NavigationRequested
+IL04E9: ldarg.0 
+IL04EA: ldfld Sidebar
+IL04EF: ldarg.0 
+IL04F0: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnQuickSettingChanged
+IL04F6: newobj TypeSpecification::.ctor
+IL04FB: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeSidebar::add_QuickSettingChanged
+IL0500: ldarg.0 
+IL0501: ldfld Sidebar
+IL0506: ldarg.0 
+IL0507: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnQuickActionRequested
+IL050D: newobj TypeSpecification::.ctor
+IL0512: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeSidebar::add_QuickActionRequested
+IL0517: ldarg.0 
+IL0518: ldfld HomeModeBar
+IL051D: ldarg.0 
+IL051E: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnModeRequested
+IL0524: newobj TypeSpecification::.ctor
+IL0529: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeModeBar::add_ModeRequested
+IL052E: ldarg.0 
+IL052F: ldfld HomeModeBar
+IL0534: ldarg.0 
+IL0535: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnCustomProfileRequested
+IL053B: newobj TypeSpecification::.ctor
+IL0540: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeModeBar::add_CustomProfileRequested
+IL0545: ldarg.0 
+IL0546: ldfld HomeModeBar
+IL054B: ldarg.0 
+IL054C: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnTurboTierRequested
+IL0552: newobj TypeSpecification::.ctor
+IL0557: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeModeBar::add_TurboTierRequested
+IL055C: ldarg.0 
+IL055D: ldfld Hero
+IL0562: ldarg.0 
+IL0563: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnAdaptiveModeChanged
+IL0569: newobj TypeSpecification::.ctor
+IL056E: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeHero::add_AdaptiveModeChanged
+IL0573: ldarg.0 
+IL0574: ldfld homeSession
+IL0579: ldarg.0 
+IL057A: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnHomeStateChanged
+IL0580: newobj TypeSpecification::.ctor
+IL0585: callvirt Jiaolong_ControlCenter.Services.HomeControlSession::add_StateChanged
+IL058A: ldarg.0 
+IL058B: ldfld homeSession
+IL0590: ldarg.0 
+IL0591: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnModeReadback
+IL0597: newobj TypeSpecification::.ctor
+IL059C: callvirt Jiaolong_ControlCenter.Services.HomeControlSession::add_ModeReadbackObserved
+IL05A1: ldarg.0 
+IL05A2: ldfld homeSession
+IL05A7: ldarg.0 
+IL05A8: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnHomeTelemetryUpdated
+IL05AE: newobj TypeSpecification::.ctor
+IL05B3: callvirt Jiaolong_ControlCenter.Services.HomeControlSession::add_TelemetryUpdated
+IL05B8: ldarg.0 
+IL05B9: ldfld homeSession
+IL05BE: ldarg.0 
+IL05BF: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnRestoreWarning
+IL05C5: newobj TypeSpecification::.ctor
+IL05CA: callvirt Jiaolong_ControlCenter.Services.HomeControlSession::add_RestoreWarning
+IL05CF: ldarg.0 
+IL05D0: ldfld homeSession
+IL05D5: ldarg.0 
+IL05D6: ldftn Jiaolong_ControlCenter.Prototype.PrototypeWindow::OnHardwareOperationNotification
+IL05DC: newobj TypeSpecification::.ctor
+IL05E1: callvirt Jiaolong_ControlCenter.Services.HomeControlSession::add_NotificationRequested
+IL05E6: ldarg.0 
+IL05E7: call Jiaolong_ControlCenter.Prototype.PrototypeWindow::StartConnectionAvailabilityTimer
+IL05EC: ldarg.0 
+IL05ED: ldc.i4.0 
+IL05EE: ldc.i4.0 
+IL05EF: ldnull 
+IL05F0: call Jiaolong_ControlCenter.Prototype.PrototypeWindow::RequestModeVisuals
+IL05F5: ldarg.0 
+IL05F6: ldfld HomeModeBar
+IL05FB: ldc.i4.0 
+IL05FC: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeModeBar::SetModeSelectionKnown
+IL0601: ldarg.0 
+IL0602: ldfld Hero
+IL0607: ldarg.0 
+IL0608: ldfld userPreferences
+IL060D: callvirt Jiaolong_ControlCenter.Services.UserPreferences::get_LogoStyle
+IL0612: ldloca.s 02
+IL0614: initobj token:0x1B00016C
+IL061A: ldloc.2 
+IL061B: ldc.i4.0 
+IL061C: callvirt Jiaolong_ControlCenter.Prototype.Controls.HomeHero::SetBrandingState
+IL0621: ldarg.0 
+IL0622: call Jiaolong_ControlCenter.Prototype.PrototypeWindow::RefreshTrayPresetCatalogAsync
+IL0627: pop 
+IL0628: ret 
+METHOD=Jiaolong_ControlCenter.Services.HomeControlSession+<RestoreWhenReadyAsync>d__77::MoveNext; ILBytes=1511
+IL0000: ldarg.0 
+IL0001: ldfld <>1__state
+IL0006: stloc.0 
+IL0007: ldarg.0 
+IL0008: ldfld <>4__this
+IL000D: stloc.1 
+IL000E: ldloc.0 
+IL000F: ldc.i4.7 
+IL0010: ble.un.s IL003F
+IL0012: ldarg.0 
+IL0013: newobj Jiaolong_ControlCenter.Services.HomeControlSession+<>c__DisplayClass77_0::.ctor
+IL0018: stfld <>8__1
+IL001D: ldarg.0 
+IL001E: ldfld <>8__1
+IL0023: ldarg.0 
+IL0024: ldfld <>4__this
+IL0029: stfld <>4__this
+IL002E: ldarg.0 
+IL002F: ldfld <>8__1
+IL0034: ldarg.0 
+IL0035: ldfld version
+IL003A: stfld version
+IL003F: nop 
+IL0040: ldloc.0 
+IL0041: switch 08-00-00-00-08-00-00-00-DE-00-00-00-72-01-00-00-E3-01-00-00-89-02-00-00-AC-02-00-00-AC-02-00-00-AC-02-00-00
+IL0066: ldarg.0 
+IL0067: ldfld previous
+IL006C: brfalse.s IL00D2
+IL006E: nop 
+IL006F: ldloc.0 
+IL0070: brfalse.s IL00AA
+IL0072: ldarg.0 
+IL0073: ldfld previous
+IL0078: callvirt System.Threading.Tasks.Task::GetAwaiter
+IL007D: stloc.2 
+IL007E: ldloca.s 02
+IL0080: call System.Runtime.CompilerServices.TaskAwaiter::get_IsCompleted
+IL0085: brtrue.s IL00C6
+IL0087: ldarg.0 
+IL0088: ldc.i4.0 
+IL0089: dup 
+IL008A: stloc.0 
+IL008B: stfld <>1__state
+IL0090: ldarg.0 
+IL0091: ldloc.2 
+IL0092: stfld <>u__1
+IL0097: ldarg.0 
+IL0098: ldflda <>t__builder
+IL009D: ldloca.s 02
+IL009F: ldarg.0 
+IL00A0: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::AwaitUnsafeOnCompleted
+IL00A5: leave IL05E6
+IL00AA: ldarg.0 
+IL00AB: ldfld <>u__1
+IL00B0: stloc.2 
+IL00B1: ldarg.0 
+IL00B2: ldflda <>u__1
+IL00B7: initobj System.Runtime.CompilerServices.TaskAwaiter
+IL00BD: ldarg.0 
+IL00BE: ldc.i4.m1 
+IL00BF: dup 
+IL00C0: stloc.0 
+IL00C1: stfld <>1__state
+IL00C6: ldloca.s 02
+IL00C8: call System.Runtime.CompilerServices.TaskAwaiter::GetResult
+IL00CD: leave.s IL00D2
+IL00CF: pop 
+IL00D0: leave.s IL00D2
+IL00D2: ldarg.0 
+IL00D3: ldfld previousCancellation
+IL00D8: dup 
+IL00D9: brtrue.s IL00DE
+IL00DB: pop 
+IL00DC: br.s IL00E3
+IL00DE: call System.Threading.CancellationTokenSource::Dispose
+IL00E3: ldloc.1 
+IL00E4: ldfld controlSession
+IL00E9: brfalse.s IL00F0
+IL00EB: leave IL05CC
+IL00F0: ldloc.1 
+IL00F1: ldfld automaticRestore
+IL00F6: callvirt Jiaolong_ControlCenter.Services.AppliedConfigurationRestore::get_HasSavedState
+IL00FB: brtrue.s IL0102
+IL00FD: leave IL05CC
+IL0102: ldc.i4 1000
+IL0107: ldarg.0 
+IL0108: ldfld cancellationToken
+IL010D: call System.Threading.Tasks.Task::Delay
+IL0112: callvirt System.Threading.Tasks.Task::GetAwaiter
+IL0117: stloc.2 
+IL0118: ldloca.s 02
+IL011A: call System.Runtime.CompilerServices.TaskAwaiter::get_IsCompleted
+IL011F: brtrue.s IL0160
+IL0121: ldarg.0 
+IL0122: ldc.i4.1 
+IL0123: dup 
+IL0124: stloc.0 
+IL0125: stfld <>1__state
+IL012A: ldarg.0 
+IL012B: ldloc.2 
+IL012C: stfld <>u__1
+IL0131: ldarg.0 
+IL0132: ldflda <>t__builder
+IL0137: ldloca.s 02
+IL0139: ldarg.0 
+IL013A: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::AwaitUnsafeOnCompleted
+IL013F: leave IL05E6
+IL0144: ldarg.0 
+IL0145: ldfld <>u__1
+IL014A: stloc.2 
+IL014B: ldarg.0 
+IL014C: ldflda <>u__1
+IL0151: initobj System.Runtime.CompilerServices.TaskAwaiter
+IL0157: ldarg.0 
+IL0158: ldc.i4.m1 
+IL0159: dup 
+IL015A: stloc.0 
+IL015B: stfld <>1__state
+IL0160: ldloca.s 02
+IL0162: call System.Runtime.CompilerServices.TaskAwaiter::GetResult
+IL0167: ldarg.0 
+IL0168: ldc.i4.0 
+IL0169: stfld <attempt>5__2
+IL016E: br IL027C
+IL0173: ldarg.0 
+IL0174: ldfld <>8__1
+IL0179: ldfld version
+IL017E: ldloc.1 
+IL017F: ldflda manualCommandVersion
+IL0184: call System.Threading.Interlocked::Read
+IL0189: beq.s IL0190
+IL018B: leave IL05CC
+IL0190: ldloc.1 
+IL0191: call Jiaolong_ControlCenter.Services.HomeControlSession::get_Status
+IL0196: ldc.i4.2 
+IL0197: beq.s IL01FB
+IL0199: ldloc.1 
+IL019A: ldarg.0 
+IL019B: ldfld cancellationToken
+IL01A0: ldc.i4.0 
+IL01A1: call Jiaolong_ControlCenter.Services.HomeControlSession::ConnectAndRefreshAsync
+IL01A6: callvirt System.Threading.Tasks.Task::GetAwaiter
+IL01AB: stloc.2 
+IL01AC: ldloca.s 02
+IL01AE: call System.Runtime.CompilerServices.TaskAwaiter::get_IsCompleted
+IL01B3: brtrue.s IL01F4
+IL01B5: ldarg.0 
+IL01B6: ldc.i4.2 
+IL01B7: dup 
+IL01B8: stloc.0 
+IL01B9: stfld <>1__state
+IL01BE: ldarg.0 
+IL01BF: ldloc.2 
+IL01C0: stfld <>u__1
+IL01C5: ldarg.0 
+IL01C6: ldflda <>t__builder
+IL01CB: ldloca.s 02
+IL01CD: ldarg.0 
+IL01CE: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::AwaitUnsafeOnCompleted
+IL01D3: leave IL05E6
+IL01D8: ldarg.0 
+IL01D9: ldfld <>u__1
+IL01DE: stloc.2 
+IL01DF: ldarg.0 
+IL01E0: ldflda <>u__1
+IL01E5: initobj System.Runtime.CompilerServices.TaskAwaiter
+IL01EB: ldarg.0 
+IL01EC: ldc.i4.m1 
+IL01ED: dup 
+IL01EE: stloc.0 
+IL01EF: stfld <>1__state
+IL01F4: ldloca.s 02
+IL01F6: call System.Runtime.CompilerServices.TaskAwaiter::GetResult
+IL01FB: ldloc.1 
+IL01FC: call Jiaolong_ControlCenter.Services.HomeControlSession::get_Status
+IL0201: ldc.i4.2 
+IL0202: beq IL0288
+IL0207: ldc.i4 1500
+IL020C: ldarg.0 
+IL020D: ldfld cancellationToken
+IL0212: call System.Threading.Tasks.Task::Delay
+IL0217: callvirt System.Threading.Tasks.Task::GetAwaiter
+IL021C: stloc.2 
+IL021D: ldloca.s 02
+IL021F: call System.Runtime.CompilerServices.TaskAwaiter::get_IsCompleted
+IL0224: brtrue.s IL0265
+IL0226: ldarg.0 
+IL0227: ldc.i4.3 
+IL0228: dup 
+IL0229: stloc.0 
+IL022A: stfld <>1__state
+IL022F: ldarg.0 
+IL0230: ldloc.2 
+IL0231: stfld <>u__1
+IL0236: ldarg.0 
+IL0237: ldflda <>t__builder
+IL023C: ldloca.s 02
+IL023E: ldarg.0 
+IL023F: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::AwaitUnsafeOnCompleted
+IL0244: leave IL05E6
+IL0249: ldarg.0 
+IL024A: ldfld <>u__1
+IL024F: stloc.2 
+IL0250: ldarg.0 
+IL0251: ldflda <>u__1
+IL0256: initobj System.Runtime.CompilerServices.TaskAwaiter
+IL025C: ldarg.0 
+IL025D: ldc.i4.m1 
+IL025E: dup 
+IL025F: stloc.0 
+IL0260: stfld <>1__state
+IL0265: ldloca.s 02
+IL0267: call System.Runtime.CompilerServices.TaskAwaiter::GetResult
+IL026C: ldarg.0 
+IL026D: ldfld <attempt>5__2
+IL0272: stloc.3 
+IL0273: ldarg.0 
+IL0274: ldloc.3 
+IL0275: ldc.i4.1 
+IL0276: add 
+IL0277: stfld <attempt>5__2
+IL027C: ldarg.0 
+IL027D: ldfld <attempt>5__2
+IL0282: ldc.i4.3 
+IL0283: blt IL0173
+IL0288: ldloc.1 
+IL0289: call Jiaolong_ControlCenter.Services.HomeControlSession::get_Status
+IL028E: ldc.i4.2 
+IL028F: beq.s IL02AC
+IL0291: ldloc.1 
+IL0292: ldfld RestoreWarning
+IL0297: dup 
+IL0298: brtrue.s IL029D
+IL029A: pop 
+IL029B: br.s IL02A7
+IL029D: ldstr 硬件服务尚未就绪，本次未自动恢复；保存的预设不受影响
+IL02A2: callvirt TypeSpecification::Invoke
+IL02A7: leave IL05CC
+IL02AC: ldloc.1 
+IL02AD: ldfld controlStateGate
+IL02B2: ldarg.0 
+IL02B3: ldfld cancellationToken
+IL02B8: callvirt System.Threading.SemaphoreSlim::WaitAsync
+IL02BD: callvirt System.Threading.Tasks.Task::GetAwaiter
+IL02C2: stloc.2 
+IL02C3: ldloca.s 02
+IL02C5: call System.Runtime.CompilerServices.TaskAwaiter::get_IsCompleted
+IL02CA: brtrue.s IL030B
+IL02CC: ldarg.0 
+IL02CD: ldc.i4.4 
+IL02CE: dup 
+IL02CF: stloc.0 
+IL02D0: stfld <>1__state
+IL02D5: ldarg.0 
+IL02D6: ldloc.2 
+IL02D7: stfld <>u__1
+IL02DC: ldarg.0 
+IL02DD: ldflda <>t__builder
+IL02E2: ldloca.s 02
+IL02E4: ldarg.0 
+IL02E5: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::AwaitUnsafeOnCompleted
+IL02EA: leave IL05E6
+IL02EF: ldarg.0 
+IL02F0: ldfld <>u__1
+IL02F5: stloc.2 
+IL02F6: ldarg.0 
+IL02F7: ldflda <>u__1
+IL02FC: initobj System.Runtime.CompilerServices.TaskAwaiter
+IL0302: ldarg.0 
+IL0303: ldc.i4.m1 
+IL0304: dup 
+IL0305: stloc.0 
+IL0306: stfld <>1__state
+IL030B: ldloca.s 02
+IL030D: call System.Runtime.CompilerServices.TaskAwaiter::GetResult
+IL0312: nop 
+IL0313: ldloc.0 
+IL0314: ldc.i4.5 
+IL0315: sub 
+IL0316: switch 03-00-00-00-3E-00-00-00-21-01-00-00-12-02-00-00
+IL0327: ldloc.1 
+IL0328: ldarg.0 
+IL0329: ldfld cancellationToken
+IL032E: call Jiaolong_ControlCenter.Services.HomeControlSession::RefreshStateAsync
+IL0333: callvirt System.Threading.Tasks.Task::GetAwaiter
+IL0338: stloc.2 
+IL0339: ldloca.s 02
+IL033B: call System.Runtime.CompilerServices.TaskAwaiter::get_IsCompleted
+IL0340: brtrue.s IL0381
+IL0342: ldarg.0 
+IL0343: ldc.i4.5 
+IL0344: dup 
+IL0345: stloc.0 
+IL0346: stfld <>1__state
+IL034B: ldarg.0 
+IL034C: ldloc.2 
+IL034D: stfld <>u__1
+IL0352: ldarg.0 
+IL0353: ldflda <>t__builder
+IL0358: ldloca.s 02
+IL035A: ldarg.0 
+IL035B: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::AwaitUnsafeOnCompleted
+IL0360: leave IL05E6
+IL0365: ldarg.0 
+IL0366: ldfld <>u__1
+IL036B: stloc.2 
+IL036C: ldarg.0 
+IL036D: ldflda <>u__1
+IL0372: initobj System.Runtime.CompilerServices.TaskAwaiter
+IL0378: ldarg.0 
+IL0379: ldc.i4.m1 
+IL037A: dup 
+IL037B: stloc.0 
+IL037C: stfld <>1__state
+IL0381: ldloca.s 02
+IL0383: call System.Runtime.CompilerServices.TaskAwaiter::GetResult
+IL0388: ldloc.1 
+IL0389: call Jiaolong_ControlCenter.Services.HomeControlSession::get_Status
+IL038E: ldc.i4.2 
+IL038F: beq.s IL0396
+IL0391: leave IL05CC
+IL0396: ldloc.1 
+IL0397: ldfld automaticRestore
+IL039C: ldarg.0 
+IL039D: ldfld <>8__1
+IL03A2: ldftn Jiaolong_ControlCenter.Services.HomeControlSession+<>c__DisplayClass77_0::<RestoreWhenReadyAsync>b__0
+IL03A8: newobj TypeSpecification::.ctor
+IL03AD: ldarg.0 
+IL03AE: ldfld <>8__1
+IL03B3: ldftn Jiaolong_ControlCenter.Services.HomeControlSession+<>c__DisplayClass77_0::<RestoreWhenReadyAsync>b__1
+IL03B9: newobj TypeSpecification::.ctor
+IL03BE: ldloc.1 
+IL03BF: call Jiaolong_ControlCenter.Services.HomeControlSession::get_State
+IL03C4: dup 
+IL03C5: brtrue.s IL03CB
+IL03C7: pop 
+IL03C8: ldc.i4.0 
+IL03C9: br.s IL03F8
+IL03CB: call Jiaolong.Contracts.Models.HomeStateSnapshot::get_Controls
+IL03D0: callvirt Jiaolong.Contracts.Models.HomeControlState::get_AdaptiveAutomation
+IL03D5: dup 
+IL03D6: brtrue.s IL03E5
+IL03D8: pop 
+IL03D9: ldloca.s 06
+IL03DB: initobj token:0x1B0000AC
+IL03E1: ldloc.s 06
+IL03E3: br.s IL03EF
+IL03E5: call Jiaolong.Contracts.Models.AdaptiveAutomationStatus::get_Enabled
+IL03EA: newobj TypeSpecification::.ctor
+IL03EF: stloc.s 06
+IL03F1: ldloca.s 06
+IL03F3: call TypeSpecification::GetValueOrDefault
+IL03F8: ldarg.0 
+IL03F9: ldfld cancellationToken
+IL03FE: ldarg.0 
+IL03FF: ldfld <>8__1
+IL0404: ldftn Jiaolong_ControlCenter.Services.HomeControlSession+<>c__DisplayClass77_0::<RestoreWhenReadyAsync>b__2
+IL040A: newobj TypeSpecification::.ctor
+IL040F: callvirt Jiaolong_ControlCenter.Services.AppliedConfigurationRestore::RestoreAsync
+IL0414: callvirt TypeSpecification::GetAwaiter
+IL0419: stloc.s 05
+IL041B: ldloca.s 05
+IL041D: call TypeSpecification::get_IsCompleted
+IL0422: brtrue.s IL0465
+IL0424: ldarg.0 
+IL0425: ldc.i4.6 
+IL0426: dup 
+IL0427: stloc.0 
+IL0428: stfld <>1__state
+IL042D: ldarg.0 
+IL042E: ldloc.s 05
+IL0430: stfld <>u__2
+IL0435: ldarg.0 
+IL0436: ldflda <>t__builder
+IL043B: ldloca.s 05
+IL043D: ldarg.0 
+IL043E: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::AwaitUnsafeOnCompleted
+IL0443: leave IL05E6
+IL0448: ldarg.0 
+IL0449: ldfld <>u__2
+IL044E: stloc.s 05
+IL0450: ldarg.0 
+IL0451: ldflda <>u__2
+IL0456: initobj token:0x1B00034F
+IL045C: ldarg.0 
+IL045D: ldc.i4.m1 
+IL045E: dup 
+IL045F: stloc.0 
+IL0460: stfld <>1__state
+IL0465: ldloca.s 05
+IL0467: call TypeSpecification::GetResult
+IL046C: stloc.s 04
+IL046E: ldloc.s 04
+IL0470: callvirt Jiaolong_ControlCenter.Services.AutomaticRestoreReport::get_Warning
+IL0475: brfalse.s IL0491
+IL0477: ldloc.1 
+IL0478: ldfld RestoreWarning
+IL047D: dup 
+IL047E: brtrue.s IL0483
+IL0480: pop 
+IL0481: br.s IL04F1
+IL0483: ldloc.s 04
+IL0485: callvirt Jiaolong_ControlCenter.Services.AutomaticRestoreReport::get_Warning
+IL048A: callvirt TypeSpecification::Invoke
+IL048F: br.s IL04F1
+IL0491: ldloc.s 04
+IL0493: callvirt Jiaolong_ControlCenter.Services.AutomaticRestoreReport::get_Skipped
+IL0498: ldc.i4.0 
+IL0499: ble.s IL04F1
+IL049B: ldc.i4.s 59
+IL049D: ldc.i4.2 
+IL049E: newobj System.Runtime.CompilerServices.DefaultInterpolatedStringHandler::.ctor
+IL04A3: stloc.s 07
+IL04A5: ldloca.s 07
+IL04A7: ldstr Legacy restore intentionally deferred: skipped=
+IL04AC: call System.Runtime.CompilerServices.DefaultInterpolatedStringHandler::AppendLiteral
+IL04B1: ldloca.s 07
+IL04B3: ldloc.s 04
+IL04B5: callvirt Jiaolong_ControlCenter.Services.AutomaticRestoreReport::get_Skipped
+IL04BA: call System.Runtime.CompilerServices.DefaultInterpolatedStringHandler::AppendFormatted
+IL04BF: ldloca.s 07
+IL04C1: ldstr ; blockedPreviously=
+IL04C6: call System.Runtime.CompilerServices.DefaultInterpolatedStringHandler::AppendLiteral
+IL04CB: ldloca.s 07
+IL04CD: ldloc.s 04
+IL04CF: callvirt Jiaolong_ControlCenter.Services.AutomaticRestoreReport::get_BlockedPreviously
+IL04D4: call System.Runtime.CompilerServices.DefaultInterpolatedStringHandler::AppendFormatted
+IL04D9: ldloca.s 07
+IL04DB: ldstr ; saved state retained
+IL04E0: call System.Runtime.CompilerServices.DefaultInterpolatedStringHandler::AppendLiteral
+IL04E5: ldloca.s 07
+IL04E7: call System.Runtime.CompilerServices.DefaultInterpolatedStringHandler::ToStringAndClear
+IL04EC: call Jiaolong_ControlCenter.Services.AppRuntimeLog::Write
+IL04F1: ldloc.s 04
+IL04F3: callvirt Jiaolong_ControlCenter.Services.AutomaticRestoreReport::get_Applied
+IL04F8: ldc.i4.0 
+IL04F9: ble.s IL055C
+IL04FB: ldloc.1 
+IL04FC: ldarg.0 
+IL04FD: ldfld cancellationToken
+IL0502: call Jiaolong_ControlCenter.Services.HomeControlSession::RefreshStateAsync
+IL0507: callvirt System.Threading.Tasks.Task::GetAwaiter
+IL050C: stloc.2 
+IL050D: ldloca.s 02
+IL050F: call System.Runtime.CompilerServices.TaskAwaiter::get_IsCompleted
+IL0514: brtrue.s IL0555
+IL0516: ldarg.0 
+IL0517: ldc.i4.7 
+IL0518: dup 
+IL0519: stloc.0 
+IL051A: stfld <>1__state
+IL051F: ldarg.0 
+IL0520: ldloc.2 
+IL0521: stfld <>u__1
+IL0526: ldarg.0 
+IL0527: ldflda <>t__builder
+IL052C: ldloca.s 02
+IL052E: ldarg.0 
+IL052F: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::AwaitUnsafeOnCompleted
+IL0534: leave IL05E6
+IL0539: ldarg.0 
+IL053A: ldfld <>u__1
+IL053F: stloc.2 
+IL0540: ldarg.0 
+IL0541: ldflda <>u__1
+IL0546: initobj System.Runtime.CompilerServices.TaskAwaiter
+IL054C: ldarg.0 
+IL054D: ldc.i4.m1 
+IL054E: dup 
+IL054F: stloc.0 
+IL0550: stfld <>1__state
+IL0555: ldloca.s 02
+IL0557: call System.Runtime.CompilerServices.TaskAwaiter::GetResult
+IL055C: leave.s IL056F
+IL055E: ldloc.0 
+IL055F: ldc.i4.0 
+IL0560: bge.s IL056E
+IL0562: ldloc.1 
+IL0563: ldfld controlStateGate
+IL0568: callvirt System.Threading.SemaphoreSlim::Release
+IL056D: pop 
+IL056E: endfinally 
+IL056F: leave.s IL05AA
+IL0571: isinst System.OperationCanceledException
+IL0576: dup 
+IL0577: brtrue.s IL057D
+IL0579: pop 
+IL057A: ldc.i4.0 
+IL057B: br.s IL058C
+IL057D: pop 
+IL057E: ldarg.0 
+IL057F: ldflda cancellationToken
+IL0584: call System.Threading.CancellationToken::get_IsCancellationRequested
+IL0589: ldc.i4.0 
+IL058A: cgt.un 
+IL058C: endfilter 
+IL058E: pop 
+IL058F: leave.s IL05AA
+IL0591: pop 
+IL0592: ldloc.1 
+IL0593: ldfld RestoreWarning
+IL0598: dup 
+IL0599: brtrue.s IL059E
+IL059B: pop 
+IL059C: br.s IL05A8
+IL059E: ldstr 自动恢复未完成，已停止本次恢复；保存的预设不受影响
+IL05A3: callvirt TypeSpecification::Invoke
+IL05A8: leave.s IL05AA
+IL05AA: leave.s IL05CC
+IL05AC: stloc.s 08
+IL05AE: ldarg.0 
+IL05AF: ldc.i4.s FE
+IL05B1: stfld <>1__state
+IL05B6: ldarg.0 
+IL05B7: ldnull 
+IL05B8: stfld <>8__1
+IL05BD: ldarg.0 
+IL05BE: ldflda <>t__builder
+IL05C3: ldloc.s 08
+IL05C5: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::SetException
+IL05CA: leave.s IL05E6
+IL05CC: ldarg.0 
+IL05CD: ldc.i4.s FE
+IL05CF: stfld <>1__state
+IL05D4: ldarg.0 
+IL05D5: ldnull 
+IL05D6: stfld <>8__1
+IL05DB: ldarg.0 
+IL05DC: ldflda <>t__builder
+IL05E1: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::SetResult
+IL05E6: ret 
+METHOD=Jiaolong_ControlCenter.Services.HomeControlSession+<StartAsync>d__63::MoveNext; ILBytes=260
+IL0000: ldarg.0 
+IL0001: ldfld <>1__state
+IL0006: stloc.0 
+IL0007: ldarg.0 
+IL0008: ldfld <>4__this
+IL000D: stloc.1 
+IL000E: ldloc.0 
+IL000F: brfalse.s IL0075
+IL0011: ldloc.1 
+IL0012: ldfld started
+IL0017: brfalse.s IL001E
+IL0019: leave IL00F0
+IL001E: ldloc.1 
+IL001F: ldc.i4.1 
+IL0020: stfld started
+IL0025: ldarg.0 
+IL0026: ldloc.1 
+IL0027: ldflda manualCommandVersion
+IL002C: call System.Threading.Interlocked::Read
+IL0031: stfld <initialVersion>5__2
+IL0036: ldloc.1 
+IL0037: ldarg.0 
+IL0038: ldfld cancellationToken
+IL003D: ldc.i4.0 
+IL003E: call Jiaolong_ControlCenter.Services.HomeControlSession::ConnectAndRefreshAsync
+IL0043: callvirt System.Threading.Tasks.Task::GetAwaiter
+IL0048: stloc.2 
+IL0049: ldloca.s 02
+IL004B: call System.Runtime.CompilerServices.TaskAwaiter::get_IsCompleted
+IL0050: brtrue.s IL0091
+IL0052: ldarg.0 
+IL0053: ldc.i4.0 
+IL0054: dup 
+IL0055: stloc.0 
+IL0056: stfld <>1__state
+IL005B: ldarg.0 
+IL005C: ldloc.2 
+IL005D: stfld <>u__1
+IL0062: ldarg.0 
+IL0063: ldflda <>t__builder
+IL0068: ldloca.s 02
+IL006A: ldarg.0 
+IL006B: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::AwaitUnsafeOnCompleted
+IL0070: leave IL0103
+IL0075: ldarg.0 
+IL0076: ldfld <>u__1
+IL007B: stloc.2 
+IL007C: ldarg.0 
+IL007D: ldflda <>u__1
+IL0082: initobj System.Runtime.CompilerServices.TaskAwaiter
+IL0088: ldarg.0 
+IL0089: ldc.i4.m1 
+IL008A: dup 
+IL008B: stloc.0 
+IL008C: stfld <>1__state
+IL0091: ldloca.s 02
+IL0093: call System.Runtime.CompilerServices.TaskAwaiter::GetResult
+IL0098: ldloc.1 
+IL0099: ldloc.1 
+IL009A: ldloc.1 
+IL009B: ldfld lifetime
+IL00A0: callvirt System.Threading.CancellationTokenSource::get_Token
+IL00A5: call Jiaolong_ControlCenter.Services.HomeControlSession::ConsumeTelemetryAsync
+IL00AA: stfld telemetryTask
+IL00AF: ldloc.1 
+IL00B0: ldloc.1 
+IL00B1: ldloc.1 
+IL00B2: ldfld lifetime
+IL00B7: callvirt System.Threading.CancellationTokenSource::get_Token
+IL00BC: call Jiaolong_ControlCenter.Services.HomeControlSession::ConsumeControlStateAsync
+IL00C1: stfld controlStateTask
+IL00C6: ldloc.1 
+IL00C7: ldarg.0 
+IL00C8: ldfld <initialVersion>5__2
+IL00CD: newobj TypeSpecification::.ctor
+IL00D2: call Jiaolong_ControlCenter.Services.HomeControlSession::ScheduleRestore
+IL00D7: leave.s IL00F0
+IL00D9: stloc.3 
+IL00DA: ldarg.0 
+IL00DB: ldc.i4.s FE
+IL00DD: stfld <>1__state
+IL00E2: ldarg.0 
+IL00E3: ldflda <>t__builder
+IL00E8: ldloc.3 
+IL00E9: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::SetException
+IL00EE: leave.s IL0103
+IL00F0: ldarg.0 
+IL00F1: ldc.i4.s FE
+IL00F3: stfld <>1__state
+IL00F8: ldarg.0 
+IL00F9: ldflda <>t__builder
+IL00FE: call System.Runtime.CompilerServices.AsyncTaskMethodBuilder::SetResult
+IL0103: ret 

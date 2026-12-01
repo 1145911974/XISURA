@@ -47,7 +47,6 @@ public partial class App : Application
     {
         Services.AppRuntimeLog.EnableForApplication();
         Services.AppRuntimeLog.Write($"[{DateTimeOffset.Now:O}] client.started; version={typeof(App).Assembly.GetName().Version}; session={Guid.NewGuid():N}\n");
-        Services.ProcessInputMethod.UseMicrosoftPinyin();
         InitializeComponent();
         AppDomain.CurrentDomain.UnhandledException += (s, e) =>
         {
@@ -122,7 +121,8 @@ public partial class App : Application
             }
             else _window.Activate();
             if (restorePending) RestoreExistingWindow();
-            _ = Task.Run(() => new Jiaolong_ControlCenter.Services.StartupRegistrationService().RepairEnabledRegistration());
+            if (!PrototypeWindowChrome.IsCandidateBuild)
+                _ = Task.Run(() => new Jiaolong_ControlCenter.Services.StartupRegistrationService().RepairEnabledRegistration());
             Jiaolong_ControlCenter.Services.AppRuntimeLog.Write($"[{DateTime.Now:O}] OnLaunched completed successfully\n");
         }
         catch (Exception ex)

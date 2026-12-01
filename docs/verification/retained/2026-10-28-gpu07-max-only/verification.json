@@ -1,0 +1,83 @@
+{
+  "Time": "2026-10-28T13:38:52.6262074+08:00",
+  "Red": {
+    "ExitCode": 1,
+    "Counters": {
+      "total": 4,
+      "executed": 4,
+      "passed": 3,
+      "failed": 1,
+      "error": 0,
+      "timeout": 0,
+      "aborted": 0,
+      "inconclusive": 0,
+      "passedButRunAborted": 0,
+      "notRunnable": 0,
+      "notExecuted": 0,
+      "disconnected": 0,
+      "warning": 0,
+      "completed": 0,
+      "inProgress": 0,
+      "pending": 0
+    },
+    "SHA256": "21B0BC57E08F6EB711A249DE3DFB6B97FB14026673665C474089535C6B108288"
+  },
+  "Green": {
+    "ExitCode": 0,
+    "Counters": {
+      "total": 9,
+      "executed": 9,
+      "passed": 9,
+      "failed": 0,
+      "error": 0,
+      "timeout": 0,
+      "aborted": 0,
+      "inconclusive": 0,
+      "passedButRunAborted": 0,
+      "notRunnable": 0,
+      "notExecuted": 0,
+      "disconnected": 0,
+      "warning": 0,
+      "completed": 0,
+      "inProgress": 0,
+      "pending": 0
+    },
+    "SHA256": "994EB5F43911D58AA65248989CF4B012C61CA4F40ED26156A2DBBF8BA9E7582C"
+  },
+  "Hashes": [
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\Prototype\\Controls\\GpuWorkspaceV2.xaml.cs",
+      "SHA256": "4A0AE5B830176D8FBE3774F8E1E83FBE277B0B6702D996E8C76279A2F36073D2"
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\ViewModels\\GpuViewModel.cs",
+      "SHA256": "608ED7F86C8B676E5D110ED3C944E87B21F11223495475EA7C0ADEC136E28282"
+    },
+    {
+      "Path": "tests\\Jiaolong.ControlCenter.Tests\\GpuViewModelTests.cs",
+      "SHA256": "B5E86CD8828D3937A5C79BF097DD8C7EC9A77B322BF5AC7459C00DE3A5EA5AF4"
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.ControlCenter.dll",
+      "SHA256": "3AF9CFD097C0C8B055F9580ACB54E52A59C0BBE8F58E4DBA102E5CB5D011D479"
+    }
+  ],
+  "Installed": [
+    {
+      "Path": "C:\\Program Files\\Jiaolong Control Center\\Jiaolong.ControlCenter.dll",
+      "Version": "1.0.113.0",
+      "SHA256": "415D5CD7AAC7BEBF06D4920D01E5024EF6100689DCC33623167BDF5BE40CD88A"
+    },
+    {
+      "Path": "C:\\Program Files\\Jiaolong Control Center\\Jiaolong.Service.dll",
+      "Version": "1.0.113.0",
+      "SHA256": "69953DE2D78B4B400BC15113F4770601FF3F836AD13A31A94E5ADECD68C136F6"
+    }
+  ],
+  "GuiStarted": false,
+  "HardwareWrites": false,
+  "InstalledNewVersion": false,
+  "PublishedNewVersion": false,
+  "Review": "Sol independent read-only review of fields, units, real ApplyTelemetry path and readonly scope; no actual risk found",
+  "Artifacts": "Retain latest GUI output for later candidate integration; TRX/source hashes are acceptance evidence; no new distribution package"
+}

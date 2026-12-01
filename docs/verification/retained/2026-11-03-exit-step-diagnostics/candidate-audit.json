@@ -1,0 +1,22 @@
+{
+  "auditedUtc": "2026-11-03T01:37:25.9180560+00:00",
+  "coordinatorSuccess": false,
+  "serviceRestored": true,
+  "exactControlsPreserved": true,
+  "traceSourceFiles": [],
+  "exitSessions": [],
+  "rawSamples": 30,
+  "rawErrors": 0,
+  "rawPpt": [
+    65
+  ],
+  "rawSlot2": [
+    65
+  ],
+  "pmVersions": [
+    5505285
+  ],
+  "rawStartedUtc": "2026-11-03T09:36:14.1586964+08:00",
+  "rawCompletedUtc": "2026-11-03T09:36:43.5138995+08:00",
+  "rawCoversExitEvents": false
+}

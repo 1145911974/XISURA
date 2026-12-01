@@ -9,11 +9,7 @@ public sealed class StartupTaskCleanupTests
     [TestMethod]
     public void Full_uninstall_removes_only_startup_tasks_for_this_installation()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "installer", "Jiaolong.Installer", "Package.wxs")))
-            root = root.Parent;
-        Assert.IsNotNull(root);
-        var package = XDocument.Load(Path.Combine(root.FullName, "installer", "Jiaolong.Installer", "Package.wxs"));
+        var package = XDocument.Load(Path.Combine(TestSourceRoot.Path, "installer", "Jiaolong.Installer", "Package.wxs"));
         XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
         var action = package.Descendants(wix + "CustomAction")
             .SingleOrDefault(element => (string?)element.Attribute("ExeCommand") == "--remove-startup-tasks");

@@ -135,7 +135,8 @@ public sealed partial class PrototypePageWorkspace : UserControl
 
     public PrototypePageWorkspace()
     {
-        InitializeComponent();
+        try { InitializeComponent(); }
+        catch (Exception error) { Jiaolong_ControlCenter.Services.AppRuntimeLog.Write($"PrototypePageWorkspace XAML initialization failed (0x{error.HResult:X8}): {error}"); throw; }
         foreach (var host in new[] { SettingsDeviceFirmwareContentHost, SettingsProjectSupportContentHost })
         {
             host.Clip = new RectangleGeometry();
@@ -164,10 +165,12 @@ public sealed partial class PrototypePageWorkspace : UserControl
         {
             var current = await preferences.LoadAsync(CancellationToken.None);
             SettingsRememberWindowSizeToggle.IsOn = current.RememberWindowSize;
+            SettingsKeepChangesOnExitToggle.IsOn = current.KeepChangesOnExit;
         }
         catch
         {
             SettingsRememberWindowSizeToggle.IsOn = false;
+            SettingsKeepChangesOnExitToggle.IsOn = false;
         }
         finally { synchronizingWindowToggle = false; }
     }
@@ -373,13 +376,13 @@ public sealed partial class PrototypePageWorkspace : UserControl
             : "客户端 IPC 未连接";
 
         var muxAvailable = IsCapabilityAvailable(snapshot, "muxMode");
-        GpuHybridButton.IsEnabled = muxAvailable;
-        GpuDiscreteButton.IsEnabled = muxAvailable;
-        GpuEcoButton.IsEnabled = muxAvailable;
-        GpuAutoButton.IsEnabled = muxAvailable;
+        GpuHybridButton.IsEnabled = true;
+        GpuDiscreteButton.IsEnabled = true;
+        GpuEcoButton.IsEnabled = true;
+        GpuAutoButton.IsEnabled = true;
         var fanAvailable = IsCapabilityAvailable(snapshot, "fanControl");
-        FanModeBox.IsEnabled = fanAvailable;
-        FanTargetSlider.IsEnabled = fanAvailable;
+        FanModeBox.IsEnabled = true;
+        FanTargetSlider.IsEnabled = true;
     }
 
     private async void OnMuxModeCardClick(object sender, RoutedEventArgs e)
@@ -738,6 +741,27 @@ public sealed partial class PrototypePageWorkspace : UserControl
             SettingsRememberWindowSizeToggle.IsOn = preferences.Load().RememberWindowSize;
             synchronizingWindowToggle = false;
             SettingsStatusText.Text = $"保存窗口尺寸设置失败：{exception.Message}";
+        }
+    }
+
+    private void OnSettingsKeepChangesOnExitToggled(object sender, RoutedEventArgs e)
+    {
+        if (synchronizingWindowToggle) return;
+        SettingsStatusText.Visibility = Visibility.Visible;
+        var enabled = SettingsKeepChangesOnExitToggle.IsOn;
+        try
+        {
+            preferences.Update(current => current with { KeepChangesOnExit = enabled });
+            SettingsStatusText.Text = enabled
+                ? "已开启：完全退出后保留已应用配置"
+                : "已关闭：完全退出时按原规则恢复配置";
+        }
+        catch (Exception exception)
+        {
+            synchronizingWindowToggle = true;
+            SettingsKeepChangesOnExitToggle.IsOn = preferences.Load().KeepChangesOnExit;
+            synchronizingWindowToggle = false;
+            SettingsStatusText.Text = $"保存退出配置设置失败：{exception.Message}";
         }
     }
 

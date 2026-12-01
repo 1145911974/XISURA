@@ -1,0 +1,1 @@
+{"kind":"smu-capture-completed","captureId":"ef689c32-1190-4a5d-ba71-25631d452fd5","output":"C:\\Users\\Administrator\\Documents\\ChatGPT\\\u86DF\u9F99\\.worktrees\\release108\\docs\\verification\\retained\\2026-10-28-ppt-drift\\raw-gui-correlated.ndjson","samples":30}

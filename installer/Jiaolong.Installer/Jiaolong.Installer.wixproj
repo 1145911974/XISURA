@@ -6,8 +6,11 @@
     <PlatformTarget>x64</PlatformTarget>
     <InstallerPlatform>x64</InstallerPlatform>
     <AcceptEula>wix7</AcceptEula>
-    <PayloadPublishDir>$(MSBuildProjectDirectory)\.publish\payload</PayloadPublishDir>
-    <DefineConstants>$(DefineConstants);PayloadPublishDir=$(PayloadPublishDir)</DefineConstants>
+    <PayloadPublishDir Condition="'$(PayloadPublishDir)' == '' and '$(XisuraBuildDirectory)' != ''">$(XisuraBuildDirectory)\publish\payload</PayloadPublishDir>
+    <PayloadPublishDir Condition="'$(PayloadPublishDir)' == ''">$(MSBuildProjectDirectory)\.publish\payload</PayloadPublishDir>
+    <NativeUpgradeCA Condition="'$(NativeUpgradeCA)' == '' and '$(XisuraBuildDirectory)' != ''">$(XisuraBuildDirectory)\native\UpgradeJournalCA.dll</NativeUpgradeCA>
+    <NativeUpgradeCA Condition="'$(NativeUpgradeCA)' == ''">$(MSBuildProjectDirectory)\obj\native\UpgradeJournalCA.dll</NativeUpgradeCA>
+    <DefineConstants>$(DefineConstants);PayloadPublishDir=$(PayloadPublishDir);NativeUpgradeCA=$(NativeUpgradeCA)</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,11 +20,13 @@
   </ItemGroup>
 
   <Target Name="PublishJiaolongPayloads" Condition="'$(SkipPayloadPublish)' != 'true'">
-    <!-- Rebuild dependency manifests: test builds may have cached framework-dependent outputs. -->
-    <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\..\..\src\Jiaolong.Service\Jiaolong.Service.csproj&quot; -c $(Configuration) -r win-x64 --self-contained true --no-restore -t:Rebuild,Publish -p:XisuraBuildChannel=$(XisuraBuildChannel) -p:PublishTrimmed=false -p:PublishReadyToRun=false -o &quot;$(PayloadPublishDir)&quot;" />
-    <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\..\..\src\Jiaolong.ControlCenter\Jiaolong.ControlCenter.csproj&quot; -c $(Configuration) -r win-x64 --self-contained true --no-restore -t:Rebuild,Publish -p:WindowsPackageType=None -p:XisuraBuildChannel=$(XisuraBuildChannel) -p:PublishTrimmed=false -p:PublishReadyToRun=false -o &quot;$(PayloadPublishDir)&quot;" />
+    <!-- Nested GUI publish under WiX generates incorrect XBF resource paths. -->
+    <Error Text="Publish the GUI and service independently, combine their payloads, then build with SkipPayloadPublish=true." />
   </Target>
 
+  <Target Name="BuildNativeUpgradeCA" BeforeTargets="CoreCompile">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build-UpgradeJournalCA.ps1&quot; -OutputFile &quot;$(NativeUpgradeCA)&quot;" />
+  </Target>
   <Target Name="ValidateOfflinePayload" BeforeTargets="CoreCompile" DependsOnTargets="PublishJiaolongPayloads">
     <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Copy-VCRuntime.ps1&quot; -Destination &quot;$(PayloadPublishDir)&quot;" />
     <ItemGroup>

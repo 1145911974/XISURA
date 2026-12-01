@@ -4,6 +4,7 @@ using System.Text.Json;
 using Jiaolong.Contracts.Commands;
 using Jiaolong.Contracts.Errors;
 using Jiaolong.Contracts.Models;
+using Jiaolong.Hardware.Mechrevo.Controls;
 using Jiaolong_ControlCenter.Services;
 using Jiaolong.Service.Storage;
 
@@ -32,6 +33,9 @@ public sealed record AdaptiveDecisionRecord(DateTimeOffset RecordedAtUtc, double
     AdaptiveFilterEvidence Evidence, double? CpuSampleAgeSeconds, double? GpuSampleAgeSeconds,
     string Reason, Guid? OperationId = null, PageApplyResult[]? Pages = null);
 
+internal sealed record CpuFollowTargetIntent(Guid Id, string OwnerSid, long ConfigurationRevision,
+    PresetKey AutomaticTargetKey, PageSelection? PerformanceSelection);
+
 public sealed class AdaptiveAutomationStateStore
 {
     public const int MaximumBytes = 256 * 1024;
@@ -49,6 +53,7 @@ public sealed class AdaptiveAutomationStateStore
     private long revision;
     private bool loaded;
     private string? loadFailure;
+    private CpuFollowTargetIntent? cpuFollowTarget;
     private readonly Queue<AdaptiveDecisionRecord> decisions = new();
     public void RecordDecision(AdaptiveDecisionRecord decision)
     {
@@ -103,10 +108,94 @@ public sealed class AdaptiveAutomationStateStore
         finally { gate.Release(); }
     }
 
+    internal async Task<CpuFollowTargetIntent?> SelectCpuFollowTargetAsync(string owner, long expected,
+        PresetKey automaticTargetKey, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        try
+        {
+            await EnsureLoadedLockedAsync(token);
+            if (!CpuFollowConfigurationCurrent(owner, expected)) return null;
+            var targets = configuration!.Presets.Where(preset => preset.Key == automaticTargetKey).ToArray();
+            if (targets.Length != 1) return null;
+            var selections = targets[0].Selections.Where(selection => selection.Page == ControlPageId.Performance).ToArray();
+            if (selections.Length > 1) return null;
+            var selection = selections.SingleOrDefault();
+            if (cpuFollowTarget is { } current && current.OwnerSid == owner && current.ConfigurationRevision == expected &&
+                current.AutomaticTargetKey == automaticTargetKey && current.PerformanceSelection == selection) return current;
+            return cpuFollowTarget = new(Guid.NewGuid(), owner, expected, automaticTargetKey, selection);
+        }
+        finally { gate.Release(); }
+    }
+
+    // Caller holds the hardware gate. Dispatch must not re-enter this store or the runtime coordinator.
+    internal async Task<CommandResult> WithCpuFollowTargetAsync(HardwareCommand command, CpuFollowTargetIntent intent,
+        PresetSubmissionReference reference, Func<bool> authorized, Func<Task<CommandResult>> dispatch, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        try
+        {
+            await EnsureLoadedLockedAsync(token);
+            var target = configuration?.Presets.SingleOrDefault(preset => preset.Key == intent.AutomaticTargetKey);
+            var selection = intent.PerformanceSelection;
+            var commandReference = command switch
+            {
+                SubmitCpuOemLimitCommand oem => oem.PresetSubmission,
+                SubmitCpuSmuLimitCommand smu => smu.PresetSubmission,
+                _ => null
+            };
+            bool matches = CommandValidation.Validate(command) is null && commandReference == reference &&
+                ReferenceEquals(cpuFollowTarget, intent) && CpuFollowConfigurationCurrent(intent.OwnerSid, intent.ConfigurationRevision) &&
+                selection is { Follow: true } && selection.Key == reference.Key && selection.Revision == reference.Revision &&
+                target is not null && target.Selections.Count(item => item.Page == ControlPageId.Performance) == 1 &&
+                target.Selections.Contains(selection) && target.Pages.Count(page => page.Page == ControlPageId.Performance &&
+                    page.Key == reference.Key && page.Revision == reference.Revision &&
+                    page.CpuUnverifiedSubmissions?.Count(item => item.Field == reference.Field && item.Value == reference.Value) == 1) == 1;
+            if (!matches || !authorized())
+                return new(command.OperationId, CommandState.Rejected, null, RequiredUserAction.None,
+                    ServiceError.Create(ErrorCode.CancelledBeforeApply, command.OperationId, false), false) { Mutation = HardwareMutation.NoMutation };
+            return await dispatch();
+        }
+        finally { gate.Release(); }
+    }
+
+    private bool CpuFollowConfigurationCurrent(string? owner, long expected) =>
+        configuration?.Enabled == true && recovery is null && revision == expected && configurationOwnerSid == owner &&
+        !(manualOverrideUntilUtc is { } until && DateTimeOffset.UtcNow < until);
+
+    internal async Task<CpuFollowActivation?> WithCpuFollowSelectionAsync(CpuFollowTargetIntent intent,
+        Func<Task<CpuFollowActivation?>> action, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        try
+        {
+            await EnsureLoadedLockedAsync(token);
+            return ReferenceEquals(cpuFollowTarget, intent) && CpuFollowConfigurationCurrent(intent.OwnerSid, intent.ConfigurationRevision)
+                ? await action() : null;
+        }
+        finally { gate.Release(); }
+    }
+
+    internal async Task<CommandResult> WithCpuFollowRevisionAsync(HardwareCommand command, string? owner, long expected,
+        Func<bool> authorized, Func<Task<CommandResult>> dispatch, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        try
+        {
+            await EnsureLoadedLockedAsync(token);
+            if (configuration?.Enabled != true || recovery is not null || revision != expected || configurationOwnerSid != owner ||
+                manualOverrideUntilUtc is { } until && DateTimeOffset.UtcNow < until || !authorized())
+                return new(command.OperationId, CommandState.Rejected, null, RequiredUserAction.None,
+                    ServiceError.Create(ErrorCode.CancelledBeforeApply, command.OperationId, false), false) { Mutation = HardwareMutation.NoMutation };
+            return await dispatch();
+        }
+        finally { gate.Release(); }
+    }
+
     public async Task SetConfigurationAsync(AdaptiveAutomationConfiguration value, CancellationToken cancellationToken,
         long? expectedRevision = null, AutomationConfigurationIntent? intent = null, string? ownerSid = null)
     {
-        AdaptiveAutomationConfigurationValidator.Validate(value);
+        ArgumentNullException.ThrowIfNull(value);
         await gate.WaitAsync(cancellationToken);
         try
         {
@@ -124,7 +213,11 @@ public sealed class AdaptiveAutomationStateStore
                 AutomationConfigurationIntent.Update => prior?.Enabled == true,
                 _ => value.Enabled
             };
-            configuration = AdaptiveAutomationConfigurationValidator.Clone(value with { Enabled = enabled, Revision = revision + 1 });
+            if (enabled && recovery is not null)
+                throw new InvalidOperationException("adaptiveRecoveryPending");
+            var candidate = value with { Enabled = enabled, Revision = revision + 1 };
+            AdaptiveAutomationConfigurationValidator.Validate(candidate);
+            configuration = AdaptiveAutomationConfigurationValidator.Clone(candidate);
             configurationOwnerSid = ownerSid;
             if (configuration.Enabled && prior?.Enabled != true)
             {
@@ -210,6 +303,7 @@ public sealed class AdaptiveAutomationStateStore
         try
         {
             await EnsureLoadedLockedAsync(cancellationToken);
+            if (recovery is not null) return;
             if (configuration?.Enabled != true && manualOverrideUntilUtc == DateTimeOffset.MaxValue && (!modeChanged || manualModeChanged)) return;
             var priorConfiguration = configuration;
             var priorOverride = manualOverrideUntilUtc;
@@ -362,32 +456,70 @@ public sealed class AdaptiveAutomationStateStore
     }
 }
 
-public sealed class AdaptiveAutomationHardwareProvider(
+public sealed partial class AdaptiveAutomationHardwareProvider(
     IHomeHardwareProvider inner,
     AdaptiveAutomationStateStore store) : IHomeHardwareProvider
 {
     private const string ConfigurationCapability = nameof(SetAdaptiveAutomationConfigurationCommand);
     private const string ContextCapability = nameof(UpdateAdaptiveAutomationContextCommand);
     private readonly ConcurrentDictionary<Guid, long> automaticOperations = new();
+    private readonly ConcurrentDictionary<Guid, (CpuFollowTargetIntent Intent, CpuFollowActivation Activation)> cpuFollowOperations = new();
+
+    internal Task<CpuFollowTargetIntent?> SelectCpuFollowTargetAsync(string owner, long revision, PresetKey target, CancellationToken token) =>
+        store.SelectCpuFollowTargetAsync(owner, revision, target, token);
+
+    internal Task<CpuFollowActivation?> WithCpuFollowSelectionAsync(CpuFollowTargetIntent intent,
+        Func<Task<CpuFollowActivation?>> action, CancellationToken token) => store.WithCpuFollowSelectionAsync(intent, action, token);
+
+    internal async Task<CommandResult> ExecuteAutomaticCpuFollowCommandAsync(HomeServiceRuntime runtime, HardwareCommand command,
+        CpuFollowTargetIntent intent, CpuFollowActivation activation, CancellationToken token)
+    {
+        if (!cpuFollowOperations.TryAdd(command.OperationId, (intent, activation)))
+            return Rejected(command.OperationId, ErrorCode.IdempotencyConflict) with { Mutation = HardwareMutation.NoMutation };
+        try { return await ExecuteAutomaticCommandAsync(runtime, command, token, intent.ConfigurationRevision); }
+        finally { cpuFollowOperations.TryRemove(command.OperationId, out _); }
+    }
     private readonly SemaphoreSlim cpuModeCommandGate = new(1, 1);
     private readonly SemaphoreSlim automationCycleGate = new(1, 1);
-    public bool IsAutomaticOperation(Guid operationId) => automaticOperations.ContainsKey(operationId);
+    public bool IsAutomaticOperation(Guid operationId) => automaticOperations.ContainsKey(operationId) || modeLightingOperations.ContainsKey(operationId);
     public Task<object> ReadDiagnosticsAsync(CancellationToken token, string? requestingSid = null) => store.ReadDiagnosticsAsync(token, requestingSid);
     public async Task<long?> ReadAutomaticConfigurationRevisionAsync(Guid operationId, CancellationToken token)
     {
+        if (modeLightingOperations.TryGetValue(operationId, out var lighting))
+            return await IsModeLightingIntentCurrentAsync(lighting, token) ? lighting.Revision : null;
         if (!automaticOperations.TryGetValue(operationId, out long expected)) return null;
         var state = await store.ReadAsync(token);
-        return state.Configuration?.Enabled == true && (expected < 0 || state.Revision == expected)
+        return state.Recovery is null && state.Configuration?.Enabled == true && (expected < 0 || state.Revision == expected)
             ? state.Revision : null;
     }
 
+    internal async Task<bool> HasRetainedLegacyRecoveryAsync(CancellationToken token) =>
+        (await store.ReadAsync(token)).Recovery is not null;
+
+    internal async Task<bool> MatchesCpuFollowAuthorizationAsync(string owner, long revision,
+        IReadOnlyList<PresetSubmissionReference> bindings, CancellationToken token)
+    {
+        var snapshot = await store.ReadAsync(token);
+        if (snapshot.Revision != revision || snapshot.OwnerSid != owner || snapshot.Recovery is not null ||
+            snapshot.Configuration is not { Enabled: true } configuration) return false;
+        return bindings.All(binding => configuration.Presets.Any(preset =>
+            preset.Selections.Any(selection => selection.Page == ControlPageId.Performance && selection.Follow &&
+                selection.Key == binding.Key && selection.Revision == binding.Revision) &&
+            preset.Pages.Any(page => page.Page == ControlPageId.Performance && page.Key == binding.Key &&
+                page.Revision == binding.Revision && page.CpuUnverifiedSubmissions?.Any(item =>
+                    item.Field == binding.Field && item.Value == binding.Value) == true)));
+    }
+
     public Task PrepareManualCommandAsync(HardwareCommand command, CancellationToken token) =>
-        ControlExecutionCoordinator.IsManaged(command) && !automaticOperations.ContainsKey(command.OperationId)
+        ControlExecutionCoordinator.IsManaged(command) && !IsAutomaticOperation(command.OperationId) &&
+            command is not ApplyControlRequestCommand { Request.Origin: ControlOrigin.ModeFollow }
             ? store.MarkManualModeChangeAsync(DateTimeOffset.UtcNow,
                 command is SetPerformanceModeCommand or ApplyControlRequestCommand or ApplyTurboBranchCommand or ReleaseTurboBranchCommand or SetCpuTuningBatchCommand { NativeMode: not null }, token)
             : Task.CompletedTask;
 
-    public async Task<CommandResult> ExecuteCoordinatedAsync(HardwareCommand command, CancellationToken token, string? ownerSid = null)
+    public async Task<CommandResult> ExecuteCoordinatedAsync(HardwareCommand command, CancellationToken token, string? ownerSid = null,
+        Func<long, bool>? cpuFollowStillAuthorized = null,
+        Func<CpuFollowActivation, PresetSubmissionReference, Func<Task<CommandResult>>, Task<CommandResult>>? cpuFollowDispatch = null)
     {
         // The runtime already owns the hardware gate. Never wait for a worker cycle that may queue there.
         if (command is SetAdaptiveAutomationConfigurationCommand set)
@@ -405,8 +537,20 @@ public sealed class AdaptiveAutomationHardwareProvider(
         }
         if (automaticOperations.TryGetValue(command.OperationId, out long expected))
         {
+            if (command is SubmitCpuOemLimitCommand or SubmitCpuSmuLimitCommand)
+            {
+                var reference = command is SubmitCpuOemLimitCommand oem ? oem.PresetSubmission : ((SubmitCpuSmuLimitCommand)command).PresetSubmission;
+                if (reference is null || cpuFollowDispatch is null || !cpuFollowOperations.TryGetValue(command.OperationId, out var operation) ||
+                    operation.Intent.OwnerSid != ownerSid || operation.Intent.ConfigurationRevision != expected ||
+                    operation.Activation.AutomaticTargetKey != operation.Intent.AutomaticTargetKey ||
+                    operation.Activation.TargetPresetKey != reference.Key || operation.Activation.TargetRevision != reference.Revision)
+                    return Rejected(command.OperationId, ErrorCode.CancelledBeforeApply) with { Mutation = HardwareMutation.NoMutation };
+                return await store.WithCpuFollowTargetAsync(command, operation.Intent, reference,
+                    () => cpuFollowStillAuthorized?.Invoke(expected) == true,
+                    () => cpuFollowDispatch(operation.Activation, reference, () => inner.ExecuteAsync(command, token)), token);
+            }
             var current = await store.ReadAsync(token);
-            if (current.Configuration?.Enabled != true || expected >= 0 && current.Revision != expected)
+            if (current.Recovery is not null || current.Configuration?.Enabled != true || expected >= 0 && current.Revision != expected)
                 return Rejected(command.OperationId, ErrorCode.CancelledBeforeApply) with { Mutation = HardwareMutation.NoMutation };
         }
         return await inner.ExecuteAsync(command, token);
@@ -428,13 +572,43 @@ public sealed class AdaptiveAutomationHardwareProvider(
     public Task<HardwareSnapshot> ReadTelemetryAsync(CancellationToken cancellationToken) => inner.ReadTelemetryAsync(cancellationToken);
     public void SetBackgroundWorkPaused(bool paused) => inner.SetBackgroundWorkPaused(paused);
     public void SetBackgroundWorkState(PowerLifecycleState lifecycle) => inner.SetBackgroundWorkState(lifecycle);
+    public long? PrepareShutdownCleanup() => inner.PrepareShutdownCleanup();
     public Task<HomeControlState> ReadControlBaselineAsync(CancellationToken token, bool includeCpuAdvanced = false) =>
         inner.ReadControlBaselineAsync(token, includeCpuAdvanced);
+    public Task StopClientLightingDynamicsAsync(CancellationToken token) => inner.StopClientLightingDynamicsAsync(token);
+    public Task<bool> StopClientFanDynamicsAsync(CancellationToken token) => inner.StopClientFanDynamicsAsync(token);
+    public Task RetainClientNativeCoolingAsync(CancellationToken token) => inner.RetainClientNativeCoolingAsync(token);
+    public Task<OemCpuConfigurationSnapshot?> ReadOemCpuConfigurationAsync(CancellationToken token) =>
+        inner.ReadOemCpuConfigurationAsync(token);
+    public Task<string?> ReadDeviceRecoveryKeyAsync(HardwareIdentity identity, CancellationToken token) =>
+        inner.ReadDeviceRecoveryKeyAsync(identity, token);
+    public Task<bool> ReconcileGpuRecoveryAsync(CancellationToken token) => inner.ReconcileGpuRecoveryAsync(token);
+    public Task<CommandResult> RecoverPendingGpuAsync(Guid id, CancellationToken token) => inner.RecoverPendingGpuAsync(id, token);
+    public Task<CommandResult> RecoverPendingGpuVoltageLockAsync(Guid id, CancellationToken token) => inner.RecoverPendingGpuVoltageLockAsync(id, token);
+    public Task<CommandResult> RollbackFailedGpuVoltageLockAsync(Guid id, CancellationToken token) => inner.RollbackFailedGpuVoltageLockAsync(id, token);
+    public Task<CommandResult> SettlePendingGpuVoltageLockAsync(Guid id, Guid clientSessionId, CancellationToken token) => inner.SettlePendingGpuVoltageLockAsync(id, clientSessionId, token);
+    public Task<CommandResult> PromotePendingGpuVoltageLockAsync(Guid id, Guid clientSessionId, CancellationToken token) => inner.PromotePendingGpuVoltageLockAsync(id, clientSessionId, token);
+    public Task<bool> VerifyAppliedGpuVoltageLockTargetAsync(UnresolvedControlOperation expected, CancellationToken token) => inner.VerifyAppliedGpuVoltageLockTargetAsync(expected, token);
+    public Task<bool> VerifyAppliedGpuVoltageBoostTargetAsync(GpuVoltageBoostRecovery expected, CancellationToken token) =>
+        inner.VerifyAppliedGpuVoltageBoostTargetAsync(expected, token);
+    public Task<CommandResult> PromotePendingGpuVoltageBoostAsync(Guid id, Guid clientSessionId, CancellationToken token) =>
+        inner.PromotePendingGpuVoltageBoostAsync(id, clientSessionId, token);
+    public Task<CommandResult> SettlePendingGpuVoltageBoostAsync(Guid id, Guid clientSessionId, CancellationToken token) =>
+        inner.SettlePendingGpuVoltageBoostAsync(id, clientSessionId, token);
+    public Task<bool> VerifyPendingGpuTargetAsync(Guid id, CancellationToken token) => inner.VerifyPendingGpuTargetAsync(id, token);
+    public Task<CommandResult> RecoverSessionFanAsync(Guid id, FanEcRecoveryScope scope, CancellationToken token) => inner.RecoverSessionFanAsync(id, scope, token);
+    public Task<WindowsPowerSettingsSnapshot?> ReadWindowsPowerSchemeAsync(Guid scheme, CancellationToken token) => inner.ReadWindowsPowerSchemeAsync(scheme, token);
+    public Task<CommandResult> RestoreWindowsPowerSettingAsync(Guid id, Guid scheme, WindowsCpuSetting setting, int expected, int target, CancellationToken token) =>
+        inner.RestoreWindowsPowerSettingAsync(id, scheme, setting, expected, target, token);
     public Task<CommandResult> RestoreCpuFieldAsync(Guid id, string field, CpuFieldRestorationValue baseline,
         CpuFieldRestorationValue expected, CancellationToken token) => inner.RestoreCpuFieldAsync(id, field, baseline, expected, token);
+    public Task<CommandResult> RestoreCpuScalarAsync(Guid id, string field, SettingRequest baseline,
+        SettingRequest expected, CancellationToken token) => inner.RestoreCpuScalarAsync(id, field, baseline, expected, token);
 
     public Task<PerformanceModeEvidence?> ReadModeEvidenceAsync(CancellationToken cancellationToken) =>
         inner.ReadModeEvidenceAsync(cancellationToken);
+    public Task<PerformanceModeEvidence?> ReadNativeModeEvidenceAsync(CancellationToken token) =>
+        inner.ReadNativeModeEvidenceAsync(token);
 
     public async Task<HomeControlState> ReadControlsAsync(CancellationToken cancellationToken)
     {
@@ -453,7 +627,7 @@ public sealed class AdaptiveAutomationHardwareProvider(
                     await automationCycleGate.WaitAsync(cancellationToken);
                     try
                     {
-                        await store.SetConfigurationAsync(set.Configuration, cancellationToken);
+                        await store.SetConfigurationAsync(set.Configuration, cancellationToken, set.ExpectedRevision, set.Intent);
                         return Applied(command.OperationId);
                     }
                     finally { automationCycleGate.Release(); }
@@ -469,6 +643,10 @@ public sealed class AdaptiveAutomationHardwareProvider(
         catch (InvalidDataException)
         {
             return Rejected(command.OperationId, ErrorCode.ValidationFailed);
+        }
+        catch (InvalidOperationException) when (command is SetAdaptiveAutomationConfigurationCommand)
+        {
+            return Rejected(command.OperationId, ErrorCode.IdempotencyConflict) with { Mutation = HardwareMutation.NoMutation };
         }
         catch (IOException)
         {
@@ -505,6 +683,8 @@ public sealed class AdaptiveAutomationHardwareProvider(
                 if (serialize && automaticOperations.TryGetValue(command.OperationId, out var expectedRevision))
                 {
                     var automation = await store.ReadAsync(cancellationToken);
+                    if (automation.Recovery is not null)
+                        return Rejected(command.OperationId, ErrorCode.CommandInProgress) with { Mutation = HardwareMutation.NoMutation };
                     if (automation.ManualOverrideUntilUtc is { } until && DateTimeOffset.UtcNow < until)
                         return Rejected(command.OperationId, ErrorCode.CommandInProgress);
                     if (expectedRevision >= 0 && automation.Revision != expectedRevision)
@@ -525,12 +705,14 @@ public sealed class AdaptiveAutomationHardwareProvider(
         long? expectedConfigurationRevision = null)
     {
         var state = await store.ReadAsync(cancellationToken);
+        if (state.Recovery is not null)
+            return Rejected(command.OperationId, ErrorCode.CommandInProgress) with { Mutation = HardwareMutation.NoMutation };
         if (state.ManualOverrideUntilUtc is { } until && DateTimeOffset.UtcNow < until)
             return new(command.OperationId, CommandState.Rejected, null, RequiredUserAction.None,
-                ServiceError.Create(ErrorCode.CommandInProgress, command.OperationId, true), false);
+                ServiceError.Create(ErrorCode.CommandInProgress, command.OperationId, true), false) { Mutation = HardwareMutation.NoMutation };
         if (expectedConfigurationRevision is long expected && state.Revision != expected)
             return new(command.OperationId, CommandState.Rejected, null, RequiredUserAction.None,
-                ServiceError.Create(ErrorCode.CommandInProgress, command.OperationId, true), false);
+                ServiceError.Create(ErrorCode.CommandInProgress, command.OperationId, true), false) { Mutation = HardwareMutation.NoMutation };
         automaticOperations.TryAdd(command.OperationId, expectedConfigurationRevision ?? -1);
         try { return await runtime.ExecuteAsync(command, cancellationToken, userSid: state.OwnerSid); }
         finally { automaticOperations.TryRemove(command.OperationId, out _); }
@@ -593,7 +775,9 @@ public static class AdaptiveAutomationConfigurationValidator
             PresetKey.Create(preset.Key.Mode, preset.Key.Slot);
             var expectedMode = AdaptiveTargetMap.HardwareModeFor(preset.Key);
             bool custom = preset.Key.Mode is ControlModeId.Custom1 or ControlModeId.Custom2 or ControlModeId.Custom3;
-            if ((!custom && preset.PerformanceMode != expectedMode || custom &&
+            // Slot 2 restores the device's captured native mode, regardless of its logical group.
+            bool capturedMode = custom || preset.Key.Slot == 2;
+            if ((!capturedMode && preset.PerformanceMode != expectedMode || capturedMode &&
                 preset.PerformanceMode is not (PerformanceMode.Quiet or PerformanceMode.Balanced or PerformanceMode.Turbo)) ||
                 preset.CpuWindowsTuning is { } cpu && !IsSafeRestorableCpuPlan(cpu))
                 throw new ArgumentException("Preset snapshots may contain only the saved mode, restorable Windows CPU tuning, PBO Scalar and CO.");
@@ -609,12 +793,12 @@ public static class AdaptiveAutomationConfigurationValidator
     {
         if (plan.TemperatureLimitC is not null || plan.SplWatts is not null || plan.SpptWatts is not null ||
             plan.EnabledCoreCount is not null ||
-            plan.NegativeCurveOptimizer is < -30 or > 0 ||
+            plan.NegativeCurveOptimizer is < -50 or > 0 ||
             plan.Advanced is { } advanced &&
             ((advanced with { PboScalar = null, CurveOptimizerAll = null, PerCoreCurveOptimizer = null }) != new AdvancedCpuTuningPlan() ||
-             advanced.CurveOptimizerAll is < -30 or > 0 ||
+             advanced.CurveOptimizerAll is < -50 or > 0 ||
              advanced.PerCoreCurveOptimizer is { } cores && (cores.Count is < 1 or > 16 ||
-                 cores.Any(pair => pair.Key is < 0 or > 15 || pair.Value is < -30 or > 0))))
+                 cores.Any(pair => pair.Key is < 0 or > 15 || pair.Value is < -50 or > 0))))
             return false;
         if (plan.AcMaxFrequencyMhz.HasValue != plan.DcMaxFrequencyMhz.HasValue ||
             plan.AcMinActiveCoresPercent.HasValue != plan.DcMinActiveCoresPercent.HasValue ||
@@ -622,7 +806,7 @@ public static class AdaptiveAutomationConfigurationValidator
             return false;
         var result = CommandValidation.Validate(new SetCpuTuningCommand(Guid.NewGuid(), plan, true));
         return result is null && (plan.MaxFrequencyMhz is not null || plan.AcMaxFrequencyMhz is not null ||
-            plan.BoostEnabled is not null || plan.WindowsPowerSchemeId is not null || plan.AcMinActiveCoresPercent is not null ||
+            plan.BoostEnabled is not null || plan.BoostPolicy is not null || plan.WindowsPowerSchemeId is not null || plan.AcMinActiveCoresPercent is not null ||
             plan.Advanced?.PboScalar is not null || plan.NegativeCurveOptimizer is not null ||
             plan.Advanced?.CurveOptimizerAll is not null || plan.Advanced?.PerCoreCurveOptimizer is { Count: > 0 });
     }

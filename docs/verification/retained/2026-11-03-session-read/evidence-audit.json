@@ -1,0 +1,85 @@
+{
+  "CapturedAtUtc": "2026-11-03T05:53:57.4099122Z",
+  "Tests": [
+    {
+      "Name": "startup-red-valid",
+      "Total": 5,
+      "Passed": 0,
+      "Failed": 5,
+      "NotExecuted": 0,
+      "UnitResults": 5,
+      "Sha256": "A830A1FE6E3040A3D6B81187967638923610AD5554FEA3D5AF0D3FCB7B33D680"
+    },
+    {
+      "Name": "startup-green",
+      "Total": 10,
+      "Passed": 10,
+      "Failed": 0,
+      "NotExecuted": 0,
+      "UnitResults": 10,
+      "Sha256": "0B48CA1E147995751362CBEE5708459B528C320D577874C40B15113907CE2C4E"
+    },
+    {
+      "Name": "service-regression-elevated",
+      "Total": 617,
+      "Passed": 617,
+      "Failed": 0,
+      "NotExecuted": 0,
+      "UnitResults": 617,
+      "Sha256": "0C9DE0D9D7E6C48304D786008D9244B15B29D9801BDFB2617973B6CD5E09368A"
+    }
+  ],
+  "Runner": {
+    "StartedUtc": "2026-11-03T05:50:43.3591215Z",
+    "ProcessId": 31076,
+    "Elevated": true,
+    "ExitCode": 0,
+    "Error": null,
+    "FinishedUtc": "2026-11-03T05:51:00.8819605Z"
+  },
+  "Files": [
+    {
+      "Path": "src/Jiaolong.Service/Home/HomeServiceRuntime.cs",
+      "Bytes": 47248,
+      "Sha256": "3D2182081354A008E69403A6B3B8EA1ED9EB804DF8CBB057E8E4DED591F7478A"
+    },
+    {
+      "Path": "src/Jiaolong.Service/Home/HomeServiceRuntime.ClientSession.cs",
+      "Bytes": 16064,
+      "Sha256": "AE2C840404671500E5A0CBC1BAE3ECCCADFE826C184A51DE5797B9561B7A4B80"
+    },
+    {
+      "Path": "src/Jiaolong.Service/Home/HomeServiceRuntime.ClientSession.ExitDiagnostics.cs",
+      "Bytes": 6341,
+      "Sha256": "F504BD0D733AF4F6C123EBF4EAF961FFA9C060F2A1AACD3990B058002F311A0B"
+    },
+    {
+      "Path": "src/Jiaolong.Diagnostics/DiagnosticEvent.cs",
+      "Bytes": 3684,
+      "Sha256": "6BA362B9DB133ABAA1D07D63C215D693F842CEFD2CD3F2687277FE77E59F02F1"
+    },
+    {
+      "Path": "tests/Jiaolong.Service.Tests/ClientSessionExitRecoveryTests.StartupDiagnostics.cs",
+      "Bytes": 5351,
+      "Sha256": "175E7F19D5306E64D8B931C52C64C056FCDEBB42E1D0FF47FAFFD6E0270BACA0"
+    },
+    {
+      "Path": "tests/Jiaolong.Service.Tests/ClientSessionExitRecoveryTests.Diagnostics.cs",
+      "Bytes": 10168,
+      "Sha256": "579BE793325B779AB9F8D0158FF86B6FD04D6617DA7CE879A32FFCE91D1FB01B"
+    },
+    {
+      "Path": "src/Jiaolong.Service/bin/Release/net10.0-windows10.0.26100.0/win-x64/Jiaolong.Service.dll",
+      "Bytes": 1167872,
+      "Sha256": "BE0562A555059FE65EA134E5F744D717FF9CA456D6D502946DA5AC275767682F"
+    },
+    {
+      "Path": "tests/Jiaolong.Service.Tests/bin/Release/net10.0-windows10.0.26100.0/win-x64/Jiaolong.Service.Tests.dll",
+      "Bytes": 2285056,
+      "Sha256": "79498562D8F3558B998A8DB1FAB4ED3A238F978A8E22DE6B657D358F557F07B4"
+    }
+  ],
+  "HardwareRun": false,
+  "Installed": false,
+  "Published": false
+}

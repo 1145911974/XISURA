@@ -1,0 +1,31 @@
+{
+  "startedUtc": "2026-11-03T01:36:07.5480277+00:00",
+  "success": false,
+  "serviceRestored": true,
+  "phase": "finished",
+  "rounds": [
+    {
+      "StartedAt": "2026-11-03T09:36:14.3895936+08:00",
+      "Success": false,
+      "DirectHardwareCommandRequests": 0,
+      "Error": "Exception: C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\docs\\verification\\retained\\2026-11-03-exit-step-diagnostics\\candidate-round1\\Test-GpuDisplay.ps1:64\r\nLine |\r\n  64 |  … -not $_.Primary}).Count -eq 0){throw 'Secondary display unavailable'}\r\n     |                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n     | Secondary display unavailable\r\n\r\n",
+      "FinishedAt": "2026-11-03T09:36:15.124032+08:00"
+    }
+  ],
+  "installedService": {
+    "startMode": "Auto",
+    "processId": 5168,
+    "path": "\"C:\\Program Files\\Jiaolong Control Center\\Jiaolong.Service.exe\" --control-journal-root \"C:\\ProgramData\\JiaolongControlCenter\\control-journal-110\""
+  },
+  "serviceSha256": "4F9A54EEEF32914F45CFE585020CE7A31ECDA0CFD7BB483A9FF9AA8C96A24FC9",
+  "guiSha256": "AED4F171CA6CB47F9C7EFF70B64FD8176658308A6209AD3460E8AD1899B52CC1",
+  "pptBefore": 65,
+  "candidatePid": 14808,
+  "samplerPid": 27184,
+  "error": "GUI trial failed: candidate-round1",
+  "samplerFinished": true,
+  "candidateStopped": true,
+  "candidateExitCode": 0,
+  "exactControlsPreserved": true,
+  "finishedUtc": "2026-11-03T01:36:48.2231510+00:00"
+}

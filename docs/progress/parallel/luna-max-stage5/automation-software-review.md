@@ -1,0 +1,9 @@
+# Stage 5 automation software review
+
+- Scope: AUTO-01, AUTO-05..09; editor → persisted config → worker mapping. No dotnet, client, service, or hardware run.
+- UI path is connected: `AutomationWorkspaceV2.Selection.cs:49-76` sends the edit/enable intent; `AutomationWorkspaceV2.Service.cs:116-152` builds the map, fetches all five snapshots when enabling, and confirms service readback.
+- Worker skips disabled configs (`AdaptiveAutomationWorker.cs:88-97`); enabled ticks derive AC/DC from telemetry, select the configured map key, and apply its saved preset (`:204-211, 253-263`). Unknown AC/DC pauses. `AdaptiveTargetMap.cs:22-48` rejects DC Turbo through its editor API.
+- Confirmed defect: `AdaptiveAutomationStateStore.SetConfigurationAsync` validates raw `value` at `AdaptiveAutomationBridge.cs:110`, then applies `Intent.Enable` at `:121-130`. A payload with `Enabled=false` can bypass enabled-only validation (`AdaptiveAutomationBridge.cs:583, 600-602`) and then be persisted enabled. With `DcGame` mapped to a Turbo preset, a DC Game tick can apply native Turbo (`AdaptiveAutomationWorker.cs:204-211, 261-263`). Normal UI sends matching value/intent.
+- Minimal fix: under the store lock, resolve effective enabled state from intent/prior config, validate `value with { Enabled = enabled }`, then persist it. Add a test for `Intent.Enable` + disabled payload + `DcGame=Turbo`; assert rejection and unchanged stored revision/config.
+- Existing tests cover all five map lookups and DC Turbo rejection (`AdaptiveAdvancedTests.cs:141-164`) plus enable/disable handoff, revision, and manual takeover (`HomeServiceRuntimeTests.cs:801-858`); they do not exercise the mismatched intent payload through validation.
+- Prior ledger still marks real enable/stop/restore and automatic apply/restore pending; this review establishes software wiring only, not host acceptance.

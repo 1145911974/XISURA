@@ -1,0 +1,16 @@
+info: Jiaolong.Service.ServiceWorker[0]
+      Jiaolong control service started in console or SCM mode.
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: C:\Users\Administrator\Documents\ChatGPT\Ú‘¡˙\.worktrees\release108
+info: Jiaolong.Service.ServiceWorker[0]
+      Homepage hardware state: Ready, reason: (null)
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...
+info: Jiaolong.Service.ServiceWorker[0]
+      Jiaolong control service stopping.
+info: Jiaolong.Service.Home.WindowsHomeHardwareProvider[0]
+      Sensor shutdown completed; opened=False, dependencyCleanupCompleted=True

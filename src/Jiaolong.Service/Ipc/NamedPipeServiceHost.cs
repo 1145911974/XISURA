@@ -18,6 +18,7 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
     private readonly string pipeName;
     private readonly IRequestDispatcher dispatcher;
     private readonly HomeServiceRuntime? homeRuntime;
+    private readonly Guid serviceInstanceId = Guid.NewGuid();
     private readonly TelemetryRingBuffer? telemetryRingBuffer;
     private readonly IClientIdentityVerifier identityVerifier;
     private readonly IFrameCodec codec;
@@ -161,7 +162,8 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
                 throw new FrameCodecException(Jiaolong.Contracts.Errors.ErrorCode.UnsupportedProtocol);
 
             await WriteAsync(client, new HelloAckEnvelope(
-                new ProtocolVersion(1, 1), Guid.NewGuid(), DateTimeOffset.UtcNow, requestHello.MessageId, "1.0.0"), writeGate, clientCancellation.Token);
+                new ProtocolVersion(1, 1), Guid.NewGuid(), DateTimeOffset.UtcNow, requestHello.MessageId, "1.0.0")
+                { ServiceInstanceId = homeRuntime?.SessionId ?? serviceInstanceId }, writeGate, clientCancellation.Token);
             if (!keepClientConnected) return;
 
             while (!clientCancellation.IsCancellationRequested && client.IsConnected)

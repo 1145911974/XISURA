@@ -1,0 +1,142 @@
+[
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Automation\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Automation"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Automation\\obj",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Automation"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Contracts\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Contracts"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Contracts\\obj",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Contracts"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.ControlCenter\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.ControlCenter"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.ControlCenter\\obj",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.ControlCenter"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Diagnostics\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Diagnostics"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Diagnostics\\obj",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Diagnostics"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Hardware.Abstractions\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Hardware.Abstractions"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Hardware.Abstractions\\obj",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Hardware.Abstractions"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Hardware.Mechrevo\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Hardware.Mechrevo"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Service\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Service"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Simulator\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Simulator"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Architecture.Tests\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Architecture.Tests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Automation.Tests\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Automation.Tests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Contracts.Tests\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Contracts.Tests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.ControlCenter.Tests\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.ControlCenter.Tests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.ControlCenter.Tests\\obj",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.ControlCenter.Tests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.ControlCenter.UiTests\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.ControlCenter.UiTests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Diagnostics.Tests\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Diagnostics.Tests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Hardware.Tests\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Hardware.Tests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Installer.Tests\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Installer.Tests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.IntegrationTests\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.IntegrationTests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Service.Tests\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.Service.Tests"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tools\\GpuVfProbe\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "GpuVfProbe"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tools\\Jiaolong.DeviceAcceptance\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.DeviceAcceptance"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tools\\Jiaolong.PresetAudit\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Jiaolong.PresetAudit"
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tools\\Xisura.ReadOnlyHost\\bin",
+    "Type": "GeneratedDotnet",
+    "Project": "Xisura.ReadOnlyHost"
+  }
+]

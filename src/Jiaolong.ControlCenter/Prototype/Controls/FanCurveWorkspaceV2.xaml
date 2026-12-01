@@ -28,7 +28,7 @@
  </Grid>
  <Grid Grid.Row="2">
  <TextBlock Text="目标转速 (%)" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}"/>
- <TextBlock Text="虚线：推荐曲线" FontSize="11" HorizontalAlignment="Right" Foreground="{StaticResource PrototypeSecondaryTextBrush}"/>
+ <TextBlock x:Name="RecommendationLegend" Text="虚线：推荐曲线" FontSize="11" HorizontalAlignment="Right" Foreground="{StaticResource PrototypeSecondaryTextBrush}"/>
  <local:FanCurvePlot x:Name="CurvePlot" Margin="0,18,0,8"/>
  <TextBlock Text="温度 (°C)" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
  </Grid>

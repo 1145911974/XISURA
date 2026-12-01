@@ -1,0 +1,519 @@
+{
+  "Turbo:2": {
+    "schemaVersion": 1,
+    "page": "fan",
+    "key": {
+      "mode": "turbo",
+      "slot": 2
+    },
+    "displayName": "\u72C2\u98D9\u6A21\u5F0F \u00B7 \u5747\u8861",
+    "payload": {
+      "Profile": 2,
+      "IsShared": true,
+      "Cpu": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 25
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 32
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 42
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 55
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 70
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 85
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 100
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Gpu": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 25
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 32
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 42
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 55
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 70
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 85
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 100
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Shared": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 25
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 32
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 42
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 55
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 70
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 85
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 100
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Strategy": "Auto",
+      "FixedRpm": 3000,
+      "MaximumRpm": null
+    },
+    "savedAtUtc": "2026-10-06T16:46:47.8255367\u002B00:00"
+  },
+  "Office:2": {
+    "schemaVersion": 1,
+    "page": "fan",
+    "key": {
+      "mode": "office",
+      "slot": 2
+    },
+    "displayName": "\u529E\u516C\u6A21\u5F0F \u00B7 \u5747\u8861",
+    "payload": {
+      "Profile": 0,
+      "IsShared": true,
+      "Cpu": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 15
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 18
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 24
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 34
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 48
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 68
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 90
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Gpu": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 15
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 18
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 24
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 34
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 48
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 68
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 90
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Shared": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 15
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 18
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 24
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 34
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 48
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 68
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 90
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Strategy": "Auto",
+      "FixedRpm": 3000,
+      "MaximumRpm": null
+    },
+    "savedAtUtc": "2026-10-06T16:49:22.9169191\u002B00:00"
+  },
+  "Gaming:2": {
+    "schemaVersion": 1,
+    "page": "fan",
+    "key": {
+      "mode": "gaming",
+      "slot": 2
+    },
+    "displayName": "\u6E38\u620F\u6A21\u5F0F \u00B7 \u5747\u8861",
+    "payload": {
+      "Profile": 1,
+      "IsShared": true,
+      "Cpu": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 20
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 24
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 32
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 44
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 60
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 78
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 95
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Gpu": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 20
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 24
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 32
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 44
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 60
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 78
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 95
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Shared": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 20
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 24
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 32
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 44
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 60
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 78
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 95
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Strategy": "Auto",
+      "FixedRpm": 3000,
+      "MaximumRpm": null
+    },
+    "savedAtUtc": "2026-10-06T16:49:38.9124818\u002B00:00"
+  },
+  "Office:3": {
+    "schemaVersion": 2,
+    "page": "fan",
+    "key": {
+      "mode": "office",
+      "slot": 3
+    },
+    "displayName": "\u6027\u80FD",
+    "payload": {
+      "Profile": 0,
+      "IsShared": false,
+      "Cpu": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 19
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 22
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 28
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 38
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 52
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 72
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 94
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Gpu": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 23
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 26
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 32
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 42
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 56
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 76
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 98
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Shared": [
+        {
+          "Temperature": 30,
+          "TargetPercent": 23
+        },
+        {
+          "Temperature": 40,
+          "TargetPercent": 26
+        },
+        {
+          "Temperature": 50,
+          "TargetPercent": 32
+        },
+        {
+          "Temperature": 60,
+          "TargetPercent": 42
+        },
+        {
+          "Temperature": 70,
+          "TargetPercent": 56
+        },
+        {
+          "Temperature": 80,
+          "TargetPercent": 76
+        },
+        {
+          "Temperature": 90,
+          "TargetPercent": 98
+        },
+        {
+          "Temperature": 100,
+          "TargetPercent": 100
+        }
+      ],
+      "Strategy": "Auto",
+      "FixedRpm": 3000,
+      "MaximumRpm": null
+    },
+    "savedAtUtc": "2026-10-10T00:35:08.1556761\u002B00:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": true,
+    "revision": 17,
+    "settings": {
+      "strategy": {
+        "intent": "official",
+        "value": null
+      },
+      "maximumRpm": {
+        "intent": "official",
+        "value": null
+      },
+      "strongCooling": {
+        "intent": "set",
+        "value": false
+      },
+      "profile": {
+        "intent": "keep",
+        "value": null
+      },
+      "isShared": {
+        "intent": "keep",
+        "value": null
+      },
+      "cpu": {
+        "intent": "keep",
+        "value": null
+      },
+      "gpu": {
+        "intent": "keep",
+        "value": null
+      },
+      "shared": {
+        "intent": "keep",
+        "value": null
+      },
+      "fixedRpm": {
+        "intent": "keep",
+        "value": null
+      }
+    }
+  }
+}

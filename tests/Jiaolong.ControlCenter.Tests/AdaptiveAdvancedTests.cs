@@ -213,6 +213,68 @@ public sealed class AdaptiveAdvancedTests
     }
 
     [TestMethod]
+    public void Background_application_context_excludes_system_session_processes_but_keeps_own_process()
+    {
+        using var current = System.Diagnostics.Process.GetCurrentProcess();
+        Assert.IsTrue(current.SessionId > 0, "Run this Windows integration check in an interactive user session.");
+        var services = System.Diagnostics.Process.GetProcessesByName("services");
+        try
+        {
+            Assert.IsTrue(services.Any(process => process.SessionId == 0), "The Windows services process must exist for this check.");
+            string ownExecutable = current.ProcessName + ".exe";
+            var running = AdaptiveRuntimeSignals.ReadRunningExecutables(["services.exe", ownExecutable, ownExecutable.ToUpperInvariant()]);
+            Assert.IsNotNull(running);
+            CollectionAssert.AreEquivalent(new[] { ownExecutable }, running);
+            CollectionAssert.AreEqual(Array.Empty<string>(), AdaptiveRuntimeSignals.ReadRunningExecutables([])!);
+        }
+        finally { foreach (var process in services) process.Dispose(); }
+    }
+
+    [TestMethod]
+    [Timeout(20000)]
+    public void Background_application_context_observes_owned_process_start_and_exit_without_cached_presence()
+    {
+        string executable = "xisura-scope-" + Guid.NewGuid().ToString("N") + ".exe";
+        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp", executable);
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), path);
+        System.Diagnostics.Process? child = null;
+        try
+        {
+            CollectionAssert.AreEqual(Array.Empty<string>(), AdaptiveRuntimeSignals.ReadRunningExecutables([executable])!);
+            child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path, "/d /q /c set /p xisuraScope=")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+            Assert.IsFalse(child.WaitForExit(250), "The child must wait for stdin, without a workload or visible window.");
+            CollectionAssert.AreEqual(new[] { executable }, AdaptiveRuntimeSignals.ReadRunningExecutables([executable])!);
+            child.StandardInput.WriteLine();
+            child.StandardInput.Close();
+            Assert.IsTrue(child.WaitForExit(5000));
+            CollectionAssert.AreEqual(Array.Empty<string>(), AdaptiveRuntimeSignals.ReadRunningExecutables([executable])!);
+        }
+        finally
+        {
+            if (child is not null)
+            {
+                if (!child.HasExited) { child.StandardInput.Close(); child.WaitForExit(5000); }
+                child.Dispose();
+            }
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    public void Background_process_identity_requires_both_sid_and_session_and_preserves_unknown()
+    {
+        using var current = System.Diagnostics.Process.GetCurrentProcess();
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        string sid = identity.User!.Value;
+        Assert.AreEqual(true, AdaptiveRuntimeSignals.IsOwnedProcess(current.SafeHandle, sid, current.SessionId));
+        Assert.AreEqual(false, AdaptiveRuntimeSignals.IsOwnedProcess(current.SafeHandle, "S-1-0-0", current.SessionId));
+        Assert.AreEqual(false, AdaptiveRuntimeSignals.IsOwnedProcess(current.SafeHandle, sid, current.SessionId + 1));
+        using var invalid = new Microsoft.Win32.SafeHandles.SafeProcessHandle(IntPtr.Zero, ownsHandle: false);
+        Assert.IsNull(AdaptiveRuntimeSignals.IsOwnedProcess(invalid, sid, current.SessionId));
+    }
+
+    [TestMethod]
     public void Presentation_and_advanced_settings_roundtrip_and_reject_invalid_values()
     {
         var policy = AdaptiveTriggerPolicy.Recommended(AdaptiveStrategyId.BalancedAdaptive) with

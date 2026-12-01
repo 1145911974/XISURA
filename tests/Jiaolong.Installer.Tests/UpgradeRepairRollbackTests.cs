@@ -42,8 +42,9 @@ public sealed class UpgradeRepairRollbackTests
     public void Installer_payload_publish_must_build_self_contained_apphosts()
     {
         var source = File.ReadAllText(MsiFixture.FindSource("Jiaolong.Installer.wixproj"));
-
-        StringAssert.Contains(source, "--self-contained true");
+        StringAssert.Contains(source, "Publish the GUI and service independently");
+        foreach (var required in new[] { "Jiaolong.ControlCenter.exe", "Jiaolong.Service.exe", "coreclr.dll", "hostfxr.dll" })
+            StringAssert.Contains(source, required);
         Assert.IsFalse(source.Contains("--no-build", StringComparison.Ordinal));
     }
 }

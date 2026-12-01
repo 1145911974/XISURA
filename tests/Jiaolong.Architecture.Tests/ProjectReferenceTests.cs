@@ -99,7 +99,8 @@ public sealed class ProjectReferenceTests
 
         private static string FindRepositoryRoot()
         {
-            for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            var startPath = typeof(ProjectReferenceTests).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false).OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "XisuraTestSourceRoot")?.Value ?? AppContext.BaseDirectory;
+            for (var directory = new DirectoryInfo(startPath); directory is not null; directory = directory.Parent)
             {
                 if (File.Exists(Path.Combine(directory.FullName, "Jiaolong.ControlCenter.slnx")))
                 {

@@ -1,0 +1,9 @@
+CapturedAt=2026-11-03T08:55:29.1228943+08:00
+FILE=C:\Program Files\Jiaolong Control Center\Jiaolong.Service.dll
+SHA256=69953DE2D78B4B400BC15113F4770601FF3F836AD13A31A94E5ADECD68C136F6
+AssemblyVersion=1.0.113.0
+InvalidOperation: C:\Users\Administrator\Documents\ChatGPT\蛟龙\.worktrees\release108\docs\verification\retained\2026-10-28-ppt-drift\static-oem-read-review.ps1:20
+Line |
+  20 |              switch ($handle.Kind.ToString()) {
+     |                      ~~~~~~~~~~~~~~~~~~~~~~~
+     | You cannot call a method on a null-valued expression.

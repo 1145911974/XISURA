@@ -1,0 +1,75 @@
+{
+  "AuditedAt": "2026-10-28T16:19:50.3545260+08:00",
+  "StaticControlGroups": [
+    {
+      "Field": "performanceMode",
+      "Matches": true
+    },
+    {
+      "Field": "strongCooling",
+      "Matches": true
+    },
+    {
+      "Field": "quickSettings",
+      "Matches": true
+    },
+    {
+      "Field": "cpuTuning",
+      "Matches": true
+    },
+    {
+      "Field": "keyboardLighting",
+      "Matches": true
+    },
+    {
+      "Field": "activeFanControlPlan",
+      "Matches": true
+    },
+    {
+      "Field": "gpuClockLimit",
+      "Matches": true
+    }
+  ],
+  "ConfigFiles": [
+    {
+      "Name": "control-presets-fan.json",
+      "BeforeSha": "A20E38FB766CD20F1EBEF9CCCD0A791906472DD8B3EFE6075F6EDC4ABBBC5472",
+      "AfterSha": "A20E38FB766CD20F1EBEF9CCCD0A791906472DD8B3EFE6075F6EDC4ABBBC5472"
+    },
+    {
+      "Name": "control-presets-gpu.json",
+      "BeforeSha": "9C517BF5364C5EAA1E23D04918BAE81798CDD7C385A49D871262740C0A2C6F9C",
+      "AfterSha": "9C517BF5364C5EAA1E23D04918BAE81798CDD7C385A49D871262740C0A2C6F9C"
+    },
+    {
+      "Name": "control-presets-lighting.json",
+      "BeforeSha": "7E3B958A6A2C9B04FBAF0659871C1118E087E4F650DB543FB94A0B46437228A6",
+      "AfterSha": "7E3B958A6A2C9B04FBAF0659871C1118E087E4F650DB543FB94A0B46437228A6"
+    },
+    {
+      "Name": "control-presets-performance.json",
+      "BeforeSha": "9D6CB685736DC4639E537B57224615A2CB4C897B8447D10BB8B0CE0BEEEE92D4",
+      "AfterSha": "9D6CB685736DC4639E537B57224615A2CB4C897B8447D10BB8B0CE0BEEEE92D4"
+    },
+    {
+      "Name": "last-applied-controls.json",
+      "BeforeSha": "3D768270FE6A6AE5BF62DC0D54A7ACD3C9484E480134AA61A75B350B0F7555AF",
+      "AfterSha": "3D768270FE6A6AE5BF62DC0D54A7ACD3C9484E480134AA61A75B350B0F7555AF"
+    },
+    {
+      "Name": "preferences.json",
+      "BeforeSha": "0AEA2036B1278756E5AC797E6FCD3E018EE03B02B6DF1EF07D0025DB49CAC74E",
+      "AfterSha": "0AEA2036B1278756E5AC797E6FCD3E018EE03B02B6DF1EF07D0025DB49CAC74E"
+    }
+  ],
+  "GuiRunning": false,
+  "SessionId": "b9f93e51-3f55-4932-91d3-4f185f4fff64",
+  "Phase": "Completed",
+  "RecoverySessionId": "b9f93e51-3f55-4932-91d3-4f185f4fff64",
+  "RecoveryVerified": 5,
+  "RecoveryTotal": 5,
+  "ServiceState": "Running",
+  "ServicePid": 41828,
+  "HardwareEpoch": 639287144230054284,
+  "Passed": true
+}

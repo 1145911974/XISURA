@@ -1,0 +1,53 @@
+{
+  "At": "2026-10-28T13:43:51.975739+08:00",
+  "TurnClassification": "NoProgress",
+  "PreviousGoalTurn": "Progress: GPU-07 real display defect patched; RED/GREEN proof preserved",
+  "SameRuntimeBlockerConsecutiveGoalTurns": 3,
+  "GoalStatus": "blocked",
+  "Counts": {
+    "Total": 79,
+    "Completed": 31,
+    "Open": 48,
+    "Percent": 39.2
+  },
+  "SourceAndBuildUnchanged": [
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\Prototype\\Controls\\GpuWorkspaceV2.xaml.cs",
+      "Matches": true
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\ViewModels\\GpuViewModel.cs",
+      "Matches": true
+    },
+    {
+      "Path": "tests\\Jiaolong.ControlCenter.Tests\\GpuViewModelTests.cs",
+      "Matches": true
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.ControlCenter.dll",
+      "Matches": true
+    }
+  ],
+  "CandidateOrAcceptanceProcessRunning": false,
+  "FormalServiceRunning": true,
+  "RejectionsRetried": false,
+  "CurrentPolicyUnblockEvidence": null,
+  "ExistingRefusalSource": "docs/verification/2026-10-28-set02-hwnd-fit-dpi.md:34",
+  "OriginalTempBlockerAuditExists": false,
+  "BlockingDependencies": {
+    "Runtime": [
+      "GPU-07 new display branch",
+      "SET-02 remember on/off + reopen + manual sizing",
+      "AUTO-11 activity + app start/stop + cross-native restore"
+    ],
+    "Hardware": [
+      "V35 EC1060 functional mapping/readback",
+      "OEM SPL active units and independent inverse",
+      "NVIDIA external clock getter and voltage protocol"
+    ],
+    "ExistingSoftwareReview": "Sol CPU/GPU exit/PID review found no confirmed defect; Luna bounded ledger review yielded only already-fixed GPU-07 display gap"
+  },
+  "NextAction": "Do not rebuild, rerun same audit, or retry rejected launch. Need runtime-unblock evidence or new device protocol/recovery evidence. Goal not achieved.",
+  "PreviousAuditAt": "2026-10-28T13:42:54.615979+08:00",
+  "StatusConfirmedBy": "update_goal returned blocked, 2026-10-28"
+}

@@ -1,0 +1,64 @@
+diff --git a/tests/Jiaolong.Service.Tests/ClientSessionStaticSpeedTests.cs b/tests/Jiaolong.Service.Tests/ClientSessionStaticSpeedTests.cs
+new file mode 100644
+--- /dev/null
++++ b/tests/Jiaolong.Service.Tests/ClientSessionStaticSpeedTests.cs
+@@ -0,0 +1,59 @@
++using Jiaolong.Contracts.Commands;
++using Jiaolong.Contracts.Models;
++
++namespace Jiaolong.Service.Tests;
++
++public sealed partial class ClientSessionExitRecoveryTests
++{
++    [TestMethod]
++    public async Task Static_speed_alias_owns_confirmed_fixed_readback_and_exit_restores_baseline()
++    {
++        using var fixture = new Fixture();
++        fixture.Provider.LightingWriteFault = plan => plan with
++        {
++            Effect = plan.Effect == "Static" ? "Fixed" : plan.Effect,
++            Speed = plan.Effect == "Static" ? 1 : plan.Speed,
++            Brightness = plan.BrightnessLevel is int level ? (int)Math.Round(level * 100d / 3) : plan.Brightness
++        };
++        var handle = await fixture.Begin(configureCurve: null);
++        var requestPlan = Fixture.OriginalLight with
++        {
++            Effect = "Static", Brightness = 67, BrightnessLevel = 2, Speed = 1.5, LogoEnabled = null
++        };
++        var request = new SetKeyboardLightingCommand(Guid.NewGuid(), requestPlan);
++
++        var applied = await fixture.Write(request, handle);
++
++        Assert.AreSame(requestPlan, request.Plan, "Session normalization must not mutate the caller's request.");
++        Assert.AreEqual(CommandState.Applied, applied.State);
++        Assert.AreEqual("Fixed", fixture.Provider.Light.Effect);
++        Assert.AreEqual(1d, fixture.Provider.Light.Speed);
++        var speed = applied.ExecutionState!.Fields["lighting.speed"];
++        Assert.AreEqual(handle.SessionId, speed.ClientSessionId);
++        Assert.AreEqual(ApplyState.Confirmed, speed.WriteState);
++
++        var ended = await fixture.End(handle);
++        Assert.AreEqual(CommandState.Applied, ended.State, ended.Error?.Code.ToString());
++        Assert.AreEqual(Fixture.OriginalLight, fixture.Provider.Light);
++    }
++
++    [TestMethod]
++    public async Task Gradient_speed_changed_externally_blocks_exit_without_lighting_write()
++    {
++        using var fixture = new Fixture();
++        var handle = await fixture.Begin(configureCurve: null);
++        var requested = Fixture.OriginalLight with { Effect = "Gradient", Speed = 1.5, LogoEnabled = null };
++        Assert.AreEqual(CommandState.Applied,
++            (await fixture.Write(new SetKeyboardLightingCommand(Guid.NewGuid(), requested), handle)).State);
++        await fixture.Provider.ExecuteAsync(new SetKeyboardLightingCommand(Guid.NewGuid(), requested with { Speed = 1 }),
++            CancellationToken.None);
++        fixture.Provider.BeforeWrite = command =>
++        {
++            Assert.IsFalse(command is SetKeyboardLightingCommand, "Do not overwrite externally changed Gradient speed.");
++            return Task.CompletedTask;
++        };
++
++        Assert.AreEqual(CommandState.RecoveryRequired, (await fixture.End(handle)).State);
++        Assert.AreEqual(1d, fixture.Provider.Light.Speed);
++    }
++}

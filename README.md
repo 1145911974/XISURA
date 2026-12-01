@@ -6,9 +6,9 @@ XISURA 将性能模式、CPU 与 GPU 调校、风扇、灯光和实时监测集�
 
 这是独立开发的设备控制项目，**不是机械革命官方软件，也不代表硬件厂商提供兼容性承诺**。仓库、界面与项目标识使用 XISURA；部分程序集、服务及安装包仍保留 `Jiaolong` 内部名称，以维持已有安装与配置的兼容性。
 
-安装包见 [Releases](https://github.com/1145911974/XISURA/releases)。当前版本 **1.0.109 Stable**，适用于 Windows 11 x64。
+安装包见 [Releases](https://github.com/1145911974/XISURA/releases)。当前正式版本 **1.0.113 Stable**，已在本机安装并完成实际运行验收。适用于 Windows 11 x64。
 
-从 1.0.81 起，兼容性按 Windows、厂商 MI、NVIDIA、CPU 和风扇接口分别检测，不再仅因 CPU、显卡型号或 BIOS 版本不同而禁用整机。RTX 4060、其他 BIOS 和 CPU 配置已开放尝试；具体功能仍以真实接口及写入后读回结果为准。目前实机验证配置为 **7745HX＋RTX 4070、MRID6-23 主板、V39 BIOS**，其他配置尚未完成实机验证；风扇 EC 控制仍要求已验证的主板协议。原生模式的 WMI 回包仅代表接口请求状态，不能单独证明最终物理性能；本机还核对了 CPU 与 OEM 限值读回。
+兼容性按 Windows、厂商 MI、NVIDIA、CPU 和风扇接口分别检测，不因单项缺失禁用整机。目前实机为 **7745HX＋RTX 4070、MRID6-23、V35 BIOS／EC0.35**，旧V39结果不代表当前固件。111恢复高级风扇及GPU手动上限入口，接回独立OEM原生强冷；V35高级EC映射尚未生效，GPU上限无当前值getter，任意电压未实现。详细支持及限制见[功能恢复记录](docs/verification/2026-10-27-feature-restoration.md)。界面入口或WMI成功回包不能单独证明硬件实际效果。
 
 ## 界面预览
 

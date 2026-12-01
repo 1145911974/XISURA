@@ -1,0 +1,19 @@
+﻿{
+    "StartedAt":  "2026-10-28T16:12:03.6068141+08:00",
+    "Success":  false,
+    "DirectHardwareCommandRequests":  0,
+    "OriginalKeyboardLayout":  134481924,
+    "CandidateDllSha":  "3AF9CFD097C0C8B055F9580ACB54E52A59C0BBE8F58E4DBA102E5CB5D011D479",
+    "ProcessId":  45220,
+    "ProcessPath":  "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.ControlCenter.exe",
+    "WindowRect":  [
+                       4088,
+                       422,
+                       2384,
+                       1487
+                   ],
+    "Display":  "\\\\.\\DISPLAY1",
+    "Error":  "Expected UI element missing\r\n所在位置 C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\docs\\verification\\retained\\2026-10-28-direct-gui\r\n\\Test-GpuDisplay.ps1:22 字符: 58\r\n+ ... t){if($null -eq $element){throw \u0027Expected UI element missing\u0027};([Wind ...\r\n+                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : OperationStopped: (Expected UI element missing:String) [], RuntimeException\r\n    + FullyQualifiedErrorId : Expected UI element missing\r\n \r\n",
+    "CleanupNormalExit":  true,
+    "FinishedAt":  "2026-10-28T16:12:09.4139401+08:00"
+}

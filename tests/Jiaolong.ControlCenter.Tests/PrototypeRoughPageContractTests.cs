@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text.RegularExpressions;
 
@@ -21,7 +21,8 @@ public sealed class PrototypeRoughPageContractTests
         Assert.IsTrue(preview >= 0 && apply > preview, "Preview precedes asynchronous hardware submission.");
         StringAssert.Contains(code, "if (revision != manualModeRevision) return false;");
         StringAssert.Contains(code, "() => revision == manualModeRevision");
-        StringAssert.Contains(catalog, "intent == Volatile.Read(ref applyVersion) && isCurrent?.Invoke() != false");
+        StringAssert.Contains(catalog,
+            "intent == Volatile.Read(ref applyVersion) && (explicitRequest || !followApplicationsStopped) && isCurrent?.Invoke() != false");
         StringAssert.Contains(catalog, "if (!Current()) return null;");
         StringAssert.Contains(catalog, "session.ApplyControlRequestAsync");
     }
@@ -29,6 +30,14 @@ public sealed class PrototypeRoughPageContractTests
     [TestMethod]
     public void Prototype_shell_routes_every_non_home_page_through_the_rough_workspace()
     {
+        var recovery = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindow.Recovery.cs");
+        StringAssert.Contains(recovery, "GetRecoveryOfferAsync");
+        StringAssert.Contains(recovery, "HomeSessionStatus.RepairRequired");
+        StringAssert.Contains(recovery, "HomeSessionStatus.ReadOnly");
+        StringAssert.Contains(recovery, "动态控制是否停止尚未确认");
+        StringAssert.Contains(recovery, "尚未附着或继续恢复");
+        Assert.IsFalse(recovery.Contains("AttachRecoverySessionAsync", StringComparison.Ordinal));
+        Assert.IsFalse(recovery.Contains("ContinueRecoverySessionAsync", StringComparison.Ordinal));
         var shell = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindow.xaml");
         var code = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindow.xaml.cs");
 
@@ -47,7 +56,7 @@ public sealed class PrototypeRoughPageContractTests
         StringAssert.Contains(automationCode, "前台应用和空闲规则需要客户端在线");
         StringAssert.Contains(worker, "ClientContextMaxAge = TimeSpan.FromSeconds(5)");
         StringAssert.Contains(worker, "IsFresh(saved.ClientContext, now)");
-        StringAssert.Contains(worker, "ApplicationContextAvailable = !contextIncomplete");
+        StringAssert.Contains(worker, "ApplicationContextAvailable = matchedApplication is not null");
         StringAssert.Contains(worker, "IdleContextAvailable = context?.IdleSeconds is not null");
         Assert.IsFalse(worker.Contains("contextIncomplete && target >", StringComparison.Ordinal),
             "Missing client context must not veto independent service load decisions.");
@@ -237,10 +246,14 @@ public sealed class PrototypeRoughPageContractTests
         int start = code.IndexOf("private async void OnUsePreset", StringComparison.Ordinal);
         string use = code[start..code.IndexOf("public void SetPageActive", start, StringComparison.Ordinal)];
         Assert.IsFalse(use.Contains("confirmation.ShowAsync", StringComparison.Ordinal), "Saved lighting presets apply directly.");
-        StringAssert.Contains(use, "await Catalog.ApplyAsync");
-        StringAssert.Contains(use, "ControlOrigin.PresetUse, ControlPageId.Lighting, key");
+        StringAssert.Contains(use, "await presets.LoadAsync(ControlPageId.Lighting, key");
+        StringAssert.Contains(use, "await session.ExecuteAsync(new SetKeyboardLightingCommand");
+        Assert.IsFalse(use.Contains("Catalog.ApplyAsync", StringComparison.Ordinal), "Lighting selection must not apply a whole-machine mode.");
+        Assert.IsFalse(use.Contains("SetPerformanceModeCommand", StringComparison.Ordinal));
         StringAssert.Contains(use, "if (result.State == CommandState.Applied && result.Error is null)");
-        StringAssert.Contains(use, "Pages.FirstOrDefault(p => p.Page == ControlPageId.Lighting)?.State == Jiaolong.Contracts.Models.ApplyState.Confirmed");
+        StringAssert.Contains(use, "LightingPresetPolicy.SameEffect(plan, session?.State?.Controls.KeyboardLighting)");
+        Assert.IsTrue(use.IndexOf("lightingSlots[key.Mode.ToString()] = key.Slot", StringComparison.Ordinal) >
+            use.IndexOf("if (result.State == CommandState.Applied && result.Error is null)", StringComparison.Ordinal));
         StringAssert.Contains(use, "PresetToolbar.SetCurrentPreset(key)");
         StringAssert.Contains(use, "PresetToolbar.SetSubmittedPreset(key)");
     }
@@ -422,7 +435,11 @@ public sealed class PrototypeRoughPageContractTests
         StringAssert.Contains(workspace, "x:Name=\"AdvancedWorkspace\"");
         StringAssert.Contains(code, "ApplyTelemetry(HardwareSnapshot snapshot)");
         StringAssert.Contains(code, "CpuBoundary.ApplyTelemetry(snapshot)");
-        StringAssert.Contains(code, "currentState = available ? snapshot.Controls.CpuTuning : null");
+        int applyState = code.IndexOf("public void ApplyState(HomeStateSnapshot snapshot)", StringComparison.Ordinal);
+        int nextMethod = code.IndexOf("private void ApplyHardwareState", applyState, StringComparison.Ordinal);
+        string apply = code[applyState..nextMethod];
+        StringAssert.Contains(apply, "var presentation = CpuReadbackPresentation.From(snapshot);");
+        StringAssert.Contains(apply, "currentState = presentation.HardwareState;");
         StringAssert.Contains(boundaryCode, "temperatureValue = snapshot.CpuTemperatureC");
         StringAssert.Contains(boundaryCode, "powerValue = snapshot.CpuPowerWatts is int power ? power : null");
     }
@@ -763,7 +780,7 @@ public sealed class PrototypeRoughPageContractTests
 
     private static string FindRepositoryRoot()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var directory = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Jiaolong.ControlCenter.slnx")))
             directory = directory.Parent;
 

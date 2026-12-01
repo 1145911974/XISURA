@@ -1,0 +1,780 @@
+{
+  "schemaVersion": 1,
+  "serviceSessionId": "82f58c46-f05e-4858-8d75-01ade0eaeb48",
+  "handle": {
+    "sessionId": "49a29f3c-7b0b-4814-990b-3d9f97e33e5f",
+    "hardwareEpoch": 639287144230054284,
+    "deviceKey": "A8C85A796DD852B04C695AD542FADAF5F795E6D01DE904B40D102DED17F2A70C",
+    "capturedAtUtc": "2026-10-28T08:42:07.9860755+00:00"
+  },
+  "ownerSid": "S-1-5-21-3939928782-1164681919-3713003453-500",
+  "ownerSessionId": 1,
+  "processId": 44744,
+  "processCreationFileTimeUtc": 134376505242624091,
+  "identity": {
+    "boardProduct": "MRID6-23",
+    "biosVersion": "MRID6_23_P_V35",
+    "cpuModel": "AMD Ryzen 7 7745HX with Radeon Graphics",
+    "gpuName": "NVIDIA GeForce RTX 4070 Laptop GPU"
+  },
+  "baseline": {
+    "performanceMode": "balanced",
+    "cpuTuning": {
+      "temperatureLimitC": 99,
+      "splWatts": null,
+      "spptWatts": null,
+      "maxFrequencyMhz": 4700,
+      "boostEnabled": true,
+      "enabledCoreCount": 8,
+      "windowsPowerSchemeId": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "negativeCurveOptimizer": -50,
+      "curveOptimizerVerification": "hardwareReadback",
+      "acMaxFrequencyMhz": 4700,
+      "dcMaxFrequencyMhz": 4700,
+      "acMinActiveCoresPercent": 100,
+      "dcMinActiveCoresPercent": 17,
+      "acBoostMode": 2,
+      "dcBoostMode": 2,
+      "windowsPowerSchemeName": "\u5E73\u8861",
+      "pboScalar": 1,
+      "perCoreCurveOptimizer": {
+        "0": -50,
+        "1": -50,
+        "2": -50,
+        "3": -50,
+        "4": -50,
+        "5": -50,
+        "6": -50,
+        "7": -50
+      },
+      "advancedLimits": {
+        "stapmWatts": null,
+        "fastPptWatts": null,
+        "slowPptWatts": null,
+        "pptWatts": 120,
+        "vrmCurrentMilliamps": null,
+        "tdcCurrentMilliamps": 108000,
+        "edcCurrentMilliamps": 160001,
+        "mp1TemperatureC": 99,
+        "rsmuTemperatureC": null,
+        "pboScalar": null,
+        "overclockEnabled": null,
+        "ocClockMhz": null,
+        "ocVoltageMillivolts": null,
+        "perCoreOcClockMhz": null,
+        "curveOptimizerAll": null,
+        "perCoreCurveOptimizer": null
+      },
+      "observedSplWatts": null,
+      "oemCustomPowerMode": null
+    },
+    "gpuVf": {
+      "nodes": [
+        {
+          "voltageMv": 450,
+          "baseFrequencyMhz": 210,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 460,
+          "baseFrequencyMhz": 210,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 465,
+          "baseFrequencyMhz": 210,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 470,
+          "baseFrequencyMhz": 210,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 475,
+          "baseFrequencyMhz": 255,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 485,
+          "baseFrequencyMhz": 300,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 490,
+          "baseFrequencyMhz": 330,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 495,
+          "baseFrequencyMhz": 375,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 500,
+          "baseFrequencyMhz": 420,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 510,
+          "baseFrequencyMhz": 450,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 515,
+          "baseFrequencyMhz": 495,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 520,
+          "baseFrequencyMhz": 540,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 525,
+          "baseFrequencyMhz": 570,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 535,
+          "baseFrequencyMhz": 615,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 540,
+          "baseFrequencyMhz": 645,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 545,
+          "baseFrequencyMhz": 690,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 550,
+          "baseFrequencyMhz": 720,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 560,
+          "baseFrequencyMhz": 765,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 565,
+          "baseFrequencyMhz": 810,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 570,
+          "baseFrequencyMhz": 840,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 575,
+          "baseFrequencyMhz": 870,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 585,
+          "baseFrequencyMhz": 915,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 590,
+          "baseFrequencyMhz": 945,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 595,
+          "baseFrequencyMhz": 990,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 600,
+          "baseFrequencyMhz": 1020,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 610,
+          "baseFrequencyMhz": 1050,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 615,
+          "baseFrequencyMhz": 1095,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 620,
+          "baseFrequencyMhz": 1125,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 625,
+          "baseFrequencyMhz": 1155,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 635,
+          "baseFrequencyMhz": 1185,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 640,
+          "baseFrequencyMhz": 1215,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 645,
+          "baseFrequencyMhz": 1245,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 650,
+          "baseFrequencyMhz": 1290,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 660,
+          "baseFrequencyMhz": 1320,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 665,
+          "baseFrequencyMhz": 1350,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 670,
+          "baseFrequencyMhz": 1380,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 675,
+          "baseFrequencyMhz": 1410,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 685,
+          "baseFrequencyMhz": 1425,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 690,
+          "baseFrequencyMhz": 1455,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 695,
+          "baseFrequencyMhz": 1485,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 700,
+          "baseFrequencyMhz": 1515,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 710,
+          "baseFrequencyMhz": 1545,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 715,
+          "baseFrequencyMhz": 1560,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 720,
+          "baseFrequencyMhz": 1590,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 725,
+          "baseFrequencyMhz": 1605,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 735,
+          "baseFrequencyMhz": 1635,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 740,
+          "baseFrequencyMhz": 1665,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 745,
+          "baseFrequencyMhz": 1680,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 750,
+          "baseFrequencyMhz": 1710,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 760,
+          "baseFrequencyMhz": 1725,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 765,
+          "baseFrequencyMhz": 1740,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 770,
+          "baseFrequencyMhz": 1770,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 775,
+          "baseFrequencyMhz": 1785,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 785,
+          "baseFrequencyMhz": 1800,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 790,
+          "baseFrequencyMhz": 1830,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 795,
+          "baseFrequencyMhz": 1860,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 800,
+          "baseFrequencyMhz": 1890,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 810,
+          "baseFrequencyMhz": 1920,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 815,
+          "baseFrequencyMhz": 1935,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 820,
+          "baseFrequencyMhz": 1965,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 825,
+          "baseFrequencyMhz": 1995,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 835,
+          "baseFrequencyMhz": 2010,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 840,
+          "baseFrequencyMhz": 2040,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 845,
+          "baseFrequencyMhz": 2055,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 850,
+          "baseFrequencyMhz": 2085,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 860,
+          "baseFrequencyMhz": 2100,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 865,
+          "baseFrequencyMhz": 2130,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 870,
+          "baseFrequencyMhz": 2145,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 875,
+          "baseFrequencyMhz": 2175,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 885,
+          "baseFrequencyMhz": 2190,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 890,
+          "baseFrequencyMhz": 2205,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 895,
+          "baseFrequencyMhz": 2235,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 900,
+          "baseFrequencyMhz": 2250,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 910,
+          "baseFrequencyMhz": 2265,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 915,
+          "baseFrequencyMhz": 2280,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 920,
+          "baseFrequencyMhz": 2310,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 925,
+          "baseFrequencyMhz": 2325,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 935,
+          "baseFrequencyMhz": 2340,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 940,
+          "baseFrequencyMhz": 2355,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 945,
+          "baseFrequencyMhz": 2370,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 950,
+          "baseFrequencyMhz": 2400,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 960,
+          "baseFrequencyMhz": 2415,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 965,
+          "baseFrequencyMhz": 2430,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 970,
+          "baseFrequencyMhz": 2445,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 975,
+          "baseFrequencyMhz": 2460,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 985,
+          "baseFrequencyMhz": 2475,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 990,
+          "baseFrequencyMhz": 2490,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 995,
+          "baseFrequencyMhz": 2505,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1000,
+          "baseFrequencyMhz": 2505,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1010,
+          "baseFrequencyMhz": 2520,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1015,
+          "baseFrequencyMhz": 2535,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1020,
+          "baseFrequencyMhz": 2535,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1025,
+          "baseFrequencyMhz": 2550,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1035,
+          "baseFrequencyMhz": 2565,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1040,
+          "baseFrequencyMhz": 2565,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1045,
+          "baseFrequencyMhz": 2580,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1050,
+          "baseFrequencyMhz": 2580,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1060,
+          "baseFrequencyMhz": 2595,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1065,
+          "baseFrequencyMhz": 2595,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1070,
+          "baseFrequencyMhz": 2595,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1075,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1085,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1090,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1095,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1100,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1110,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1115,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1120,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1125,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1135,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1140,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1145,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1150,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1160,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1165,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1170,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1175,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1185,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1190,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1195,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1200,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1210,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1215,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1220,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1225,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1235,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        },
+        {
+          "voltageMv": 1240,
+          "baseFrequencyMhz": 2610,
+          "offsetKhz": 0
+        }
+      ],
+      "minimumOffsetKhz": -200000,
+      "maximumOffsetKhz": 200000,
+      "error": null,
+      "observedAtUtc": "2026-10-28T08:42:06.8225113+00:00",
+      "source": "nvapi",
+      "memoryOffsetKhz": 0,
+      "memoryMinimumOffsetKhz": -1000000,
+      "memoryMaximumOffsetKhz": 3000000,
+      "coreOffsetKhz": 0,
+      "coreMinimumOffsetKhz": -1000000,
+      "coreMaximumOffsetKhz": 1000000,
+      "voltageBoostPercent": null,
+      "voltageBoostError": null
+    },
+    "keyboardLighting": {
+      "effect": "Fixed",
+      "brightness": 100,
+      "red": 0,
+      "green": 51,
+      "blue": 255,
+      "brightnessLevel": 3,
+      "logoEnabled": true,
+      "speed": 1
+    },
+    "strongCooling": false,
+    "activeFanControlPlan": null,
+    "quickSettings": [
+      {
+        "setting": "wifi",
+        "enabled": true,
+        "reason": null
+      },
+      {
+        "setting": "bluetooth",
+        "enabled": true,
+        "reason": null
+      },
+      {
+        "setting": "touchpad",
+        "enabled": false,
+        "reason": null
+      },
+      {
+        "setting": "fnLock",
+        "enabled": false,
+        "reason": null
+      },
+      {
+        "setting": "lidLogo",
+        "enabled": true,
+        "reason": null
+      }
+    ],
+    "oemCpuConfiguration": {
+      "capturedAtUtc": "2026-10-28T08:42:07.9720614+00:00",
+      "customModeByte": 0,
+      "splWatts": 0,
+      "fpptWatts": 0,
+      "temperatureLimitC": 0,
+      "itsm": 0,
+      "stsm": 0
+    }
+  },
+  "phase": "Completed",
+  "exitDefaults": null,
+  "bootStartedAtUtc": "2026-10-26T13:55:25.091542+00:00",
+  "powerContinuity": {
+    "lastWakeTime": 0,
+    "lastSleepTime": 0
+  },
+  "previousCompletedArchiveSha256": "8C3BDAA47F38680EC5D040FE62971819773AE16778A285F9342E0AD19E595E26"
+}

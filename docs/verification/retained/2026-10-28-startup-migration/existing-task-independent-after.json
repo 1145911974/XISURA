@@ -1,0 +1,20 @@
+{
+  "At": "2026-10-28T17:55:05.6021883+08:00",
+  "TaskAbsent": true,
+  "Registry": [
+    {
+      "Path": "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+      "KeyPresent": true,
+      "ProductValueAbsent": true
+    },
+    {
+      "Path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run",
+      "KeyPresent": true,
+      "ProductValueAbsent": true
+    }
+  ],
+  "GuiAbsent": true,
+  "TestKeys": 0,
+  "CandidateSha": "3D7F7AD3FE122240ED77C1D461EC769AECBAE39899B0EE7AF5C759878FE26B29",
+  "HardwareSessionPhase": "Completed"
+}

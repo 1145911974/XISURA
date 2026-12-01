@@ -1,0 +1,8 @@
+{
+  "atUtc": "2026-11-03T01:28:54.5521754+00:00",
+  "passed": true,
+  "operations": [
+    "getDeviceState",
+    "getSnapshot"
+  ]
+}

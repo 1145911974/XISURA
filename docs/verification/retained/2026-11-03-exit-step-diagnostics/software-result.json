@@ -1,0 +1,14 @@
+{
+  "checkedUtc": "2026-11-03T01:27:09.7964243+00:00",
+  "testResult": "exit-diagnostics-reviewed-complete.trx",
+  "total": 10,
+  "executed": 10,
+  "passed": 10,
+  "failed": 0,
+  "notExecuted": 0,
+  "serviceDll": "src/Jiaolong.Service/bin/Release/net10.0-windows10.0.26100.0/win-x64/Jiaolong.Service.dll",
+  "serviceSha256": "4F9A54EEEF32914F45CFE585020CE7A31ECDA0CFD7BB483A9FF9AA8C96A24FC9",
+  "hardwareRun": false,
+  "installed": false,
+  "published": false
+}

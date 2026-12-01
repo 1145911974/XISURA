@@ -1,0 +1,17 @@
+{
+  "CheckedUtc": "2026-11-03T02:17:41.7769171Z",
+  "Source": "GitHub Git tree metadata only; no binary downloaded",
+  "Commit": "3d331e3370efb858411f19511373eff65a218701",
+  "TreeSHA": "3d331e3370efb858411f19511373eff65a218701",
+  "Entry": {
+    "path": "LibreHardwareMonitorLib/Resources/PawnIo/RyzenSMU.bin",
+    "mode": "100644",
+    "type": "blob",
+    "sha": "efc55f7748e61d9c3dd4e0ad92ff3e78479e31c3",
+    "size": 38036,
+    "url": "https://api.github.com/repos/LibreHardwareMonitor/LibreHardwareMonitor/git/blobs/efc55f7748e61d9c3dd4e0ad92ff3e78479e31c3"
+  },
+  "LocalGitBlobSHA1": "efc55f7748e61d9c3dd4e0ad92ff3e78479e31c3",
+  "BlobMatches": true,
+  "LengthMatches": true
+}

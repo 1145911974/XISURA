@@ -30,7 +30,8 @@ public sealed class CommandTransactionTests
 
     private static string FindScenario(string name)
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var startPath = typeof(CommandTransactionTests).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false).OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "XisuraTestSourceRoot")?.Value ?? AppContext.BaseDirectory;
+        var directory = new DirectoryInfo(startPath);
         while (directory is not null)
         {
             var candidate = Path.Combine(directory.FullName, "src", "Jiaolong.Simulator", "Scenarios", name);

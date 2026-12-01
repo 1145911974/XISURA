@@ -1,0 +1,190 @@
+{
+  "CapturedAtUtc": "2026-11-03T06:07:10.7990728Z",
+  "Runner": {
+    "StartedUtc": "2026-11-03T06:03:43.3718467Z",
+    "ProcessId": 26476,
+    "ExitCode": 0,
+    "Steps": [
+      {
+        "Name": "gui-build",
+        "ExitCode": 0
+      },
+      {
+        "Name": "service-build",
+        "ExitCode": 0
+      },
+      {
+        "Name": "gui-regression",
+        "ExitCode": 0
+      },
+      {
+        "Name": "diagnostics-regression",
+        "ExitCode": 0
+      },
+      {
+        "Name": "service-test-build",
+        "ExitCode": 0
+      }
+    ],
+    "Error": null,
+    "FinishedUtc": "2026-11-03T06:05:03.4629399Z"
+  },
+  "ServiceRunner": {
+    "StartedUtc": "2026-11-03T06:05:38.3270345Z",
+    "ProcessId": 36464,
+    "Elevated": true,
+    "ExitCode": 0,
+    "Error": null,
+    "FinishedUtc": "2026-11-03T06:05:55.6869197Z"
+  },
+  "Tests": [
+    {
+      "Name": "gui-regression",
+      "Total": 600,
+      "Passed": 600,
+      "Failed": 0,
+      "NotExecuted": 0,
+      "TrxSha256": "650635CE30164225ACC7255D73EAF8CD3C4CAEB0B27C73D46119777DE72C3A48"
+    },
+    {
+      "Name": "diagnostics-regression",
+      "Total": 15,
+      "Passed": 15,
+      "Failed": 0,
+      "NotExecuted": 0,
+      "TrxSha256": "0F0A603B3AF77F09280E97DA46263908640508713BC83C97E087D6879944B3FA"
+    },
+    {
+      "Name": "service-regression-elevated",
+      "Total": 617,
+      "Passed": 617,
+      "Failed": 0,
+      "NotExecuted": 0,
+      "TrxSha256": "C006008FFBFA5B124122B514699212D9008DC84652386749910836CDF464AEDE"
+    }
+  ],
+  "SourceFiles": [
+    {
+      "Path": "Directory.Build.props",
+      "Sha256": "8703BCC9A826BC7C22683FA8173BBA28AB09C5520D8AB001D37CB37F28D60DF7"
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\Jiaolong.ControlCenter.csproj",
+      "Sha256": "324FA210FB8F582F983D1E2071C4EA3BFB583D2B9A66C32CA6BF2488A6F7815E"
+    },
+    {
+      "Path": "src\\Jiaolong.Service\\Jiaolong.Service.csproj",
+      "Sha256": "1C9C01C8A99683AFB7232BD2D0B5869B0C3E86F7FC640D59E8E1ABE580DFAEED"
+    },
+    {
+      "Path": "global.json",
+      "Sha256": "BEE68B119C9092ABC0A70699CEA263DC98F2A98005AA08252C0ACD348CA31A4E"
+    }
+  ],
+  "CommonAssemblies": [
+    {
+      "Name": "Jiaolong.Automation.dll",
+      "GuiSha256": "0C73EA8C83148D5B6657E6E6E7090E73852740C95B4AED258F1323061A8FB33B",
+      "ServiceSha256": "0C73EA8C83148D5B6657E6E6E7090E73852740C95B4AED258F1323061A8FB33B",
+      "Equal": true
+    },
+    {
+      "Name": "Jiaolong.Contracts.dll",
+      "GuiSha256": "B21A6D74BB9857C1529E083E145714C4A183A290118C77BB0791866CE44635B1",
+      "ServiceSha256": "B21A6D74BB9857C1529E083E145714C4A183A290118C77BB0791866CE44635B1",
+      "Equal": true
+    },
+    {
+      "Name": "Jiaolong.Diagnostics.dll",
+      "GuiSha256": "5772FA2D88D6F83A2BE36089DCC302853A2A5B50E7E2AC5172C2DA5E661B6A1C",
+      "ServiceSha256": "5772FA2D88D6F83A2BE36089DCC302853A2A5B50E7E2AC5172C2DA5E661B6A1C",
+      "Equal": true
+    }
+  ],
+  "Artifacts": [
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.ControlCenter.exe",
+      "Bytes": 395776,
+      "Sha256": "FBF6A0BCCF18D77692E4C64B7E13D6A48DF05725C4872B27712D5D3753356EFA"
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.ControlCenter.dll",
+      "Bytes": 2030080,
+      "Sha256": "483F06B8CEC723760742203198DBC8BA9A57977AA8F30C12DEDC8026E58FDCCB"
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.ControlCenter.deps.json",
+      "Bytes": 50751,
+      "Sha256": "19908158334F0AE50A64D8F0C9DD142B039B20DA3DDBB738198D73EB4B05432B"
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.ControlCenter.runtimeconfig.json",
+      "Bytes": 498,
+      "Sha256": "D26927BE0C0C0D739B79C2C543935FA4A9400764221E2F523506F2A3CE925F1C"
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\coreclr.dll",
+      "Bytes": 4614952,
+      "Sha256": "58859F85A30CC71313B281898E7CFBDBB9ECCB95AE2A3F865329EFD47EBF31BB"
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\hostfxr.dll",
+      "Bytes": 379688,
+      "Sha256": "D1012D5B8FF1329D5BAA6D58AA02C4277ACBE58CFD1DC5F10D7E6BB8E9A0D94A"
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\hostpolicy.dll",
+      "Bytes": 378664,
+      "Sha256": "E9C723BF674EF7F6E6C1CC5D4EE694715B864F480C56BAAF354B8CF7C9B40B87"
+    },
+    {
+      "Path": "src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\System.Private.CoreLib.dll",
+      "Bytes": 16033576,
+      "Sha256": "76A49F17E83F613BC8A5B55FC98830B764E7838265AACBDBCC8F46707F80A3C9"
+    },
+    {
+      "Path": "src\\Jiaolong.Service\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.Service.exe",
+      "Bytes": 162304,
+      "Sha256": "B24E0562030F567749F66BF2ED4C052D1E16F0F0CD91CA47BE0BC8E864F29CF9"
+    },
+    {
+      "Path": "src\\Jiaolong.Service\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.Service.dll",
+      "Bytes": 1167872,
+      "Sha256": "BE0562A555059FE65EA134E5F744D717FF9CA456D6D502946DA5AC275767682F"
+    },
+    {
+      "Path": "src\\Jiaolong.Service\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.Service.deps.json",
+      "Bytes": 66191,
+      "Sha256": "DBF79D4B9F81CB1CEDE5B459DAB050FBF3C3ED4EE1B8362CA3AA4F6C1D966BAB"
+    },
+    {
+      "Path": "src\\Jiaolong.Service\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.Service.runtimeconfig.json",
+      "Bytes": 431,
+      "Sha256": "FB1B48E161EABB7F3308F99D995E711B241B52171B0CA497756BEFFA852501B0"
+    },
+    {
+      "Path": "src\\Jiaolong.Service\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\coreclr.dll",
+      "Bytes": 4614952,
+      "Sha256": "58859F85A30CC71313B281898E7CFBDBB9ECCB95AE2A3F865329EFD47EBF31BB"
+    },
+    {
+      "Path": "src\\Jiaolong.Service\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\hostfxr.dll",
+      "Bytes": 379688,
+      "Sha256": "D1012D5B8FF1329D5BAA6D58AA02C4277ACBE58CFD1DC5F10D7E6BB8E9A0D94A"
+    },
+    {
+      "Path": "src\\Jiaolong.Service\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\hostpolicy.dll",
+      "Bytes": 378664,
+      "Sha256": "E9C723BF674EF7F6E6C1CC5D4EE694715B864F480C56BAAF354B8CF7C9B40B87"
+    },
+    {
+      "Path": "src\\Jiaolong.Service\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\System.Private.CoreLib.dll",
+      "Bytes": 16033576,
+      "Sha256": "76A49F17E83F613BC8A5B55FC98830B764E7838265AACBDBCC8F46707F80A3C9"
+    }
+  ],
+  "StartedGui": false,
+  "StartedServiceCandidate": false,
+  "Installed": false,
+  "Published": false
+}

@@ -74,39 +74,51 @@ public sealed partial class FanWorkspaceV2
         var expected = appliedFanPreset;
         state = session?.State ?? state;
         var plan = state.Controls.ActiveFanControlPlan;
-        bool matches = expected is not null && state.Controls.StrongCooling != true &&
+        bool matches = MatchesActiveFanPreset(expected, plan, state.Controls.StrongCooling);
+        PresetToolbar.SetConfirmedActivePreset(matches ? appliedFanKey : null);
+    }
+
+    internal static bool MatchesActiveFanPreset(FanCurveState? expected, FanControlPlan? plan, bool? strongCooling) =>
+        expected is not null && strongCooling != true &&
             (expected.Strategy == "Auto" && expected.MaximumRpm is null ? plan is null :
                 plan is not null && plan.Strategy == expected.Strategy && plan.MaximumRpm == expected.MaximumRpm &&
                 (expected.Strategy != "Fixed" || plan.FixedRpm == expected.FixedRpm) &&
                 (expected.Strategy != "Curve" ||
+                 (plan.GpuPoints is null) == expected.IsShared &&
                  plan.Points.SequenceEqual((expected.IsShared ? expected.Shared : expected.Cpu).Select(p => new FanPoint(p.Temperature, p.TargetPercent))) &&
                  (plan.GpuPoints ?? plan.Points).SequenceEqual((expected.IsShared ? expected.Shared : expected.Gpu).Select(p => new FanPoint(p.Temperature, p.TargetPercent)))));
-        PresetToolbar.SetConfirmedActivePreset(matches ? appliedFanKey : null);
-    }
 
     private void RestoreLiveFanState(HomeStateSnapshot state)
     {
-        var defaults = new FanCurveDraft(editingKey.Mode == ControlModeId.Office ? 0 : editingKey.Mode == ControlModeId.Turbo ? 2 : 1);
-        var plan = state.Controls.ActiveFanControlPlan;
-        var cpu = plan?.Points.Select(point => new CurvePoint(point.TemperatureC, point.Percent)).ToArray() ?? defaults.Cpu.ToArray();
-        var gpu = plan?.GpuPoints?.Select(point => new CurvePoint(point.TemperatureC, point.Percent)).ToArray() ?? cpu;
-        RestoreDraft(new FanCurveState(defaults.Profile, plan?.GpuPoints is null, cpu, gpu, cpu,
-            plan?.Strategy ?? "Auto", plan?.FixedRpm ?? 3000) { MaximumRpm = plan?.MaximumRpm });
+        awaitingFixedTarget = false;
+        awaitingCurveTarget = false;
+        int profile = editingKey.Mode == ControlModeId.Office ? 0 : editingKey.Mode == ControlModeId.Turbo ? 2 : 1;
+        RestoreDraft(CreateReadbackDraft(state.Controls.ActiveFanControlPlan, profile));
         UpdateLiveFanPresentation();
+    }
+
+    private static FanCurveState CreateReadbackDraft(FanControlPlan? plan, int profile)
+    {
+        var defaults = new FanCurveDraft(profile);
+        // Fixed/Auto targets do not run a curve; recommendations are an editor reference only.
+        var cpu = plan is { Strategy: "Fixed" or "Auto", Points.Length: 0 }
+            ? defaults.Cpu.ToArray()
+            : plan?.Points.Select(point => new CurvePoint(point.TemperatureC, point.Percent)).ToArray() ?? defaults.Cpu.ToArray();
+        var gpu = plan?.GpuPoints?.Select(point => new CurvePoint(point.TemperatureC, point.Percent)).ToArray() ?? cpu;
+        return new FanCurveState(profile, plan?.GpuPoints is null, cpu, gpu, cpu,
+            plan?.Strategy ?? "Auto", plan?.FixedRpm ?? 3000) { MaximumRpm = plan?.MaximumRpm };
     }
 
     private void UpdateLiveFanPresentation()
     {
         bool curve = CurveStrategy.IsChecked == true;
         bool fixedSpeed = FixedStrategy.IsChecked == true;
-        FixedTarget.Visibility = FixedTargetSlider.Visibility = fixedSpeed ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-        MaximumRpmTarget.Visibility = AutoStrategy.IsChecked == true && MaximumRpmToggle.IsOn ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-        FanCurveWorkspace.Opacity = curve ? 1 : 0.48;
-        FanCurveWorkspace.SetEditingEnabled(curve && FanDraftEditable);
+        if (FixedTargetStatusText is not null)
+            FixedTargetStatusText.Text = session?.State?.Controls.ActiveFanControlPlan?.Strategy == "Fixed" ? "当前固定目标" : "设定目标（非实测）";
         FanCurveWorkspace.SetPresetCaption(!curve
             ? fixedSpeed ? "固定转速控制 · 曲线未运行" : "EC 自动控制 · 参考曲线未运行"
             : session?.State?.Controls.ActiveFanControlPlan?.Strategy == "Curve"
-                ? "当前硬件曲线" : "推荐起点，修改后实时应用");
+                ? "当前硬件曲线" : "推荐起点，修改后实时应用或点击应用曲线");
     }
 
     private async void QueueLiveFanChange()

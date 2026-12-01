@@ -1,0 +1,46 @@
+{
+  "CollectedAt": "2026-10-28T17:42:27.7610333+08:00",
+  "Logs": [
+    {
+      "Log": "System",
+      "Enabled": true,
+      "RecordCount": 23869
+    },
+    {
+      "Log": "Application",
+      "Enabled": true,
+      "RecordCount": 10035
+    },
+    {
+      "Log": "Microsoft-Windows-TaskScheduler/Operational",
+      "Enabled": false,
+      "RecordCount": null
+    },
+    {
+      "Log": "Microsoft-Windows-WMI-Activity/Operational",
+      "Enabled": true,
+      "RecordCount": 1464
+    },
+    {
+      "Log": "Microsoft-Windows-PowerShell/Operational",
+      "Enabled": true,
+      "RecordCount": 3657
+    }
+  ],
+  "Service": {
+    "Name": "JiaolongControlService",
+    "State": "Running",
+    "ProcessId": 41828,
+    "PathName": "\"C:\\Program Files\\Jiaolong Control Center\\Jiaolong.Service.exe\" --control-journal-root \"C:\\ProgramData\\JiaolongControlCenter\\control-journal-110\""
+  },
+  "BinaryHashes": [
+    {
+      "Path": "C:\\Program Files\\Jiaolong Control Center\\Jiaolong.Service.dll",
+      "Hash": "69953DE2D78B4B400BC15113F4770601FF3F836AD13A31A94E5ADECD68C136F6"
+    },
+    {
+      "Path": "C:\\Program Files\\Jiaolong Control Center\\LibreHardwareMonitorLib.dll",
+      "Hash": "984B539048880D37257A5EDEAB36378152C54943069F400D68A34565292D35DA"
+    }
+  ]
+}

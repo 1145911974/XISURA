@@ -7,6 +7,16 @@ namespace Jiaolong.ControlCenter.Tests;
 public sealed class PerformanceScaleGeometryTests
 {
     [TestMethod]
+    [DataRow(-200d, -100d)]
+    [DataRow(57d, 0d)]
+    [DataRow(500d, 100d)]
+    public void Rail_pointer_values_clamp_outside_track_and_snap_to_step(double position, double expected)
+    {
+        Assert.AreEqual(expected,
+            Jiaolong_ControlCenter.Controls.PerformanceTuningRailV2.PointerValue(position, 114d, -100d, 100d, 10d), 0.000001d);
+    }
+
+    [TestMethod]
     public void Recommendation_marker_uses_transform_animation_and_respects_system_motion_setting()
     {
         string rail = File.ReadAllText(Path.Combine(
@@ -180,7 +190,7 @@ public sealed class PerformanceScaleGeometryTests
 
     private static string FindRepositoryRoot()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var directory = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Jiaolong.ControlCenter.slnx")))
             directory = directory.Parent;
         return directory?.FullName ?? throw new DirectoryNotFoundException("无法定位蛟龙仓库根目录。");

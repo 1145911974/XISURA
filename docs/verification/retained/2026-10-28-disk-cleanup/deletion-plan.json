@@ -1,0 +1,200 @@
+[
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Automation\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 21,
+    "Bytes": 4123115,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Automation\\obj",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 20,
+    "Bytes": 273549,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Contracts\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 9,
+    "Bytes": 3587530,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Contracts\\obj",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 18,
+    "Bytes": 1581964,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.ControlCenter\\obj",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 355,
+    "Bytes": 12562459,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Diagnostics\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 15,
+    "Bytes": 3843985,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Diagnostics\\obj",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 20,
+    "Bytes": 199535,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Hardware.Abstractions\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 15,
+    "Bytes": 3802827,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Hardware.Abstractions\\obj",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 20,
+    "Bytes": 204183,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Hardware.Mechrevo\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 14,
+    "Bytes": 3176268,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Simulator\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 28,
+    "Bytes": 2636226,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Architecture.Tests\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 315,
+    "Bytes": 68100902,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Automation.Tests\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 329,
+    "Bytes": 70865516,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Contracts.Tests\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 321,
+    "Bytes": 70519486,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.ControlCenter.Tests\\obj",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 41,
+    "Bytes": 5383753,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.ControlCenter.UiTests\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 1974,
+    "Bytes": 561196748,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Diagnostics.Tests\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 325,
+    "Bytes": 70722864,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Hardware.Tests\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 353,
+    "Bytes": 73812662,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Installer.Tests\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 687,
+    "Bytes": 134748227,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.IntegrationTests\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 457,
+    "Bytes": 90363240,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Service.Tests\\bin",
+    "Kind": "Ignored dotnet bin/obj; csproj exists",
+    "Files": 458,
+    "Bytes": 95629358,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\AppData\\Local\\npm-cache\\_cacache",
+    "Kind": "npm content download cache; excludes _npx",
+    "Files": 2465,
+    "Bytes": 608627542,
+    "Generated": true,
+    "ReparsePoints": 0,
+    "TrackedFiles": 0
+  }
+]

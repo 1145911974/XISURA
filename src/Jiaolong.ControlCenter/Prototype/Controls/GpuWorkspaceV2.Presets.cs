@@ -58,6 +58,8 @@ public sealed partial class GpuWorkspaceV2
     {
         public MuxMode? MuxMode { get; init; }
         public bool ResetCoreFrequencyLimit { get; init; }
+        public uint? VoltageBoostPercentSetting { get; init; }
+        public int? VoltageLockMillivoltsSetting { get; init; }
     }
 
     private async void OnGpuPresetSelected(object? sender, PresetKey key) { if (PresetToolbar.IsEditingPreset) await LoadGpuPresetAsync(key); }
@@ -109,7 +111,13 @@ public sealed partial class GpuWorkspaceV2
         try
         {
             gpuEditorResetClock = draft.ResetCoreFrequencyLimit;
-            CoreValueBox.Visibility = Visibility.Visible;
+            voltageBoostPresetDirty = draft.VoltageBoostPercentSetting != selectedGpuPreset?.VoltageBoostPercentSetting;
+            VoltageBoostPercentInput.Value = draft.VoltageBoostPercentSetting ?? session?.State?.Controls.GpuVf?.VoltageBoostPercent ?? 0;
+            lastVoltageBoostPresetPercent = VoltageBoostPercentInput.Value;
+            voltageLockPresetDirty = draft.VoltageLockMillivoltsSetting != selectedGpuPreset?.VoltageLockMillivoltsSetting;
+            VoltageLockMillivoltsInput.Value = draft.VoltageLockMillivoltsSetting ?? 800;
+            lastVoltageLockPresetMillivolts = VoltageLockMillivoltsInput.Value;
+            CoreRail.Visibility = CoreValueBox.Visibility = Visibility.Visible;
             CoreLiveUnknown.Visibility = Visibility.Collapsed;
             if (draft.CoreFrequencyLimitMhz is int clock) { CoreRail.SetValue(clock); CoreValueBox.Value = clock; }
             else if (draft.ResetCoreFrequencyLimit)
@@ -147,9 +155,11 @@ public sealed partial class GpuWorkspaceV2
             var draft = PresetToolbar.IsEditingPreset ? CaptureGpuEditor(false) : new GpuWorkspacePreset(null,
                     memoryReady ? hardware?.Controls.GpuVf?.MemoryOffsetKhz : null,
                     coreOffsetReady ? hardware?.Controls.GpuVf?.CoreOffsetKhz : null,
-                    hardware?.Controls.GpuVf is { Nodes.Length: 127, Error: null } actual ? actual.Nodes.Select(node => node.OffsetKhz).ToArray() : null);
+                    hardware?.Controls.GpuVf is { Nodes.Length: 127, Error: null } actual ? actual.Nodes.Select(node => node.OffsetKhz).ToArray() : null)
+                { VoltageBoostPercentSetting = hardware?.Controls.GpuVf is { Error: null or "gpuVfReadFailed", VoltageBoostError: null, VoltageBoostPercent: <= 100 } boost
+                    && boost.Source?.StartsWith("suspended", StringComparison.Ordinal) != true ? boost.VoltageBoostPercent : null };
             if (!ValidPreset(draft)) { await PresetToolbar.ShowStatusAsync("没有已读回且有效的 GPU 设置可保存"); return false; }
-            if (hardware is not null && !ValidForCurrentDevice(draft, hardware))
+            if (hardware is not null && !ValidForCurrentDevice(draft, hardware, requireBoostWritable: false))
             { await PresetToolbar.ShowStatusAsync("GPU 设置超出当前驱动可用范围，原预设未改变"); return false; }
             if (Catalog is null) return false;
             await Catalog.FlushAsync();
@@ -158,6 +168,8 @@ public sealed partial class GpuWorkspaceV2
             if (appliedGpuKey == key && (appliedGpuPreset is not { } applied ||
                 applied.CoreFrequencyLimitMhz != draft.CoreFrequencyLimitMhz || applied.MemoryOffsetKhz != draft.MemoryOffsetKhz ||
                 applied.ResetCoreFrequencyLimit != draft.ResetCoreFrequencyLimit ||
+                applied.VoltageBoostPercentSetting != draft.VoltageBoostPercentSetting ||
+                applied.VoltageLockMillivoltsSetting != draft.VoltageLockMillivoltsSetting ||
                 applied.CoreOffsetKhz != draft.CoreOffsetKhz ||
                 !(applied.VfOffsetsKhz is null ? draft.VfOffsetsKhz is null :
                     draft.VfOffsetsKhz is not null && applied.VfOffsetsKhz.SequenceEqual(draft.VfOffsetsKhz))))
@@ -247,26 +259,62 @@ public sealed partial class GpuWorkspaceV2
 
     private async Task<bool> ApplyGpuPresetAsync(GpuWorkspacePreset? livePreset = null, bool automatic = false)
     {
+        if (livePreset is null && Catalog is null)
+        {
+            await PresetToolbar.ShowStatusAsync("预设服务不可用，未提交");
+            return false;
+        }
         if (livePreset is null && Catalog is not null)
         {
             var target = PresetToolbar.SelectedKey;
+            PagePresetEnvelope? confirmedPreset;
+            try
+            {
+                var saved = await presetStore.LoadAsync(ControlPageId.Gpu, target, CancellationToken.None);
+                if (PresetToolbar.SelectedKey != target) return false;
+                if (saved is null) return false;
+                var voltageSettings = DescribeGpuPresetVoltageSettings(saved);
+                var dialog = new ContentDialog
+                {
+                    XamlRoot = XamlRoot, Title = "使用 GPU 预设",
+                    Content = "将按预设中的实际设置提交 GPU 参数；预设可能包含电压调节，本机兼容性与安全范围尚未验证。" + voltageSettings,
+                    PrimaryButtonText = "确认应用", CloseButtonText = "取消", DefaultButton = ContentDialogButton.Close
+                };
+                if (await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(dialog) != ContentDialogResult.Primary ||
+                    PresetToolbar.SelectedKey != target) return false;
+                confirmedPreset = saved;
+            }
+            catch { await PresetToolbar.ShowStatusAsync("读取 GPU 预设失败，未提交"); return false; }
             var result = await Catalog.ApplyAsync(target.Mode, Catalog.NativeModeFor(target), ControlOrigin.PresetUse,
-                ControlPageId.Gpu, target);
+                ControlPageId.Gpu, target, applyOnlyPage: ControlPageId.Gpu, confirmedPreset: confirmedPreset);
             if (result is null) return false;
             var page = result.ExecutionState?.Pages.FirstOrDefault(p => p.Page == ControlPageId.Gpu);
+            if (result is not { State: CommandState.Applied, Error: null } || page is null || page.ErrorCode is not null ||
+                page.State is not (Jiaolong.Contracts.Models.ApplyState.Confirmed or Jiaolong.Contracts.Models.ApplyState.SubmittedUnverified))
+            {
+                await PresetToolbar.ShowStatusAsync($"GPU 预设未完整应用：{page?.ErrorCode ?? page?.State.ToString() ?? result.Error?.Code.ToString() ?? "无页面结果"}");
+                return false;
+            }
             if (page?.State == Jiaolong.Contracts.Models.ApplyState.Confirmed) PresetToolbar.SetCurrentPreset(target);
             else PresetToolbar.SetSubmittedPreset(target);
-            return result is { State: CommandState.Applied, Error: null };
+            return true;
         }
+        bool manualLiveRecorded = false;
         if (livePreset is not null)
         {
             Catalog?.RecordManualLive(ControlPageId.Gpu);
+            manualLiveRecorded = Catalog is not null;
             IsFollowingPreset = false;
             PresetToolbar.SetFollowPreset(false);
         }
         var activeSession = session;
         var preset = livePreset ?? selectedGpuPreset;
         if (GpuWritePending || gpuEditorLoading || preset is null || activeSession?.State is not { } state) return false;
+        if (preset.VoltageLockMillivoltsSetting is not null && preset.VoltageBoostPercentSetting is not null)
+        {
+            await PresetToolbar.ShowStatusAsync("电压锁与 Voltage Boost 不能同时设置；未发送任何项目。");
+            return false;
+        }
         var key = PresetToolbar.SelectedKey;
         bool invalid = !ValidPreset(preset) || !ValidForCurrentDevice(preset, state);
         if (invalid) { await PresetToolbar.ShowStatusAsync("预设超出当前驱动范围，未发送任何项目"); return false; }
@@ -276,8 +324,8 @@ public sealed partial class GpuWorkspaceV2
         if (preset.ResetCoreFrequencyLimit || preset.CoreFrequencyLimitMhz is not null)
         {
             int? clock = preset.ResetCoreFrequencyLimit ? null : preset.CoreFrequencyLimitMhz;
-            if (!state.Capabilities.Fields.Any(item => item.Key == "coreFrequencyLimitMhz" && item.Readable && item.Writable))
-                skipped.Add("频率上限：当前锁频无法独立读回，已暂停写入");
+            if (!state.Capabilities.Fields.Any(item => item.Key == "coreFrequencyLimitMhz" && item.Writable && (livePreset is not null || item.Readable)))
+                skipped.Add("频率上限：仅支持手动提交，预设跟随需要独立读回");
             else if (!CapabilityAvailable(state, "gpuFrequencyLimit") || state.Controls.GpuClockLimit is not { Error: null } range) skipped.Add("频率上限：能力不可用");
             else if (clock is not null && (clock < range.MinimumMhz || clock > range.MaximumMhz)) skipped.Add("频率上限：超出当前驱动范围");
             else actions.Add(("频率上限", () => activeSession.ExecuteAsync(new SetGpuFrequencyLimitCommand(Guid.NewGuid(), clock, true), CancellationToken.None)));
@@ -305,6 +353,23 @@ public sealed partial class GpuWorkspaceV2
                 return activeSession.ExecuteAsync(new SetGpuVfCurveCommand(Guid.NewGuid(), latest.Nodes.Select(node => node.OffsetKhz).ToArray(), offsets, true), CancellationToken.None);
             }));
         }
+        if (preset.VoltageBoostPercentSetting is uint percent)
+            actions.Add(("Voltage Boost", async () =>
+            {
+                var fresh = await activeSession.ReadFreshStateAsync(CancellationToken.None);
+                var command = CreateVoltageBoostCommand(fresh.Capabilities, fresh.Controls.GpuVf, percent, true);
+                return command is null
+                    ? new CommandResult(Guid.NewGuid(), CommandState.Rejected, null, RequiredUserAction.None, null, false)
+                    : await activeSession.ExecuteAsync(command, CancellationToken.None);
+            }));
+        if (preset.VoltageLockMillivoltsSetting is int millivolts)
+            actions.Add(("GPU 电压锁", async () =>
+            {
+                var fresh = await activeSession.ReadFreshStateAsync(CancellationToken.None);
+                return !CanSubmitVoltageLock(fresh)
+                    ? new CommandResult(Guid.NewGuid(), CommandState.Rejected, null, RequiredUserAction.None, null, false)
+                    : await activeSession.ExecuteAsync(new SetGpuVoltageLockCommand(Guid.NewGuid(), millivolts, true), CancellationToken.None);
+            }));
         if (actions.Count == 0) { await PresetToolbar.ShowStatusAsync("没有可应用的已验证 GPU 能力" + (skipped.Count == 0 ? "" : "；未应用：" + string.Join("、", skipped))); return false; }
 
         gpuPresetApplying = true;
@@ -315,10 +380,14 @@ public sealed partial class GpuWorkspaceV2
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot, Title = "使用 GPU 预设",
-                Content = $"将按顺序提交 {actions.Count} 项；跳过项：{(skipped.Count == 0 ? "无" : string.Join("、", skipped))}。已提交操作不会自动回滚；后续失败时可能保留硬件效果。功耗和限频未读回时无法恢复未知旧值。",
+                Content = $"将按顺序提交 {actions.Count} 项；跳过项：{(skipped.Count == 0 ? "无" : string.Join("、", skipped))}。已提交操作不会自动回滚；后续失败时可能保留硬件效果。功耗和限频未读回时无法恢复未知旧值。" +
+                    (preset.VoltageBoostPercentSetting is uint boostPercent ? $" Voltage Boost 目标为 {boostPercent}%，不是 mV 电压；此项最后提交，退出可恢复首次原值。" : "") +
+                    (preset.VoltageLockMillivoltsSetting is int voltage ? $" GPU 电压锁目标为 {voltage} mV，本机兼容性与安全范围未验证；此项最后提交。" : ""),
                 PrimaryButtonText = "确认应用", CloseButtonText = "取消", DefaultButton = ContentDialogButton.Close
             };
-            if (!automatic && await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(dialog) != ContentDialogResult.Primary) return false;
+            if ((!automatic || preset.VoltageBoostPercentSetting is not null || preset.VoltageLockMillivoltsSetting is not null) && await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(dialog) != ContentDialogResult.Primary) return false;
+            appliedGpuPreset = null; appliedGpuKey = null;
+            PresetToolbar.SetConfirmedActivePreset(null);
             foreach (var action in actions)
             {
                 var result = await action.Apply();
@@ -349,7 +418,9 @@ public sealed partial class GpuWorkspaceV2
                 PresetToolbar.SetCurrentPreset(null);
                 PresetToolbar.SetSubmittedPreset(key);
             }
-            await PresetToolbar.ShowStatusAsync($"已提交 {applied} 项；未提交项：{(skipped.Count == 0 ? "无" : string.Join("、", skipped))}。驱动状态将随后刷新");
+            await (skipped.Count == 0
+                ? PresetToolbar.ShowTransientStatusAsync($"已提交 {applied} 项")
+                : PresetToolbar.ShowStatusAsync($"已提交 {applied} 项；未提交项：{string.Join("、", skipped)}"));
             return skipped.Count == 0;
         }
         catch { await PresetToolbar.ShowStatusAsync($"已提交 {applied}/{actions.Count} 项；请求中断，硬件效果请核查"); return false; }
@@ -358,45 +429,60 @@ public sealed partial class GpuWorkspaceV2
             gpuPresetApplying = false;
             if (!PresetToolbar.IsEditingPreset && activeSession.State is { } latest) ApplyState(latest);
             SetGpuPresetControlsEnabled(true);
-            if (livePreset is not null && Catalog is not null) await Catalog.PublishManualLiveAsync();
+            await PublishGpuManualLiveIfRecordedAsync(manualLiveRecorded,
+                () => Catalog?.PublishManualLiveAsync() ?? Task.CompletedTask);
         }
     }
+
+    private static string DescribeGpuPresetVoltageSettings(PagePresetEnvelope saved)
+    {
+        if (saved.SchemaVersion > PagePresetEnvelope.CurrentSchemaVersion)
+            throw new InvalidDataException("GPU 预设来自更新版本");
+        var selected = saved.Settings.Where(pair => pair.Value.Intent == SettingIntent.Set &&
+            (pair.Key.Equals("voltageBoostPercentSetting", StringComparison.OrdinalIgnoreCase) ||
+             pair.Key.Equals("voltageLockMillivoltsSetting", StringComparison.OrdinalIgnoreCase)))
+            .Select(pair => pair.Key.Equals("voltageBoostPercentSetting", StringComparison.OrdinalIgnoreCase)
+                ? $" Boost：{pair.Value.Value?.GetRawText()}%。" : $" 电压锁：{pair.Value.Value?.GetRawText()} mV。")
+            .ToArray();
+        return string.Concat(selected);
+    }
+
+    private static Task PublishGpuManualLiveIfRecordedAsync(bool recorded, Func<Task> publish) =>
+        recorded ? publish() : Task.CompletedTask;
 
     private void SetGpuPresetControlsEnabled(bool enabled)
     {
         enabled = enabled && !gpuEditorLoading;
-        PresetToolbar.IsEnabled = enabled;
-        RouteDiagram.SetAvailable(enabled && session?.State is { } muxState && CapabilityAvailable(muxState, "muxMode"));
+        ApplyVoltageBoostState(session?.State);
+        PresetToolbar.IsEnabled = true;
+        RouteDiagram.SetAvailable(true);
         PresetToolbar.SetActionAvailability(enabled, enabled && (PresetToolbar.IsEditingPreset ? selectedGpuPreset is not null || gpuPresetDirty : gpuVfDirty));
-        CoreRail.IsEnabled = CoreValueBox.IsEnabled = enabled && clockReady && !clockPending;
-
-        MemoryRail.IsEnabled = MemoryValueBox.IsEnabled = enabled && memoryReady && !memoryPending;
-
-        CoreOffsetRail.IsEnabled = CoreOffsetValueBox.IsEnabled = enabled && coreOffsetReady && !coreOffsetPending;
-
-
-
-        VoltageFrequencyCurve.IsEnabled = enabled && session?.State is { } current && CapabilityAvailable(current, "gpuVfCurve");
+        CoreRail.IsEnabled = CoreValueBox.IsEnabled = true;
+        MemoryRail.IsEnabled = MemoryValueBox.IsEnabled = true;
+        CoreOffsetRail.IsEnabled = CoreOffsetValueBox.IsEnabled = true;
+        VoltageFrequencyCurve.IsEnabled = true;
+        ApplyVoltageLockState(session?.State);
     }
 
     private static bool ValidPreset(GpuWorkspacePreset draft)
     {
         if (!PresetValidation.ValidatePayload(ControlPageId.Gpu, JsonSerializer.SerializeToElement(draft)).IsValid) return false;
-        bool memoryValid = draft.MemoryOffsetKhz is not int memory || memory is >= -200_000 and <= 200_000 && memory % 1000 == 0;
-        bool coreValid = draft.CoreOffsetKhz is not int core || core is >= -200_000 and <= 200_000 && core % 1000 == 0;
+        bool memoryValid = draft.MemoryOffsetKhz is not int memory || memory is >= -1_000_000 and <= 3_000_000 && memory % 1000 == 0;
+        bool coreValid = draft.CoreOffsetKhz is not int core || core is >= -1_000_000 and <= 1_000_000 && core % 1000 == 0;
         return (draft.CoreFrequencyLimitMhz is null or > 0) && memoryValid && coreValid &&
             !(draft.ResetCoreFrequencyLimit && draft.CoreFrequencyLimitMhz is not null) &&
             (draft.VfOffsetsKhz is null || draft.VfOffsetsKhz is { Length: 127 } vf && vf[0] == 0 && vf.All(value => value is >= -200_000 and <= 200_000)) &&
             (draft.ResetCoreFrequencyLimit || draft.CoreFrequencyLimitMhz is not null || draft.MemoryOffsetKhz is not null || draft.CoreOffsetKhz is not null ||
-             draft.VfOffsetsKhz is not null);
+             draft.VfOffsetsKhz is not null || draft.VoltageBoostPercentSetting is not null || draft.VoltageLockMillivoltsSetting is not null);
     }
 
-    private static bool ValidForCurrentDevice(GpuWorkspacePreset preset, HomeStateSnapshot state)
+    private static bool ValidForCurrentDevice(GpuWorkspacePreset preset, HomeStateSnapshot state, bool requireBoostWritable = true)
     {
         var vf = state.Controls.GpuVf;
-        return !(preset.CoreFrequencyLimitMhz is int clock && state.Controls.GpuClockLimit is { Error: null } range && (clock < range.MinimumMhz || clock > range.MaximumMhz)) &&
-            !(preset.MemoryOffsetKhz is int memory && vf?.MemoryMinimumOffsetKhz is int memoryMin && vf.MemoryMaximumOffsetKhz is int memoryMax && (memory < memoryMin || memory > memoryMax)) &&
-            !(preset.CoreOffsetKhz is int core && vf?.CoreMinimumOffsetKhz is int coreMin && vf.CoreMaximumOffsetKhz is int coreMax && (core < coreMin || core > coreMax)) &&
+        return (!requireBoostWritable || preset.VoltageBoostPercentSetting is not uint percent || CreateVoltageBoostCommand(state.Capabilities, vf, percent, true) is not null) &&
+            !(preset.CoreFrequencyLimitMhz is int clock && state.Controls.GpuClockLimit is { Error: null } range && (clock < range.MinimumMhz || clock > range.MaximumMhz)) &&
+            !(preset.MemoryOffsetKhz is int memory && (vf?.PstateOffsetRange(memory: true) is not { } memoryRange || memory < memoryRange.MinimumKhz || memory > memoryRange.MaximumKhz)) &&
+            !(preset.CoreOffsetKhz is int core && (vf?.PstateOffsetRange(memory: false) is not { } coreRange || core < coreRange.MinimumKhz || core > coreRange.MaximumKhz)) &&
             !(preset.VfOffsetsKhz is { } offsets && vf is not null && offsets.Any(value => value < vf.MinimumOffsetKhz || value > vf.MaximumOffsetKhz));
     }
 }

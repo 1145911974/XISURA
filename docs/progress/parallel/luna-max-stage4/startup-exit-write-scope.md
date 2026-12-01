@@ -1,0 +1,11 @@
+# Startup / exit write scope
+
+- Begin checks general SupportState == Ready, then reads and persists the baseline; it does not gate on FanEcControl (ClientSession.cs:96-100, 151-165). Provider readiness is capability-based, while FanEcControl is a nullable read (WindowsHomeHardwareProvider.cs:158-243, 287).
+- Configure only validates/stores DeviceDefaults and marks the capture Active; it dispatches no hardware command (ClientSession.Configuration.cs:11-38).
+- An unchanged session with no fan ownership gets no fan exit step: BuildExitPlan adds one only for session-owned fan state (ClientSession.Exit.cs:224-230). StrongCooling == true alone is insufficient.
+- If a fan step exists, ordinary target verification requires non-null EC evidence; the firmware-only branch has a separate check using strong-cooling state (Exit.cs:441-452). A failed target check may still dispatch ReleaseFanControlCommand when expected state matches (:272-305, 467); if the provider recorded EC writes, release clears them (WindowsHomeHardwareProvider.Fan.cs:201-205).
+- CO gets a step when complete CPU hardware readback exists; absent ExitDefaults.CurveOptimizerAll, target equals captured per-core values (Exit.cs:200-208). With actual/current CO still -50, it marks Verified without a write (:272-281). If Configure stores -30, BuildExitPlan replaces the target with -30 and can write despite no user adjustment.
+- GPU steps are generated from readable baseline fields even without session ownership and target zero (Exit.cs:210-215). Unchanged zero offsets are verified without writes; any nonzero captured offset matches Expected, not Target, so the exit path can dispatch a reset-to-zero command (:272-305, 468-471).
+- Lighting also gets a step from a readable baseline, but unchanged state matches its baseline target and is marked Verified without a write (Exit.cs:216-223, 272-281).
+- Thus null EC readback does not block Begin/Configure or an untouched fan session. For the stated -50 CO and inactive -30 override, no CO write; fan gets no write without ownership; GPU writes depend on captured offsets being zero. Exit journal/plan persistence still occurs.
+- Static source review only; no service, software workflow, or hardware interface was started or accessed.

@@ -15,34 +15,203 @@ public sealed partial class WindowsHomeHardwareProvider
     private readonly Stopwatch lightingClock = new();
     private KeyboardRgb? lastLightingColor;
     private int lightingFailures;
+    private bool lightingOwnershipLost;
     private long nextLightingOwnershipCheck;
     private readonly LightingPreviewLease lightingPreview = new();
     private KeyboardLightingPlan? lastPreviewPlan;
+    private KeyboardLightingPlan? detachedLightingFrame;
+    private KeyboardLightingPlan? detachedLightingEffect;
+    private volatile bool lightingDetachPublishing;
+    private Func<HardwareIdentity, CancellationToken, Task<string?>>? lightingDetachDeviceKeyReader = null;
+
+    internal async Task<Func<bool>> CaptureLightingDetachAuthorityAsync(HardwareIdentity expectedIdentity, string expectedKey, CancellationToken token)
+    {
+        long work;
+        PowerLifecycleState? lifecycle;
+        long? version;
+        lock (gate)
+        {
+            ThrowIfDisposed();
+            EnsureProviderReadAccess();
+            if (identity != expectedIdentity) throw new IOException("lightingDetachIdentityChanged");
+            work = Volatile.Read(ref backgroundWorkPaused);
+            lifecycle = Volatile.Read(ref powerLifecycle);
+            version = lifecycle?.Version;
+        }
+        var key = await (lightingDetachDeviceKeyReader?.Invoke(expectedIdentity, token) ?? ReadDeviceRecoveryKeyAsync(expectedIdentity, token));
+        bool Current()
+        {
+            lock (gate) return !disposed && CpuHardwareReadAllowed && identity == expectedIdentity &&
+                Volatile.Read(ref backgroundWorkPaused) == work && ReferenceEquals(Volatile.Read(ref powerLifecycle), lifecycle) && lifecycle?.Version == version;
+        }
+        if (key != expectedKey || !Current()) throw new IOException("lightingDetachDeviceChanged");
+        return Current;
+    }
+
+    public Task<KeyboardLightingPlan> DetachClientLightingDynamicsAsync(KeyboardLightingPlan expectedEffect,
+        KeyboardLightingPlan? retainedFrame, Action<KeyboardLightingPlan> persist, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(persist);
+        KeyboardLightingPlan observed;
+        long work;
+        PowerLifecycleState? lifecycle;
+        long? version;
+        lock (gate)
+        {
+            token.ThrowIfCancellationRequested();
+            ThrowIfDisposed();
+            if (lightingDetachPublishing) throw new IOException("lightingDetachPublishInProgress");
+            if (!expectedEffect.IsValid() || expectedEffect.Effect != "Gradient" ||
+                lightingPreview.Original is not null || lightingOwnershipLost)
+                throw new IOException("lightingDetachOwnershipInvalid");
+            EnsureProviderReadAccess();
+            work = Volatile.Read(ref backgroundWorkPaused);
+            lifecycle = Volatile.Read(ref powerLifecycle);
+            version = lifecycle?.Version;
+            try
+            {
+                if (compatibilityDecision is null || !compatibilityDecision.Capabilities.Items.Any(
+                        item => item.Key == "keyboardLighting" && item.State == CapabilityState.Available))
+                    throw new IOException("lightingControllerUnavailable");
+                var controller = lightingController ?? new MiKeyboardLightingController(miInterface, compatibilityDecision);
+                observed = controller.ReadHardwareAsync(token).GetAwaiter().GetResult();
+            }
+            catch (Exception error) when (error is InvalidOperationException or IOException)
+            {
+                StopLightingOwnershipLocked("lightingDetachReadFailed");
+                lightingClock.Stop();
+                throw new IOException("lightingDetachReadFailed", error);
+            }
+            token.ThrowIfCancellationRequested();
+            EnsureProviderReadAccess();
+            if (Volatile.Read(ref backgroundWorkPaused) != work ||
+                !ReferenceEquals(Volatile.Read(ref powerLifecycle), lifecycle) || lifecycle?.Version != version)
+                throw new IOException("lightingDetachLifecycleChanged");
+            bool ValidFrame(KeyboardLightingPlan frame) => frame.IsValid() && frame.Effect == "Fixed" &&
+                frame.BrightnessLevel == expectedEffect.BrightnessLevel && frame.LogoEnabled is not null &&
+                (expectedEffect.LogoEnabled is null || frame.LogoEnabled == expectedEffect.LogoEnabled);
+            if (retainedFrame is not null)
+            {
+                if (!ValidFrame(retainedFrame) || observed != retainedFrame ||
+                    appliedLighting is not null && appliedLighting != expectedEffect)
+                    throw new IOException("lightingDetachedFrameChanged");
+            }
+            else if (detachedLightingEffect == expectedEffect && detachedLightingFrame is { } pending)
+            {
+                if (observed != pending) throw new IOException("lightingDetachedFrameChanged");
+            }
+            else if (appliedLighting != expectedEffect || !ValidFrame(observed) ||
+                !MatchesLightingFrame(observed, expectedEffect, lastLightingColor))
+                throw new IOException("lightingDetachOwnershipInvalid");
+
+            // Stop before publishing: a lost persistence acknowledgement must never resume writes.
+            lightingTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            lightingClock.Stop();
+            appliedLighting = null;
+            detachedLightingEffect = expectedEffect;
+            detachedLightingFrame = observed;
+            if (retainedFrame is not null) return Task.FromResult(observed);
+            lightingDetachPublishing = true;
+        }
+        // Persistence may use asynchronous work or recovery APIs. Never invoke it while holding a provider lock.
+        try
+        {
+            persist(observed);
+            lock (gate)
+            {
+                token.ThrowIfCancellationRequested();
+                ThrowIfDisposed();
+                EnsureProviderReadAccess();
+                if (Volatile.Read(ref backgroundWorkPaused) != work ||
+                    !ReferenceEquals(Volatile.Read(ref powerLifecycle), lifecycle) || lifecycle?.Version != version)
+                    throw new IOException("lightingDetachLifecycleChanged");
+                try
+                {
+                    var controller = lightingController ?? new MiKeyboardLightingController(miInterface,
+                        compatibilityDecision ?? throw new IOException("lightingControllerUnavailable"));
+                    if (controller.ReadHardwareAsync(token).GetAwaiter().GetResult() != observed)
+                        throw new IOException("lightingDetachedFrameChanged");
+                }
+                catch (InvalidOperationException error) { throw new IOException("lightingDetachReadFailed", error); }
+                EnsureProviderReadAccess();
+                if (Volatile.Read(ref backgroundWorkPaused) != work ||
+                    !ReferenceEquals(Volatile.Read(ref powerLifecycle), lifecycle) || lifecycle?.Version != version)
+                    throw new IOException("lightingDetachLifecycleChanged");
+            }
+            return Task.FromResult(observed);
+        }
+        finally
+        {
+            lock (gate)
+            {
+                lightingTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+                lightingClock.Stop();
+                appliedLighting = null;
+                lightingDetachPublishing = false;
+            }
+        }
+    }
 
     private KeyboardLightingPlan? ReadLightingLocked(CancellationToken token)
     {
-        if (appliedLighting is not null) return appliedLighting;
         if (compatibilityDecision is null || !compatibilityDecision.Capabilities.Items.Any(
                 item => item.Key == "keyboardLighting" && item.State == CapabilityState.Available))
             return null;
         try
         {
             var controller = lightingController ?? new MiKeyboardLightingController(miInterface, compatibilityDecision);
-            return controller.ReadHardwareAsync(token).GetAwaiter().GetResult();
+            var observed = controller.ReadHardwareAsync(token).GetAwaiter().GetResult();
+            if (appliedLighting is not { } effect) return observed;
+            // Gradient uses firmware Fixed; only our last confirmed frame can justify virtual effect metadata.
+            if (MatchesLightingFrame(observed, effect, lastLightingColor))
+                return effect with { LogoEnabled = observed.LogoEnabled };
+            StopLightingOwnershipLocked("externalLightingChange");
+            return observed;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception error)
         {
+            if (appliedLighting is not null) StopLightingOwnershipLocked("lightingReadUnavailable");
             logger?.LogDebug(error, "Keyboard lighting hardware readback unavailable");
             return null;
         }
     }
 
+    private static bool MatchesLightingFrame(KeyboardLightingPlan observed, KeyboardLightingPlan effect, KeyboardRgb? frame) =>
+        observed.IsValid() && observed.Effect == "Fixed" && observed.BrightnessLevel == effect.BrightnessLevel &&
+        frame is { } value && observed.Red == value.Red && observed.Green == value.Green && observed.Blue == value.Blue;
+
+    public Task StopClientLightingDynamicsAsync(CancellationToken token)
+    {
+        lock (gate)
+        {
+            token.ThrowIfCancellationRequested();
+            ThrowIfDisposed();
+            if (lightingPreview.Original is not null) throw new IOException("lightingPreviewRecoveryRequired");
+            lightingTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            lightingClock.Stop();
+            if (appliedLighting is not { } effect) return Task.CompletedTask;
+            if (lightingOwnershipLost) throw new IOException("lightingRetainedOwnershipLost");
+            EnsureProviderReadAccess();
+            var observed = (lightingController ?? throw new IOException("lightingControllerUnavailable"))
+                .ReadHardwareAsync(token).GetAwaiter().GetResult();
+            token.ThrowIfCancellationRequested();
+            if (!MatchesLightingFrame(observed, effect, lastLightingColor))
+                throw new IOException("lightingRetainedFrameChanged");
+            // Retain the physical frame, not the software Gradient or its timer.
+            appliedLighting = null;
+            return Task.CompletedTask;
+        }
+    }
+
     private CommandResult ExecuteLightingLocked(SetKeyboardLightingCommand command, CancellationToken token)
     {
+        if (lightingDetachPublishing) return Rejected(command.OperationId, ErrorCode.CancelledBeforeApply) with { Mutation = HardwareMutation.NoMutation };
         if (BackgroundWorkPaused) return Rejected(command.OperationId, ErrorCode.CancelledBeforeApply) with { Mutation = HardwareMutation.NoMutation };
         if (CommandValidation.Validate(command) is not null)
             return Rejected(command.OperationId, ErrorCode.ValidationFailed);
+        if (command.Preview && lightingOwnershipLost)
+            return Rejected(command.OperationId, ErrorCode.ConflictDetected) with { Mutation = HardwareMutation.NoMutation };
         if (compatibilityDecision is null || !compatibilityDecision.Capabilities.Items.Any(
                 item => item.Key == "keyboardLighting" && item.State == CapabilityState.Available))
             return Rejected(command.OperationId, ErrorCode.CapabilityUnavailable);
@@ -62,10 +231,13 @@ public sealed partial class WindowsHomeHardwareProvider
             // The provider gate serializes preset application with effect frames.
             lightingTimer?.Change(Timeout.Infinite, Timeout.Infinite);
             lightingController = controller;
+            detachedLightingFrame = null;
+            detachedLightingEffect = null;
             bool softwareEffect = resolved.BrightnessLevel > 0 && resolved.Effect == "Gradient";
             appliedLighting = softwareEffect ? resolved : null;
             lightingError = null;
             lightingFailures = 0;
+            lightingOwnershipLost = false;
             nextLightingOwnershipCheck = 0;
             lastLightingColor = resolved.ColorAt(0);
             if (softwareEffect) lightingClock.Restart();
@@ -104,7 +276,7 @@ public sealed partial class WindowsHomeHardwareProvider
             }
             if (error.Message == "rollbackFailed")
             {
-                appliedLighting = null;
+                StopLightingOwnershipLocked("lightingRollbackFailed");
                 return new(command.OperationId, CommandState.RecoveryRequired, null, RequiredUserAction.None,
                     ServiceError.Create(ErrorCode.RollbackFailed, command.OperationId, false), false);
             }
@@ -131,15 +303,14 @@ public sealed partial class WindowsHomeHardwareProvider
                 nextLightingOwnershipCheck = lightingClock.ElapsedMilliseconds + 1000;
                 if (ThirdPartyFanWriterRunning())
                 {
-                    lightingError = "keyboardEffectStopped: competingControlCenter";
-                    appliedLighting = null;
-                    KeepPreviewRecoveryTimer();
+                    StopLightingOwnershipLocked("competingControlCenter");
                     logger?.LogWarning("Keyboard effect stopped because another control center started");
                     return;
                 }
             }
             var color = appliedLighting.ColorAt(lightingClock.Elapsed.TotalSeconds);
             if (color == lastLightingColor) return;
+            if (ReadLightingLocked(CancellationToken.None) is null || appliedLighting is null) return;
             lightingController.WriteColorAsync(color, CancellationToken.None).GetAwaiter().GetResult();
             lastLightingColor = color;
             lightingFailures = 0;
@@ -147,9 +318,7 @@ public sealed partial class WindowsHomeHardwareProvider
         catch (Exception error)
         {
             if (++lightingFailures < 3) return;
-            lightingError = $"keyboardEffectStopped: {error.Message}";
-            appliedLighting = null;
-            KeepPreviewRecoveryTimer();
+            StopLightingOwnershipLocked(error.Message);
             logger?.LogError(error, "Keyboard lighting effect stopped after three failed writes");
         }
         finally { Monitor.Exit(gate); }
@@ -159,6 +328,11 @@ public sealed partial class WindowsHomeHardwareProvider
     {
         if (lightingPreview.Original is not { } original)
             return new(operationId, CommandState.Applied, null, RequiredUserAction.None, null, false);
+        if (appliedLighting is not null) ReadLightingLocked(token);
+        if (lightingOwnershipLost)
+            return new(operationId, CommandState.RecoveryRequired, null, RequiredUserAction.None,
+                ServiceError.Create(ErrorCode.ConflictDetected, operationId, false), false)
+                { Mutation = HardwareMutation.NoMutation };
         var result = ExecuteLightingLocked(new(operationId, original), token);
         if (result.State != CommandState.Applied)
         {
@@ -167,6 +341,15 @@ public sealed partial class WindowsHomeHardwareProvider
             lightingTimer.Change(1000, 1000);
         }
         return result;
+    }
+
+    private void StopLightingOwnershipLocked(string reason)
+    {
+        lightingError = $"keyboardEffectStopped: {reason}";
+        lightingOwnershipLost = true;
+        appliedLighting = null;
+        // Retain preview recovery evidence, but expiry/Dispose must not overwrite the external state.
+        lightingTimer?.Change(Timeout.Infinite, Timeout.Infinite);
     }
 
     private void KeepPreviewRecoveryTimer()

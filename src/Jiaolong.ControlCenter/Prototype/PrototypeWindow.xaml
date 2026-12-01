@@ -27,17 +27,16 @@
         <controls:HomeSidebar x:Name="Sidebar" Canvas.Left="0" Canvas.Top="0" Width="292" Height="1045" />
         <controls:HomeHero x:Name="Hero" Canvas.Left="292" Canvas.Top="158" Width="609" Height="835" />
         <controls:HomeMonitorGrid x:Name="HomeMonitorGrid" Canvas.Left="901" Canvas.Top="88" Width="729" Height="728" />
-        <TextBlock x:Name="HomeModeVerificationText" Canvas.Left="901" Canvas.Top="817" Width="729" Height="15" Text="模式未读取" TextAlignment="Right" FontSize="12" Foreground="#B8FFFFFF" IsHitTestVisible="False" />
         <controls:HomeModeBar x:Name="HomeModeBar" Canvas.Left="901" Canvas.Top="832" Width="729" Height="168" />
         <controls:PerformanceWorkspace x:Name="PerformanceWorkspace" Canvas.Left="292" Canvas.Top="0" Width="1380" Height="1045" Visibility="Collapsed" />
         <controls:PerformanceWorkspaceV2 x:Name="PerformanceWorkspaceV2Preview" Canvas.Left="292" Canvas.Top="0" Width="1380" Height="1045" Visibility="Collapsed" />
         <controls:GpuWorkspaceV2 x:Name="GpuWorkspaceV2" Canvas.Left="292" Canvas.Top="0" Width="1380" Height="1045" Visibility="Collapsed" />
         <controls:PrototypePageWorkspace x:Name="PageWorkspace" Canvas.Left="292" Canvas.Top="0" Width="1380" Height="1045" Visibility="Collapsed" />
-        <Border x:Name="TopPageFadeMask" Canvas.Left="292" Canvas.Top="0" Width="1380" Height="112" IsHitTestVisible="False" Visibility="Collapsed">
-            <Border.Background><LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1"><GradientStop Color="#FF010204" Offset="0" /><GradientStop Color="#F8010204" Offset="0.24" /><GradientStop Color="#00010204" Offset="1" /></LinearGradientBrush></Border.Background>
+        <Border x:Name="TopPageFadeMask" Canvas.Left="292" Canvas.Top="0" Width="1380" Height="48" IsHitTestVisible="False" Visibility="Collapsed">
+            <Border.Background><LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1"><GradientStop Color="#F0010204" Offset="0" /><GradientStop Color="#99010204" Offset="0.25" /><GradientStop Color="#14010204" Offset="0.65" /><GradientStop Color="#00010204" Offset="1" /></LinearGradientBrush></Border.Background>
         </Border>
-        <Border x:Name="BottomPageFadeMask" Canvas.Left="292" Canvas.Top="933" Width="1380" Height="112" IsHitTestVisible="False" Visibility="Collapsed">
-            <Border.Background><LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1"><GradientStop Color="#00010204" Offset="0" /><GradientStop Color="#F8010204" Offset="0.76" /><GradientStop Color="#FF010204" Offset="1" /></LinearGradientBrush></Border.Background>
+        <Border x:Name="BottomPageFadeMask" Canvas.Left="292" Canvas.Top="997" Width="1380" Height="48" IsHitTestVisible="False" Visibility="Collapsed">
+            <Border.Background><LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1"><GradientStop Color="#00010204" Offset="0" /><GradientStop Color="#14010204" Offset="0.35" /><GradientStop Color="#99010204" Offset="0.75" /><GradientStop Color="#F0010204" Offset="1" /></LinearGradientBrush></Border.Background>
         </Border>
 
         </Canvas>
@@ -46,5 +45,7 @@
     <TitleBar x:Name="WindowTitleBar" VerticalAlignment="Top" Background="Transparent" />
     <InfoBar x:Name="RestoreInfo" IsOpen="False" IsClosable="True" Severity="Warning"
              Title="提示" MaxWidth="720" Margin="24" VerticalAlignment="Bottom" HorizontalAlignment="Center" />
+    <InfoBar x:Name="PreviousRestorationInfo" IsOpen="False" IsClosable="True" Severity="Warning"
+             Title="上次退出状态" MaxWidth="720" Margin="24,64,24,24" VerticalAlignment="Top" HorizontalAlignment="Center" />
     </Grid>
 </Window>

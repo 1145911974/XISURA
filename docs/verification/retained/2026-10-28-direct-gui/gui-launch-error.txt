@@ -1,0 +1,38 @@
+﻿所在位置 C:\Users\Administrator\Documents\ChatGPT\蛟龙\.worktrees\release108\docs\verification\retained\2026-10-28-direct-gui
+\Test-GpuDisplay.ps1:47 字符: 94
++ ... Center -ErrorAction SilentlyContinue){throw 'Existing GUI; do not red ...
++                                                                  ~
+do 循环中缺少语句体。
+
+所在位置 C:\Users\Administrator\Documents\ChatGPT\蛟龙\.worktrees\release108\docs\verification\retained\2026-10-28-direct-gui
+\Test-GpuDisplay.ps1:99 字符: 54
++  $report.FinishedAt=[DateTimeOffset]::Now.ToString('o')
++                                                      ~~
+字符串缺少终止符: '。
+
+所在位置 C:\Users\Administrator\Documents\ChatGPT\蛟龙\.worktrees\release108\docs\verification\retained\2026-10-28-direct-gui
+\Test-GpuDisplay.ps1:37 字符: 31
++   foreach($window in $windows){$exit=Find-Element $window ([Windows.A ...
++                               ~
+语句块或类型定义中缺少右“}”。
+
+所在位置 C:\Users\Administrator\Documents\ChatGPT\蛟龙\.worktrees\release108\docs\verification\retained\2026-10-28-direct-gui
+\Test-GpuDisplay.ps1:35 字符: 4
++  do{
++    ~
+语句块或类型定义中缺少右“}”。
+
+所在位置 C:\Users\Administrator\Documents\ChatGPT\蛟龙\.worktrees\release108\docs\verification\retained\2026-10-28-direct-gui
+\Test-GpuDisplay.ps1:102 字符: 1
++ 
+do 循环中缺少 while 或 until 关键字。
+
+所在位置 C:\Users\Administrator\Documents\ChatGPT\蛟龙\.worktrees\release108\docs\verification\retained\2026-10-28-direct-gui
+\Test-GpuDisplay.ps1:29 字符: 41
++ function Exit-Candidate([int]$processId){
++                                         ~
+语句块或类型定义中缺少右“}”。
+    + CategoryInfo          : ParserError: (:) [], ParseException
+    + FullyQualifiedErrorId : MissingLoopStatement
+ 
+

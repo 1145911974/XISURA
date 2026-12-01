@@ -8,6 +8,64 @@ namespace Jiaolong.ControlCenter.Tests;
 public sealed class ControlPresetStoreTests
 {
     [TestMethod]
+    public void Confirmed_gpu_preset_must_match_published_revision_and_content()
+    {
+        var preset = new PagePresetEnvelope(PagePresetEnvelope.CurrentSchemaVersion, ControlPageId.Gpu,
+            PresetKey.Create(ControlModeId.Gaming, 1), "gpu",
+            JsonSerializer.SerializeToElement(new { VoltageLockMillivoltsSetting = 850 }), DateTimeOffset.UtcNow)
+        { Revision = 3, Settings = new() { ["voltageLockMillivoltsSetting"] = SettingRequest.Set(850) } };
+        Assert.IsTrue(presetCatalogControllerMatch(preset, preset));
+        Assert.IsFalse(presetCatalogControllerMatch(preset, preset with { Revision = 4 }));
+        Assert.IsFalse(presetCatalogControllerMatch(preset, preset with
+        { Settings = new() { ["voltageLockMillivoltsSetting"] = SettingRequest.Set(875) } }));
+        Assert.IsFalse(presetCatalogControllerMatch(preset, preset with
+        { Payload = JsonSerializer.SerializeToElement(new { VoltageLockMillivoltsSetting = 875 }) }));
+        Assert.IsFalse(presetCatalogControllerMatch(preset, null));
+        static bool presetCatalogControllerMatch(PagePresetEnvelope expected, PagePresetEnvelope? actual) =>
+            PresetCatalogController.MatchesConfirmedPreset(expected, actual);
+    }
+
+    [TestMethod]
+    public void Advanced_curve_payloads_use_the_supported_range_for_all_and_per_core_curves()
+    {
+        foreach (int value in new[] { -50, -30, 0, -51, 1, 30 })
+        {
+            bool expected = value is >= -50 and <= 0;
+            foreach (JsonElement payload in new[]
+            {
+                JsonSerializer.SerializeToElement(new { advancedCpuTuning = new { curveOptimizerAll = value } }),
+                JsonSerializer.SerializeToElement(new { advancedCpuTuning = new {
+                    perCoreCurveOptimizer = new Dictionary<int, int> { [0] = value } } })
+            })
+                Assert.AreEqual(expected, PresetValidation.ValidatePayload(ControlPageId.Performance, payload).IsValid,
+                    $"{value}: {payload}");
+        }
+    }
+
+    [TestMethod]
+    public async Task Lighting_follow_snapshots_cover_native_modes_when_adaptive_targets_are_empty()
+    {
+        var paths = new RecordingPathProvider();
+        var preferences = new UserPreferencesStore(paths);
+        preferences.Update(saved => saved with { LightingFollowPreset = true,
+            LightingPresetSlots = new() { ["Office"] = 3, ["Gaming"] = 1, ["Turbo"] = 2 } });
+        await using var session = new HomeControlSession(new ControlCenterClient("unused-lighting-snapshots-" + Guid.NewGuid().ToString("N")),
+            automaticRestore: new AppliedConfigurationRestore(paths));
+        var catalog = new PresetCatalogController(session, new ControlPresetStore(paths), preferences);
+        var snapshots = await catalog.ReadAutomaticServicePresetsAsync([], CancellationToken.None);
+        Assert.HasCount(3, snapshots);
+        foreach (var mode in new[] { ControlModeId.Office, ControlModeId.Gaming, ControlModeId.Turbo })
+        {
+            var snapshot = snapshots.Single(item => item.Key == PresetKey.Create(mode, 1));
+            Assert.AreEqual(AdaptiveTargetMap.HardwareModeFor(snapshot.Key), snapshot.PerformanceMode);
+            var lighting = snapshot.Selections.Single(item => item.Page == ControlPageId.Lighting);
+            Assert.IsTrue(lighting.Follow);
+            Assert.AreEqual(preferences.Load().LightingPresetSlots[mode.ToString()], lighting.Key.Slot);
+            Assert.IsFalse(snapshot.Selections.Any(item => item.Page != ControlPageId.Lighting && item.Follow));
+        }
+    }
+
+    [TestMethod]
     public void Preset_key_exposes_six_modes_and_three_slots()
     {
         Assert.HasCount(18, PresetKey.All);
@@ -189,6 +247,27 @@ public sealed class ControlPresetStoreTests
         Assert.AreEqual(PerformanceMode.Quiet, catalog.NativeModeFor(PresetKey.Create(ControlModeId.Custom1, 2)));
         Assert.AreEqual(PerformanceMode.Balanced, catalog.NativeModeFor(PresetKey.Create(ControlModeId.Custom2, 2)));
         Assert.AreEqual(PerformanceMode.Turbo, catalog.NativeModeFor(PresetKey.Create(ControlModeId.Custom3, 2)));
+    }
+
+    [TestMethod]
+    public async Task Unverified_submissions_survive_factory_preset_save_and_load()
+    {
+        var paths = new RecordingPathProvider();
+        var store = new ControlPresetStore(paths);
+        var key = PresetKey.Create(ControlModeId.Office, 1);
+        var preset = DefaultControlPresets.Create(ControlPageId.Performance, key) with
+        { CpuUnverifiedSubmissions = [new(CpuUnverifiedSubmissionField.OemSplWatts, 55)] };
+        await store.SaveAsync(preset, CancellationToken.None);
+        var loaded = await store.LoadAsync(ControlPageId.Performance, key, CancellationToken.None);
+        Assert.IsNotNull(loaded);
+        Assert.IsTrue(loaded.UserModified);
+        Assert.AreEqual(preset.CpuUnverifiedSubmissions[0], loaded.CpuUnverifiedSubmissions!.Single());
+        await store.SaveAsync(loaded with { DisplayName = "并发修改" }, CancellationToken.None);
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => store.SaveAsync(
+            loaded with { CpuUnverifiedSubmissions = [] }, CancellationToken.None, loaded.Revision));
+        var retained = await store.LoadAsync(ControlPageId.Performance, key, CancellationToken.None);
+        Assert.AreEqual("并发修改", retained!.DisplayName);
+        Assert.AreEqual(1, retained.CpuUnverifiedSubmissions!.Count);
     }
 
     [TestMethod]

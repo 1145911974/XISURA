@@ -1,0 +1,25 @@
+﻿{
+    "StartedAt":  "2026-10-28T16:13:25.7020181+08:00",
+    "Success":  true,
+    "DirectHardwareCommandRequests":  0,
+    "OriginalKeyboardLayout":  134481924,
+    "CandidateDllSha":  "3AF9CFD097C0C8B055F9580ACB54E52A59C0BBE8F58E4DBA102E5CB5D011D479",
+    "ProcessId":  24068,
+    "ProcessPath":  "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.ControlCenter.exe",
+    "WindowRect":  [
+                       2725,
+                       281,
+                       1589,
+                       991
+                   ],
+    "Display":  "\\\\.\\DISPLAY1",
+    "PowerCeilingTexts":  [
+                              "当前 105 / 最高 140 W"
+                          ],
+    "CloseHidesToTray":  true,
+    "NormalExit":  true,
+    "ControlsUnchanged":  true,
+    "GpuOffsetsUnchanged":  true,
+    "OriginalKeyboardLayoutAfter":  134481924,
+    "FinishedAt":  "2026-10-28T16:13:36.7937404+08:00"
+}

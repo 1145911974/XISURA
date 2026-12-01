@@ -1,0 +1,14 @@
+{
+  "CapturedUtc": "2026-11-03T02:20:10.2022601Z",
+  "Enumerated": true,
+  "Monitors": [
+    {
+      "Device": "\\\\.\\DISPLAY1",
+      "Primary": true,
+      "Width": 2560,
+      "Height": 1600
+    }
+  ],
+  "DisplayConfigurationChanged": false,
+  "GuiStarted": false
+}

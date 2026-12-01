@@ -1,0 +1,34 @@
+{
+  "dateLocal": "2026-11-03",
+  "kind": "Summary of read-only tool observations in this goal turn; not a hardware lifecycle result",
+  "resources": {
+    "project": "src/Jiaolong.ControlCenter/Jiaolong.ControlCenter.csproj",
+    "method": "Expand existing Content Include patterns with CopyToPublishDirectory and test corresponding build-output paths",
+    "existingDeclaredFiles": 362,
+    "missingFromBuildOutput": 0,
+    "unmatchedPatterns": ["Assets\\Controls\\*.png"],
+    "unmatchedPatternIsNotEvidenceOfMissingRuntimeAsset": true
+  },
+  "installer": {
+    "source": "installer/Jiaolong.Installer/Jiaolong.Installer.wixproj",
+    "payloadTarget": "PublishJiaolongPayloads",
+    "publishesBothProductsExplicitlySelfContained": true,
+    "usesOldDefaultGuiPublishDirectory": false,
+    "installerBuiltThisTurn": false
+  },
+  "interactiveSession": {
+    "toolPid": 33192,
+    "toolSessionId": 1,
+    "userInteractive": true,
+    "codexProcesses": [{"pid": 7308, "sessionId": 1}, {"pid": 29228, "sessionId": 1}],
+    "wmiMonitorId": [{"instanceName": "DISPLAY\\TMX1601\\5&1510003d&0&UID4353_0", "active": true}],
+    "displayConfigurationChanged": false,
+    "inputMethodChanged": false
+  },
+  "remaining": "No new reproducible software defect identified. Secondary-display GUI lifecycle and PPT same-call raw/decoded attribution remain missing; advanced protocol/readback/recovery gaps remain independently open.",
+  "featureCounts": {"total": 79, "completed": 31, "open": 48, "newlyCompletedThisTurn": 0},
+  "newBuild": false,
+  "newHardwareOperation": false,
+  "installed": false,
+  "published": false
+}

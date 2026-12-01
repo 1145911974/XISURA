@@ -1,0 +1,17 @@
+{
+  "CapturedUtc": "2026-11-03T02:11:54.7709835Z",
+  "InstalledLibrary": "C:\\Program Files\\Jiaolong Control Center\\LibreHardwareMonitorLib.dll",
+  "LibrarySHA256": "984B539048880D37257A5EDEAB36378152C54943069F400D68A34565292D35DA",
+  "LibraryVersion": "0.9.6.0",
+  "ProductVersion": "0.9.6+3d331e3370efb858411f19511373eff65a218701",
+  "Module": {
+    "Resource": "LibreHardwareMonitor.Resources.PawnIo.RyzenSMU.bin",
+    "Length": 38036,
+    "SHA256": "0CF0FE1296C5C38F4BEE0F96352B35F14D32AB97CB58FD17600646D98507D8AA",
+    "GitBlobSHA1": "efc55f7748e61d9c3dd4e0ad92ff3e78479e31c3"
+  },
+  "BaseHelperSHA256": "AEA22D6A6E9E9CEF572380E6AD712F51F90DE876EDD54E367F2D87658F973DAC",
+  "StartupReportSHA256": "C4E8194BD2D55C771540DAC004A3B79D092F55AA779498871122EA6E21411D72",
+  "TargetAssembliesExecuted": false,
+  "ModuleWrittenToDisk": false
+}

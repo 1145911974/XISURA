@@ -1,0 +1,808 @@
+[
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Automation\\bin",
+    "Files": 21,
+    "Largest": [
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 846336
+      },
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 832512
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 9
+      },
+      {
+        "Name": ".pdb",
+        "Count": 9
+      },
+      {
+        "Name": ".json",
+        "Count": 3
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Automation\\obj",
+    "Files": 20,
+    "Largest": [
+      {
+        "Name": "Jiaolong.Automation.dll",
+        "Length": 77824
+      },
+      {
+        "Name": "Jiaolong.Automation.csproj.nuget.dgspec.json",
+        "Length": 72686
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".cache",
+        "Count": 5
+      },
+      {
+        "Name": ".cs",
+        "Count": 3
+      },
+      {
+        "Name": ".dll",
+        "Count": 3
+      },
+      {
+        "Name": ".json",
+        "Count": 3
+      },
+      {
+        "Name": ".editorconfig",
+        "Count": 1
+      },
+      {
+        "Name": ".pdb",
+        "Count": 1
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Contracts\\bin",
+    "Files": 9,
+    "Largest": [
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 846336
+      },
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 832512
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 3
+      },
+      {
+        "Name": ".json",
+        "Count": 3
+      },
+      {
+        "Name": ".pdb",
+        "Count": 3
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Contracts\\obj",
+    "Files": 18,
+    "Largest": [
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 806912
+      },
+      {
+        "Name": "Jiaolong.Contracts.pdb",
+        "Length": 351468
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".cache",
+        "Count": 4
+      },
+      {
+        "Name": ".cs",
+        "Count": 3
+      },
+      {
+        "Name": ".dll",
+        "Count": 3
+      },
+      {
+        "Name": ".json",
+        "Count": 3
+      },
+      {
+        "Name": ".editorconfig",
+        "Count": 1
+      },
+      {
+        "Name": ".pdb",
+        "Count": 1
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.ControlCenter\\obj",
+    "Files": 355,
+    "Largest": [
+      {
+        "Name": "Jiaolong.ControlCenter.dll",
+        "Length": 2027008
+      },
+      {
+        "Name": "Microsoft.UI.Xaml.Controls.pri.xml",
+        "Length": 1822422
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".cs",
+        "Count": 126
+      },
+      {
+        "Name": ".xbf",
+        "Count": 122
+      },
+      {
+        "Name": ".xaml",
+        "Count": 61
+      },
+      {
+        "Name": ".intermediate",
+        "Count": 8
+      },
+      {
+        "Name": ".cache",
+        "Count": 6
+      },
+      {
+        "Name": ".resfiles",
+        "Count": 6
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Diagnostics\\bin",
+    "Files": 15,
+    "Largest": [
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 846336
+      },
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 832512
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 6
+      },
+      {
+        "Name": ".pdb",
+        "Count": 6
+      },
+      {
+        "Name": ".json",
+        "Count": 3
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Diagnostics\\obj",
+    "Files": 20,
+    "Largest": [
+      {
+        "Name": "Jiaolong.Diagnostics.dll",
+        "Length": 49152
+      },
+      {
+        "Name": "Jiaolong.Diagnostics.csproj.nuget.dgspec.json",
+        "Length": 48108
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".cache",
+        "Count": 5
+      },
+      {
+        "Name": ".cs",
+        "Count": 3
+      },
+      {
+        "Name": ".dll",
+        "Count": 3
+      },
+      {
+        "Name": ".json",
+        "Count": 3
+      },
+      {
+        "Name": ".editorconfig",
+        "Count": 1
+      },
+      {
+        "Name": ".pdb",
+        "Count": 1
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Hardware.Abstractions\\bin",
+    "Files": 15,
+    "Largest": [
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 846336
+      },
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 832512
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 6
+      },
+      {
+        "Name": ".pdb",
+        "Count": 6
+      },
+      {
+        "Name": ".json",
+        "Count": 3
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Hardware.Abstractions\\obj",
+    "Files": 20,
+    "Largest": [
+      {
+        "Name": "Jiaolong.Hardware.Abstractions.dll",
+        "Length": 50176
+      },
+      {
+        "Name": "Jiaolong.Hardware.Abstractions.csproj.nuget.dgspec.json",
+        "Length": 48208
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".cache",
+        "Count": 5
+      },
+      {
+        "Name": ".cs",
+        "Count": 3
+      },
+      {
+        "Name": ".dll",
+        "Count": 3
+      },
+      {
+        "Name": ".json",
+        "Count": 3
+      },
+      {
+        "Name": ".editorconfig",
+        "Count": 1
+      },
+      {
+        "Name": ".pdb",
+        "Count": 1
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Hardware.Mechrevo\\bin",
+    "Files": 14,
+    "Largest": [
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 846336
+      },
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 806912
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 6
+      },
+      {
+        "Name": ".pdb",
+        "Count": 6
+      },
+      {
+        "Name": ".json",
+        "Count": 2
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.Simulator\\bin",
+    "Files": 28,
+    "Largest": [
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 846336
+      },
+      {
+        "Name": "Jiaolong.Contracts.dll",
+        "Length": 806912
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".json",
+        "Count": 16
+      },
+      {
+        "Name": ".dll",
+        "Count": 6
+      },
+      {
+        "Name": ".pdb",
+        "Count": 6
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Architecture.Tests\\bin",
+    "Files": 315,
+    "Largest": [
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      },
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 305
+      },
+      {
+        "Name": ".json",
+        "Count": 4
+      },
+      {
+        "Name": ".exe",
+        "Count": 2
+      },
+      {
+        "Name": ".pdb",
+        "Count": 2
+      },
+      {
+        "Name": ".xml",
+        "Count": 2
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Automation.Tests\\bin",
+    "Files": 329,
+    "Largest": [
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      },
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 311
+      },
+      {
+        "Name": ".pdb",
+        "Count": 8
+      },
+      {
+        "Name": ".json",
+        "Count": 4
+      },
+      {
+        "Name": ".exe",
+        "Count": 2
+      },
+      {
+        "Name": ".Tests",
+        "Count": 2
+      },
+      {
+        "Name": ".xml",
+        "Count": 2
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Contracts.Tests\\bin",
+    "Files": 321,
+    "Largest": [
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      },
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 307
+      },
+      {
+        "Name": ".json",
+        "Count": 4
+      },
+      {
+        "Name": ".pdb",
+        "Count": 4
+      },
+      {
+        "Name": ".exe",
+        "Count": 2
+      },
+      {
+        "Name": ".Tests",
+        "Count": 2
+      },
+      {
+        "Name": ".xml",
+        "Count": 2
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.ControlCenter.Tests\\obj",
+    "Files": 41,
+    "Largest": [
+      {
+        "Name": "Jiaolong.ControlCenter.pri.xml",
+        "Length": 2434906
+      },
+      {
+        "Name": "Jiaolong.ControlCenter.Tests.dll",
+        "Length": 1252352
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".cache",
+        "Count": 8
+      },
+      {
+        "Name": ".intermediate",
+        "Count": 8
+      },
+      {
+        "Name": ".resfiles",
+        "Count": 6
+      },
+      {
+        "Name": ".cs",
+        "Count": 3
+      },
+      {
+        "Name": ".dll",
+        "Count": 3
+      },
+      {
+        "Name": ".json",
+        "Count": 3
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.ControlCenter.UiTests\\bin",
+    "Files": 1974,
+    "Largest": [
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      },
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".png",
+        "Count": 706
+      },
+      {
+        "Name": ".dll",
+        "Count": 502
+      },
+      {
+        "Name": ".mui",
+        "Count": 344
+      },
+      {
+        "Name": ".svg",
+        "Count": 184
+      },
+      {
+        "Name": ".winmd",
+        "Count": 104
+      },
+      {
+        "Name": ".ico",
+        "Count": 68
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Diagnostics.Tests\\bin",
+    "Files": 325,
+    "Largest": [
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      },
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 309
+      },
+      {
+        "Name": ".pdb",
+        "Count": 6
+      },
+      {
+        "Name": ".json",
+        "Count": 4
+      },
+      {
+        "Name": ".exe",
+        "Count": 2
+      },
+      {
+        "Name": ".Tests",
+        "Count": 2
+      },
+      {
+        "Name": ".xml",
+        "Count": 2
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Hardware.Tests\\bin",
+    "Files": 353,
+    "Largest": [
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      },
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 319
+      },
+      {
+        "Name": ".json",
+        "Count": 18
+      },
+      {
+        "Name": ".pdb",
+        "Count": 10
+      },
+      {
+        "Name": ".exe",
+        "Count": 2
+      },
+      {
+        "Name": ".Tests",
+        "Count": 2
+      },
+      {
+        "Name": ".xml",
+        "Count": 2
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Installer.Tests\\bin",
+    "Files": 687,
+    "Largest": [
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      },
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 609
+      },
+      {
+        "Name": ".json",
+        "Count": 42
+      },
+      {
+        "Name": ".pdb",
+        "Count": 24
+      },
+      {
+        "Name": ".exe",
+        "Count": 6
+      },
+      {
+        "Name": ".Tests",
+        "Count": 3
+      },
+      {
+        "Name": ".xml",
+        "Count": 3
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.IntegrationTests\\bin",
+    "Files": 457,
+    "Largest": [
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      },
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 405
+      },
+      {
+        "Name": ".json",
+        "Count": 28
+      },
+      {
+        "Name": ".pdb",
+        "Count": 16
+      },
+      {
+        "Name": ".exe",
+        "Count": 4
+      },
+      {
+        "Name": ".IntegrationTests",
+        "Count": 2
+      },
+      {
+        "Name": ".xml",
+        "Count": 2
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tests\\Jiaolong.Service.Tests\\bin",
+    "Files": 458,
+    "Largest": [
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      },
+      {
+        "Name": "Microsoft.Windows.SDK.NET.dll",
+        "Length": 26341408
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": ".dll",
+        "Count": 406
+      },
+      {
+        "Name": ".json",
+        "Count": 28
+      },
+      {
+        "Name": ".pdb",
+        "Count": 16
+      },
+      {
+        "Name": ".exe",
+        "Count": 4
+      },
+      {
+        "Name": ".Tests",
+        "Count": 2
+      },
+      {
+        "Name": ".xml",
+        "Count": 2
+      }
+    ],
+    "ActiveExecutables": 0
+  },
+  {
+    "Path": "C:\\Users\\Administrator\\AppData\\Local\\npm-cache\\_cacache",
+    "Files": 2465,
+    "Largest": [
+      {
+        "Name": "783211ee122d0044ac8d9ab4f193e4509ac58d09002854b52dad8abecab5b50bc3f6b20e738b08075140021e360b2ae00257b0111f936ae699c2cf71a569",
+        "Length": 165053495
+      },
+      {
+        "Name": "eb8e3ec2cecf68d98a2cb0a90ddf3fcafbfd469888e3b771fc9ae1c10f3c70fd633f27d238933ea3048e302f0b799a254c917c3086bc13d2187234f60023",
+        "Length": 115349888
+      }
+    ],
+    "Extensions": [
+      {
+        "Name": "",
+        "Count": 2465
+      }
+    ],
+    "ActiveExecutables": 0
+  }
+]

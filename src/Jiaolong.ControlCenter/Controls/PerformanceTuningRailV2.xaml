@@ -20,8 +20,8 @@
             <Canvas x:Name="RailCanvas" Margin="16,0" IsHitTestVisible="False">
                 <Border x:Name="ActiveFill" Height="6" Canvas.Top="7" Background="{StaticResource ModeMeterGradientBrush}" CornerRadius="3" />
                 <Border x:Name="RecommendedMarker" Width="2" Height="14" Canvas.Top="3" Background="White" CornerRadius="1" />
-                <Ellipse x:Name="CurrentThumb" Width="14" Height="14" Canvas.Top="3" Fill="{StaticResource ModeAccentBrush}" Stroke="#F2FFFFFF" StrokeThickness="1.5" />
-                <Ellipse x:Name="CurrentCore" Width="4" Height="4" Canvas.Top="8" Fill="White" />
+                <Ellipse x:Name="CurrentThumb" Width="14" Height="14" Canvas.Top="3" Fill="{StaticResource ModeAccentBrush}" Stroke="#F2FFFFFF" StrokeThickness="1.5" RenderTransformOrigin="0.5,0.5"><Ellipse.RenderTransform><ScaleTransform x:Name="ThumbScale" /></Ellipse.RenderTransform></Ellipse>
+                <Ellipse x:Name="CurrentCore" Width="4" Height="4" Canvas.Top="8" Fill="White" RenderTransformOrigin="0.5,0.5"><Ellipse.RenderTransform><ScaleTransform x:Name="CoreScale" /></Ellipse.RenderTransform></Ellipse>
             </Canvas>
         </Grid>
 
@@ -42,5 +42,9 @@
             UseSystemFocusVisuals="False"
             ValueChanged="OnInputValueChanged"
             SizeChanged="OnInputSizeChanged" />
+        <Grid x:Name="PointerSurface" Grid.Row="1" Height="32" Margin="16,0" Background="Transparent"
+              PointerPressed="OnRailPointerPressed" PointerMoved="OnRailPointerMoved"
+              PointerReleased="OnRailPointerReleased" PointerCanceled="OnRailPointerCanceled"
+              PointerCaptureLost="OnRailPointerCaptureLost" />
     </Grid>
 </UserControl>

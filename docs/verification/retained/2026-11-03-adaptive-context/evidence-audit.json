@@ -1,0 +1,59 @@
+{
+  "AuditedAtUtc": "2026-11-03T01:54:23.5094293Z",
+  "Method": "Independent parsing of existing TRX; current file hashes; no test rerun or hardware access",
+  "Runs": [
+    {
+      "File": "context-red.trx",
+      "Total": 10,
+      "Passed": 6,
+      "Failed": 4,
+      "NotExecuted": 0,
+      "SHA256": "F575522478EC6AB98525230DC3474FBC68297145C52F89FE45560AE40D0A61B4"
+    },
+    {
+      "File": "context-red-corrected.trx",
+      "Total": 10,
+      "Passed": 7,
+      "Failed": 3,
+      "NotExecuted": 0,
+      "SHA256": "28B129E2A51FF2792D846E8B80437D50FD36A0389BBED6D2C49F4E0345309DCF"
+    },
+    {
+      "File": "context-green.trx",
+      "Total": 10,
+      "Passed": 10,
+      "Failed": 0,
+      "NotExecuted": 0,
+      "SHA256": "94F1110B54D3DE7DF3B99BF518FCA5F72A0AF8C40FCC1535753EF2420F528E29"
+    }
+  ],
+  "CurrentFiles": [
+    {
+      "File": "src/Jiaolong.Service/Home/AdaptiveAutomationWorker.cs",
+      "SHA256": "D8CB6184077948B0AC43AAE932304559C71D0B27A54314F6D58B8B9FAC548FC8",
+      "LastWriteTimeUtc": "2026-11-03T01:46:48.4382671Z"
+    },
+    {
+      "File": "tests/Jiaolong.Service.Tests/ClientSessionExitRecoveryTests.AdaptiveContextAvailability.cs",
+      "SHA256": "56DB0C34FC8D64063F8A2B2F2489A4097A14157A4D392D251659E029CD1FA994",
+      "LastWriteTimeUtc": "2026-11-03T01:45:41.0755530Z"
+    },
+    {
+      "File": "src/Jiaolong.Service/bin/Release/net10.0-windows10.0.26100.0/win-x64/Jiaolong.Service.dll",
+      "SHA256": "5A60945B1BA70A0BCC6AD1DD7C407B75F2631D7754E113FAD3ECFD6865E791EA",
+      "LastWriteTimeUtc": "2026-11-03T01:47:09.5096209Z"
+    },
+    {
+      "File": "tests/Jiaolong.Service.Tests/bin/Release/net10.0-windows10.0.26100.0/win-x64/Jiaolong.Service.Tests.dll",
+      "SHA256": "4842ED0B560DFCA321700B67BC2470F946CB67E15DEC690163CA788B34BC85D1",
+      "LastWriteTimeUtc": "2026-11-03T01:47:12.9311281Z"
+    }
+  ],
+  "Ledger": {
+    "Total": 79,
+    "Completed": 31,
+    "Open": 48
+  },
+  "HardwareValidated": false,
+  "Installed": false
+}

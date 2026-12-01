@@ -1,0 +1,51 @@
+diff --git a/src/Jiaolong.ControlCenter/Prototype/Controls/PerformanceWorkspaceV2.xaml.cs b/src/Jiaolong.ControlCenter/Prototype/Controls/PerformanceWorkspaceV2.xaml.cs
+--- a/src/Jiaolong.ControlCenter/Prototype/Controls/PerformanceWorkspaceV2.xaml.cs
++++ b/src/Jiaolong.ControlCenter/Prototype/Controls/PerformanceWorkspaceV2.xaml.cs
+@@ -63,6 +63,7 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
+     private Guid? windowsPowerSchemeDraftId;
+     private bool editingAc = true;
+     private bool synchronizing;
++    private bool frequencyModeTransition;
+     private bool dirty;
+     private bool applyInProgress;
+     private readonly Dictionary<PresetKey, PerformanceDraft> editorDrafts = [];
+@@ -607,6 +608,6 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
+     private void OnFrequencyValueChanged(object? sender, double value)
+     {
+-        if (synchronizing)
++        if (synchronizing && !frequencyModeTransition)
+             return;
+ 
+         if (editingAc) acFrequencyMhz = (int)Math.Round(value);
+@@ -626,16 +627,24 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
+ 
+         editingAc = editAc;
+         synchronizing = true;
+-        if (animate)
+-            await FrequencyRow.SetValueAnimatedAsync(editAc ? acFrequencyMhz : dcFrequencyMhz);
+-        else
+-            FrequencyRow.SetValue(editAc ? acFrequencyMhz : dcFrequencyMhz);
++        frequencyModeTransition = animate;
++        try
++        {
++            if (animate)
++                await FrequencyRow.SetValueAnimatedAsync(editAc ? acFrequencyMhz : dcFrequencyMhz);
++            else
++                FrequencyRow.SetValue(editAc ? acFrequencyMhz : dcFrequencyMhz);
++        }
++        finally
++        {
++            synchronizing = false;
++            frequencyModeTransition = false;
++        }
+         FrequencyAcButton.Background = Brush(editAc ? "ModeSelectionBrush" : "ControlButtonNeutralBrush");
+         FrequencyDcButton.Background = Brush(editAc ? "ControlButtonNeutralBrush" : "ModeSelectionBrush");
+         FrequencyAcButton.BorderBrush = Brush(editAc ? "ModeAccentBrush" : "PrototypeStrokeBrush");
+         FrequencyDcButton.BorderBrush = Brush(editAc ? "PrototypeStrokeBrush" : "ModeAccentBrush");
+         FrequencyAcButton.Foreground = editAc ? Brush("PrototypeTextBrush") : Brush("PrototypeSecondaryTextBrush");
+         FrequencyDcButton.Foreground = editAc ? Brush("PrototypeSecondaryTextBrush") : Brush("PrototypeTextBrush");
+-        synchronizing = false;
+         RefreshBoundaryFromEditor();
+     }
+
+

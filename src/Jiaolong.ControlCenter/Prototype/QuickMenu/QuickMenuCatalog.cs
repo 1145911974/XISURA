@@ -6,6 +6,18 @@ public static class QuickMenuCatalog
 {
     public static bool IsLocal(QuickSettingKind kind) => kind is QuickSettingKind.WinKey or QuickSettingKind.NumLock or QuickSettingKind.CapsLock or QuickSettingKind.DisplayOff;
 
+    public static bool IsInteractiveRadioAvailable(QuickSettingKind kind, bool sessionReadOnly, bool capabilityAvailable) =>
+        sessionReadOnly && capabilityAvailable && kind is QuickSettingKind.Wifi or QuickSettingKind.Bluetooth;
+
+    public static string UnavailableMessage(string? reason, bool disconnected) => reason switch
+    {
+        "clientSessionRecoveryRequired" => "上次控制恢复未完成，此功能暂时无法调整。",
+        "dependencyMissing" => "此功能所需的驱动未就绪。",
+        string value when value.StartsWith("pawnIoDependencyDiagnosis:", StringComparison.Ordinal) => "此功能所需的驱动未就绪。",
+        _ when disconnected => "后台服务未连接，此功能暂时无法调整。",
+        _ => "当前设备未提供此功能所需的接口。"
+    };
+
     public static bool IsAvailable(QuickMenuItem item, HomeStateSnapshot? snapshot) =>
         IsLocal(item.Kind) || item.IsAction || snapshot?.Capabilities.IsAvailable(item.CapabilityKey) == true;
 

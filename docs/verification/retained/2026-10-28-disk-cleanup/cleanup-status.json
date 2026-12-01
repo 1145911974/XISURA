@@ -1,0 +1,13 @@
+{
+  "At": "2026-10-28T10:54:41.1734788+08:00",
+  "Status": "RejectedBeforeExecution",
+  "Reason": "Automatic approval review: blocked by policy; no specific reason supplied",
+  "CommandStarted": false,
+  "FilesDeletedByThisAgent": 0,
+  "PlannedTargets": 22,
+  "PlannedLogicalBytes": 1885961939,
+  "TargetsStillPresent": 22,
+  "CurrentFreeBytes": 7509389312,
+  "ConcurrentCleaner": "User confirmed running; observed free space changes cannot be attributed to this agent",
+  "Retried": false
+}

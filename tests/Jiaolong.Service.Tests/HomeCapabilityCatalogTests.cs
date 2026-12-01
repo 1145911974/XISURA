@@ -9,6 +9,77 @@ namespace Jiaolong.Service.Tests;
 public sealed class HomeCapabilityCatalogTests
 {
     [TestMethod]
+    public void Voltage_boost_field_requires_capability_and_fresh_driver_value()
+    {
+        using var provider = new WindowsHomeHardwareProvider(() => { }, () => { }, () => []);
+        var cache = typeof(WindowsHomeHardwareProvider).GetField("gpuVfCache", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var create = typeof(WindowsHomeHardwareProvider).GetMethod("CreateFieldCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var nodes = Enumerable.Repeat(new GpuVfNode(800, 1500, 0), 127).ToArray();
+        var good = new GpuVfState(nodes, -200_000, 200_000, null) { VoltageBoostPercent = 25, Source = "nvapi" };
+        foreach (var (state, available, writable) in new[]
+        {
+            (good, true, true), (good with { Error = "gpuVfReadFailed" }, true, true), (good, false, false),
+            (good with { Error = "hardwareAccessPaused" }, true, false),
+            (good with { VoltageBoostPercent = null }, true, false),
+            (good with { VoltageBoostError = "failed" }, true, false),
+            (good with { Source = "suspended-last-known" }, true, false)
+        })
+        {
+            cache.SetValue(provider, state);
+            CapabilityDescriptor[] items = [new("gpuVoltageBoost", available ? CapabilityState.Available : CapabilityState.Unavailable, null)];
+            var field = ((FieldCapability[])create.Invoke(provider, [items, null, null])!).Single(item => item.Key == "voltageBoost");
+            Assert.AreEqual(writable, field.Writable);
+            if (writable) { Assert.AreEqual(0d, field.Minimum); Assert.AreEqual(100d, field.Maximum); Assert.AreEqual("%", field.Unit); }
+        }
+    }
+
+    [TestMethod]
+    public void Strong_cooling_capability_uses_fresh_readback_without_granting_write_access()
+    {
+        using var provider = new WindowsHomeHardwareProvider(() => { }, () => { }, () => []);
+        var create = typeof(WindowsHomeHardwareProvider).GetMethod("CreateFieldCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        foreach (var state in new[] { CapabilityState.Available, CapabilityState.Unavailable })
+        foreach (bool? readback in new bool?[] { false, true, null })
+        {
+            CapabilityDescriptor[] items = [new("strongCooling", state, null)];
+            var fields = (FieldCapability[])create.Invoke(provider, [items, null, readback])!;
+            var field = fields.Single(item => item.Key == "strongCooling");
+            Assert.AreEqual(readback.HasValue, field.Readable, $"{state}: {readback}");
+            Assert.AreEqual(state == CapabilityState.Available, field.Writable);
+            Assert.AreEqual(state == CapabilityState.Available ? CapabilityState.Available
+                : readback.HasValue ? CapabilityState.ReadOnly : CapabilityState.Unavailable, field.Availability);
+            Assert.AreEqual("oemFirmwareReadback", field.Source);
+        }
+    }
+
+    [TestMethod]
+    public void Fractional_cpu_readback_is_readable_without_granting_oem_write_access()
+    {
+        using var provider = new WindowsHomeHardwareProvider(() => { }, () => { }, () => []);
+        var method = typeof(WindowsHomeHardwareProvider).GetMethod("CreateFieldCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var cpu = new CpuTuningState(99, null, null, 0, true, 8, Guid.NewGuid(), -30, "hardwareReadback")
+        { ObservedSplWatts = 40.5, AdvancedLimits = new(FastPptWatts: 58.5, PptWatts: 120.125, Mp1TemperatureC: 99) };
+        var fields = (FieldCapability[])method.Invoke(provider,
+            [new CapabilityDescriptor[] { new("cpuTuning", CapabilityState.Available, null), new("cpuTuning:smu", CapabilityState.Available, null) }, cpu, null])!;
+        foreach (string key in new[] { "splWatts", "spptWatts" })
+        {
+            var field = fields.Single(item => item.Key == key);
+            Assert.IsTrue(field.Readable, key);
+            Assert.IsFalse(field.Writable, key);
+            Assert.AreEqual("Unknown", field.NativeModeSideEffect);
+        }
+        foreach (string key in new[] { "pptWatts", "mp1TemperatureC" })
+        {
+            var field = fields.Single(item => item.Key == key);
+            Assert.IsTrue(field.Readable, key);
+            Assert.IsFalse(field.Writable, key);
+            Assert.AreEqual(CapabilityState.ReadOnly, field.Availability);
+            Assert.IsFalse(PresetValidation.IsVerifiedWritable(field, 0));
+            Assert.AreEqual(key == "pptWatts" ? 0.001 : 1, field.Step);
+        }
+    }
+
+    [TestMethod]
     public void Gpu_capabilities_require_usable_live_readback()
     {
         using var provider = new WindowsHomeHardwareProvider(() => { }, () => { }, () => []);
@@ -31,7 +102,7 @@ public sealed class HomeCapabilityCatalogTests
         })
         {
             cache.SetValue(provider, state);
-            var fields = (FieldCapability[])create.Invoke(provider, [items, null])!;
+            var fields = (FieldCapability[])create.Invoke(provider, [items, null, null])!;
             var summary = HomeCapabilityCatalog.WithFieldAvailability(items, fields);
             foreach (string key in new[] { "coreOffsetKhz", "memoryOffsetKhz" })
                 Assert.AreEqual(offsetsWritable, fields.Single(field => field.Key == key).Writable, key);
@@ -49,7 +120,7 @@ public sealed class HomeCapabilityCatalogTests
         var method = typeof(WindowsHomeHardwareProvider).GetMethod("CreateFieldCapabilities", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var cpu = new CpuTuningState(99, 45, 55, 4700, true, 8, Guid.NewGuid(), -30, "hardwareReadback");
         var fields = (FieldCapability[])method.Invoke(provider,
-            [new CapabilityDescriptor[] { new("cpuTuning", CapabilityState.Available, null) }, cpu])!;
+            [new CapabilityDescriptor[] { new("cpuTuning", CapabilityState.Available, null) }, cpu, null])!;
         foreach (string key in new[] { "temperatureLimitC", "splWatts", "spptWatts" })
         {
             var field = fields.Single(item => item.Key == key);

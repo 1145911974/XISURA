@@ -52,7 +52,7 @@ public sealed class AdaptiveLogoPreviewTests
 
     private static string SourcePath(params string[] parts)
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        var root = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "Jiaolong.ControlCenter.slnx")))
             root = root.Parent;
         return Path.Combine(new[] { root?.FullName ?? throw new DirectoryNotFoundException("Repository root unavailable.") }.Concat(parts).ToArray());

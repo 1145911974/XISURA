@@ -38,7 +38,7 @@ public sealed class WindowsDisplayPowerControllerTests
 
     private static string SourcePath(params string[] parts)
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var directory = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Jiaolong.ControlCenter.slnx")))
             directory = directory.Parent;
 

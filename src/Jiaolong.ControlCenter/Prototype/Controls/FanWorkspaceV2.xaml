@@ -10,9 +10,11 @@
             <Grid>
                 <StackPanel VerticalAlignment="Center" Spacing="6">
                     <TextBlock Text="风扇" FontSize="32" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
-                    <TextBlock Text="调节双风扇转速与温度响应曲线" FontSize="14" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
+                    <TextBlock Text="查看双风扇转速与温度，交还 EC 自动控制" FontSize="14" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
                 </StackPanel>
-                <shared:PagePresetToolbar x:Name="PresetToolbar" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="12">
+                    <shared:PagePresetToolbar x:Name="PresetToolbar" Visibility="Collapsed" />
+                </StackPanel>
             </Grid>
             <Border Grid.Row="1" Background="{StaticResource PrototypeControlAcrylicBrush}" BorderBrush="{StaticResource PrototypeStrokeBrush}" BorderThickness="1" CornerRadius="16" Padding="18">
                 <Grid RowSpacing="8">
@@ -108,7 +110,7 @@
                     </Grid>
                 </Grid>
             </Border>
-            <Grid Grid.Row="2" ColumnSpacing="16" VerticalAlignment="Top">
+            <Grid x:Name="FanAdvancedPanel" Grid.Row="2" ColumnSpacing="16" VerticalAlignment="Top" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="312" />
@@ -129,12 +131,12 @@
                                     <ToggleSwitch x:Name="MaximumRpmToggle" Header="最大目标转速" Toggled="OnMaximumRpmChanged" AutomationProperties.Name="限制 EC 自动目标转速" />
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <TextBlock Text="目标" VerticalAlignment="Center" FontSize="12" />
-                                        <shared:GpuValueStepper x:Name="MaximumRpmTarget" Width="122" Minimum="1800" Maximum="5800" Value="5800" SmallChange="100" IsEnabled="False" ValueChanged="OnMaximumRpmValueChanged" AutomationProperties.Name="EC 自动最大目标转速" />
+                                        <shared:GpuValueStepper x:Name="MaximumRpmTarget" Width="122" Minimum="1800" Maximum="5800" Value="5800" SmallChange="100" ValueChanged="OnMaximumRpmValueChanged" AutomationProperties.Name="EC 自动最大目标转速" />
                                         <TextBlock Text="RPM" VerticalAlignment="Center" FontSize="11" />
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>
-                            <StackPanel Spacing="6">
+                            <StackPanel x:Name="FixedStrategyPanel" Spacing="6">
                                 <RadioButton x:Name="FixedStrategy" Content="固定转速" GroupName="FanStrategy" Tag="Fixed" Checked="OnStrategyChanged" />
                                 <Grid x:Name="FixedTargetPanel" Margin="28,0,0,0" ColumnSpacing="8" RowSpacing="8">
                                     <Grid.RowDefinitions>
@@ -146,18 +148,19 @@
                                         <ColumnDefinition Width="114" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Slider x:Name="FixedTargetSlider" Grid.ColumnSpan="3" Minimum="1800" Maximum="5800" Value="3000" StepFrequency="100" IsEnabled="False" ValueChanged="OnFixedSliderChanged" VerticalAlignment="Center">
+                                    <Slider x:Name="FixedTargetSlider" Grid.ColumnSpan="3" Minimum="1800" Maximum="5800" Value="3000" StepFrequency="100" ValueChanged="OnFixedSliderChanged" VerticalAlignment="Center">
                                         <Slider.Resources><x:Double x:Key="SliderTrackThemeHeight">8</x:Double></Slider.Resources>
                                     </Slider>
-                                    <TextBlock Grid.Row="1" Text="目标" VerticalAlignment="Center" FontSize="12" />
-                                    <shared:GpuValueStepper x:Name="FixedTarget" Grid.Row="1" Grid.Column="1" Minimum="1800" Maximum="5800" Value="3000" SmallChange="100" IsEnabled="False" ValueChanged="OnFixedValueChanged" />
+                                    <TextBlock x:Name="FixedTargetStatusText" Grid.Row="1" Text="设定目标（非实测）" VerticalAlignment="Center" FontSize="12" />
+                                    <shared:GpuValueStepper x:Name="FixedTarget" Grid.Row="1" Grid.Column="1" Minimum="1800" Maximum="5800" Value="3000" SmallChange="100" ValueChanged="OnFixedValueChanged" />
                                     <TextBlock Grid.Row="1" Grid.Column="2" Text="RPM" VerticalAlignment="Center" FontSize="11" />
                                 </Grid>
                             </StackPanel>
                             <RadioButton x:Name="CurveStrategy" Content="温度曲线" GroupName="FanStrategy" IsChecked="True" Tag="Curve" Checked="OnStrategyChanged" />
+                            <Button x:Name="ApplyCurveButton" Content="应用曲线" Margin="28,0,0,0" HorizontalAlignment="Left" Click="OnApplyCurveClick" />
                         </StackPanel>
                         <Rectangle Height="1" Fill="{StaticResource PrototypeDividerBrush}" />
-                        <StackPanel Spacing="8">
+                        <StackPanel x:Name="StrongCoolingPanel" Spacing="8" Visibility="Collapsed">
                             <TextBlock Text="即时散热" FontWeight="SemiBold" FontSize="15" />
                             <ToggleButton x:Name="StrongCoolingButton" Content="强冷" Style="{StaticResource ControlGlassToggleStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="38" Checked="OnStrongCoolingChanged" Unchecked="OnStrongCoolingChanged" AutomationProperties.Name="强冷" />
                         </StackPanel>

@@ -16,11 +16,19 @@ namespace Jiaolong.Contracts.Commands;
 [JsonDerivedType(typeof(SetStrongCoolingCommand), "setStrongCooling")]
 [JsonDerivedType(typeof(SetCpuTuningCommand), "setCpuTuning")]
 [JsonDerivedType(typeof(SetCpuTuningBatchCommand), "setCpuTuningBatch")]
+[JsonDerivedType(typeof(SubmitCpuOemLimitCommand), "submitCpuOemLimit")]
+[JsonDerivedType(typeof(SubmitCpuSmuLimitCommand), "submitCpuSmuLimit")]
+[JsonDerivedType(typeof(AuthorizeCpuPresetFollowCommand), "authorizeCpuPresetFollow")]
+[JsonDerivedType(typeof(ConfirmRestrictedOcExitCommand), "confirmRestrictedOcExit")]
+[JsonDerivedType(typeof(InspectRestrictedOcExitCommand), "inspectRestrictedOcExit")]
+[JsonDerivedType(typeof(InspectCpuOcOwnershipCommand), "inspectCpuOcOwnership")]
+[JsonDerivedType(typeof(AdoptCpuOcOwnershipCommand), "adoptCpuOcOwnership")]
 [JsonDerivedType(typeof(SetGpuFrequencyLimitCommand), "setGpuFrequencyLimit")]
 [JsonDerivedType(typeof(SetGpuVfCurveCommand), "setGpuVfCurve")]
 [JsonDerivedType(typeof(SetGpuMemoryOffsetCommand), "setGpuMemoryOffset")]
 [JsonDerivedType(typeof(SetGpuCoreOffsetCommand), "setGpuCoreOffset")]
 [JsonDerivedType(typeof(SetGpuVoltageBoostCommand), "setGpuVoltageBoost")]
+[JsonDerivedType(typeof(SetGpuVoltageLockCommand), "setGpuVoltageLock")]
 [JsonDerivedType(typeof(SetGpuPowerLimitCommand), "setGpuPowerLimit")]
 [JsonDerivedType(typeof(SetGpuPowerPolicyCommand), "setGpuPowerPolicy")]
 [JsonDerivedType(typeof(SetAutomationProfileCommand), "setAutomationProfile")]
@@ -30,7 +38,11 @@ namespace Jiaolong.Contracts.Commands;
 [JsonDerivedType(typeof(ApplyControlRequestCommand), "applyControlRequest")]
 [JsonDerivedType(typeof(ApplyTurboBranchCommand), "applyTurboBranch")]
 [JsonDerivedType(typeof(ReleaseTurboBranchCommand), "releaseTurboBranch")]
-public abstract record HardwareCommand(Guid OperationId);
+[JsonDerivedType(typeof(SetBootProcessorLimitCommand), "setBootProcessorLimit")]
+public abstract record HardwareCommand(Guid OperationId)
+{
+    public Guid? ClientSessionId { get; init; }
+}
 
 public sealed record SetPerformanceModeCommand(Guid OperationId, PerformanceMode Mode) : HardwareCommand(OperationId);
 
@@ -60,6 +72,28 @@ public sealed record SetQuickSettingCommand(Guid OperationId, QuickSettingKind S
 public sealed record SetStrongCoolingCommand(Guid OperationId, bool Enabled) : HardwareCommand(OperationId);
 
 public sealed record SetCpuTuningCommand(Guid OperationId, CpuTuningPlan Plan, bool RiskConfirmed) : HardwareCommand(OperationId);
+public sealed record SetBootProcessorLimitCommand(Guid OperationId, int? LogicalProcessors, bool RiskConfirmed) : HardwareCommand(OperationId);
+public sealed record PresetSubmissionReference(PresetKey Key, long Revision, CpuUnverifiedSubmissionField Field, int Value);
+// Establishes permission for this client session; authorization itself never writes hardware.
+public sealed record AuthorizeCpuPresetFollowCommand(Guid OperationId, long ConfigurationRevision, PresetSubmissionReference[] Bindings, bool RiskConfirmed) : HardwareCommand(OperationId);
+public sealed record ConfirmRestrictedOcExitCommand(Guid OperationId, Guid ChallengeId, bool KeepChanges, bool RiskConfirmed) : HardwareCommand(OperationId);
+public sealed record InspectRestrictedOcExitCommand(Guid OperationId, bool KeepChanges) : HardwareCommand(OperationId);
+public sealed record RestrictedOcExitPreviewFile(string Name, long Length, string Sha256);
+public sealed record RestrictedOcExitPreview(Guid ChallengeId, bool KeepChanges, string Status, RestrictedOcExitPreviewFile[] Files);
+public sealed record InspectCpuOcOwnershipCommand(Guid OperationId) : HardwareCommand(OperationId);
+public sealed record AdoptCpuOcOwnershipCommand(Guid OperationId, Guid ChallengeId, bool RiskConfirmed) : HardwareCommand(OperationId);
+public sealed record CpuOcAdoptionItem(string Field, int Value, string Status);
+public sealed record CpuOcAdoptionPreview(Guid ChallengeId, CpuOcAdoptionItem[] Items);
+public enum CpuOemLimitField { TemperatureLimitC, SplWatts, SpptWatts }
+public sealed record SubmitCpuOemLimitCommand(Guid OperationId, CpuOemLimitField Field, int Value, bool RiskConfirmed) : HardwareCommand(OperationId)
+{
+    public PresetSubmissionReference? PresetSubmission { get; init; }
+}
+public enum CpuSmuLimitField { StapmMilliwatts, FastPptMilliwatts, SlowPptMilliwatts, VrmMilliamps, RsmuTemperatureC, OcEnabled, OcClockMhz, OcVoltageMillivolts, OcClockOffsetMhz }
+public sealed record SubmitCpuSmuLimitCommand(Guid OperationId, CpuSmuLimitField Field, int Value, bool RiskConfirmed) : HardwareCommand(OperationId)
+{
+    public PresetSubmissionReference? PresetSubmission { get; init; }
+}
 public sealed record SetCpuTuningBatchCommand(Guid OperationId, CpuTuningPlan[] Plans, bool RiskConfirmed) : HardwareCommand(OperationId)
 {
     public PerformanceMode? NativeMode { get; init; }
@@ -67,6 +101,7 @@ public sealed record SetCpuTuningBatchCommand(Guid OperationId, CpuTuningPlan[] 
 
 public sealed record SetGpuFrequencyLimitCommand(Guid OperationId, int? Megahertz, bool RiskConfirmed) : HardwareCommand(OperationId);
 public sealed record SetGpuVoltageBoostCommand(Guid OperationId, uint ExpectedPercent, uint Percent, bool RiskConfirmed) : HardwareCommand(OperationId);
+public sealed record SetGpuVoltageLockCommand(Guid OperationId, int Millivolts, bool RiskConfirmed) : HardwareCommand(OperationId);
 public sealed record SetGpuPowerLimitCommand(Guid OperationId, int Watts, bool RiskConfirmed) : HardwareCommand(OperationId);
 public sealed record SetGpuPowerPolicyCommand(Guid OperationId, uint? ExpectedMilliPercent, uint MilliPercent, bool RiskConfirmed) : HardwareCommand(OperationId);
 
@@ -93,6 +128,7 @@ public sealed record CpuTuningPlan(
 {
     public int? AcMaxFrequencyMhz { get; init; }
     public int? DcMaxFrequencyMhz { get; init; }
+    public CpuBoostPolicy? BoostPolicy { get; init; }
     public int? AcMinActiveCoresPercent { get; init; }
     public int? DcMinActiveCoresPercent { get; init; }
     public AdvancedCpuTuningPlan? Advanced { get; init; }

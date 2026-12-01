@@ -1,4 +1,4 @@
-using Jiaolong_ControlCenter.Services;
+﻿using Jiaolong_ControlCenter.Services;
 using Jiaolong.Contracts.Commands;
 using Jiaolong.Contracts.Errors;
 using Jiaolong.Contracts.Models;
@@ -28,7 +28,8 @@ public sealed partial class PrototypeWindow : Window
     private readonly ModeBackgroundSelector backgrounds = new();
     private readonly WindowChromeSubscription chromeSubscription = new();
     private readonly AccessibilitySettings accessibilitySettings = new();
-    private readonly HomeControlSession homeSession = new();
+    private readonly HomeControlSession homeSession = new(manageClientSession: true);
+    private bool sessionRecoveryCompleted;
     private readonly KeyboardIndicatorService keyboardIndicators = new();
     private readonly WindowsKeyLockController windowsKeyLock = new();
     private readonly IDisplayPowerController displayPowerController = new WindowsDisplayPowerController();
@@ -63,10 +64,11 @@ public sealed partial class PrototypeWindow : Window
     private Task? customActivationTask;
     private bool serviceConnectionStarted;
     private bool fittedToWorkArea;
+    private readonly WorkAreaFitSizingSession fitSizingSession = new();
     private string activePage = "Home";
     private HardwareSnapshot? latestTelemetry;
     private Storyboard? pageTransitionStoryboard;
-    private SizeInt32 restoredClientSize;
+    private WindowSizePreference restoredClientSize;
     private PointInt32 restoredPosition;
     private WindowProcedure? sizingWindowProcedure;
     private IntPtr sizingWindowHandle;
@@ -88,7 +90,8 @@ public sealed partial class PrototypeWindow : Window
         this.acceptanceSecondaryDisplay = acceptanceSecondaryDisplay || PrototypeWindowChrome.IsCandidateBuild;
         transitions = new ModeTransitionController(motionProfile);
         strongCoolingCommands = new(ApplyStrongCoolingAsync);
-        InitializeComponent();
+        try { InitializeComponent(); }
+        catch (Exception error) { Jiaolong_ControlCenter.Services.AppRuntimeLog.Write($"PrototypeWindow XAML initialization failed (0x{error.HResult:X8}): {error}"); throw; }
         presetCatalog = new(homeSession);
         presetCatalog.Saved += (page, key) =>
         { if (page == ControlPageId.Performance) InvalidateSavedPerformancePreset(key); };
@@ -152,11 +155,14 @@ public sealed partial class PrototypeWindow : Window
         HomeModeBar.TurboTierRequested += OnTurboTierRequested;
         Hero.AdaptiveModeChanged += OnAdaptiveModeChanged;
         homeSession.StateChanged += OnHomeStateChanged;
+        homeSession.ModeReadbackObserved += OnModeReadback;
         homeSession.TelemetryUpdated += OnHomeTelemetryUpdated;
         homeSession.RestoreWarning += OnRestoreWarning;
+        homeSession.PreviousRestorationWarning += OnPreviousRestorationWarning;
         homeSession.NotificationRequested += OnHardwareOperationNotification;
         StartConnectionAvailabilityTimer();
         RequestModeVisuals(PrototypePerformanceMode.Office, animate: false);
+        HomeModeBar.SetModeSelectionKnown(false);
         Hero.SetBrandingState(userPreferences.LogoStyle, null, animate: false);
         _ = RefreshTrayPresetCatalogAsync();
     }
@@ -270,7 +276,6 @@ public sealed partial class PrototypeWindow : Window
         DispatcherQueue.TryEnqueue(() =>
         {
             if (allowClose) return;
-            if (!isDeactivated) ProcessInputMethod.UseMicrosoftPinyin();
             ReapplyWindowChrome();
             RefreshBackdropActivity();
         });
@@ -308,6 +313,21 @@ public sealed partial class PrototypeWindow : Window
             return IntPtr.Zero;
         }
 
+        if (message == 0x0231) // WM_ENTERSIZEMOVE
+        {
+            fitSizingSession.Begin(fittedToWorkArea && GetClientRect(hwnd, out var initialClient) &&
+                initialClient.Width > 0 && initialClient.Height > 0
+                ? WindowSizePersistence.FromPixels(new SizeInt32(initialClient.Width, initialClient.Height), GetWindowDpi())
+                : null);
+        }
+        if (message == 0x0232) // WM_EXITSIZEMOVE: cancelled sizing and pure movement keep the fit cache.
+        {
+            var finalSize = GetClientRect(hwnd, out var finalClient) && finalClient.Width > 0 && finalClient.Height > 0
+                ? WindowSizePersistence.FromPixels(new SizeInt32(finalClient.Width, finalClient.Height), GetWindowDpi())
+                : default;
+            if (fitSizingSession.Complete(finalSize)) fittedToWorkArea = false;
+        }
+
         if (message == PrototypeWindowChrome.WmSizing && lParam != IntPtr.Zero &&
             Enum.IsDefined(typeof(WindowSizingEdge), wParam.ToInt32()) &&
             GetWindowRect(hwnd, out var outer) && GetClientRect(hwnd, out var client))
@@ -322,6 +342,7 @@ public sealed partial class PrototypeWindow : Window
                 new NativeRect(constrained.Left, constrained.Top, constrained.Right, constrained.Bottom),
                 lParam,
                 false);
+            fitSizingSession.RecordSizing();
             return new IntPtr(1);
         }
 
@@ -374,7 +395,11 @@ public sealed partial class PrototypeWindow : Window
             // logical size and shrink the physical client area again on the 96-DPI
             // 1920x1080 secondary display.
             AppWindow.Move(new PointInt32(workArea.Left + 1, workArea.Top + 1));
-            ResizeToWorkArea(.96, workArea);
+            if (userPreferences.RememberWindowSize && WindowSizePersistence.IsUsable(
+                    new WindowSizePreference(userPreferences.WindowWidthDip, userPreferences.WindowHeightDip)))
+                ResizeToWorkArea(GetStartupClientSize(), workArea);
+            else
+                ResizeToWorkArea(.96, workArea);
         }
         else ResizeToPrimaryDisplayAtStartup();
     }
@@ -498,12 +523,13 @@ public sealed partial class PrototypeWindow : Window
     {
         if (!userPreferences.RememberWindowSize) return;
 
-        var size = fittedToWorkArea && restoredClientSize.Width > 0 && restoredClientSize.Height > 0
-            ? restoredClientSize
-            : AppWindow.ClientSize;
-        if (size.Width <= 0 || size.Height <= 0) return;
-
-        var saved = WindowSizePersistence.FromPixels(size, GetWindowDpi());
+        var saved = restoredClientSize;
+        if (!fittedToWorkArea || !WindowSizePersistence.IsUsable(saved))
+        {
+            var size = AppWindow.ClientSize;
+            if (size.Width <= 0 || size.Height <= 0) return;
+            saved = WindowSizePersistence.FromPixels(size, GetWindowDpi());
+        }
         try
         {
             userPreferences = preferences.Update(current => current.RememberWindowSize ? current with
@@ -579,11 +605,14 @@ public sealed partial class PrototypeWindow : Window
 
     private async Task CompleteShutdownAsync()
     {
+        allowClose = true;
+        await presetCatalog.StopModeFollowAsync();
         try { await presetCatalog.FlushAsync(); }
         catch (Exception error) { AppRuntimeLog.Write($"Preset shutdown flush: {error}"); }
         allowClose = true;
         PerformanceWorkspace.Shutdown();
         homeSession.StateChanged -= OnHomeStateChanged;
+        homeSession.ModeReadbackObserved -= OnModeReadback;
         homeSession.TelemetryUpdated -= OnHomeTelemetryUpdated;
         try
         {
@@ -601,6 +630,7 @@ public sealed partial class PrototypeWindow : Window
         restoreWarningTimer = null;
         lifetimeCancellation.Cancel();
         homeSession.RestoreWarning -= OnRestoreWarning;
+        homeSession.PreviousRestorationWarning -= OnPreviousRestorationWarning;
         homeSession.NotificationRequested -= OnHardwareOperationNotification;
         PageWorkspace.StopAutomationClient();
         var pendingTasks = new[] { modeCommandTask, customActivationTask, homeSessionTask, strongCoolingCommandTask }
@@ -609,7 +639,7 @@ public sealed partial class PrototypeWindow : Window
             .ToArray();
         try { await Task.WhenAll(pendingTasks); } catch { }
         AppRuntimeLog.Write($"[{DateTime.Now:O}] Shutdown operations settled; process={Environment.ProcessId}\n");
-        try { if (turboBranch is not null) await turboBranch.ReleaseAsync(CancellationToken.None); }
+        try { if (!sessionRecoveryCompleted && turboBranch is not null) await turboBranch.ReleaseAsync(CancellationToken.None); }
         catch (Exception error) { AppRuntimeLog.Write($"[{DateTimeOffset.Now:O}] Turbo branch shutdown restore: {error}\n"); }
         await homeSession.DisposeAsync();
         AppRuntimeLog.Write($"[{DateTime.Now:O}] Shutdown session disposed; process={Environment.ProcessId}\n");
@@ -738,7 +768,7 @@ public sealed partial class PrototypeWindow : Window
         window.ApplyLogoStyle(userPreferences.LogoStyle);
         window.ApplyAdaptiveStrategy(userPreferences.ActiveAdaptiveStrategy);
         window.SetConfirmedSelection(confirmedControlMode, confirmedPerformancePreset, animate: false);
-        window.ApplyAvailability(homeSession.Status == HomeSessionStatus.Connected);
+        window.ApplyAvailability(homeSession.Status == HomeSessionStatus.Connected, readOnly: homeSession.Status == HomeSessionStatus.ReadOnly && !homeSession.IsRecoveryOnly);
         window.ApplyAdaptiveState(adaptiveModeEnabled, available: homeSession.Status == HomeSessionStatus.Connected);
         if (homeSession.State is { } snapshot)
         {
@@ -759,17 +789,85 @@ public sealed partial class PrototypeWindow : Window
         if (ReferenceEquals(trayQuickConsole, window)) trayQuickConsole = null;
     }
 
+    private async Task<bool> ConfirmRestrictedOcExitAsync(RestrictedOcExitPreview preview)
+    {
+        RestoreExistingWindow();
+        if (Content is not FrameworkElement { XamlRoot: { } root }) return false;
+        string keepChoice = preview.KeepChanges ? "保留其它本次更改" : "恢复其它本次更改";
+        var acknowledgement = new CheckBox
+        {
+            Content = $"我已理解 CPU OC 将保持 Unknown 并保留当前 OC，且选择{keepChoice}",
+            IsChecked = false
+        };
+        var body = new StackPanel { Spacing = 12 };
+        body.Children.Add(new TextBlock
+        {
+            Text = "检测到 CPU OC 恢复索引冲突。CPU OC 状态为 Unknown，无法验证或恢复；退出将保留当前 OC，不会应用 CO 退出默认值。\n" +
+                $"其它更改的退出选择：{keepChoice}。取消将继续动态控制。",
+            TextWrapping = TextWrapping.Wrap
+        });
+        body.Children.Add(acknowledgement);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root, Title = "确认受限 CPU OC 退出", Content = body,
+            PrimaryButtonText = "确认并退出", CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close, IsPrimaryButtonEnabled = false
+        };
+        acknowledgement.Checked += (_, _) => dialog.IsPrimaryButtonEnabled = true;
+        acknowledgement.Unchecked += (_, _) => dialog.IsPrimaryButtonEnabled = false;
+        return await ContentDialogCoordinator.ShowAsync(dialog) == ContentDialogResult.Primary && acknowledgement.IsChecked == true;
+    }
+
     private async void ExitFromTray()
     {
         if (allowClose || exitPending) return;
         exitPending = true;
-        try { await presetCatalog.FlushAsync(); }
+        bool keepChanges;
+        try
+        {
+            keepChanges = preferences.Load().KeepChangesOnExit;
+            // Consent precedes every stop/freeze; cancelling leaves dynamic control running.
+            if (!await homeSession.PrepareControlSessionExitAsync(keepChanges, ConfirmRestrictedOcExitAsync, CancellationToken.None))
+            {
+                exitPending = false;
+                return;
+            }
+        }
+        catch (Exception error)
+        {
+            exitPending = false;
+            AppRuntimeLog.Write($"Restricted OC exit inspection: {error}");
+            RestoreExistingWindow();
+            homeSession.ReportOperationFailure(error.Message);
+            return;
+        }
+        try { await presetCatalog.StopModeFollowAsync(); await presetCatalog.FlushAsync(); }
         catch (Exception error)
         {
             exitPending = false;
             AppRuntimeLog.Write($"Preset exit flush: {error}");
+            await homeSession.CancelEmptyExitPreparationAsync(CancellationToken.None);
             RestoreExistingWindow();
             homeSession.ReportOperationFailure("预设未能保存，已取消退出；请检查存储后重试");
+            return;
+        }
+        try
+        {
+            PageWorkspace.StopAutomationClient();
+            var restored = await ClientSessionExitRecovery.RunAsync(
+                !keepChanges && turboBranch is not null ? () => turboBranch.ReleaseAsync(CancellationToken.None) : null,
+                () => homeSession.EndControlSessionAsync(CancellationToken.None, keepChanges),
+                error => AppRuntimeLog.Write($"Turbo branch exit release unconfirmed; continuing session recovery: {error}"));
+            if (!ClientSessionExitRecovery.CanCloseGui(restored))
+                throw new InvalidOperationException("退出收尾尚未完成，请检查后重试退出。");
+            sessionRecoveryCompleted = true;
+        }
+        catch (Exception error)
+        {
+            exitPending = false;
+            AppRuntimeLog.Write($"Session exit recovery: {error}");
+            RestoreExistingWindow();
+            homeSession.ReportOperationFailure("退出收尾未完成，已保留记录；请重试退出。");
             return;
         }
         // Normalize while every island is alive; a minimized window cannot safely
@@ -783,13 +881,13 @@ public sealed partial class PrototypeWindow : Window
         exitPending = false;
         SaveWindowSizeIfEnabled();
         homeSession.StateChanged -= OnHomeStateChanged;
+        homeSession.ModeReadbackObserved -= OnModeReadback;
         homeSession.TelemetryUpdated -= OnHomeTelemetryUpdated;
         keyboardStateTimer?.Stop();
         connectionAvailabilityTimer?.Stop();
         restoreWarningTimer?.Stop();
         StopModeColorTransition();
-        try { await PageWorkspace.RestoreLightingPreviewAsync(); }
-        catch (Exception error) { AppRuntimeLog.Write($"[{DateTimeOffset.Now:O}] Exit lighting restoration: {error}\n"); }
+        // End already restores the captured lighting plan and cancels its preview.
         await ShutdownSessionAsync();
         // Leave the input callback before closing all retained WinUI windows.
         var queued = DispatcherQueue.TryEnqueue(() =>
@@ -835,7 +933,7 @@ public sealed partial class PrototypeWindow : Window
         if (homeSession.Status != HomeSessionStatus.Connected)
         {
             HomeModeBar.SetHardwareAvailability(false);
-            trayQuickConsole?.ApplyAvailability(false);
+            trayQuickConsole?.ApplyAvailability(false, readOnly: homeSession.Status == HomeSessionStatus.ReadOnly && !homeSession.IsRecoveryOnly);
             trayQuickConsole?.ApplyAdaptiveState(adaptiveModeEnabled, available: false);
         }
     }
@@ -862,10 +960,24 @@ public sealed partial class PrototypeWindow : Window
         {
             await Sidebar.InitializeQuickMenuAsync(lifetimeCancellation.Token);
             await homeSession.StartAsync(lifetimeCancellation.Token);
+            await InspectRecoveryOfferNoticeAsync();
         }
         catch (OperationCanceledException) when (lifetimeCancellation.IsCancellationRequested) { }
         catch (Exception error) { AppRuntimeLog.Write($"[{DateTimeOffset.Now:O}] Home session startup: {error}\n"); }
     }
+
+    private void OnModeReadback(HomeStateSnapshot snapshot, long connectionGeneration) =>
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            try
+            {
+                if (allowClose || exitPending) return;
+                await presetCatalog.ObserveModeAsync(snapshot, connectionGeneration, lifetimeCancellation.Token,
+                    () => !allowClose && !exitPending);
+            }
+            catch (OperationCanceledException) when (lifetimeCancellation.IsCancellationRequested) { }
+            catch (Exception error) { AppRuntimeLog.Write($"Preset mode follow observation: {error}"); }
+        });
 
     private void OnHomeStateChanged(HomeStateSnapshot snapshot) =>
         DispatcherQueue.TryEnqueue(() =>
@@ -894,7 +1006,6 @@ public sealed partial class PrototypeWindow : Window
                 latestTelemetry = snapshot;
                 if (Content?.XamlRoot?.IsHostVisible == true) ApplyPageTelemetry(snapshot, activePage);
                 PageWorkspace.ApplyTelemetry(snapshot);
-                RefreshReadbackBranding();
                 trayQuickConsole?.ApplyModeReadback(homeSession.State?.Controls);
                 trayQuickConsole?.ApplyTelemetry(snapshot);
             }
@@ -931,6 +1042,7 @@ public sealed partial class PrototypeWindow : Window
     private void ApplyHomeState(HomeStateSnapshot snapshot)
     {
         if (homeSession.State is { } current) snapshot = current;
+        ReconcileConfirmedBranding(snapshot, animate: true);
         var identity = snapshot.Capabilities.Identity ?? new HardwareIdentity("未知", "未知", "未知", "未知");
         Hero.ApplyHardwareIdentity(identity);
         var telemetry = snapshot.Telemetry;
@@ -940,6 +1052,11 @@ public sealed partial class PrototypeWindow : Window
             if (Content?.XamlRoot?.IsHostVisible == true) ApplyPageTelemetry(telemetry, activePage);
             PageWorkspace.ApplyTelemetry(telemetry);
             trayQuickConsole?.ApplyTelemetry(telemetry);
+        }
+        foreach (var setting in snapshot.Controls.QuickSettings)
+        {
+            if (ShouldApplyQuickSettingState(setting.Setting, setting.Enabled))
+                ApplySharedQuickSettingState(setting.Setting, setting.Enabled, HasCapability(snapshot, CapabilityKey(setting.Setting)));
         }
         PageWorkspace.SetConfirmedPerformanceTarget(customActivationPending || HasConfirmedPerformanceIdentity(snapshot) ? confirmedPerformancePreset : null);
         PageWorkspace.ApplyState(snapshot);
@@ -970,7 +1087,6 @@ public sealed partial class PrototypeWindow : Window
             SetTurboTierVisual("Normal");
             modeCommandTask = ReleaseInvalidatedTurboBranchAsync();
         }
-        ReconcileConfirmedBranding(snapshot, animate: true);
         if (!adaptiveActivationPending && snapshot.Controls.AdaptiveAutomation is { } automation)
         {
             adaptiveModeEnabled = automation.Enabled;
@@ -979,7 +1095,8 @@ public sealed partial class PrototypeWindow : Window
             trayQuickConsole?.ApplyAdaptiveState(adaptiveModeEnabled, available);
         }
         trayQuickConsole?.ApplyAvailability(homeSession.Status == HomeSessionStatus.Connected,
-            Enum.GetValues<QuickSettingKind>().Where(setting => HasCapability(snapshot, CapabilityKey(setting))).ToHashSet());
+            Enum.GetValues<QuickSettingKind>().Where(setting => HasCapability(snapshot, CapabilityKey(setting))).ToHashSet(),
+            readOnly: homeSession.Status == HomeSessionStatus.ReadOnly && !homeSession.IsRecoveryOnly);
         RefreshTrayPresetAvailability(snapshot);
 
         var performanceAvailable = HasCapability(snapshot, "performanceMode");
@@ -991,11 +1108,6 @@ public sealed partial class PrototypeWindow : Window
         Sidebar.ApplyQuickSettingState(QuickSettingKind.WinKey, windowsKeyLock.IsEnabled, true);
         trayQuickConsole?.ApplyQuickSettingState(QuickSettingKind.WinKey, windowsKeyLock.IsEnabled);
         ApplyKeyboardIndicatorStates();
-        foreach (var setting in snapshot.Controls.QuickSettings)
-        {
-            if (ShouldApplyQuickSettingState(setting.Setting, setting.Enabled))
-                ApplySharedQuickSettingState(setting.Setting, setting.Enabled, HasCapability(snapshot, CapabilityKey(setting.Setting)));
-        }
     }
 
     private bool ShouldApplyQuickSettingState(QuickSettingKind setting, bool? hardwareEnabled)
@@ -1167,7 +1279,7 @@ public sealed partial class PrototypeWindow : Window
     {
         var visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         TopPageFadeMask.Visibility = visibility;
-        BottomPageFadeMask.Visibility = Visibility.Collapsed;
+        BottomPageFadeMask.Visibility = visibility;
     }
 
     private void NormalizePageLayers(string currentPage)
@@ -1271,7 +1383,7 @@ public sealed partial class PrototypeWindow : Window
         {
             if (turboBranch?.ActiveTier is not null) await ExitTurboBranchAsync(lifetimeCancellation.Token);
             if (revision != manualModeRevision) return false;
-            var native = presetCatalog.NativeModeFor(explicitPreset ?? PresetKey.Create(logical, 2));
+            var native = presetCatalog.NativeModeForSelection(logical, explicitPreset);
             var result = await presetCatalog.ApplyAsync(logical, native,
                 explicitPreset is null ? ControlOrigin.ManualMode : ControlOrigin.PresetUse,
                 explicitPreset is null ? null : ControlPageId.Performance, explicitPreset,
@@ -1284,7 +1396,10 @@ public sealed partial class PrototypeWindow : Window
                 appliedMode.Confirm(state.Mode);
                 var cpu = execution.Pages.FirstOrDefault(p => p.Page == ControlPageId.Performance);
                 PublishConfirmedMode(logical, cpu?.State == Jiaolong.Contracts.Models.ApplyState.Confirmed ? cpu.Key : null, true);
+                if (explicitPreset is { } pendingPreset && cpu?.State != Jiaolong.Contracts.Models.ApplyState.Confirmed)
+                    PerformanceWorkspaceV2Preview.SetSubmittedPreset(pendingPreset);
                 RequestModeVisuals(state.Mode, true);
+                trayQuickConsole?.ShowStatus(FormatModePageFollowStatus(execution) ?? "");
             }
             else
             {
@@ -1312,12 +1427,39 @@ public sealed partial class PrototypeWindow : Window
         }
     }
 
+    internal static string? FormatModePageFollowStatus(Jiaolong.Contracts.Models.ControlExecutionState? execution)
+    {
+        if (execution?.Pages is not { Length: > 0 } pages) return null;
+        var details = new List<string>(pages.Length);
+        foreach (var page in pages)
+        {
+            string label = page.Page switch
+            {
+                Jiaolong.Contracts.Models.ControlPageId.Performance => "性能",
+                Jiaolong.Contracts.Models.ControlPageId.Gpu => "GPU",
+                Jiaolong.Contracts.Models.ControlPageId.Fan => "风扇",
+                Jiaolong.Contracts.Models.ControlPageId.Lighting => "灯光",
+                _ => page.Page.ToString()
+            };
+            string? note = page.State switch
+            {
+                Jiaolong.Contracts.Models.ApplyState.Confirmed when page.SkippedFields is { Length: > 0 } => $"{label}预设已确认（跳过 {page.SkippedFields.Length} 项不可写字段）",
+                Jiaolong.Contracts.Models.ApplyState.Confirmed => null,
+                Jiaolong.Contracts.Models.ApplyState.SubmittedUnverified => $"{label}预设已提交但实际生效未确认",
+                Jiaolong.Contracts.Models.ApplyState.Partial => $"{label}预设部分未应用",
+                Jiaolong.Contracts.Models.ApplyState.Failed => $"{label}预设未应用",
+                Jiaolong.Contracts.Models.ApplyState.Unknown => $"{label}预设结果未确认",
+                Jiaolong.Contracts.Models.ApplyState.Superseded => $"{label}预设已被新请求替代",
+                _ => $"{label}预设未完成"
+            };
+            if (note is not null) details.Add(note);
+        }
+        return details.Count == 0 ? null : $"模式已确认；{string.Join("，", details)}";
+    }
+
     private void PreviewModeVisuals(ControlModeId mode)
     {
-        var profile = mode is ControlModeId.Custom1 or ControlModeId.Custom2 or ControlModeId.Custom3
-            ? $"Profile{(int)mode - (int)ControlModeId.Custom1 + 1}" : customProfile;
-        var visualMode = PrototypeModeCommandCoordinator.Map(AdaptiveTargetMap.PerformanceModeFor(PresetKey.Create(mode, 2)));
-        RequestModeVisuals(visualMode, animate: true, profile);
+        requestedDisplayMode = mode;
         RefreshReadbackBranding(animate: true);
         trayQuickConsole?.PreviewSelection(mode);
     }
@@ -1340,7 +1482,7 @@ public sealed partial class PrototypeWindow : Window
             });
             return;
         }
-        RequestModeVisuals(state.Mode, animate: true);
+        requestedDisplayMode = null;
         RefreshReadbackBranding(animate: true);
         trayQuickConsole?.PreviewSelection(null);
     }
@@ -1601,6 +1743,13 @@ public sealed partial class PrototypeWindow : Window
 
     private void DismissRestoreWarning(DispatcherQueueTimer sender, object args) => RestoreInfo.IsOpen = false;
 
+    private void OnPreviousRestorationWarning(string message) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (allowClose || lifetimeCancellation.IsCancellationRequested) return;
+        PreviousRestorationInfo.Message = message;
+        PreviousRestorationInfo.IsOpen = true;
+    });
+
     private void OnStrongCoolingChanged(bool enabled)
     {
         if (trayFanCommandPending)
@@ -1609,7 +1758,6 @@ public sealed partial class PrototypeWindow : Window
             if (homeSession.State is { } state) ApplyHomeState(state);
             return;
         }
-        if (pendingQuickSettings.ShouldPreserve(QuickSettingKind.StrongCooling, null)) return;
         var requestVersion = pendingQuickSettings.Set(QuickSettingKind.StrongCooling, enabled);
         trayQuickConsole?.SetQuickSettingBusy(QuickSettingKind.StrongCooling, true);
         strongCoolingCommandTask = strongCoolingCommands.RequestAsync(enabled, lifetimeCancellation.Token);
@@ -1656,6 +1804,8 @@ public sealed partial class PrototypeWindow : Window
         if (pendingQuickSettings.ShouldPreserve(setting, null)) return;
         var requestVersion = pendingQuickSettings.Set(setting, enabled);
         trayQuickConsole?.SetQuickSettingBusy(setting, true);
+        if (setting == QuickSettingKind.LidLogo)
+            ApplySharedQuickSettingState(setting, enabled, available: false);
         _ = ApplyQuickSettingAsync(setting, enabled, requestVersion);
     }
 
@@ -1826,15 +1976,16 @@ public sealed partial class PrototypeWindow : Window
     {
         if (!fittedToWorkArea)
         {
-            restoredClientSize = AppWindow.ClientSize;
+            restoredClientSize = WindowSizePersistence.FromPixels(AppWindow.ClientSize, GetWindowDpi());
             restoredPosition = AppWindow.Position;
             ResizeToWorkArea(1);
             fittedToWorkArea = true;
             return;
         }
 
-        AppWindow.ResizeClient(restoredClientSize);
         AppWindow.Move(restoredPosition);
+        AppWindow.ResizeClient(WindowSizePersistence.ToPixels(restoredClientSize, GetWindowDpi()));
+        NormalizeClientAspect();
         fittedToWorkArea = false;
     }
 

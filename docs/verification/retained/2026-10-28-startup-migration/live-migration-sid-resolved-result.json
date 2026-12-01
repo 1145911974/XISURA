@@ -1,0 +1,158 @@
+{
+  "StartedAt": "2026-10-28T17:31:19.1587299+08:00",
+  "Passed": true,
+  "TaskRunInvocations": 0,
+  "GuiLaunches": 0,
+  "Events": [
+    {
+      "Stage": "fresh-original",
+      "At": "2026-10-28T17:31:19.1783938+08:00",
+      "Run": null,
+      "Approved": null,
+      "Task": null
+    },
+    {
+      "Stage": "disabled-legacy",
+      "At": "2026-10-28T17:31:19.3041411+08:00",
+      "Run": {
+        "Kind": "ExpandString",
+        "Value": "\"%ProgramFiles%\\Jiaolong Control Center\\Jiaolong.ControlCenter.exe\""
+      },
+      "Approved": {
+        "Kind": "Binary",
+        "Value": [
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "Task": null
+    },
+    {
+      "Stage": "enabled-legacy",
+      "At": "2026-10-28T17:31:19.3118687+08:00",
+      "Run": {
+        "Kind": "ExpandString",
+        "Value": "\"%ProgramFiles%\\Jiaolong Control Center\\Jiaolong.ControlCenter.exe\""
+      },
+      "Approved": {
+        "Kind": "Binary",
+        "Value": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "Task": null
+    },
+    {
+      "Stage": "migrated-task-before-check",
+      "At": "2026-10-28T17:31:19.3521931+08:00",
+      "Run": null,
+      "Approved": {
+        "Kind": "Binary",
+        "Value": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "Task": {
+        "Xml": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.4\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <RegistrationInfo>\r\n    <Description>XISURA 当前用户登录后立即启动</Description>\r\n    <URI>\\XISURA Startup S-1-5-21-3939928782-1164681919-3713003453-500</URI>\r\n  </RegistrationInfo>\r\n  <Principals>\r\n    <Principal id=\"CurrentUser\">\r\n      <UserId>S-1-5-21-3939928782-1164681919-3713003453-500</UserId>\r\n      <LogonType>InteractiveToken</LogonType>\r\n      <RunLevel>HighestAvailable</RunLevel>\r\n    </Principal>\r\n  </Principals>\r\n  <Settings>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n    <Priority>4</Priority>\r\n    <RestartOnFailure>\r\n      <Count>3</Count>\r\n      <Interval>PT1M</Interval>\r\n    </RestartOnFailure>\r\n    <StartWhenAvailable>true</StartWhenAvailable>\r\n    <IdleSettings>\r\n      <StopOnIdleEnd>true</StopOnIdleEnd>\r\n      <RestartOnIdle>false</RestartOnIdle>\r\n    </IdleSettings>\r\n    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\r\n  </Settings>\r\n  <Triggers>\r\n    <LogonTrigger>\r\n      <UserId>强风吹拂\\Administrator</UserId>\r\n    </LogonTrigger>\r\n  </Triggers>\r\n  <Actions Context=\"CurrentUser\">\r\n    <Exec>\r\n      <Command>C:\\Program Files\\Jiaolong Control Center\\Jiaolong.ControlCenter.exe</Command>\r\n      <WorkingDirectory>C:\\Program Files\\Jiaolong Control Center</WorkingDirectory>\r\n    </Exec>\r\n  </Actions>\r\n</Task>",
+        "Enabled": true,
+        "State": 3,
+        "LastRunTime": "1999-11-30T00:00:00",
+        "LastTaskResult": 267011
+      }
+    },
+    {
+      "Stage": "migrated-task",
+      "At": "2026-10-28T17:31:19.3815190+08:00",
+      "Run": null,
+      "Approved": {
+        "Kind": "Binary",
+        "Value": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "Task": {
+        "Xml": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.4\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <RegistrationInfo>\r\n    <Description>XISURA 当前用户登录后立即启动</Description>\r\n    <URI>\\XISURA Startup S-1-5-21-3939928782-1164681919-3713003453-500</URI>\r\n  </RegistrationInfo>\r\n  <Principals>\r\n    <Principal id=\"CurrentUser\">\r\n      <UserId>S-1-5-21-3939928782-1164681919-3713003453-500</UserId>\r\n      <LogonType>InteractiveToken</LogonType>\r\n      <RunLevel>HighestAvailable</RunLevel>\r\n    </Principal>\r\n  </Principals>\r\n  <Settings>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n    <Priority>4</Priority>\r\n    <RestartOnFailure>\r\n      <Count>3</Count>\r\n      <Interval>PT1M</Interval>\r\n    </RestartOnFailure>\r\n    <StartWhenAvailable>true</StartWhenAvailable>\r\n    <IdleSettings>\r\n      <StopOnIdleEnd>true</StopOnIdleEnd>\r\n      <RestartOnIdle>false</RestartOnIdle>\r\n    </IdleSettings>\r\n    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\r\n  </Settings>\r\n  <Triggers>\r\n    <LogonTrigger>\r\n      <UserId>强风吹拂\\Administrator</UserId>\r\n    </LogonTrigger>\r\n  </Triggers>\r\n  <Actions Context=\"CurrentUser\">\r\n    <Exec>\r\n      <Command>C:\\Program Files\\Jiaolong Control Center\\Jiaolong.ControlCenter.exe</Command>\r\n      <WorkingDirectory>C:\\Program Files\\Jiaolong Control Center</WorkingDirectory>\r\n    </Exec>\r\n  </Actions>\r\n</Task>",
+        "Enabled": true,
+        "State": 3,
+        "LastRunTime": "1999-11-30T00:00:00",
+        "LastTaskResult": 267011
+      }
+    },
+    {
+      "Stage": "disabled-task",
+      "At": "2026-10-28T17:31:19.4012266+08:00",
+      "Run": null,
+      "Approved": {
+        "Kind": "Binary",
+        "Value": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "Task": null
+    },
+    {
+      "Stage": "after-cleanup",
+      "At": "2026-10-28T17:31:19.4078052+08:00",
+      "Run": null,
+      "Approved": null,
+      "Task": null
+    }
+  ],
+  "DllSha": "AF9756B5AB438DEC95F07ACCC114DE325A19699BECB51B14AD93A1B88E10B432",
+  "OriginalRestored": true,
+  "FinishedAt": "2026-10-28T17:31:19.4098922+08:00"
+}

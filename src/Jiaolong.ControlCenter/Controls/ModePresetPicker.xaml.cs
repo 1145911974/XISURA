@@ -71,7 +71,8 @@ public sealed partial class ModePresetPicker : UserControl
     }
     public void SetResetEnabled(bool enabled)
     {
-        foreach (var button in resetButtons) button.IsEnabled = enabled;
+        _ = enabled;
+        foreach (var button in resetButtons) button.IsEnabled = true;
     }
     public void SetSlotSummary(int slot, string summary)
     {
@@ -86,9 +87,10 @@ public sealed partial class ModePresetPicker : UserControl
         var allowed = modes?.ToHashSet();
         foreach (var button in ModeList.Children.OfType<Button>())
         {
-            button.IsEnabled = allowed is null || button.Tag is string tag &&
+            bool isAllowed = allowed is null || button.Tag is string tag &&
                 Enum.TryParse<ControlModeId>(tag, out var mode) && allowed.Contains(mode);
-            ToolTipService.SetToolTip(button, button.IsEnabled ? null : reason);
+            button.IsEnabled = true;
+            ToolTipService.SetToolTip(button, isAllowed ? null : reason);
         }
     }
     public void SetEditingState(PresetKey key, bool dirty, bool saved) => UpdateSlotStates();

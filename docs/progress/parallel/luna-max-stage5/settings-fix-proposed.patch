@@ -1,0 +1,63 @@
+diff --git a/src/Jiaolong.ControlCenter/Prototype/Controls/HomeSidebar.xaml.cs b/src/Jiaolong.ControlCenter/Prototype/Controls/HomeSidebar.xaml.cs
+--- a/src/Jiaolong.ControlCenter/Prototype/Controls/HomeSidebar.xaml.cs
++++ b/src/Jiaolong.ControlCenter/Prototype/Controls/HomeSidebar.xaml.cs
+@@ -376,18 +376,23 @@
+     private async Task PersistQuickMenuAsync(QuickMenuLayout value)
+     {
+         await preferenceSaveGate.WaitAsync();
+         try
+         {
+             await Task.Run(() => preferenceStore.Update(current => current with
+             {
+                 QuickMenuEnabled = value.ToPersistedEnabled(),
+                 QuickMenuOrder = value.ToPersistedOrder()
+             }));
++            quickMenuEditor.SetPersistenceStatus(null);
+         }
+-        catch (IOException) { }
++        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
++        {
++            quickMenuEditor.SetPersistenceStatus("快捷菜单未保存；重启后将恢复上次保存的布局");
++            AppRuntimeLog.Write($"[{DateTime.Now:O}] 主快捷菜单保存失败：{error}\n");
++        }
+         finally
+         {
+             preferenceSaveGate.Release();
+         }
+     }
+ }
+
+diff --git a/src/Jiaolong.ControlCenter/Prototype/Controls/QuickMenuEditor.xaml.cs b/src/Jiaolong.ControlCenter/Prototype/Controls/QuickMenuEditor.xaml.cs
+--- a/src/Jiaolong.ControlCenter/Prototype/Controls/QuickMenuEditor.xaml.cs
++++ b/src/Jiaolong.ControlCenter/Prototype/Controls/QuickMenuEditor.xaml.cs
+@@ -12,22 +12,29 @@
+     private QuickMenuLayout layout = QuickMenuLayout.Default;
+     private bool suppressOptionChanged;
+     private int maxItems = QuickMenuLayout.MaxEnabledItems;
++    private string? persistenceError;
+ 
+     public ObservableCollection<QuickMenuOption> Options { get; private set; } = [];
+     public ObservableCollection<QuickMenuPreviewSlot> PreviewItems { get; private set; } = [];
+     public QuickMenuLayout Layout => layout;
+     public event Action<QuickMenuLayout>? LayoutChanged;
+ 
+     public QuickMenuEditor()
+     {
+         InitializeComponent();
+         OptionsRepeater.ItemsSource = Options;
+         PreviewGrid.ItemsSource = PreviewItems;
+     }
+ 
++    public void SetPersistenceStatus(string? message)
++    {
++        persistenceError = message;
++        SelectionLimitText.Text = persistenceError ?? $"最多选择 {maxItems} 项";
++    }
++
+     public void ApplyLayout(QuickMenuLayout value, IReadOnlyDictionary<QuickSettingKind, bool>? availability = null,
+         int maxItems = QuickMenuLayout.MaxEnabledItems)
+     {
+         if (maxItems is < 1 or > QuickMenuLayout.MaxEnabledItems) throw new ArgumentOutOfRangeException(nameof(maxItems));
+         this.maxItems = maxItems;
+-        SelectionLimitText.Text = $"最多选择 {maxItems} 项";
++        SelectionLimitText.Text = persistenceError ?? $"最多选择 {maxItems} 项";

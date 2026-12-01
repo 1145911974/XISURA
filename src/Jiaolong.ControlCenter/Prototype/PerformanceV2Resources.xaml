@@ -33,11 +33,11 @@
                     <VisualState x:Name="Normal"/>
                     <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="InteractionLight.Opacity" Value="0.6"/></VisualState.Setters></VisualState>
                     <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="InteractionLight.Opacity" Value="1"/></VisualState.Setters></VisualState>
-                    <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="GlassRoot.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+                    <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="GlassRoot.Opacity" Value="1"/></VisualState.Setters></VisualState>
                     <VisualState x:Name="Checked"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/></VisualState.Setters></VisualState>
                     <VisualState x:Name="CheckedPointerOver"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/><Setter Target="InteractionLight.Opacity" Value="0.6"/></VisualState.Setters></VisualState>
                     <VisualState x:Name="CheckedPressed"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/><Setter Target="InteractionLight.Opacity" Value="1"/></VisualState.Setters></VisualState>
-                    <VisualState x:Name="CheckedDisabled"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/><Setter Target="GlassRoot.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+                    <VisualState x:Name="CheckedDisabled"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/><Setter Target="GlassRoot.Opacity" Value="1"/></VisualState.Setters></VisualState>
                     <VisualState x:Name="Indeterminate"/>
                 </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
@@ -104,7 +104,7 @@
                                 <VisualState x:Name="Normal"/>
                                 <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="AdvancedHighlight.Opacity" Value="1"/></VisualState.Setters></VisualState>
                                 <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="AdvancedHighlight.Opacity" Value="0.6"/></VisualState.Setters></VisualState>
-                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="AdvancedRoot.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="AdvancedRoot.Opacity" Value="1"/></VisualState.Setters></VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                     </Grid>

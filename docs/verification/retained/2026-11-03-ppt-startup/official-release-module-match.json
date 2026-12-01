@@ -1,0 +1,14 @@
+{
+  "ComparedUtc": "2026-11-03T02:21:24.1422387Z",
+  "URL": "https://github.com/namazso/PawnIO.Modules/releases/download/0.2.2/release_0_2_2.zip",
+  "ZipLength": 47526,
+  "ZipSHA256": "B9E05E52C07FD76B7F9DB3DA0F542B710D55511DC995D4F4CA08E9179B4C4032",
+  "Entry": "RyzenSMU.bin",
+  "ModuleLength": 38036,
+  "ModuleSHA256": "0CF0FE1296C5C38F4BEE0F96352B35F14D32AB97CB58FD17600646D98507D8AA",
+  "MatchesInstalledResource": true,
+  "SourceCommitForReleaseTag": "e12a858d952461ee2e919897cacbff7f905fe370",
+  "Limit": "Release binary identity and tag source association; no reproducible source build or firmware-side-effect proof.",
+  "BinaryFilesWritten": false,
+  "BinaryExecuted": false
+}

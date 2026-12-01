@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
   <PropertyGroup>
+    <SelfContained Condition="'$(SelfContained)' == ''">true</SelfContained>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>dotnet-Jiaolong.Service-58a75ca5-5dad-4c7d-a75d-ab323937edec</UserSecretsId>

@@ -252,7 +252,7 @@
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="NavSelectedHoverOverlay.Opacity" Value="1" /></VisualState.Setters></VisualState>
                                 <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="NavSelectedHoverOverlay.Opacity" Value="0.55" /></VisualState.Setters></VisualState>
-                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="NavSurface.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="NavSurface.Opacity" Value="1" /></VisualState.Setters></VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                     </Grid>
@@ -715,7 +715,7 @@
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="CheckRoot.Opacity" Value="0.9" /></VisualState.Setters></VisualState>
                                 <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="CheckRoot.Opacity" Value="0.72" /></VisualState.Setters></VisualState>
-                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="CheckRoot.Opacity" Value="0.35" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="CheckRoot.Opacity" Value="1" /></VisualState.Setters></VisualState>
                             </VisualStateGroup>
                             <VisualStateGroup x:Name="CheckStates">
                                 <VisualStateGroup.Transitions>
@@ -775,7 +775,7 @@
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="ActionRoot.Opacity" Value="0.88" /></VisualState.Setters></VisualState>
                                 <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="ActionRoot.Opacity" Value="0.72" /></VisualState.Setters></VisualState>
-                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="ActionRoot.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="ActionRoot.Opacity" Value="1" /></VisualState.Setters></VisualState>
                             </VisualStateGroup>
                             <VisualStateGroup x:Name="FocusStates">
                                 <VisualState x:Name="Unfocused" />
@@ -818,7 +818,7 @@
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="StrongCoolingRoot.BorderBrush" Value="#88FFFFFF" /></VisualState.Setters></VisualState>
                                 <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="StrongCoolingRoot.BorderBrush" Value="#C0FFFFFF" /></VisualState.Setters></VisualState>
-                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="StrongCoolingRoot.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="StrongCoolingRoot.Opacity" Value="1" /></VisualState.Setters></VisualState>
                             </VisualStateGroup>
                             <VisualStateGroup x:Name="CheckStates">
                                 <VisualStateGroup.Transitions>
@@ -880,7 +880,7 @@
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="ModeContent.Opacity" Value="1" /></VisualState.Setters></VisualState>
                                 <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="ModeContent.Opacity" Value="1" /></VisualState.Setters></VisualState>
-                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="ModeContent.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="ModeContent.Opacity" Value="1" /></VisualState.Setters></VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                     </Grid>
@@ -915,7 +915,7 @@
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="TierContent.Opacity" Value="1" /><Setter Target="TierGlow.Opacity" Value="0.08" /></VisualState.Setters></VisualState>
                                 <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="TierContent.Opacity" Value="1" /><Setter Target="TierGlow.Opacity" Value="0.08" /><Setter Target="TierContentScale.ScaleX" Value="0.98" /><Setter Target="TierContentScale.ScaleY" Value="0.98" /></VisualState.Setters></VisualState>
-                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="TierContent.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="TierContent.Opacity" Value="0.78" /></VisualState.Setters></VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                     </Grid>
@@ -923,4 +923,27 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="PrototypeTextBrush" />
+    <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="PrototypeControlAcrylicBrush" />
+    <StaticResource x:Key="ButtonBorderBrushDisabled" ResourceKey="PrototypeStrokeBrush" />
+    <StaticResource x:Key="ToggleButtonForegroundDisabled" ResourceKey="PrototypeTextBrush" />
+    <StaticResource x:Key="ToggleButtonBackgroundDisabled" ResourceKey="PrototypeControlAcrylicBrush" />
+    <StaticResource x:Key="ToggleButtonBorderBrushDisabled" ResourceKey="PrototypeStrokeBrush" />
+    <StaticResource x:Key="RadioButtonForegroundDisabled" ResourceKey="PrototypeTextBrush" />
+    <StaticResource x:Key="RadioButtonOuterEllipseStrokeDisabled" ResourceKey="PrototypeSecondaryTextBrush" />
+    <StaticResource x:Key="RadioButtonOuterEllipseCheckedStrokeDisabled" ResourceKey="ModeAccentBrush" />
+    <StaticResource x:Key="RadioButtonOuterEllipseCheckedFillDisabled" ResourceKey="ModeAccentBrush" />
+    <StaticResource x:Key="ComboBoxForegroundDisabled" ResourceKey="PrototypeTextBrush" />
+    <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="PrototypeControlAcrylicBrush" />
+    <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="PrototypeStrokeBrush" />
+    <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="PrototypeTextBrush" />
+    <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="PrototypeControlAcrylicBrush" />
+    <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="PrototypeStrokeBrush" />
+    <StaticResource x:Key="SliderTrackValueFillDisabled" ResourceKey="ModeAccentBrush" />
+    <StaticResource x:Key="SliderThumbBackgroundDisabled" ResourceKey="ModeAccentBrush" />
+    <StaticResource x:Key="ToggleSwitchHeaderForegroundDisabled" ResourceKey="PrototypeTextBrush" />
+    <StaticResource x:Key="ToggleSwitchContentForegroundDisabled" ResourceKey="PrototypeTextBrush" />
+    <StaticResource x:Key="ToggleSwitchFillOnDisabled" ResourceKey="ModeAccentBrush" />
+    <StaticResource x:Key="ToggleSwitchStrokeOnDisabled" ResourceKey="ModeAccentBrush" />
 </ResourceDictionary>

@@ -1,0 +1,19 @@
+{
+  "At": "2026-10-28T17:32:30.9179874+08:00",
+  "TaskAbsent": true,
+  "Registry": [
+    {
+      "Path": "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+      "KeyExists": true,
+      "ProductValueExists": false
+    },
+    {
+      "Path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run",
+      "KeyExists": true,
+      "ProductValueExists": false
+    }
+  ],
+  "GuiAbsent": true,
+  "IsolatedTestKeys": 0,
+  "DllSha": "AF9756B5AB438DEC95F07ACCC114DE325A19699BECB51B14AD93A1B88E10B432"
+}

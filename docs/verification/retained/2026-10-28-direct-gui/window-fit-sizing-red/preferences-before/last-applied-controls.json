@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "confirmedMode": "balanced",
+  "commands": {
+    "mode": {
+      "type": "setPerformanceMode",
+      "mode": "balanced",
+      "operationId": "d5b1ca92-6ec1-4bc6-9d92-ea2a779079ae",
+      "clientSessionId": null
+    },
+    "logo": {
+      "type": "setQuickSetting",
+      "setting": "lidLogo",
+      "enabled": false,
+      "operationId": "a3daece7-4abd-43cc-aa1d-440ea3eb888c",
+      "clientSessionId": null
+    },
+    "lighting": {
+      "type": "setKeyboardLighting",
+      "plan": {
+        "effect": "Static",
+        "brightness": 100,
+        "red": 204,
+        "green": 255,
+        "blue": 0,
+        "brightnessLevel": 3,
+        "logoEnabled": null,
+        "speed": 1
+      },
+      "preview": false,
+      "operationId": "c6f39a7c-253f-4a9b-a88f-bba35b99d5e8",
+      "clientSessionId": null
+    }
+  },
+  "blockedGroups": [],
+  "pendingGroup": null,
+  "unresolvedGroups": [],
+  "lastGroup": "logo",
+  "lastAttemptUtc": "2026-10-25T14:59:16.634618+00:00",
+  "lastOperationId": "a3daece7-4abd-43cc-aa1d-440ea3eb888c",
+  "lastOutcome": "manualApplied"
+}

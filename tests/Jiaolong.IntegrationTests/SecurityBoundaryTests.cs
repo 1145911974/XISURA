@@ -14,7 +14,7 @@ public sealed class SecurityBoundaryTests
     {
         Assert.IsFalse(ClientIdentityVerifier.IsAuthorized(ClientIdentity.Network("S-1-5-21")));
         Assert.IsFalse(ClientIdentityVerifier.IsAuthorized(ClientIdentity.Anonymous()));
-        Assert.IsTrue(ClientIdentityVerifier.IsAuthorized(ClientIdentity.LocalInteractive("S-1-5-18", 1)));
+        Assert.IsTrue(ClientIdentityVerifier.IsAuthorized(ClientIdentity.LocalAdministrator("S-1-5-18", 1)));
 
         var command = new SetPerformanceModeCommand(Guid.NewGuid(), PerformanceMode.Balanced);
         var unauthorized = CommandPolicy.Validate(command,
@@ -30,7 +30,8 @@ public sealed class SecurityBoundaryTests
 
     private static string FindRoot()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var startPath = typeof(SecurityBoundaryTests).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false).OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "XisuraTestSourceRoot")?.Value ?? AppContext.BaseDirectory;
+        var directory = new DirectoryInfo(startPath);
         while (directory is not null)
         {
             if (File.Exists(Path.Combine(directory.FullName, "Jiaolong.ControlCenter.slnx"))) return directory.FullName;

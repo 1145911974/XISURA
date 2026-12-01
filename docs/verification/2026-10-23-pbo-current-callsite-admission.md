@@ -1,0 +1,11 @@
+# CPU-20当前PBO入口/恢复调用审计
+
+只读源码审计，无GUI启动、构建、测试或硬件写。当前磁盘为准，旧索引仅导航；历史PBO1→2→1传输及2026-10-21 Offscreen控件结果不重跑、不扩大。
+
+- PerformancePageScrollViewer纵向滚动；PerformanceV2AdvancedButton展开AdvancedWorkspace，再滚动到PboScalarRow。该行无显式AutomationId，应由可见PBO标签/所属行唯一绑定数值输入，不能取首个NumberBox。旧UIA也没有该数值输入的显式ID。
+- AdvancedCpuTuningWorkspaceV2.ReadLiveDraft只输出liveEditedRows内的PBO；OnRowValueChanged标记dirty并触发Changed，父级走OnAdvancedChanged/OnUserDraftEdited及防抖ApplyLiveEditAsync；不需要套用完整OEM预设。
+- WindowsCpuTuningTransport.cs:363–368恢复支路要求准确previousScalar，写回后另读核等值；不符抛pboScalarRestoreMismatch。HomeServiceRuntime.ClientSession.Exit.cs:552为pboScalar建立Advanced(PboScalar:value)计划。仅证明静态调用合同存在，不代表当前实机owner或退出已过。
+
+下一实际只读准入：核最新19产物/执行输入及准确17原件；使用同一最新候选，CPU页展开并滚到真正可见的PBO行，截图+UIA核唯一输入及可用性。fresh独立PBO和关联状态到位前不写值；旧1×不作当前基线。随后才评估GUI小步/立即准确恢复及非零正式退出原值恢复切片，不能重复旧传输单点代替GUI/归属缺口。
+
+SET-04本轮未建立稳定手势准入，真实拖拽留用户末验；不再重复注入方法。SPL/Fan/AUTO实机仍待。阶段4/7、目标active，不安装发布。

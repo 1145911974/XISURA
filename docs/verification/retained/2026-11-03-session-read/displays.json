@@ -1,0 +1,14 @@
+{
+  "CapturedAtUtc": "2026-11-03T05:52:52.9793770Z",
+  "Method": "EnumDisplayMonitors/GetMonitorInfo (read only)",
+  "Screens": [
+    {
+      "Device": "\\\\.\\DISPLAY1",
+      "Primary": true,
+      "Left": 0,
+      "Top": 0,
+      "Width": 2560,
+      "Height": 1600
+    }
+  ]
+}

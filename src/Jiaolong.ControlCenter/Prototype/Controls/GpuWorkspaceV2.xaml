@@ -16,7 +16,7 @@
     </UserControl.Resources>
     <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
         <Grid Padding="18,30,18,30" RowSpacing="16">
-            <Grid.RowDefinitions><RowDefinition Height="126" /><RowDefinition Height="286" /><RowDefinition Height="512" /><RowDefinition Height="486" /><RowDefinition Height="24" /></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="126" /><RowDefinition Height="286" /><RowDefinition Height="512" /><RowDefinition Height="486" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
             <Grid>
                 <StackPanel VerticalAlignment="Center" Spacing="6">
                     <TextBlock Text="显卡" FontSize="32" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
@@ -143,11 +143,11 @@
                         <TextBlock x:Name="GpuPowerCeilingText" Typography.NumeralAlignment="Tabular" Text="驱动上限 -- W" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource PrototypeSecondaryTextBrush}" ToolTipService.ToolTip="驱动当前执行的功耗上限和硬件最高值"/>
                     </Grid>
                     <Grid Grid.Row="1">
-                        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                         <Grid x:Name="CoreTuningGroup" Height="96" VerticalAlignment="Center" Grid.Row="0" ColumnSpacing="8">
                             <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="54"/></Grid.RowDefinitions>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="114"/></Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center" Spacing="2"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="频率上限 (MHz)" FontSize="14" VerticalAlignment="Center"/><shared:ParameterHelpButton x:Name="CoreFrequencyHelp" ParameterName="核心频率上限"/></StackPanel><TextBlock x:Name="CoreLiveUnknown" Text="目标值 · 当前限制未读回" FontSize="10" Foreground="{StaticResource PrototypeSecondaryTextBrush}" Visibility="Collapsed" /></StackPanel>
+                            <StackPanel VerticalAlignment="Center" Spacing="2"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="频率上限 (MHz)" FontSize="14" VerticalAlignment="Center"/><shared:ParameterHelpButton x:Name="CoreFrequencyHelp" ParameterName="核心频率上限"/><Button x:Name="ResetClockLimitButton" Content="解除限频" FontSize="11" Padding="6,2" MinHeight="24" IsEnabled="{Binding IsEnabled, ElementName=CoreValueBox}" Click="OnResetClockLimitClick" ToolTipService.ToolTip="请求驱动解除频率上限；不恢复未知的试前限制"/></StackPanel><TextBlock x:Name="CoreLiveUnknown" Text="目标值 · 当前限制未读回" FontSize="10" Foreground="{StaticResource PrototypeSecondaryTextBrush}" Visibility="Collapsed" /></StackPanel>
                             <shared:GpuValueStepper x:Name="CoreValueBox" Grid.Column="1" VerticalAlignment="Center" Minimum="1800" Maximum="2685" Value="2280" SmallChange="1"/>
                             <shared:PerformanceTuningRailV2 x:Name="CoreRail" Grid.Row="1" Grid.ColumnSpan="2" Margin="-16,-12,-16,0" Minimum="1800" Maximum="2685" RecommendedValue="2400" LimitValue="2685" Unit=" MHz" ShowCurrentLabel="False"/>
                         </Grid>
@@ -156,16 +156,16 @@
                             <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="54"/></Grid.RowDefinitions>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="114"/></Grid.ColumnDefinitions>
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><TextBlock Text="核心偏移 (MHz)" FontSize="14" VerticalAlignment="Center"/><shared:ParameterHelpButton x:Name="CoreOffsetHelp" ParameterName="核心频率偏移"/></StackPanel>
-                            <shared:GpuValueStepper x:Name="CoreOffsetValueBox" Grid.Column="1" VerticalAlignment="Center" Minimum="-200" Maximum="200" Value="0" SmallChange="1" AllowNegative="True" IsEnabled="False"/>
-                            <shared:PerformanceTuningRailV2 x:Name="CoreOffsetRail" Grid.Row="1" Grid.ColumnSpan="2" Margin="-16,-12,-16,0" Minimum="-200" Maximum="200" RecommendedValue="0" LimitValue="200" Unit=" MHz" IsEnabled="False" ShowCurrentLabel="False"/>
+                            <shared:GpuValueStepper x:Name="CoreOffsetValueBox" Grid.Column="1" VerticalAlignment="Center" Minimum="-1000" Maximum="1000" Value="0" SmallChange="1" AllowNegative="True"/>
+                            <shared:PerformanceTuningRailV2 x:Name="CoreOffsetRail" Grid.Row="1" Grid.ColumnSpan="2" Margin="-16,-12,-16,0" Minimum="-1000" Maximum="1000" RecommendedValue="0" LimitValue="1000" Unit=" MHz" ShowCurrentLabel="False"/>
                         </Grid>
                         <Border Grid.Row="3" Height="1" Margin="0,6" Background="{StaticResource PrototypeDividerBrush}"/>
                         <Grid x:Name="MemoryTuningGroup" Height="96" VerticalAlignment="Center" Grid.Row="4" ColumnSpacing="8">
                             <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="54"/></Grid.RowDefinitions>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="114"/></Grid.ColumnDefinitions>
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><TextBlock Text="显存偏移 (MHz)" FontSize="14" VerticalAlignment="Center"/><shared:ParameterHelpButton x:Name="MemoryOffsetHelp" ParameterName="显存偏移"/></StackPanel>
-                            <shared:GpuValueStepper x:Name="MemoryValueBox" Grid.Column="1" VerticalAlignment="Center" Minimum="-200" Maximum="200" Value="0" SmallChange="1" AllowNegative="True" IsEnabled="False"/>
-                            <shared:PerformanceTuningRailV2 x:Name="MemoryRail" Grid.Row="1" Grid.ColumnSpan="2" Margin="-16,-12,-16,0" Minimum="-200" Maximum="200" RecommendedValue="0" LimitValue="200" Unit=" MHz" IsEnabled="False" ShowCurrentLabel="False"/>
+                            <shared:GpuValueStepper x:Name="MemoryValueBox" Grid.Column="1" VerticalAlignment="Center" Minimum="-1000" Maximum="3000" Value="0" SmallChange="1" AllowNegative="True"/>
+                            <shared:PerformanceTuningRailV2 x:Name="MemoryRail" Grid.Row="1" Grid.ColumnSpan="2" Margin="-16,-12,-16,0" Minimum="-1000" Maximum="3000" RecommendedValue="0" LimitValue="3000" Unit=" MHz" ShowCurrentLabel="False"/>
                         </Grid>
                     </Grid>
                 </Grid>
@@ -173,6 +173,23 @@
             </Grid>
             </Border>
             <prototype:GpuVoltageFrequencyCurve x:Name="VoltageFrequencyCurve" Grid.Row="3" />
+            <StackPanel Grid.Row="4" Spacing="8">
+                <TextBlock x:Name="VoltageBoostReadbackText" Text="电压 Boost（%）· 只读：等待驱动读回" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <shared:GpuValueStepper x:Name="VoltageBoostPercentInput" Width="122" Minimum="0" Maximum="100" SmallChange="1" Value="0" AutomationProperties.Name="Voltage Boost 百分比，非毫伏电压" />
+                    <Button x:Name="VoltageBoostApplyButton" Content="应用百分比…" Click="OnApplyVoltageBoostClick" />
+                </StackPanel>
+                <TextBlock x:Name="VoltageBoostAvailabilityText" Text="当前只读：等待服务可写能力与真实读回。百分比不是 mV 电压。" TextWrapping="Wrap" />
+                <StackPanel Spacing="8" Loaded="OnVoltageLockLoaded">
+                    <TextBlock Text="GPU 绝对电压锁（mV）· 本机未验证" FontWeight="SemiBold" />
+                    <TextBlock Text="300–1300 mV 仅为输入边界，不是本机安全范围。错误电压可能导致不稳定或损坏；预设与自动跟随的本机效果尚未验证。" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <shared:GpuValueStepper x:Name="VoltageLockMillivoltsInput" Width="122" Minimum="300" Maximum="1300" SmallChange="1" Value="800" AutomationProperties.Name="GPU 绝对电压锁，整数毫伏，本机未验证" />
+                        <Button x:Name="VoltageLockApplyButton" Content="确认电压锁…" Click="OnApplyVoltageLockClick" />
+                    </StackPanel>
+                    <TextBlock x:Name="VoltageLockAvailabilityText" Text="未开放：等待服务提供 gpuVoltageLock 能力。" TextWrapping="Wrap" />
+                </StackPanel>
+            </StackPanel>
         </Grid>
     </ScrollViewer>
 </UserControl>

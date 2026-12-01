@@ -13,6 +13,132 @@ public sealed class GpuWorkspaceV2ContractTests
     private static readonly XName XamlName = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Name";
 
     [TestMethod]
+    public void Voltage_boost_text_distinguishes_zero_stale_and_unavailable_readback()
+    {
+        var workspace = Assembly.Load("Jiaolong.ControlCenter").GetType("Jiaolong_ControlCenter.Prototype.Controls.GpuWorkspaceV2", true)!;
+        var format = workspace.GetMethod("FormatVoltageBoost", BindingFlags.NonPublic | BindingFlags.Static)!;
+        string Text(GpuVfState? value) => (string)format.Invoke(null, [value])!;
+        var state = new GpuVfState([], 0, 0, null) { VoltageBoostPercent = 0 };
+        StringAssert.Contains(Text(state), "0%");
+        StringAssert.Contains(Text(state with { Source = "suspended-last-known" }), "最近读回");
+        StringAssert.Contains(Text(state with { VoltageBoostPercent = null, Error = "failed" }), "不可用");
+        StringAssert.Contains(Text(state with { VoltageBoostPercent = null, Source = "suspended-unavailable" }), "已暂停");
+        StringAssert.Contains(Text(null), "等待");
+        var factory = workspace.GetMethod("CreateVoltageBoostCommand", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var capabilities = new CapabilitySnapshot([new("gpuVoltageBoost", CapabilityState.Available, null)])
+        {
+            SupportState = DeviceSupportState.Ready,
+            Fields = [new("voltageBoost", CapabilityState.Available, true, true, 0, 100, 1, "%", "nvapi", "PreservesSelectedMode", null, 1)]
+        };
+        SetGpuVoltageBoostCommand? Command(CapabilitySnapshot? caps, GpuVfState? read, double value, bool confirmed = true) =>
+            (SetGpuVoltageBoostCommand?)factory.Invoke(null, [caps, read, value, confirmed]);
+        var command = Command(capabilities, state, 100);
+        Assert.IsNotNull(command, "Writable capability plus real readback and consent must permit a percentage command");
+        Assert.AreEqual(0u, command.ExpectedPercent);
+        Assert.AreEqual(100u, command.Percent);
+        Assert.IsTrue(command.RiskConfirmed);
+        Assert.AreEqual(37u, Command(capabilities, state with { VoltageBoostPercent = 37 }, 100)!.ExpectedPercent,
+            "Preset submission must use the latest real driver value as its expected value");
+        Assert.IsNull(Command(capabilities, state, 20, false));
+        Assert.IsNull(Command(capabilities with { Fields = [] }, state, 20));
+        Assert.IsNull(Command(capabilities with { SupportState = DeviceSupportState.ReadOnly }, state, 20));
+        Assert.IsNull(Command(capabilities, state with { Source = "suspended-last-known" }, 20));
+        Assert.IsNull(Command(capabilities, state with { VoltageBoostPercent = null }, 20));
+        foreach (double invalid in new[] { -1d, 101d, 20.5d, double.NaN }) Assert.IsNull(Command(capabilities, state, invalid));
+    }
+
+    [TestMethod]
+    public void Gpu_boost_local_preset_editing_needs_no_connection_or_write_capability()
+    {
+        var workspace = Assembly.Load("Jiaolong.ControlCenter").GetType("Jiaolong_ControlCenter.Prototype.Controls.GpuWorkspaceV2", true)!;
+        var resolve = workspace.GetMethod("ResolveVoltageBoostControls", BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.IsNotNull(resolve);
+        (bool Input, bool Apply) Controls(bool editing, bool writable, bool busy) =>
+            ((bool, bool))resolve.Invoke(null, [editing, writable, busy])!;
+        Assert.AreEqual((true, false), Controls(true, false, false), "Disconnected/read-only local drafts remain editable without permitting writes");
+        Assert.AreEqual((false, false), Controls(false, false, false));
+        Assert.AreEqual((true, false), Controls(true, true, false));
+        Assert.AreEqual((true, true), Controls(false, true, false));
+        Assert.AreEqual((false, false), Controls(true, false, true));
+        Assert.AreEqual((false, false), Controls(false, true, true));
+        var model = workspace.GetNestedType("GpuWorkspacePreset", BindingFlags.NonPublic)!;
+        var draft = System.Text.Json.JsonSerializer.Deserialize("{\"VoltageBoostPercentSetting\":20}", model)!;
+        var validate = workspace.GetMethod("ValidForCurrentDevice", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var disconnected = new HomeStateSnapshot(new([]), null, new(null, null, []));
+        Assert.IsTrue((bool)validate.Invoke(null, [draft, disconnected, false])!, "Saving a local Boost draft must not require hardware writes");
+        Assert.IsFalse((bool)validate.Invoke(null, [draft, disconnected, true])!, "Applying the same draft must still require real capability/readback");
+    }
+
+    [TestMethod]
+    public void Gpu_preset_voltage_confirmation_follows_settings_not_payload_and_rejects_fractional_editor_values()
+    {
+        var workspace = Assembly.Load("Jiaolong.ControlCenter").GetType("Jiaolong_ControlCenter.Prototype.Controls.GpuWorkspaceV2", true)!;
+        var route = workspace.GetMethod("DescribeGpuPresetVoltageSettings", BindingFlags.NonPublic | BindingFlags.Static);
+        var capture = workspace.GetMethod("CaptureVoltageBoostPresetPercent", BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.IsNotNull(route);
+        Assert.IsNotNull(capture);
+        var key = PresetKey.Create(ControlModeId.Gaming, 1);
+        var old = new PagePresetEnvelope(1, ControlPageId.Gpu, key, "legacy",
+            System.Text.Json.JsonSerializer.SerializeToElement(new { MemoryOffsetKhz = 1000, VoltageBoostPercent = 20 }), DateTimeOffset.UtcNow);
+        Assert.AreEqual("", route.Invoke(null, [old]), "Legacy payload values alone must not trigger a voltage write");
+        var current = old with { SchemaVersion = PagePresetEnvelope.CurrentSchemaVersion,
+            Payload = System.Text.Json.JsonSerializer.SerializeToElement(new { VoltageBoostPercentSetting = 20, VoltageLockMillivoltsSetting = 800 }),
+            Settings = new() { ["voltageBoostPercentSetting"] = SettingRequest.Keep, ["voltageLockMillivoltsSetting"] = SettingRequest.Official } };
+        Assert.AreEqual("", route.Invoke(null, [current]), "Keep and Official do not imply voltage writes");
+        current.Settings["voltageBoostPercentSetting"] = SettingRequest.Set(35);
+        string summary = (string)route.Invoke(null, [current])!;
+        StringAssert.Contains(summary, "35%");
+        Assert.IsFalse(summary.Contains("20%"), "Confirmation must show the Set value, not the payload draft");
+        Assert.IsFalse(summary.Contains("800"));
+        current.Settings["voltageLockMillivoltsSetting"] = SettingRequest.Set(850);
+        StringAssert.Contains((string)route.Invoke(null, [current])!, "850 mV");
+        var future = current with { SchemaVersion = PagePresetEnvelope.CurrentSchemaVersion + 1 };
+        Assert.IsInstanceOfType<InvalidDataException>(Assert.ThrowsExactly<TargetInvocationException>(() => route.Invoke(null, [future])).InnerException);
+        foreach (double value in new[] { 0d, 100d }) Assert.AreEqual((uint)value, (uint)capture.Invoke(null, [value])!);
+        foreach (double value in new[] { -1d, 101d, 20.5d, double.NaN, double.PositiveInfinity })
+            Assert.IsInstanceOfType<ArgumentOutOfRangeException>(Assert.ThrowsExactly<TargetInvocationException>(() => capture.Invoke(null, [value])).InnerException);
+    }
+
+    [TestMethod]
+    public async Task Cancelled_gpu_boost_confirmation_never_publishes_manual_preferences()
+    {
+        var workspace = Assembly.Load("Jiaolong.ControlCenter").GetType("Jiaolong_ControlCenter.Prototype.Controls.GpuWorkspaceV2", true)!;
+        var publish = workspace.GetMethod("PublishGpuManualLiveIfRecordedAsync", BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.IsNotNull(publish);
+        int calls = 0;
+        Func<Task> action = () => { calls++; return Task.CompletedTask; };
+        await (Task)publish.Invoke(null, [false, action])!;
+        Assert.AreEqual(0, calls, "Cancel before RecordManualLive must not publish or change catalog revisions");
+        await (Task)publish.Invoke(null, [true, action])!;
+        Assert.AreEqual(1, calls);
+    }
+
+    [TestMethod]
+    public void Explicit_gpu_boost_preset_key_roundtrips_and_validates_without_activating_legacy_key()
+    {
+        var workspace = Assembly.Load("Jiaolong.ControlCenter").GetType("Jiaolong_ControlCenter.Prototype.Controls.GpuWorkspaceV2", true)!;
+        var model = workspace.GetNestedType("GpuWorkspacePreset", BindingFlags.NonPublic)!;
+        var validate = workspace.GetMethod("ValidPreset", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var matches = workspace.GetMethod("GpuPresetMatchesReadback", BindingFlags.NonPublic | BindingFlags.Static)!;
+        foreach (uint percent in new uint[] { 0, 100 })
+        {
+            var draft = System.Text.Json.JsonSerializer.Deserialize($"{{\"VoltageBoostPercentSetting\":{percent}}}", model)!;
+            Assert.IsTrue((bool)validate.Invoke(null, [draft])!);
+            Assert.AreEqual(percent, System.Text.Json.JsonSerializer.SerializeToElement(draft, model).GetProperty("VoltageBoostPercentSetting").GetUInt32());
+            var vf = new GpuVfState([], 0, 0, null) { VoltageBoostPercent = percent };
+            bool Matches(GpuVfState readback) => (bool)matches.Invoke(null,
+                [draft, new HomeStateSnapshot(new([]), null, new(null, null, []) { GpuVf = readback })])!;
+            Assert.IsTrue(Matches(vf));
+            Assert.IsFalse(Matches(vf with { VoltageBoostPercent = percent == 0 ? 100u : 0u }));
+            Assert.IsFalse(Matches(vf with { VoltageBoostError = "unavailable" }));
+            Assert.IsFalse(Matches(vf with { Source = "suspended-last-known" }));
+        }
+        foreach (string value in new[] { "-1", "101", "20.5" })
+            Assert.IsFalse(PresetValidation.ValidatePayload(ControlPageId.Gpu,
+                System.Text.Json.JsonDocument.Parse($"{{\"VoltageBoostPercentSetting\":{value}}}").RootElement).IsValid);
+    }
+
+    [TestMethod]
     public void Legacy_gpu_presets_drop_removed_fields_and_keep_supported_settings()
     {
         var workspace = Assembly.Load("Jiaolong.ControlCenter").GetType("Jiaolong_ControlCenter.Prototype.Controls.GpuWorkspaceV2", true)!;
@@ -106,8 +232,17 @@ public sealed class GpuWorkspaceV2ContractTests
 
         StringAssert.Contains(markup, "x:Name=\"GpuCapabilityNoticeText\"");
         var presets = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "GpuWorkspaceV2.Presets.cs");
-        foreach (var gate in new[] { "enabled && clockReady && !clockPending", "enabled && memoryReady && !memoryPending", "enabled && coreOffsetReady && !coreOffsetPending" })
+        foreach (var gate in new[]
+        {
+            "!CapabilityAvailable(state, \"gpuFrequencyLimit\")",
+            "!CapabilityAvailable(state, \"gpuMemoryOffset\")",
+            "!CapabilityAvailable(state, \"gpuCoreOffset\")",
+            "!CapabilityAvailable(state, \"gpuVfCurve\")"
+        })
             StringAssert.Contains(presets, gate);
+        StringAssert.Contains(presets, "CoreRail.IsEnabled = CoreValueBox.IsEnabled = true;");
+        StringAssert.Contains(presets, "MemoryRail.IsEnabled = MemoryValueBox.IsEnabled = true;");
+        StringAssert.Contains(presets, "CoreOffsetRail.IsEnabled = CoreOffsetValueBox.IsEnabled = true;");
         StringAssert.Contains(code, "SetTuningControls(false)");
         StringAssert.Contains(code, "CapabilityAvailable(snapshot, \"gpuFrequencyLimit\")");
         StringAssert.Contains(code, "MaximumMhz: > 0");
@@ -187,7 +322,8 @@ public sealed class GpuWorkspaceV2ContractTests
         var stepper = ReadSource("src", "Jiaolong.ControlCenter", "Controls", "GpuValueStepper.xaml");
         var stepperCode = ReadSource("src", "Jiaolong.ControlCenter", "Controls", "GpuValueStepper.xaml.cs");
 
-        Assert.AreEqual(3, workspace.Split("shared:GpuValueStepper", StringSplitOptions.None).Length - 1);
+        Assert.AreEqual(5, workspace.Split("shared:GpuValueStepper", StringSplitOptions.None).Length - 1);
+        StringAssert.Contains(workspace, "x:Name=\"VoltageLockMillivoltsInput\"");
         Assert.IsFalse(stepper.Contains("VerticalStepper", StringComparison.Ordinal));
         StringAssert.Contains(stepper, "PointerWheelChanged");
         StringAssert.Contains(stepperCode, "public event EventHandler<double>? ValueChanged;");
@@ -195,11 +331,17 @@ public sealed class GpuWorkspaceV2ContractTests
         StringAssert.Contains(stepper, "TextAlignment=\"Center\"");
         StringAssert.Contains(stepper, "Padding=\"0,4,0,0\"");
         var xaml = XDocument.Parse(workspace);
-        foreach (var name in new[] { "CoreValueBox", "MemoryValueBox", "CoreOffsetValueBox" })
+        foreach (var name in new[] { "CoreValueBox", "MemoryValueBox", "CoreOffsetValueBox", "VoltageBoostPercentInput" })
         {
             var valueBox = xaml.Descendants().Single(element => (string?)element.Attribute(XamlName) == name);
             Assert.AreEqual("GpuValueStepper", valueBox.Name.LocalName);
         }
+        var boostInput = xaml.Descendants().Single(element => (string?)element.Attribute(XamlName) == "VoltageBoostPercentInput");
+        Assert.AreEqual("0", (string?)boostInput.Attribute("Minimum"));
+        Assert.AreEqual("100", (string?)boostInput.Attribute("Maximum"));
+        Assert.AreEqual("1", (string?)boostInput.Attribute("SmallChange"));
+        Assert.IsNull(boostInput.Attribute("IsEnabled"));
+        StringAssert.Contains((string?)boostInput.Attribute("AutomationProperties.Name"), "非毫伏电压");
         StringAssert.Contains(workspace, "Text=\"频率调节\"");
         Assert.IsFalse(workspace.Contains("x:Name=\"ThermalRail\"", StringComparison.Ordinal));
         Assert.IsFalse(workspace.Contains("x:Name=\"ThermalLimitValueBox\"", StringComparison.Ordinal));
@@ -224,6 +366,13 @@ public sealed class GpuWorkspaceV2ContractTests
             Assert.IsTrue(card.Descendants().Any(element => (string?)element.Attribute(XamlName) == name));
         foreach (var removed in new[] { "VoltageBoostRail", "VoltageBoostValueBox", "DbUnlockToggle", "PowerRail", "PowerLimitValueBox" })
             Assert.IsFalse(xaml.Descendants().Any(element => (string?)element.Attribute(XamlName) == removed));
+        var boost = xaml.Descendants().Single(element => (string?)element.Attribute(XamlName) == "VoltageBoostPercentInput");
+        Assert.AreEqual("0", (string?)boost.Attribute("Minimum"));
+        Assert.AreEqual("100", (string?)boost.Attribute("Maximum"));
+        Assert.IsNull(boost.Attribute("IsEnabled"));
+        var apply = xaml.Descendants().Single(element => (string?)element.Attribute(XamlName) == "VoltageBoostApplyButton");
+        Assert.IsNull(apply.Attribute("IsEnabled"));
+        Assert.AreEqual("OnApplyVoltageBoostClick", (string?)apply.Attribute("Click"));
     }
 
     [TestMethod]
@@ -612,7 +761,7 @@ public sealed class GpuWorkspaceV2ContractTests
 
     private static string ReadSource(params string[] parts)
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var directory = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Jiaolong.ControlCenter.slnx")))
             directory = directory.Parent;
         var root = directory?.FullName ?? throw new DirectoryNotFoundException("无法定位蛟龙仓库根目录。");

@@ -1,0 +1,57 @@
+[
+  {
+    "Path": "src/Jiaolong.ControlCenter/Prototype/PrototypeWindow.xaml.cs",
+    "Bytes": 85584,
+    "SHA256": "02B27F737AF72BEC90104EF5F05344EF15A71FEA6FFBC0A2DD65DB2B03DD1ACB"
+  },
+  {
+    "Path": "src/Jiaolong.ControlCenter/Services/WorkAreaFitSizingSession.cs",
+    "Bytes": 671,
+    "SHA256": "65A5151EE23DCD05DB6196E04DF0F23A27994E56E49A97F5C146F510BD6AF0F0"
+  },
+  {
+    "Path": "tests/Jiaolong.ControlCenter.Tests/WorkAreaFitSizingSessionTests.cs",
+    "Bytes": 2336,
+    "SHA256": "C164F64E6A8E8E83207EEB4031B860498AEF4463C4E471D065CBEB7A0E532CAE"
+  },
+  {
+    "Path": "docs/progress/STATE.md",
+    "Bytes": 7157,
+    "SHA256": "2AFAEFE407F23B6D7AF6DC8488ADAB72B1E2C3BA89F34E76C5D71A73D395CA2E"
+  },
+  {
+    "Path": "docs/progress/FEATURE-COMPLETION-LEDGER.csv",
+    "Bytes": 34058,
+    "SHA256": "7B1BE48A548E1EA44118B7D7B202632E1886993E519C5EBB2A1593D8906187E4"
+  },
+  {
+    "Path": "docs/verification/2026-10-28-home06-home07-user-acceptance.md",
+    "Bytes": 1801,
+    "SHA256": "552FE08996D03B9268362FDCD5EA99A2E165702199513283A3795117D061921A"
+  },
+  {
+    "Path": "docs/verification/2026-10-28-set02-fit-manual-sizing.md",
+    "Bytes": 3134,
+    "SHA256": "FD644DEDCCC04863F7EA4B69B28EF9EA4C21BBD842F95EC4B524C1D0556F4708"
+  },
+  {
+    "Path": "docs/verification/retained/2026-10-28-fit-sizing/regression-restored.trx",
+    "Bytes": 13313,
+    "SHA256": "94C508A06448C71E853350F2FA7E6B48C9B49472142BD6E5AE986EE5B8948EA5"
+  },
+  {
+    "Path": "docs/verification/retained/2026-10-28-fit-sizing/result-restored.json",
+    "Bytes": 324,
+    "SHA256": "6E0BC13B575D874A9A008B382D344FC18949FC82AF7552999B3C8E1BD7BFCFE3"
+  },
+  {
+    "Path": "docs/verification/retained/2026-10-28-fit-sizing/verification.json",
+    "Bytes": 1373,
+    "SHA256": "1442A6BCD06A6395B9BB0FE3A8B22EF3F5C53C2CE55D5ACD9AD67F5D4A8F630C"
+  },
+  {
+    "Path": "docs/verification/retained/2026-10-28-fit-sizing/result.json",
+    "Bytes": 386,
+    "SHA256": "9E2DA0ABCA386929CE92BD1011DFF16CBDE8250A525F6E69B24BE8A06F9D9368"
+  }
+]

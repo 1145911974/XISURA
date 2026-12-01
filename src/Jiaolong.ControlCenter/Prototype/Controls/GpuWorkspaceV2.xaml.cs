@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.Json;
 using Jiaolong.Contracts.Commands;
 using Jiaolong.Contracts.Models;
@@ -33,6 +33,7 @@ public sealed partial class GpuWorkspaceV2 : UserControl
     private bool coreOffsetDirty;
     private int? coreOffsetAppliedKhz;
     private GpuVfState? lastGpuVf;
+    private bool? lastGpuVfCapabilityAvailable;
     private string? displayedLimitReason;
     private string? pendingLimitReason;
     private DateTime pendingLimitSinceUtc;
@@ -42,8 +43,9 @@ public sealed partial class GpuWorkspaceV2 : UserControl
 
     public GpuWorkspaceV2()
     {
-        presetStore = new(capabilities: () => session?.State?.Capabilities);
-        InitializeComponent();
+        presetStore = new(capabilities: () => session?.State?.Capabilities, baseline: () => session?.SchedulingBaseline);
+        try { InitializeComponent(); }
+        catch (Exception error) { Jiaolong_ControlCenter.Services.AppRuntimeLog.Write($"GpuWorkspaceV2 XAML initialization failed (0x{error.HResult:X8}): {error}"); throw; }
         PresetToolbar.PresetRenamed += async (_, key) =>
         {
             try { if (Catalog is not null) await Catalog.RenameAsync(key); }
@@ -73,11 +75,28 @@ public sealed partial class GpuWorkspaceV2 : UserControl
             rail.AddHandler(PointerCaptureLostEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => gpuRailPointerHeld = false), true);
         }
         PresetToolbar.SelectedKey = PresetKey.Create(ControlModeId.Turbo, 2);
-        CoreRail.SetValue(2280);
+        CoreRail.SetValue(null);
+        CoreRail.Visibility = CoreValueBox.Visibility = Visibility.Collapsed;
         MemoryRail.SetValue(0);
-        ApplyCoreOffsetProfile(-500, 500, 0);
+        ApplyCoreOffsetProfile(-1000, 1000, 0);
         CoreRail.ValueChanged += (_, value) => UpdateClockDraft(value, fromRail: true);
         CoreValueBox.ValueChanged += (_, value) => UpdateClockDraft(value, fromRail: false);
+        VoltageBoostPercentInput.ValueChanged += (_, _) =>
+        {
+            if (!PresetToolbar.IsEditingPreset || gpuPresetLoading || gpuEditorLoading) return;
+            try { CaptureVoltageBoostPresetPercent(VoltageBoostPercentInput.Value); }
+            catch (ArgumentOutOfRangeException)
+            {
+                gpuPresetLoading = true;
+                try { VoltageBoostPercentInput.Value = lastVoltageBoostPresetPercent; }
+                finally { gpuPresetLoading = false; }
+                _ = PresetToolbar.ShowStatusAsync("Voltage Boost 必须为 0–100 的整数百分比，输入未保存");
+                return;
+            }
+            lastVoltageBoostPresetPercent = VoltageBoostPercentInput.Value;
+            voltageBoostPresetDirty = true;
+            MarkPresetDirty(submitLive: false);
+        };
         MemoryRail.ValueChanged += (_, value) =>
         {
             if (memorySynchronizing) return;
@@ -154,11 +173,8 @@ public sealed partial class GpuWorkspaceV2 : UserControl
 
     public void ApplyTelemetry(HardwareSnapshot snapshot)
     {
-        var powerCeilingText = snapshot.GpuEnforcedPowerLimitWatts is double enforced
-            ? snapshot.GpuMaximumPowerLimitWatts is double maximum
-                ? $"当前 {enforced:0} / 最高 {maximum:0} W"
-                : $"当前上限 {enforced:0} W"
-            : "驱动上限 -- W";
+        var powerCeilingText = GpuViewModel.FormatPowerCeiling(
+            snapshot.GpuEnforcedPowerLimitWatts, snapshot.GpuMaximumPowerLimitWatts);
         if (GpuPowerCeilingText.Text != powerCeilingText)
             GpuPowerCeilingText.Text = powerCeilingText;
         double? gpuVoltageMv = snapshot.GpuCoreVoltageVolts is >= 0.3 and <= 2.0
@@ -267,11 +283,13 @@ public sealed partial class GpuWorkspaceV2 : UserControl
     public void ApplyState(HomeStateSnapshot snapshot)
     {
         UpdateGpuActiveBadge(snapshot);
+        ApplyVoltageBoostState(snapshot);
+        ApplyVoltageLockState(snapshot);
         string? gpuName = snapshot.Capabilities.Identity?.GpuName;
         RouteDiagram.SetGpuName(gpuName);
         bool muxAvailable = CapabilityAvailable(snapshot, "muxMode");
         bool tuningAvailable = CapabilityAvailable(snapshot, "gpuFrequencyLimit") &&
-            snapshot.Capabilities.Fields.Any(item => item.Key == "coreFrequencyLimitMhz" && item.Readable && item.Writable) &&
+            snapshot.Capabilities.Fields.Any(item => item.Key == "coreFrequencyLimitMhz" && item.Writable) &&
             snapshot.Controls.GpuClockLimit is { Error: null, MaximumMhz: > 0 };
         RouteDiagram.SetAvailable(muxAvailable);
         if (muxAvailable && snapshot.Controls.MuxMode is MuxMode mode)
@@ -280,16 +298,12 @@ public sealed partial class GpuWorkspaceV2 : UserControl
         if (PresetToolbar.IsEditingPreset || gpuEditorLoading || gpuRailPointerHeld || CoreValueBox.IsInputPending || MemoryValueBox.IsInputPending || CoreOffsetValueBox.IsInputPending) return;
         // Each group sets its own availability; a blanket reset restarts disabled-state motion on every poll.
         ApplyClockLimitState(snapshot.Controls.GpuClockLimit, tuningAvailable);
-        CoreValueBox.Visibility = Visibility.Visible;
-        CoreLiveUnknown.Text = snapshot.Controls.GpuClockLimit?.SubmittedMhz is int submittedMhz
-            ? $"此前提交 {submittedMhz} MHz · 未读回，暂停写入"
-            : snapshot.Controls.GpuClockLimit?.HasSubmission == true
-                ? "曾请求恢复默认 · 未读回，暂停写入"
-                : "当前锁频未读回 · 暂停写入";
-        CoreLiveUnknown.Visibility = snapshot.Controls.GpuClockLimit is { Error: null, MaximumMhz: > 0 } && !clockDirty
-            ? Visibility.Visible : Visibility.Collapsed;
+        CoreLiveUnknown.Text = snapshot.Controls.GpuClockLimit is { Error: null, MinimumMhz: > 0 } clock && clock.MaximumMhz >= clock.MinimumMhz
+            ? $"支持 {clock.MinimumMhz}–{clock.MaximumMhz} MHz · 当前上限未知"
+            : tuningAvailable ? "支持范围未知 · 当前上限未知" : "驱动限频暂不可用 · 当前上限未知";
+        CoreLiveUnknown.Visibility = tuningAvailable && clockDirty ? Visibility.Collapsed : Visibility.Visible;
         PresetToolbar.SetActionAvailability(!GpuWritePending, gpuVfDirty && !GpuWritePending);
-        TuningStateText.Text = tuningAvailable ? "可调节" : "只读";
+        TuningStateText.Text = tuningAvailable ? "手动调节" : "只读";
         var unavailable = new List<string>(2);
         if (!muxAvailable) unavailable.Add("MUX");
         if (!tuningAvailable) unavailable.Add("GPU 绝对限频");
@@ -303,14 +317,17 @@ public sealed partial class GpuWorkspaceV2 : UserControl
 
     private void ApplyGpuVfState(GpuVfState? hardware, bool capabilityAvailable, bool memoryAvailable, bool coreAvailable)
     {
+        VoltageBoostReadbackText.Text = FormatVoltageBoost(hardware);
         ApplyMemoryOffsetState(hardware, memoryAvailable);
         ApplyCoreOffsetState(hardware, coreAvailable);
         if (gpuVfDirty || gpuVfPending) return;
-        if (hardware is not null && lastGpuVf is not null &&
+        if (hardware is not null && lastGpuVf is not null && lastGpuVfCapabilityAvailable == capabilityAvailable &&
             hardware.Error == lastGpuVf.Error && hardware.MemoryOffsetKhz == lastGpuVf.MemoryOffsetKhz &&
             hardware.CoreOffsetKhz == lastGpuVf.CoreOffsetKhz &&
+            hardware.MinimumOffsetKhz == lastGpuVf.MinimumOffsetKhz && hardware.MaximumOffsetKhz == lastGpuVf.MaximumOffsetKhz &&
             hardware.Nodes.SequenceEqual(lastGpuVf.Nodes)) return;
         lastGpuVf = hardware;
+        lastGpuVfCapabilityAvailable = capabilityAvailable;
         bool ready = capabilityAvailable && hardware is { Nodes.Length: 127, Error: null };
         VoltageFrequencyCurve.ApplyState(new GpuCurveState(ready,
             hardware?.Error ?? "等待驱动曲线读回",
@@ -320,6 +337,17 @@ public sealed partial class GpuWorkspaceV2 : UserControl
         {
             MemoryOffsetKhz = hardware?.MemoryOffsetKhz
         });
+    }
+
+    internal static string FormatVoltageBoost(GpuVfState? hardware)
+    {
+        const string label = "电压 Boost（%）· 只读：";
+        if (hardware?.Source == "suspended-last-known" && hardware.VoltageBoostPercent is uint previous)
+            return $"{label}{previous}%（最近读回，硬件读取已暂停；非毫伏电压）";
+        if (hardware?.Source == "suspended-unavailable") return label + "硬件读取已暂停";
+        if (hardware?.VoltageBoostError is not null || hardware?.Error is not null && hardware.VoltageBoostPercent is null) return label + "驱动读取不可用";
+        return hardware?.VoltageBoostPercent is uint percent
+            ? $"{label}{percent}%（驱动提升比例，非毫伏电压）" : label + "等待驱动读回";
     }
 
     private void OnGpuVfCurveChanged(object? sender, IReadOnlyList<GpuCurveNode> nodes)
@@ -392,34 +420,28 @@ public sealed partial class GpuWorkspaceV2 : UserControl
 
     private void SetTuningControls(bool available)
     {
-        CoreRail.IsEnabled = available;
-        CoreValueBox.IsEnabled = available;
+        _ = available;
+        CoreRail.IsEnabled = true;
+        CoreValueBox.IsEnabled = true;
     }
 
     private static bool HasOffsetReadback(GpuVfState? hardware, bool memory)
-    {
-        if (hardware is null || hardware.Error is not null) return false;
-        int? offset = memory ? hardware.MemoryOffsetKhz : hardware.CoreOffsetKhz;
-        int? minimum = memory ? hardware.MemoryMinimumOffsetKhz : hardware.CoreMinimumOffsetKhz;
-        int? maximum = memory ? hardware.MemoryMaximumOffsetKhz : hardware.CoreMaximumOffsetKhz;
-        return offset.HasValue && minimum.HasValue && maximum.HasValue &&
-            Math.Max(-200000, minimum.Value) <= Math.Min(200000, maximum.Value) &&
-            offset.Value >= minimum.Value && offset.Value <= maximum.Value;
-    }
+        => hardware?.PstateOffsetRange(memory) is not null;
 
     private void ApplyMemoryOffsetState(GpuVfState? hardware, bool capabilityAvailable)
     {
         memoryReady = capabilityAvailable && HasOffsetReadback(hardware, memory: true);
         if (!memoryReady)
         {
-            MemoryRail.IsEnabled = MemoryValueBox.IsEnabled = false;
+            MemoryRail.IsEnabled = MemoryValueBox.IsEnabled = true;
             SetGpuHelpState(MemoryOffsetHelp, "硬件偏移不可用");
             return;
         }
         int offset = hardware!.MemoryOffsetKhz!.Value;
+        var range = hardware.PstateOffsetRange(memory: true)!.Value;
         memorySynchronizing = true;
-        MemoryValueBox.Minimum = MemoryRail.Minimum = Math.Max(-200, hardware.MemoryMinimumOffsetKhz!.Value / 1000d);
-        MemoryValueBox.Maximum = MemoryRail.Maximum = Math.Min(200, hardware.MemoryMaximumOffsetKhz!.Value / 1000d);
+        MemoryValueBox.Minimum = MemoryRail.Minimum = range.MinimumKhz / 1000d;
+        MemoryValueBox.Maximum = MemoryRail.Maximum = range.MaximumKhz / 1000d;
         MemoryRail.LimitValue = MemoryRail.Maximum;
         MemoryRail.Configure();
         memorySynchronizing = false;
@@ -431,7 +453,7 @@ public sealed partial class GpuWorkspaceV2 : UserControl
             memorySynchronizing = false;
         }
         memoryAppliedKhz = offset;
-        MemoryRail.IsEnabled = MemoryValueBox.IsEnabled = !memoryPending;
+        MemoryRail.IsEnabled = MemoryValueBox.IsEnabled = true;
         UpdateMemoryDraft();
     }
 
@@ -454,21 +476,15 @@ public sealed partial class GpuWorkspaceV2 : UserControl
         coreOffsetReady = capabilityAvailable && HasOffsetReadback(hardware, memory: false);
         if (!coreOffsetReady)
         {
-            CoreOffsetRail.IsEnabled = CoreOffsetValueBox.IsEnabled = false;
+            CoreOffsetRail.IsEnabled = CoreOffsetValueBox.IsEnabled = true;
             SetGpuHelpState(CoreOffsetHelp, "硬件偏移不可用");
             return;
         }
         int offset = hardware!.CoreOffsetKhz!.Value;
-        CoreOffsetValueBox.Minimum = Math.Max(-200, hardware.CoreMinimumOffsetKhz!.Value / 1000d);
-        CoreOffsetValueBox.Maximum = Math.Min(200, hardware.CoreMaximumOffsetKhz!.Value / 1000d);
-        if (CoreOffsetValueBox.Minimum > CoreOffsetValueBox.Maximum)
-        {
-            coreOffsetReady = false;
-            CoreOffsetRail.IsEnabled = CoreOffsetValueBox.IsEnabled = false;
-            SetGpuHelpState(CoreOffsetHelp, "驱动偏移范围不可用");
-            return;
-        }
+        var range = hardware.PstateOffsetRange(memory: false)!.Value;
         coreOffsetSynchronizing = true;
+        CoreOffsetValueBox.Minimum = range.MinimumKhz / 1000d;
+        CoreOffsetValueBox.Maximum = range.MaximumKhz / 1000d;
         CoreOffsetRail.Minimum = CoreOffsetValueBox.Minimum;
         CoreOffsetRail.Maximum = CoreOffsetValueBox.Maximum;
         CoreOffsetRail.LimitValue = CoreOffsetValueBox.Maximum;
@@ -482,7 +498,7 @@ public sealed partial class GpuWorkspaceV2 : UserControl
             coreOffsetSynchronizing = false;
         }
         coreOffsetAppliedKhz = offset;
-        CoreOffsetRail.IsEnabled = CoreOffsetValueBox.IsEnabled = !coreOffsetPending;
+        CoreOffsetRail.IsEnabled = CoreOffsetValueBox.IsEnabled = true;
         UpdateCoreOffsetDraft();
     }
 

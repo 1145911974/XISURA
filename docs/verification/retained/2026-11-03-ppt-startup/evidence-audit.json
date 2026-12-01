@@ -1,0 +1,77 @@
+{
+  "AuditedUtc": "2026-11-03T02:24:07.1933662Z",
+  "Files": [
+    {
+      "Name": "Audit-InstalledStartup.ps1",
+      "Length": 3794,
+      "SHA256": "D904A8F5813112A5582840E767246B8BFA7085BE1B9C0DB72CEC9FC590DEA384"
+    },
+    {
+      "Name": "callback-review.md",
+      "Length": 3077,
+      "SHA256": "63C8F4A1857F16A8EAD62590C42EA3AFB2A6926E9018DD11773CBA1DB43D2CFC"
+    },
+    {
+      "Name": "Compare-OfficialModule.ps1",
+      "Length": 2578,
+      "SHA256": "D4C842B93041DCECAB784B8BD11CA02B4ECA83758E34DE1A0567A8EE9179E625"
+    },
+    {
+      "Name": "installed-module-fingerprint.json",
+      "Length": 858,
+      "SHA256": "DC20D5633E12050A4E2EB7D0352A896B1D4B13A2CBAF0833F517EA2F40B18518"
+    },
+    {
+      "Name": "installed-startup-il.txt",
+      "Length": 42324,
+      "SHA256": "C4E8194BD2D55C771540DAC004A3B79D092F55AA779498871122EA6E21411D72"
+    },
+    {
+      "Name": "module-provenance-extra.json",
+      "Length": 3019,
+      "SHA256": "F146F6E034A147517F9C9D5CB031883BAE9934BE7E0A79D0B8F768AF5D20A9AA"
+    },
+    {
+      "Name": "monitor-availability.json",
+      "Length": 282,
+      "SHA256": "91E00F093A84DA6FD9734BA65FC5E61A50F97B516983E81ECEDB0B98252C8CFE"
+    },
+    {
+      "Name": "official-release-module-match.json",
+      "Length": 698,
+      "SHA256": "D2989F8B1438B59D13F11AF86D22C2E61A97C83DC700EA78F5CB91ECA8805427"
+    },
+    {
+      "Name": "official-resource-match.json",
+      "Length": 698,
+      "SHA256": "C72F921135164EB37599E57264A461828D821FE83E116977C761CA94834FF89F"
+    },
+    {
+      "Name": "pinned-RyzenSMU-0.2.2.p",
+      "Length": 20517,
+      "SHA256": "072AF741E2F0AE6E8730133E5EADF6D257400923AD62BD63D24C7523FAF0914C"
+    },
+    {
+      "Name": "pinned-RyzenSMU.p",
+      "Length": 27722,
+      "SHA256": "1AED03FE369AFC49CF154A83BDE104920A34BC37872C68190D686B99F34DE7B5"
+    },
+    {
+      "Name": "release-callback-review.md",
+      "Length": 4547,
+      "SHA256": "993DFAD23B5D539FC7B77FCC3CA7B9536472F3A8B50E33AB622D5733BECA8590"
+    }
+  ],
+  "ReleaseSourceGitBlobSHA1": "e9fd285d6447fb95b7bc6b0a9d65ceddf6c39855",
+  "ModuleReleaseBytesMatch": true,
+  "SourceBuildEquivalenceProven": false,
+  "IncidentGuiEquivalentToInstalled": false,
+  "PptCauseKnown": false,
+  "HardwareSessionStarted": false,
+  "NewProductBuild": false,
+  "Ledger": {
+    "Total": 79,
+    "Completed": 31,
+    "Open": 48
+  }
+}

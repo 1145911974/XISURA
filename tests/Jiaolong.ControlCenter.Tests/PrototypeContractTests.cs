@@ -469,8 +469,8 @@ public sealed class PrototypeContractTests
         StringAssert.Contains(shell, "x:Name=\"WindowTitleBar\"");
         StringAssert.Contains(shell, "Stretch=\"Uniform\"");
         Assert.IsFalse(shell.Contains("TitleBar.RightHeader", StringComparison.Ordinal));
-        StringAssert.Contains(shell, "GradientStop Color=\"#FF010204\"");
-        StringAssert.Contains(shell, "Canvas.Top=\"933\" Width=\"1380\" Height=\"112\"");
+        StringAssert.Contains(shell, "Canvas.Top=\"997\" Width=\"1380\" Height=\"48\"");
+        StringAssert.Contains(shell, "GradientStop Color=\"#F0010204\"");
         StringAssert.Contains(shell, "x:Name=\"TopPageFadeMask\"");
         StringAssert.Contains(shell, "x:Name=\"BottomPageFadeMask\"");
         StringAssert.Contains(code, "SetPageFadeMasksVisible(destination != \"Home\")");
@@ -815,6 +815,18 @@ public sealed class PrototypeContractTests
     }
 
     [TestMethod]
+    public void Startup_and_window_activation_preserve_the_users_input_method()
+    {
+        foreach (var path in new[] { new[] { "App.xaml.cs" }, new[] { "Program.cs" },
+            new[] { "Prototype", "PrototypeWindow.xaml.cs" } })
+        {
+            var source = ReadSource(new[] { "src", "Jiaolong.ControlCenter" }.Concat(path).ToArray());
+            Assert.IsFalse(source.Contains("ProcessInputMethod.UseMicrosoftPinyin(", StringComparison.Ordinal),
+                string.Join('/', path) + " must not select a different input processor for the user.");
+        }
+    }
+
+    [TestMethod]
     public void Prototype_window_prefers_a_secondary_display_when_available()
     {
         var window = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindow.xaml.cs");
@@ -824,6 +836,9 @@ public sealed class PrototypeContractTests
         StringAssert.Contains(window, "DisplayAreaFallback.Primary");
         StringAssert.Contains(window, "MoveToSecondaryDisplay");
         StringAssert.Contains(window, "DispatcherQueue.TryEnqueue");
+        var chrome = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindowChrome.cs");
+        StringAssert.Contains(chrome, "Environment.GetCommandLineArgs().Any");
+        StringAssert.Contains(chrome, "\"--accept-secondary\"");
     }
 
     [TestMethod]
@@ -1190,7 +1205,7 @@ public sealed class PrototypeContractTests
 
     private static string ReadSource(params string[] segments)
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        var root = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
         while (root.Parent is not null && !File.Exists(Path.Combine(root.FullName, "Jiaolong.ControlCenter.slnx"))) root = root.Parent;
         return File.ReadAllText(Path.Combine(new[] { root.FullName }.Concat(segments).ToArray()));
     }

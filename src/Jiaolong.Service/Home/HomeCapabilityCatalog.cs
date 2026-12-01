@@ -5,12 +5,20 @@ namespace Jiaolong.Service.Home;
 
 public static class HomeCapabilityCatalog
 {
+    internal static string PresetFieldCapability(string field) => field switch
+    {
+        "voltageBoostPercentSetting" => "voltageBoost",
+        "voltageLockMillivoltsSetting" => "voltageLock",
+        _ => field
+    };
+
     public static IReadOnlyList<string> ControlKeys { get; } =
     [
         "performanceMode",
         "cpuTuning",
         "cpuTuning:curveOptimizer",
         "cpuTuning:smu",
+        "cpuTuning:oc",
         "cpuTuning:pbo",
         "strongCooling",
         "fanControl",
@@ -31,12 +39,13 @@ public static class HomeCapabilityCatalog
     {
         SetPerformanceModeCommand => "performanceMode",
         SetMuxModeCommand => "muxMode",
-        SetCpuTuningCommand or SetCpuTuningBatchCommand => "cpuTuning",
+        SetCpuTuningCommand or SetCpuTuningBatchCommand or SubmitCpuOemLimitCommand or SubmitCpuSmuLimitCommand or SetBootProcessorLimitCommand => "cpuTuning",
         SetGpuVfCurveCommand => "gpuVfCurve",
         SetGpuMemoryOffsetCommand => "gpuMemoryOffset",
         SetGpuCoreOffsetCommand => "gpuCoreOffset",
         SetGpuFrequencyLimitCommand => "gpuFrequencyLimit",
         SetGpuVoltageBoostCommand => "gpuVoltageBoost",
+        SetGpuVoltageLockCommand => "gpuVoltageLock",
         SetGpuPowerLimitCommand => "gpuPowerLimit",
         SetGpuPowerPolicyCommand => "gpuPowerLimit",
         SetLidLogoCommand => "quickSetting:lidLogo",
@@ -68,6 +77,10 @@ public static class HomeCapabilityCatalog
                 _ => null
             };
             if (fieldKey is null || item.State != CapabilityState.Available) return item;
+            // Independently verified scalars do not require the aggregate protocol.
+            if (item.Key == "cpuTuning:smu" && fields.Any(field => field.Key is "pptWatts" or "mp1TemperatureC" or "tdcCurrentMilliamps" or "edcCurrentMilliamps" &&
+                field is { Availability: CapabilityState.Available, Readable: true, Writable: true, VerifiedAtUtc: not null }))
+                return item;
             var field = fields.FirstOrDefault(value => value.Key == fieldKey);
             if (field is { Availability: CapabilityState.Available, Writable: true }) return item;
             return item with

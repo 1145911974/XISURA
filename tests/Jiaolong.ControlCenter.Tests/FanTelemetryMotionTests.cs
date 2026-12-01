@@ -6,7 +6,7 @@ public sealed class FanTelemetryMotionTests
     [TestMethod]
     public void Fan_readouts_use_smoothed_frame_values_without_fabricating_unknown_rpm()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        var root = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
         const string path = "src/Jiaolong.ControlCenter/Prototype/Controls/FanWorkspaceV2.xaml.cs";
         while (root is not null && !File.Exists(Path.Combine(root.FullName, path))) root = root.Parent;
         Assert.IsNotNull(root);

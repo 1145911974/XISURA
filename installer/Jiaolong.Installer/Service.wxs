@@ -11,6 +11,7 @@
         Type="ownProcess"
         Start="auto"
         Account="LocalSystem"
+        Arguments="[XISURA_SERVICE_ARGUMENTS]"
         ErrorControl="normal"
         Vital="yes">
         <ServiceConfig

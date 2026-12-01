@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Jiaolong.Service.Home;
 
 // The driver must accept these versioned layouts; unsupported responses fail before any write.
-internal sealed class NvapiVfInterop : IDisposable
+internal sealed partial class NvapiVfInterop : IDisposable
 {
     internal readonly record struct PstateMemory(int OffsetKhz, int MinimumKhz, int MaximumKhz,
         int CorePstateOffsetKhz, int CoreVoltageDeltaUv, int StateCount, int ClockCount);
@@ -142,6 +142,12 @@ internal sealed class NvapiVfInterop : IDisposable
 
     public (IntPtr Gpu, byte[] Mask) OpenSingleGpu()
     {
+        var gpu = OpenSinglePhysicalGpu();
+        return (gpu, ReadRaw(gpu, 1350257497u, MaskSize, [])[4..36]);
+    }
+
+    internal IntPtr OpenSinglePhysicalGpu()
+    {
         EnsureAccess(readOnly: true);
         EnsureInitialized();
         var handles = new IntPtr[64];
@@ -158,7 +164,7 @@ internal sealed class NvapiVfInterop : IDisposable
         }
         finally { EnsureAccess(readOnly: true); }
         if (count != 1) throw new InvalidOperationException($"Expected one NVIDIA GPU, found {count}");
-        return (handles[0], ReadRaw(handles[0], 1350257497u, MaskSize, [])[4..36]);
+        return handles[0];
     }
 
     public (int VoltageMv, int BaseMhz)[] ReadCurve(IntPtr gpu, byte[] mask)
@@ -175,6 +181,58 @@ internal sealed class NvapiVfInterop : IDisposable
             previousMv = mv;
         }
         return nodes.ToArray();
+    }
+
+    // Protocol reference: GaoXanSheng/JiaolongControl (MIT), commit 73f2ae839c323c3756337f9a3ffed641070fd618,
+    // JiaoLongControl/Server/Core/Native/NvGpuCurveInterop.cs:48-49,590-597. Percent is not absolute mV.
+    internal sealed record VoltageBoostSnapshot(uint Percent, byte[] Raw);
+
+    public VoltageBoostSnapshot ReadVoltageBoostSnapshot(IntPtr gpu)
+    {
+        byte[] raw = ReadRaw(gpu, 0x9DF23CA1, 40, []);
+        var snapshot = new VoltageBoostSnapshot(BitConverter.ToUInt32(raw, 4), raw);
+        ValidateVoltageBoostSnapshot(snapshot);
+        return snapshot;
+    }
+
+    public void SetVoltageBoostPercent(IntPtr gpu, VoltageBoostSnapshot before, uint percent)
+    {
+        if (percent > 100) throw new ArgumentOutOfRangeException(nameof(percent));
+        ValidateVoltageBoostSnapshot(before);
+        byte[] target = before.Raw.ToArray();
+        BitConverter.GetBytes(percent).CopyTo(target, 4);
+        WriteVoltageBoostSnapshot(gpu, before, new(percent, target));
+    }
+
+    public void RestoreVoltageBoostSnapshot(IntPtr gpu, VoltageBoostSnapshot original, VoltageBoostSnapshot expectedCurrent)
+    {
+        ValidateVoltageBoostSnapshot(original);
+        WriteVoltageBoostSnapshot(gpu, expectedCurrent, original);
+    }
+
+    private void WriteVoltageBoostSnapshot(IntPtr gpu, VoltageBoostSnapshot expected, VoltageBoostSnapshot target)
+    {
+        ValidateVoltageBoostSnapshot(expected);
+        // Copy before any native call: neither the caller nor a native setter may mutate the retained baseline.
+        byte[] before = expected.Raw.ToArray(), desired = target.Raw.ToArray();
+        if (!ReadVoltageBoostSnapshot(gpu).Raw.SequenceEqual(before))
+            throw new InvalidDataException("gpuVoltageBoostExternalState");
+        Call(gpu, 0xB9306D9B, desired.ToArray(), write: true);
+        if (!ReadVoltageBoostSnapshot(gpu).Raw.SequenceEqual(desired))
+            throw new InvalidDataException("gpuVoltageBoostReadbackMismatch");
+    }
+
+    private static void ValidateVoltageBoostSnapshot(VoltageBoostSnapshot snapshot)
+    {
+        if (snapshot is null || snapshot.Raw is not { Length: 40 } ||
+            BitConverter.ToUInt32(snapshot.Raw, 0) != (40u | 1u << 16) || snapshot.Percent > 100 ||
+            BitConverter.ToUInt32(snapshot.Raw, 4) != snapshot.Percent)
+            throw new InvalidDataException("gpuVoltageBoostSnapshotInvalid");
+    }
+
+    public uint ReadVoltageBoostPercent(IntPtr gpu)
+    {
+        return ReadVoltageBoostSnapshot(gpu).Percent;
     }
 
     public int[] ReadDeltas(IntPtr gpu, byte[] mask, int count)

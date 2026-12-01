@@ -129,9 +129,9 @@ public sealed partial class GpuVoltageFrequencyCurve : UserControl
         double minimumTarget = 0d;
         double maximumTarget = 0d;
         bool feasible = available && editorMode == EditorMode.Basic && TryGetTargetRange(out minimumTarget, out maximumTarget);
-        TargetVoltageBox.IsEnabled = ManualVoltageBox.IsEnabled = available;
-        TargetFrequencyBox.IsEnabled = feasible;
-        ManualOffsetBox.IsEnabled = available;
+        TargetVoltageBox.IsEnabled = ManualVoltageBox.IsEnabled = true;
+        TargetFrequencyBox.IsEnabled = true;
+        ManualOffsetBox.IsEnabled = true;
         CurveHelp.Help = CurveHelp.Help with { CurrentValue = available
             ? $"驱动曲线已读回  ·  频率偏移保护范围 {visual.MinimumOffsetMhz:0}～{visual.MaximumOffsetMhz:0} MHz" +
               (visual.MemoryOffsetKhz is int memory ? $"  ·  显存偏移 {memory / 1000d:0} MHz" : "")
@@ -187,7 +187,7 @@ public sealed partial class GpuVoltageFrequencyCurve : UserControl
         ManualOffsetBox.Maximum = visual.MaximumOffsetMhz;
         ManualOffsetBox.Value = visual.Nodes[anchorIndex].OffsetMhz;
         bool linearFeasible = TryGetLinearRange(selectedLinearIndex, out double linearMinimum, out double linearMaximum);
-        LinearOffsetBox.IsEnabled = linearFeasible;
+        LinearOffsetBox.IsEnabled = true;
         if (linearFeasible)
         {
             LinearOffsetBox.Minimum = linearMinimum;
@@ -709,7 +709,7 @@ public sealed partial class GpuVoltageFrequencyCurve : UserControl
         ReferenceText.Visibility = Visibility.Collapsed;
         FeasibleRangeText.Text = LinearRangeText.Text = "--";
         LinearSelectedText.Text = "--";
-        LinearOffsetBox.IsEnabled = false;
+        LinearOffsetBox.IsEnabled = true;
         ReadbackPointText.Text = PreviewPointText.Text = ManualReadbackText.Text = ManualPreviewText.Text = "--";
     }
 

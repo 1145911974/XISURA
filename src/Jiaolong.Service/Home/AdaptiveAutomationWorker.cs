@@ -10,7 +10,9 @@ public sealed class AdaptiveAutomationWorker(
     HomeServiceRuntime runtime,
     AdaptiveAutomationHardwareProvider hardware,
     ILogger<AdaptiveAutomationWorker> logger,
-    TimeProvider? timeProvider = null) : BackgroundService
+    TimeProvider? timeProvider = null,
+    AdaptiveProcessCpuReader? processCpuReader = null,
+    AdaptiveProcessGpuReader? processGpuReader = null) : BackgroundService
 {
     private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan TelemetryMaxAge = TimeSpan.FromSeconds(3);
@@ -19,6 +21,8 @@ public sealed class AdaptiveAutomationWorker(
     private readonly SemaphoreSlim cycleGate = new(1, 1);
     private readonly AdaptiveRuleSession ruleSession = new();
     private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
+    private readonly AdaptiveProcessCpuReader processCpu = processCpuReader ?? new(timeProvider);
+    private readonly AdaptiveProcessGpuReader processGpu = processGpuReader ?? new(timeProvider);
     private readonly long startedAt = (timeProvider ?? TimeProvider.System).GetTimestamp();
     private long publishedRevision = -1;
     private readonly Dictionary<PresetKey, PageSelection[]> publishedSelections = new();
@@ -56,7 +60,7 @@ public sealed class AdaptiveAutomationWorker(
                 catch (Exception exception)
                 {
                     logger.LogWarning(exception, "Adaptive service tick failed; retrying after {seconds}s", FailureBackoff.TotalSeconds);
-                    ruleSession.Reset();
+                    ResetObservations();
                     retryAfterUtc = clock.GetUtcNow() + FailureBackoff;
                     lastError = exception is OperationCanceledException ? "自动执行超过时限；保留恢复状态，稍后重试。" : "自动执行失败；保留恢复状态，稍后重试。";
                     var failed = await store.ReadAsync(CancellationToken.None);
@@ -78,11 +82,17 @@ public sealed class AdaptiveAutomationWorker(
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
         var saved = await store.ReadAsync(deadline.Token);
-        if (runtime.IsSuspended) { ruleSession.Reset(); return; }
+        if (runtime.IsSuspended || !runtime.CanRunClientAutomation(saved.OwnerSid)) { ResetObservations(); return; }
+        if (saved.Recovery is not null)
+        {
+            ResetObservations();
+            await PublishStatusAsync(saved.Configuration, false, "原自动调度恢复记录尚未处理，自动执行已暂停。", null, cancellationToken);
+            return;
+        }
         if (saved.Revision != seenRevision)
         {
             seenRevision = saved.Revision;
-            ruleSession.Reset();
+            ResetObservations();
             runtimePolicy = null;
             configurationChanged = true;
             failures.Clear(); pausedTarget = null; retryAfterUtc = default;
@@ -90,14 +100,14 @@ public sealed class AdaptiveAutomationWorker(
 
         if (saved.Configuration is not { Enabled: true } configuration)
         {
-            ruleSession.Reset();
+            ResetObservations();
             // Disable transfers control to the user; it never restores an old whole-machine snapshot.
             await PublishStatusAsync(saved.Configuration, false, "自动调度已关闭。", null, cancellationToken);
             return;
         }
         if (saved.ManualOverrideUntilUtc is { } manualUntil && now < manualUntil)
         {
-            ruleSession.Reset();
+            ResetObservations();
             if (saved.ManualModeChanged)
             {
                 currentTarget = null;
@@ -112,7 +122,7 @@ public sealed class AdaptiveAutomationWorker(
         if (seenHardwareEpoch != runtime.Execution.HardwareEpoch)
         {
             seenHardwareEpoch = runtime.Execution.HardwareEpoch;
-            ruleSession.Reset(); failures.Clear(); pausedTarget = null;
+            ResetObservations(); failures.Clear(); pausedTarget = null;
             retryAfterUtc = default; submittedRevision = -1;
         }
         var unresolved = await runtime.ReadUnresolvedOperationsAsync(deadline.Token);
@@ -123,28 +133,37 @@ public sealed class AdaptiveAutomationWorker(
         if (state.Capabilities.SupportState != DeviceSupportState.Ready || state.Controls.PerformanceMode is not { } mode ||
             telemetry is null || now - telemetry.CapturedAtUtc > TelemetryMaxAge || telemetry.CapturedAtUtc > now.AddSeconds(1))
         {
-            ruleSession.Reset();
+            ResetObservations();
             await PublishStatusAsync(configuration, false, "服务/硬件状态不可用或遥测超过 3 秒，暂停自动判定。", null, cancellationToken);
             return;
         }
         var currentStage = ResolveCurrentStage(mode);
         if (currentStage is null)
         {
-            ruleSession.Reset();
+            ResetObservations();
             await PublishStatusAsync(configuration, false, "当前性能模式无法映射为办公、游戏或狂飙阶段。", telemetry.CapturedAtUtc, cancellationToken);
             return;
         }
 
         var context = IsFresh(saved.ClientContext, now) ? saved.ClientContext : null;
         var policy = runtimePolicy ??= AdaptiveAutomationConfigurationValidator.ToTriggerPolicy(configuration);
-        bool contextIncomplete = policy.Advanced.ApplicationRules.Any(rule =>
-            rule.ForegroundOnly ? context?.ForegroundExecutable is null : context?.RunningExecutables is null) ||
-            policy.Advanced.IdleReturnEnabled && context?.IdleSeconds is null;
         var matchedApplication = policy.Advanced.ApplicationRules.FirstOrDefault(rule => rule.ForegroundOnly
             ? string.Equals(rule.Executable, context?.ForegroundExecutable, StringComparison.OrdinalIgnoreCase)
             : context?.RunningExecutables?.Contains(rule.Executable, StringComparer.OrdinalIgnoreCase) == true);
         var executable = matchedApplication?.Executable ?? context?.ForegroundExecutable ?? string.Empty;
         var idleSeconds = policy.Advanced.IdleReturnEnabled ? context?.IdleSeconds ?? 0 : 0;
+        double? processCpuPercent = null;
+        double? processGpuPercent = null;
+        if (context is not null && matchedApplication is { RequireActivity: true } &&
+            runtime.GetClientAutomationProcessScope(saved.OwnerSid) is { } processOwner)
+        {
+            var processScope = $"{processOwner.ClientSessionId:N}/{saved.Revision}/{runtime.Execution.HardwareEpoch}";
+            processCpuPercent = processCpu.Read(matchedApplication.Executable, processOwner.OwnerSid, processOwner.SessionId,
+                processScope);
+            processGpuPercent = processGpu.Read(matchedApplication.Executable, processOwner.OwnerSid, processOwner.SessionId,
+                processScope);
+        }
+        else { processCpu.Reset(); processGpu.Reset(); }
         var input = new AdaptiveTrialInput
         {
             CpuObservedAtUtc = telemetry.CpuUsageObservedAtUtc ?? telemetry.CapturedAtUtc,
@@ -158,13 +177,16 @@ public sealed class AdaptiveAutomationWorker(
             AcConnected = telemetry.AcPowerConnected,
             BatteryPercent = telemetry.BatteryPercent,
             BatterySaver = telemetry.BatterySaver,
+            ProcessCpuPercent = processCpuPercent,
+            ProcessGpuPercent = processGpuPercent,
             Executable = executable,
             Foreground = context?.ForegroundExecutable is { } foreground && string.Equals(executable, foreground, StringComparison.OrdinalIgnoreCase),
             IdleSeconds = idleSeconds,
             Current = currentStage.Value,
             ReapplyCurrentTarget = configurationChanged,
             ConfigurationChanged = configurationChanged,
-            ApplicationContextAvailable = !contextIncomplete,
+            // An unrelated missing signal must not disable an independently matched rule.
+            ApplicationContextAvailable = matchedApplication is not null,
             IdleContextAvailable = context?.IdleSeconds is not null
         };
         var result = ruleSession.Evaluate(policy, input, telemetry.CapturedAtUtc, clock.GetElapsedTime(startedAt));
@@ -198,6 +220,18 @@ public sealed class AdaptiveAutomationWorker(
         if (now < retryAfterUtc) return;
         if (result.Target is not { } target)
         {
+            if (!ruleSession.RequiresEcRelease && telemetry.AcPowerConnected is bool ac &&
+                submittedRevision == saved.Revision && submittedTarget is { } previous &&
+                AdaptiveAutomationConfigurationValidator.ToTargetMap(configuration.TargetMap)
+                    .GetTarget(ac ? AdaptivePowerSource.Ac : AdaptivePowerSource.Dc, currentStage.Value) == previous)
+            {
+                var cpuStatus = await ApplyCpuFollowAsync(saved, previous, deadline.Token);
+                if (cpuStatus is not null)
+                {
+                    await PublishStatusAsync(configuration, true, cpuStatus, lastEvaluationUtc, cancellationToken);
+                    return;
+                }
+            }
             await PublishStatusAsync(configuration, true, result.Reason, lastEvaluationUtc, cancellationToken);
             return;
         }
@@ -216,6 +250,12 @@ public sealed class AdaptiveAutomationWorker(
         }
         if (submittedTarget == key && submittedRevision == saved.Revision)
         {
+            var cpuStatus = await ApplyCpuFollowAsync(saved, key, deadline.Token);
+            if (cpuStatus is not null)
+            {
+                await PublishStatusAsync(configuration, true, cpuStatus, lastEvaluationUtc, cancellationToken);
+                return;
+            }
             await PublishStatusAsync(configuration, true, targetApplyState == ApplyState.SubmittedUnverified
                 ? "目标已提交，实际模式尚无独立确认；不重复写入。" : "有效目标未变化，不重复写入。", lastEvaluationUtc, cancellationToken);
             return;
@@ -280,9 +320,11 @@ public sealed class AdaptiveAutomationWorker(
             return;
         }
         submittedTarget = key; submittedRevision = saved.Revision;
-        unverifiedNativeMode = applied.VerifiedPerformanceMode != preset.PerformanceMode;
-        targetApplyState = unverifiedNativeMode ? ApplyState.SubmittedUnverified : ApplyState.Confirmed;
-        if (!unverifiedNativeMode)
+        bool modeVerified = applied.VerifiedPerformanceMode == preset.PerformanceMode;
+        // Retaining the current mode creates no new uncertain write, but cannot clear an earlier one.
+        unverifiedNativeMode = !modeVerified && (unverifiedNativeMode || applied.Mutation != HardwareMutation.NoMutation);
+        targetApplyState = modeVerified ? ApplyState.Confirmed : ApplyState.SubmittedUnverified;
+        if (modeVerified)
         {
             currentTarget = key;
             currentStageOverride = target;
@@ -295,8 +337,51 @@ public sealed class AdaptiveAutomationWorker(
         lastError = partial ? string.Join("；", pages.Where(page => page.State is ApplyState.Partial or ApplyState.Failed or ApplyState.Unknown)
             .Select(page => $"{page.Page}: {page.ErrorCode ?? string.Join(',', page.SkippedFields)}")) : null;
         if (partial) targetApplyState = ApplyState.Partial;
-        await PublishStatusAsync(configuration, true, partial ? $"已提交{PresetLabel(key)}；部分字段未应用：{lastError}"
-            : $"已提交{PresetLabel(key)}；模式与字段是否确认以独立读回证据为准。", lastEvaluationUtc, CancellationToken.None);
+        string? cpuFollowStatus = await ApplyCpuFollowAsync(saved, key, deadline.Token);
+        await PublishStatusAsync(configuration, true, partial ? $"已提交{PresetLabel(key)}；部分字段未应用：{lastError}。{cpuFollowStatus}"
+            : cpuFollowStatus ?? $"已提交{PresetLabel(key)}；模式与字段是否确认以独立读回证据为准。", lastEvaluationUtc, CancellationToken.None);
+    }
+
+    private async Task<string?> ApplyCpuFollowAsync(AdaptiveAutomationStoreSnapshot saved, PresetKey target, CancellationToken token)
+    {
+        try { return await ApplyCpuFollowCoreAsync(saved, target, token); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            logger.LogWarning(error, "CPU follow evidence unavailable");
+            return "CPU 自动字段记录无法读取或保存；已停止提交，请检查诊断。";
+        }
+    }
+
+    private async Task<string?> ApplyCpuFollowCoreAsync(AdaptiveAutomationStoreSnapshot saved, PresetKey target, CancellationToken token)
+    {
+        if (saved.OwnerSid is not { Length: > 0 } owner || saved.Configuration is null) return null;
+        var prepared = await runtime.PrepareCpuFollowTargetAsync(owner, saved.Revision, target, token);
+        if (prepared is null) return null;
+        var (intent, activation) = prepared.Value;
+        if (intent.PerformanceSelection is not { Follow: true } selection) return null;
+        var preset = saved.Configuration.Presets.SingleOrDefault(item => item.Key == target);
+        var page = preset?.Pages.SingleOrDefault(item => item.Page == ControlPageId.Performance &&
+            item.Key == selection.Key && item.Revision == selection.Revision);
+        if (page?.CpuUnverifiedSubmissions is not { Count: > 0 } entries) return null;
+
+        int submitted = 0;
+        foreach (var item in entries)
+        {
+            var reference = new PresetSubmissionReference(page.Key, page.Revision, item.Field, item.Value);
+            if (!await runtime.HasCpuFollowAuthorizationAsync(owner, saved.Revision, reference, token))
+                return "CPU 自动预设字段等待本次会话授权；不会自动提交。";
+            var previous = await runtime.ReadCpuFollowAttemptAsync(activation, reference, token);
+            if (previous is { State: CpuFollowFieldAttemptState.SubmittedUnverified }) { submitted++; continue; }
+            if (previous is not null)
+                return $"CPU 自动字段 {item.Field} 的此前结果为 {previous.State}；已停止重复提交。";
+            var command = CpuPresetSubmissionCommandFactory.Create(reference, Guid.NewGuid(), true);
+            if (command is null) return $"CPU 自动字段 {item.Field} 不受支持。";
+            var result = await hardware.ExecuteAutomaticCpuFollowCommandAsync(runtime, command, intent, activation, token);
+            if (result is not { State: CommandState.Applied, Error: null, SubmissionStatus: "SubmittedUnverified" })
+                return $"CPU 自动字段 {item.Field} 未确认：{result.SubmissionStatus ?? result.Error?.Code.ToString() ?? result.State.ToString()}；已停止后续字段。";
+            submitted++;
+        }
+        return $"CPU 自动预设已提交 {submitted}/{entries.Count} 项；实际效果及恢复尚未验证。";
     }
 
     // Legacy configuration remains readable; its Windows values join the same page compiler.
@@ -353,6 +438,7 @@ public sealed class AdaptiveAutomationWorker(
         if (plan.MaxFrequencyMhz is not null && state.MaxFrequencyMhz is null) return false;
         if (plan.AcMaxFrequencyMhz is not null && (state.AcMaxFrequencyMhz is null || state.DcMaxFrequencyMhz is null)) return false;
         if (plan.BoostEnabled is not null && state.BoostEnabled is null) return false;
+        if (plan.BoostPolicy is not null && CpuBoostPolicy.FromState(state) is null) return false;
         if (plan.WindowsPowerSchemeId is not null && state.WindowsPowerSchemeId is null) return false;
         return plan.AcMinActiveCoresPercent is null || state.AcMinActiveCoresPercent is not null && state.DcMinActiveCoresPercent is not null;
     }
@@ -364,7 +450,9 @@ public sealed class AdaptiveAutomationWorker(
             (state.AcMaxFrequencyMhz is null || state.AcMaxFrequencyMhz == plan.MaxFrequencyMhz) &&
             (state.DcMaxFrequencyMhz is null || state.DcMaxFrequencyMhz == plan.MaxFrequencyMhz)) &&
             (plan.AcMaxFrequencyMhz is null || state.AcMaxFrequencyMhz == plan.AcMaxFrequencyMhz && state.DcMaxFrequencyMhz == plan.DcMaxFrequencyMhz) &&
-            (plan.BoostEnabled is null || state.BoostEnabled == plan.BoostEnabled) &&
+            (plan.BoostEnabled is null || (CpuBoostPolicy.FromState(state) is { } actualBoost
+                ? actualBoost.MatchesToggle(plan.BoostEnabled.Value) : state.BoostEnabled == plan.BoostEnabled)) &&
+            (plan.BoostPolicy is null || CpuBoostPolicy.FromState(state) == plan.BoostPolicy) &&
             (plan.WindowsPowerSchemeId is null || state.WindowsPowerSchemeId == plan.WindowsPowerSchemeId) &&
             (plan.AcMinActiveCoresPercent is null || state.AcMinActiveCoresPercent == plan.AcMinActiveCoresPercent && state.DcMinActiveCoresPercent == plan.DcMinActiveCoresPercent) &&
             (plan.Advanced?.PboScalar is null || state.PboScalar == plan.Advanced.PboScalar) &&
@@ -376,7 +464,7 @@ public sealed class AdaptiveAutomationWorker(
     }
 
     private static bool IsNonEmptySafePlan(CpuTuningPlan plan) =>
-        plan.MaxFrequencyMhz is not null || plan.AcMaxFrequencyMhz is not null || plan.BoostEnabled is not null ||
+        plan.MaxFrequencyMhz is not null || plan.AcMaxFrequencyMhz is not null || plan.BoostEnabled is not null || plan.BoostPolicy is not null ||
         plan.WindowsPowerSchemeId is not null || plan.AcMinActiveCoresPercent is not null || plan.Advanced?.PboScalar is not null || HasCurveTargets(plan);
 
     private static bool HasCurveTargets(CpuTuningPlan plan) => plan.NegativeCurveOptimizer is not null ||
@@ -446,9 +534,16 @@ public sealed class AdaptiveAutomationWorker(
 
     private void BackOff(PresetKey? target = null)
     {
-        ruleSession.Reset();
+        ResetObservations();
         int count = target is { } key ? failures[key] = failures.GetValueOrDefault(key) + 1 : 1;
         if (count > 3 && target is { } failed) pausedTarget = failed;
         retryAfterUtc = clock.GetUtcNow().AddSeconds(count switch { 1 => 5, 2 => 15, _ => 30 });
+    }
+
+    private void ResetObservations()
+    {
+        ruleSession.Reset();
+        processCpu.Reset();
+        processGpu.Reset();
     }
 }

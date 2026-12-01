@@ -1,0 +1,37 @@
+{
+  "CheckedAt": "2026-10-28T10:55:17.8905141+08:00",
+  "Tag": "v1.0.113",
+  "Draft": false,
+  "Assets": [
+    {
+      "name": "XISURA-1.0.113-Portable.zip",
+      "size": 297609570,
+      "digest": "sha256:31d86dce6446e1f4dd2b003f8581b73ac862a05494c674408ac2072e8fbe2e73",
+      "browser_download_url": "https://github.com/1145911974/XISURA/releases/download/v1.0.113/XISURA-1.0.113-Portable.zip"
+    },
+    {
+      "name": "XISURA-1.0.113-SHA256SUMS.txt",
+      "size": 380,
+      "digest": "sha256:607eb865a5bd34d01460ee6a9a2694a6b13e72b6ab2abb67afa11c30e595667c",
+      "browser_download_url": "https://github.com/1145911974/XISURA/releases/download/v1.0.113/XISURA-1.0.113-SHA256SUMS.txt"
+    },
+    {
+      "name": "XISURA-1.0.113-source-lock.json",
+      "size": 349888,
+      "digest": "sha256:9f416bcc7bb0a2ae8b80165a1b705876e004186b0b66b40b739a4256047b1a0c",
+      "browser_download_url": "https://github.com/1145911974/XISURA/releases/download/v1.0.113/XISURA-1.0.113-source-lock.json"
+    },
+    {
+      "name": "XISURA-1.0.113-source.zip",
+      "size": 163972886,
+      "digest": "sha256:fb5d5dd6df607bc4946a81370442d4f67d66d34ae913f01c81fae5f3dadeb388",
+      "browser_download_url": "https://github.com/1145911974/XISURA/releases/download/v1.0.113/XISURA-1.0.113-source.zip"
+    },
+    {
+      "name": "XISURA-1.0.113-Stable.msi",
+      "size": 182996503,
+      "digest": "sha256:22c4596e13055242153fbcf95a726bf1e3186a78ec1bbcdb8dc142bc853b231a",
+      "browser_download_url": "https://github.com/1145911974/XISURA/releases/download/v1.0.113/XISURA-1.0.113-Stable.msi"
+    }
+  ]
+}

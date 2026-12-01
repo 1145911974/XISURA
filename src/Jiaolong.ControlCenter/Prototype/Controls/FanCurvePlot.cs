@@ -47,6 +47,12 @@ public sealed class FanCurvePlot : UserControl
     private bool reducedMotion;
     private int profile = 1;
     private bool dragging;
+    private bool showRecommendation = true;
+    public bool ShowRecommendation
+    {
+        get => showRecommendation;
+        set { if (showRecommendation != value) { showRecommendation = value; surface.Invalidate(); } }
+    }
     public FanCurveDraft Draft => drafts[profile];
     public int PointCount => GetPoints(activeSeries).Count;
     public int Profile => profile;
@@ -231,12 +237,15 @@ public sealed class FanCurvePlot : UserControl
         if (opacity <= 0) return;
         var cpuColor = IsEnabled ? CpuColor : Color.FromArgb(255, 160, 165, 174);
         var gpuColor = IsEnabled ? GpuColor : Color.FromArgb(255, 160, 165, 174);
-        var recommendation = FanCurveDraft.Recommended(frame.Profile, frame.IsShared || frame.ActiveSeries == FanCurveSeries.Gpu);
-        using (var stroke = new CanvasStrokeStyle { DashStyle = CanvasDashStyle.Dash })
+        if (showRecommendation)
+        {
+            var recommendation = FanCurveDraft.Recommended(frame.Profile, frame.IsShared || frame.ActiveSeries == FanCurveSeries.Gpu);
+            using var stroke = new CanvasStrokeStyle { DashStyle = CanvasDashStyle.Dash };
             for (int i = 1; i < recommendation.Length; i++)
                 drawing.DrawLine(MapX(recommendation[i - 1].Temperature, width), MapY(recommendation[i - 1].TargetPercent, height),
                     MapX(recommendation[i].Temperature, width), MapY(recommendation[i].TargetPercent, height),
                     WithOpacity(Color.FromArgb(85, 210, 215, 224), opacity), 1, stroke);
+        }
         if (!frame.IsShared)
         {
             DrawSmoothCurve(sender, drawing, width, height, frame.Gpu, gpuColor, frame.ActiveSeries == FanCurveSeries.Gpu, opacity);

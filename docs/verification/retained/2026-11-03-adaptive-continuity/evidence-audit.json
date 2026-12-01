@@ -1,0 +1,97 @@
+{
+  "AuditedAtUtc": "2026-11-03T02:05:25.4569337Z",
+  "Runs": [
+    {
+      "File": "continuity-red.trx",
+      "Total": 6,
+      "Passed": 2,
+      "Failed": 4,
+      "NotExecuted": 0,
+      "SHA256": "5AF17BD648DA73B33A94D698433D12168019A7587B77FCE52E4DB3FDA4469619"
+    },
+    {
+      "File": "continuity-green.trx",
+      "Total": 8,
+      "Passed": 8,
+      "Failed": 0,
+      "NotExecuted": 0,
+      "SHA256": "D2863B42F9200D5584DD5B6787A3103C1A9EA43FEF599F54BC0701F6A66A1CB2"
+    },
+    {
+      "File": "service-regression.trx",
+      "Total": 612,
+      "Passed": 602,
+      "Failed": 10,
+      "NotExecuted": 0,
+      "SHA256": "504B5570CFD344B0778793C3D787682C689FA2A727D004FBE8514A5E8821D092"
+    },
+    {
+      "File": "service-regression-elevated.trx",
+      "Total": 612,
+      "Passed": 612,
+      "Failed": 0,
+      "NotExecuted": 0,
+      "SHA256": "00AEC4FB66C4F81BD4066A50EBB81EF8A5B0EC2059A0F67E010D17C2A9C4B1C4"
+    },
+    {
+      "File": "automation-regression.trx",
+      "Total": 9,
+      "Passed": 9,
+      "Failed": 0,
+      "NotExecuted": 0,
+      "SHA256": "2F96C776310EF24F387186BBFA891F2447180EA22412364C32BB83F33F501976"
+    }
+  ],
+  "Files": [
+    {
+      "File": "src/Jiaolong.Automation/Adaptive/AdaptiveFilteredSession.cs",
+      "SHA256": "A42FA7A22C508ABFE60FDC413120F21ABA78662548897EBF1CB9A60723F1E47F",
+      "LastWriteTimeUtc": "2026-11-03T01:58:55.6515286Z"
+    },
+    {
+      "File": "tests/Jiaolong.Service.Tests/AdaptiveApplicationContinuityTests.cs",
+      "SHA256": "788CC47061CA994FA830A2FE0BC6A70A192990726F85C458CC556109906277F7",
+      "LastWriteTimeUtc": "2026-11-03T01:58:10.1769216Z"
+    },
+    {
+      "File": "src/Jiaolong.Automation/bin/Release/net10.0-windows10.0.26100.0/win-x64/Jiaolong.Automation.dll",
+      "SHA256": "0C73EA8C83148D5B6657E6E6E7090E73852740C95B4AED258F1323061A8FB33B",
+      "LastWriteTimeUtc": "2026-11-03T02:00:32.1055260Z"
+    },
+    {
+      "File": "src/Jiaolong.Service/bin/Release/net10.0-windows10.0.26100.0/win-x64/Jiaolong.Automation.dll",
+      "SHA256": "0C73EA8C83148D5B6657E6E6E7090E73852740C95B4AED258F1323061A8FB33B",
+      "LastWriteTimeUtc": "2026-11-03T01:58:58.6916492Z"
+    },
+    {
+      "File": "tests/Jiaolong.Service.Tests/bin/Release/net10.0-windows10.0.26100.0/win-x64/Jiaolong.Automation.dll",
+      "SHA256": "0C73EA8C83148D5B6657E6E6E7090E73852740C95B4AED258F1323061A8FB33B",
+      "LastWriteTimeUtc": "2026-11-03T01:58:58.6916492Z"
+    },
+    {
+      "File": "src/Jiaolong.Service/bin/Release/net10.0-windows10.0.26100.0/win-x64/Jiaolong.Service.dll",
+      "SHA256": "5A60945B1BA70A0BCC6AD1DD7C407B75F2631D7754E113FAD3ECFD6865E791EA",
+      "LastWriteTimeUtc": "2026-11-03T01:47:09.5096209Z"
+    },
+    {
+      "File": "tests/Jiaolong.Service.Tests/bin/Release/net10.0-windows10.0.26100.0/win-x64/Jiaolong.Service.Tests.dll",
+      "SHA256": "FEB034728E1495614DC16C88C2A8DC7319A463F5B8D897C79C7BA959F7A0CDFC",
+      "LastWriteTimeUtc": "2026-11-03T01:58:19.6207007Z"
+    }
+  ],
+  "ElevatedRunner": {
+    "StartedUtc": "2026-11-03T02:03:11.536889Z",
+    "ProcessId": 15748,
+    "Elevated": true,
+    "ExitCode": 0,
+    "Error": null,
+    "FinishedUtc": "2026-11-03T02:03:29.6552822Z"
+  },
+  "Ledger": {
+    "Total": 79,
+    "Completed": 31,
+    "Open": 48
+  },
+  "HardwareValidated": false,
+  "Installed": false
+}

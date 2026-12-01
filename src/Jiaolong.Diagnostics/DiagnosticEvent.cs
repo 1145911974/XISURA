@@ -55,6 +55,8 @@ public static class DiagnosticEventNames
     public const string ConflictDetected = "conflict.detected";
     public const string DiagnosticsExported = "diagnostics.exported";
     public const string ModeObserved = "mode.observed";
+    public const string ClientExitStep = "control.exitStep";
+    public const string ClientSessionRead = "control.sessionRead";
 
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -81,6 +83,8 @@ public static class DiagnosticEventNames
         AutomationTransition,
         ConflictDetected,
         DiagnosticsExported,
-        ModeObserved
+        ModeObserved,
+        ClientExitStep,
+        ClientSessionRead
     };
 }

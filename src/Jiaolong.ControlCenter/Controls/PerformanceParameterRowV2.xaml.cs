@@ -19,8 +19,6 @@ public sealed partial class PerformanceParameterRowV2 : UserControl
     private DispatcherQueueTimer? valueAnimationTimer;
     private TaskCompletionSource? valueAnimationCompletion;
     private double? valueAnimationTarget;
-    private Storyboard? editorAvailabilityStoryboard;
-    private bool? editorVisualEnabled;
 
     public PerformanceParameterRowV2()
     {
@@ -62,10 +60,12 @@ public sealed partial class PerformanceParameterRowV2 : UserControl
 
     public double? Value => valueAnimationTarget ?? (hasPendingValue ? pendingValue : Rail.Value);
 
+    public bool CanWriteHardware => editorEnabled;
+
     public void SetEditorEnabled(bool enabled)
     {
         editorEnabled = enabled;
-        Rail.IsEnabled = enabled;
+        Rail.IsEnabled = true;
         UpdateEditorAvailability();
     }
 
@@ -112,43 +112,8 @@ public sealed partial class PerformanceParameterRowV2 : UserControl
 
     private void UpdateEditorAvailability()
     {
-        bool enabled = editorEnabled && Value.HasValue;
-        ValueBox.IsEnabled = enabled;
-        if (editorVisualEnabled == enabled)
-            return;
-
-        editorVisualEnabled = enabled;
-        double targetOpacity = enabled ? 1d : 0.45d;
-        TimeSpan duration = ControlStateDuration();
-        double currentOpacity = ValueBox.Opacity;
-        editorAvailabilityStoryboard?.Stop();
-        editorAvailabilityStoryboard = null;
-        ValueBox.Opacity = currentOpacity;
-        if (!IsLoaded || !new UISettings().AnimationsEnabled || duration <= TimeSpan.Zero)
-        {
-            ValueBox.Opacity = targetOpacity;
-            return;
-        }
-
-        var animation = new DoubleAnimation
-        {
-            From = currentOpacity,
-            To = targetOpacity,
-            Duration = duration,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        Storyboard.SetTarget(animation, ValueBox);
-        Storyboard.SetTargetProperty(animation, "Opacity");
-        var storyboard = new Storyboard();
-        storyboard.Children.Add(animation);
-        storyboard.Completed += (_, _) =>
-        {
-            if (!ReferenceEquals(editorAvailabilityStoryboard, storyboard)) return;
-            ValueBox.Opacity = targetOpacity;
-            editorAvailabilityStoryboard = null;
-        };
-        editorAvailabilityStoryboard = storyboard;
-        storyboard.Begin();
+        ValueBox.IsEnabled = true;
+        ValueBox.Opacity = 1d;
     }
 
     private static TimeSpan ControlStateDuration()
@@ -164,9 +129,7 @@ public sealed partial class PerformanceParameterRowV2 : UserControl
         double? target = Value;
         StopValueAnimation();
         SetValueCore(target);
-        editorAvailabilityStoryboard?.Stop();
-        editorAvailabilityStoryboard = null;
-        ValueBox.Opacity = editorVisualEnabled == false ? 0.45d : 1d;
+        ValueBox.Opacity = 1d;
     }
 
     public Task SetValueAnimatedAsync(double? value)

@@ -1,0 +1,13 @@
+{
+  "At": "2026-10-28T10:57:41.5202225+08:00",
+  "PR": 1,
+  "State": "open",
+  "Draft": true,
+  "Title": "fix: preserve adaptive mode ownership and window restore dimensions",
+  "HeadRef": "codex/auto11-process-activity",
+  "Head": "cc32607aa5c9c1f605731f60ce1e3ce822a713df",
+  "Tree": "9c53ad5e62a8a2aeb9398cd50c0e8890fe2a6847",
+  "Main": "8a9dd15bac2e85ba088bdf346d5cb9b3eb467a8a",
+  "Tag113": "daa4ea5b6254e8f120cafad19592319d27852a30",
+  "Truncated": false
+}

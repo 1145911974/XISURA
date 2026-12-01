@@ -26,6 +26,15 @@ public sealed class GpuViewModel
     public string MuxStatusText { get; private set; } = "当前状态已回读";
     public bool HasVerifiedFrequencyRange => officialMinimumMhz.HasValue && officialMaximumMhz.HasValue;
 
+    internal static string FormatPowerCeiling(double? enforcedWatts, double? maximumWatts) =>
+        enforcedWatts is double enforced
+            ? maximumWatts is double maximum
+                ? $"当前 {enforced:0} / 最高 {maximum:0} W"
+                : $"当前上限 {enforced:0} W"
+            : maximumWatts is double maximumOnly
+                ? $"当前 -- / 最高 {maximumOnly:0} W"
+                : "驱动上限 -- W";
+
     public async Task<CommandResult> ApplyMuxAsync(MuxMode mode, bool impactConfirmed, CancellationToken cancellationToken)
     {
         if (!impactConfirmed) return Reject(ErrorCode.ValidationFailed);

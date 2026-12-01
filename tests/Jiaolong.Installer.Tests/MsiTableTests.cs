@@ -11,7 +11,7 @@ public sealed class MsiTableTests
     public void Msi_bundles_winui_and_dotnet_runtime_for_offline_startup()
     {
         using var msi = MsiFixture.OpenCandidate();
-        foreach (var file in new[] { "Microsoft.UI.Xaml.dll", "Microsoft.WindowsAppRuntime.dll", "DWriteCore.dll", "coreclr.dll", "hostfxr.dll", "vcruntime140.dll" })
+        foreach (var file in new[] { "Jiaolong.ControlCenter.exe", "Jiaolong.Service.exe", "Microsoft.UI.Xaml.dll", "Microsoft.WindowsAppRuntime.dll", "DWriteCore.dll", "coreclr.dll", "hostfxr.dll", "vcruntime140.dll" })
             Assert.IsTrue(msi.TableContainsValue("File", file), $"Offline runtime file missing: {file}");
     }
 
@@ -92,6 +92,18 @@ public sealed class MsiTableTests
         Assert.IsNull(serviceInstall.Element(wix + "ServiceConfigFailureActions"));
         Assert.IsNull(component.Element(wix + "ServiceConfig"));
         Assert.IsNull(component.Element(wix + "ServiceConfigFailureActions"));
+    }
+
+    [TestMethod]
+    public void Upgrade_captures_existing_journal_before_old_product_removal()
+    {
+        XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
+        var package = XDocument.Load(MsiFixture.FindSource("Package.wxs"));
+        var service = XDocument.Load(MsiFixture.FindSource("Service.wxs"));
+        var capture = package.Descendants(wix + "Custom").SingleOrDefault(x => (string?)x.Attribute("Action") == "CaptureUpgradeJournal");
+        Assert.IsNotNull(capture);
+        Assert.AreEqual("InstallInitialize", (string?)capture.Attribute("Before"));
+        Assert.AreEqual("[XISURA_SERVICE_ARGUMENTS]", (string?)service.Descendants(wix + "ServiceInstall").Single().Attribute("Arguments"));
     }
 }
 
@@ -206,7 +218,11 @@ internal sealed class MsiFixture : IDisposable
 
     private static string FindCandidate()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var explicitPath = Environment.GetEnvironmentVariable("XISURA_TEST_MSI");
+        if (!string.IsNullOrWhiteSpace(explicitPath))
+            return File.Exists(explicitPath) ? Path.GetFullPath(explicitPath) : throw new FileNotFoundException("Explicit MSI candidate does not exist", explicitPath);
+        var startPath = typeof(MsiFixture).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false).OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "XisuraTestSourceRoot")?.Value ?? AppContext.BaseDirectory;
+        var directory = new DirectoryInfo(startPath);
         while (directory is not null)
         {
             foreach (var relativePath in new[]
@@ -228,7 +244,14 @@ internal sealed class MsiFixture : IDisposable
 
     public static string FindSource(string fileName)
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var sourceRoot = Environment.GetEnvironmentVariable("XISURA_TEST_SOURCE_ROOT");
+        if (!string.IsNullOrWhiteSpace(sourceRoot))
+        {
+            var explicitPath = Path.Combine(sourceRoot, "installer", "Jiaolong.Installer", fileName);
+            return File.Exists(explicitPath) ? Path.GetFullPath(explicitPath) : throw new FileNotFoundException("Explicit installer source does not exist", explicitPath);
+        }
+        var startPath = typeof(MsiFixture).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false).OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "XisuraTestSourceRoot")?.Value ?? AppContext.BaseDirectory;
+        var directory = new DirectoryInfo(startPath);
         while (directory is not null)
         {
             var candidate = Path.Combine(directory.FullName, "installer", "Jiaolong.Installer", fileName);

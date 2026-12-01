@@ -8,7 +8,7 @@ public sealed class SharedControlMotionTests
     [TestMethod]
     public void Glass_and_advanced_templates_transition_their_existing_opacity_layers()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        var root = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "src/Jiaolong.ControlCenter/Prototype/PerformanceV2Resources.xaml"))) root = root.Parent;
         Assert.IsNotNull(root);
         var document = XDocument.Load(Path.Combine(root.FullName, "src/Jiaolong.ControlCenter/Prototype/PerformanceV2Resources.xaml"));
@@ -29,7 +29,9 @@ public sealed class SharedControlMotionTests
         StringAssert.Contains(input, "TextControlBackgroundDisabled");
         StringAssert.Contains(input, "TextControlBorderBrushDisabled");
         StringAssert.Contains(inputCode, "ControlStateTransitionDuration");
-        StringAssert.Contains(inputCode, "editorAvailabilityStoryboard?.Stop()");
+        StringAssert.Contains(inputCode, "StopValueAnimation()");
+        StringAssert.Contains(inputCode, "ValueBox.IsEnabled = true;");
+        StringAssert.Contains(inputCode, "ValueBox.Opacity = 1d;");
         var toolbar = File.ReadAllText(Path.Combine(root.FullName, "src/Jiaolong.ControlCenter/Controls/PagePresetToolbar.xaml.cs"));
         StringAssert.Contains(toolbar, "await TransitionAsync(.25, PresetPickerTranslation.X)");
         StringAssert.Contains(toolbar, "if (version != statusVersion) return;");

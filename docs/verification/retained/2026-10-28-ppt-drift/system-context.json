@@ -1,0 +1,1280 @@
+﻿{
+    "ScheduledTasks":  [
+
+                       ],
+    "CapturedAt":  "2026-10-28T17:00:46.1840024+08:00",
+    "Recovery":  {
+                     "schemaVersion":  1,
+                     "sessionId":  "615ef142-d394-4848-86e9-17ff3ff343a0",
+                     "operationId":  "eaf3f8c9-9166-4e63-a742-034560b35fcc",
+                     "steps":  [
+                                   {
+                                       "key":  "performance.negativeCurveOptimizer",
+                                       "expected":  null,
+                                       "target":  null,
+                                       "expectedDetails":  {
+                                                               "acBoostMode":  null,
+                                                               "dcBoostMode":  null,
+                                                               "perCoreCurveOptimizer":  {
+                                                                                             "0":  -50,
+                                                                                             "1":  -50,
+                                                                                             "2":  -50,
+                                                                                             "3":  -50,
+                                                                                             "4":  -50,
+                                                                                             "5":  -50,
+                                                                                             "6":  -50,
+                                                                                             "7":  -50
+                                                                                         }
+                                                           },
+                                       "targetDetails":  {
+                                                             "acBoostMode":  null,
+                                                             "dcBoostMode":  null,
+                                                             "perCoreCurveOptimizer":  {
+                                                                                           "0":  -50,
+                                                                                           "1":  -50,
+                                                                                           "2":  -50,
+                                                                                           "3":  -50,
+                                                                                           "4":  -50,
+                                                                                           "5":  -50,
+                                                                                           "6":  -50,
+                                                                                           "7":  -50
+                                                                                       }
+                                                         },
+                                       "status":  "Verified",
+                                       "intermediateVf":  null,
+                                       "fanStrongCoolingTarget":  null,
+                                       "fanFirmwareOnly":  false,
+                                       "fanMappingOriginalInitialization":  null,
+                                       "fanMappingTargetWritesStarted":  null,
+                                       "fanMappingObservedAfterUtc":  null
+                                   },
+                                   {
+                                       "key":  "gpu.coreOffsetKhz",
+                                       "expected":  {
+                                                        "intent":  "set",
+                                                        "value":  0
+                                                    },
+                                       "target":  {
+                                                      "intent":  "set",
+                                                      "value":  0
+                                                  },
+                                       "expectedDetails":  null,
+                                       "targetDetails":  null,
+                                       "status":  "Verified",
+                                       "intermediateVf":  null,
+                                       "fanStrongCoolingTarget":  null,
+                                       "fanFirmwareOnly":  false,
+                                       "fanMappingOriginalInitialization":  null,
+                                       "fanMappingTargetWritesStarted":  null,
+                                       "fanMappingObservedAfterUtc":  null
+                                   },
+                                   {
+                                       "key":  "gpu.vfOffsetsKhz",
+                                       "expected":  {
+                                                        "intent":  "set",
+                                                        "value":  [
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0
+                                                                  ]
+                                                    },
+                                       "target":  {
+                                                      "intent":  "set",
+                                                      "value":  [
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0,
+                                                                    0
+                                                                ]
+                                                  },
+                                       "expectedDetails":  null,
+                                       "targetDetails":  null,
+                                       "status":  "Verified",
+                                       "intermediateVf":  null,
+                                       "fanStrongCoolingTarget":  null,
+                                       "fanFirmwareOnly":  false,
+                                       "fanMappingOriginalInitialization":  null,
+                                       "fanMappingTargetWritesStarted":  null,
+                                       "fanMappingObservedAfterUtc":  null
+                                   },
+                                   {
+                                       "key":  "gpu.memoryOffsetKhz",
+                                       "expected":  {
+                                                        "intent":  "set",
+                                                        "value":  0
+                                                    },
+                                       "target":  {
+                                                      "intent":  "set",
+                                                      "value":  0
+                                                  },
+                                       "expectedDetails":  null,
+                                       "targetDetails":  null,
+                                       "status":  "Verified",
+                                       "intermediateVf":  null,
+                                       "fanStrongCoolingTarget":  null,
+                                       "fanFirmwareOnly":  false,
+                                       "fanMappingOriginalInitialization":  null,
+                                       "fanMappingTargetWritesStarted":  null,
+                                       "fanMappingObservedAfterUtc":  null
+                                   },
+                                   {
+                                       "key":  "lighting",
+                                       "expected":  {
+                                                        "intent":  "set",
+                                                        "value":  {
+                                                                      "Effect":  "Static",
+                                                                      "Brightness":  100,
+                                                                      "Red":  0,
+                                                                      "Green":  51,
+                                                                      "Blue":  255,
+                                                                      "BrightnessLevel":  3,
+                                                                      "LogoEnabled":  true,
+                                                                      "Speed":  1
+                                                                  }
+                                                    },
+                                       "target":  {
+                                                      "intent":  "set",
+                                                      "value":  {
+                                                                    "Effect":  "Fixed",
+                                                                    "Brightness":  100,
+                                                                    "Red":  0,
+                                                                    "Green":  51,
+                                                                    "Blue":  255,
+                                                                    "BrightnessLevel":  3,
+                                                                    "LogoEnabled":  true,
+                                                                    "Speed":  1
+                                                                }
+                                                  },
+                                       "expectedDetails":  null,
+                                       "targetDetails":  null,
+                                       "status":  "Verified",
+                                       "intermediateVf":  null,
+                                       "fanStrongCoolingTarget":  null,
+                                       "fanFirmwareOnly":  false,
+                                       "fanMappingOriginalInitialization":  null,
+                                       "fanMappingTargetWritesStarted":  null,
+                                       "fanMappingObservedAfterUtc":  null
+                                   }
+                               ],
+                     "windowsScopeSessionId":  null,
+                     "gpuRecoveryReady":  true,
+                     "legacyEmptyProof":  null,
+                     "keepChanges":  false,
+                     "retainedSession":  null,
+                     "retainedJournal":  null,
+                     "retainedWindows":  null,
+                     "idleFanRestart":  null
+                 },
+    "Drivers":  [
+                    {
+                        "Name":  "amdfendr",
+                        "State":  "Running",
+                        "PathName":  "C:\\WINDOWS\\system32\\DriverStore\\FileRepository\\amdfendr.inf_amd64_bea53a1d416fbcfa\\amdfendr.sys"
+                    },
+                    {
+                        "Name":  "amdfendrmgr",
+                        "State":  "Running",
+                        "PathName":  "C:\\WINDOWS\\system32\\DriverStore\\FileRepository\\amdfendr.inf_amd64_bea53a1d416fbcfa\\amdfendrmgr.sys"
+                    },
+                    {
+                        "Name":  "AmdPPM",
+                        "State":  "Running",
+                        "PathName":  "C:\\WINDOWS\\system32\\drivers\\amdppm.sys"
+                    },
+                    {
+                        "Name":  "AMDRyzenMasterDriverV32",
+                        "State":  "Running",
+                        "PathName":  "\\??\\C:\\WINDOWS\\system32\\AMDRyzenMasterDriver.sys"
+                    }
+                ],
+    "Session":  {
+                    "schemaVersion":  1,
+                    "serviceSessionId":  "82f58c46-f05e-4858-8d75-01ade0eaeb48",
+                    "handle":  {
+                                   "sessionId":  "615ef142-d394-4848-86e9-17ff3ff343a0",
+                                   "hardwareEpoch":  639287144230054284,
+                                   "deviceKey":  "A8C85A796DD852B04C695AD542FADAF5F795E6D01DE904B40D102DED17F2A70C",
+                                   "capturedAtUtc":  "2026-10-28T09:00:06.088162+00:00"
+                               },
+                    "ownerSid":  "S-1-5-21-3939928782-1164681919-3713003453-500",
+                    "ownerSessionId":  1,
+                    "processId":  46768,
+                    "processCreationFileTimeUtc":  134376516022281333,
+                    "identity":  {
+                                     "boardProduct":  "MRID6-23",
+                                     "biosVersion":  "MRID6_23_P_V35",
+                                     "cpuModel":  "AMD Ryzen 7 7745HX with Radeon Graphics",
+                                     "gpuName":  "NVIDIA GeForce RTX 4070 Laptop GPU"
+                                 },
+                    "baseline":  {
+                                     "performanceMode":  "balanced",
+                                     "cpuTuning":  {
+                                                       "temperatureLimitC":  99,
+                                                       "splWatts":  null,
+                                                       "spptWatts":  null,
+                                                       "maxFrequencyMhz":  4700,
+                                                       "boostEnabled":  true,
+                                                       "enabledCoreCount":  8,
+                                                       "windowsPowerSchemeId":  "381b4222-f694-41f0-9685-ff5bb260df2e",
+                                                       "negativeCurveOptimizer":  -50,
+                                                       "curveOptimizerVerification":  "hardwareReadback",
+                                                       "acMaxFrequencyMhz":  4700,
+                                                       "dcMaxFrequencyMhz":  4700,
+                                                       "acMinActiveCoresPercent":  100,
+                                                       "dcMinActiveCoresPercent":  17,
+                                                       "acBoostMode":  2,
+                                                       "dcBoostMode":  2,
+                                                       "windowsPowerSchemeName":  "平衡",
+                                                       "pboScalar":  1,
+                                                       "perCoreCurveOptimizer":  {
+                                                                                     "0":  -50,
+                                                                                     "1":  -50,
+                                                                                     "2":  -50,
+                                                                                     "3":  -50,
+                                                                                     "4":  -50,
+                                                                                     "5":  -50,
+                                                                                     "6":  -50,
+                                                                                     "7":  -50
+                                                                                 },
+                                                       "advancedLimits":  {
+                                                                              "stapmWatts":  null,
+                                                                              "fastPptWatts":  null,
+                                                                              "slowPptWatts":  null,
+                                                                              "pptWatts":  65,
+                                                                              "vrmCurrentMilliamps":  null,
+                                                                              "tdcCurrentMilliamps":  108000,
+                                                                              "edcCurrentMilliamps":  160001,
+                                                                              "mp1TemperatureC":  99,
+                                                                              "rsmuTemperatureC":  null,
+                                                                              "pboScalar":  null,
+                                                                              "overclockEnabled":  null,
+                                                                              "ocClockMhz":  null,
+                                                                              "ocVoltageMillivolts":  null,
+                                                                              "perCoreOcClockMhz":  null,
+                                                                              "curveOptimizerAll":  null,
+                                                                              "perCoreCurveOptimizer":  null
+                                                                          },
+                                                       "observedSplWatts":  null,
+                                                       "oemCustomPowerMode":  null
+                                                   },
+                                     "gpuVf":  {
+                                                   "nodes":  [
+                                                                 {
+                                                                     "voltageMv":  450,
+                                                                     "baseFrequencyMhz":  210,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  460,
+                                                                     "baseFrequencyMhz":  210,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  465,
+                                                                     "baseFrequencyMhz":  210,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  470,
+                                                                     "baseFrequencyMhz":  240,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  475,
+                                                                     "baseFrequencyMhz":  270,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  485,
+                                                                     "baseFrequencyMhz":  315,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  490,
+                                                                     "baseFrequencyMhz":  360,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  495,
+                                                                     "baseFrequencyMhz":  405,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  500,
+                                                                     "baseFrequencyMhz":  435,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  510,
+                                                                     "baseFrequencyMhz":  480,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  515,
+                                                                     "baseFrequencyMhz":  525,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  520,
+                                                                     "baseFrequencyMhz":  555,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  525,
+                                                                     "baseFrequencyMhz":  600,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  535,
+                                                                     "baseFrequencyMhz":  630,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  540,
+                                                                     "baseFrequencyMhz":  675,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  545,
+                                                                     "baseFrequencyMhz":  705,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  550,
+                                                                     "baseFrequencyMhz":  750,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  560,
+                                                                     "baseFrequencyMhz":  780,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  565,
+                                                                     "baseFrequencyMhz":  825,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  570,
+                                                                     "baseFrequencyMhz":  855,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  575,
+                                                                     "baseFrequencyMhz":  900,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  585,
+                                                                     "baseFrequencyMhz":  930,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  590,
+                                                                     "baseFrequencyMhz":  960,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  595,
+                                                                     "baseFrequencyMhz":  1005,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  600,
+                                                                     "baseFrequencyMhz":  1035,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  610,
+                                                                     "baseFrequencyMhz":  1065,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  615,
+                                                                     "baseFrequencyMhz":  1110,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  620,
+                                                                     "baseFrequencyMhz":  1140,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  625,
+                                                                     "baseFrequencyMhz":  1170,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  635,
+                                                                     "baseFrequencyMhz":  1200,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  640,
+                                                                     "baseFrequencyMhz":  1230,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  645,
+                                                                     "baseFrequencyMhz":  1260,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  650,
+                                                                     "baseFrequencyMhz":  1290,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  660,
+                                                                     "baseFrequencyMhz":  1320,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  665,
+                                                                     "baseFrequencyMhz":  1350,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  670,
+                                                                     "baseFrequencyMhz":  1380,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  675,
+                                                                     "baseFrequencyMhz":  1410,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  685,
+                                                                     "baseFrequencyMhz":  1440,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  690,
+                                                                     "baseFrequencyMhz":  1470,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  695,
+                                                                     "baseFrequencyMhz":  1500,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  700,
+                                                                     "baseFrequencyMhz":  1515,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  710,
+                                                                     "baseFrequencyMhz":  1545,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  715,
+                                                                     "baseFrequencyMhz":  1575,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  720,
+                                                                     "baseFrequencyMhz":  1590,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  725,
+                                                                     "baseFrequencyMhz":  1620,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  735,
+                                                                     "baseFrequencyMhz":  1635,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  740,
+                                                                     "baseFrequencyMhz":  1665,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  745,
+                                                                     "baseFrequencyMhz":  1680,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  750,
+                                                                     "baseFrequencyMhz":  1710,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  760,
+                                                                     "baseFrequencyMhz":  1725,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  765,
+                                                                     "baseFrequencyMhz":  1755,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  770,
+                                                                     "baseFrequencyMhz":  1770,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  775,
+                                                                     "baseFrequencyMhz":  1785,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  785,
+                                                                     "baseFrequencyMhz":  1815,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  790,
+                                                                     "baseFrequencyMhz":  1830,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  795,
+                                                                     "baseFrequencyMhz":  1860,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  800,
+                                                                     "baseFrequencyMhz":  1890,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  810,
+                                                                     "baseFrequencyMhz":  1920,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  815,
+                                                                     "baseFrequencyMhz":  1935,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  820,
+                                                                     "baseFrequencyMhz":  1965,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  825,
+                                                                     "baseFrequencyMhz":  1995,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  835,
+                                                                     "baseFrequencyMhz":  2010,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  840,
+                                                                     "baseFrequencyMhz":  2040,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  845,
+                                                                     "baseFrequencyMhz":  2055,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  850,
+                                                                     "baseFrequencyMhz":  2085,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  860,
+                                                                     "baseFrequencyMhz":  2100,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  865,
+                                                                     "baseFrequencyMhz":  2130,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  870,
+                                                                     "baseFrequencyMhz":  2145,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  875,
+                                                                     "baseFrequencyMhz":  2160,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  885,
+                                                                     "baseFrequencyMhz":  2190,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  890,
+                                                                     "baseFrequencyMhz":  2205,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  895,
+                                                                     "baseFrequencyMhz":  2220,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  900,
+                                                                     "baseFrequencyMhz":  2250,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  910,
+                                                                     "baseFrequencyMhz":  2265,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  915,
+                                                                     "baseFrequencyMhz":  2280,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  920,
+                                                                     "baseFrequencyMhz":  2295,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  925,
+                                                                     "baseFrequencyMhz":  2310,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  935,
+                                                                     "baseFrequencyMhz":  2340,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  940,
+                                                                     "baseFrequencyMhz":  2355,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  945,
+                                                                     "baseFrequencyMhz":  2370,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  950,
+                                                                     "baseFrequencyMhz":  2400,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  960,
+                                                                     "baseFrequencyMhz":  2415,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  965,
+                                                                     "baseFrequencyMhz":  2430,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  970,
+                                                                     "baseFrequencyMhz":  2445,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  975,
+                                                                     "baseFrequencyMhz":  2445,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  985,
+                                                                     "baseFrequencyMhz":  2460,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  990,
+                                                                     "baseFrequencyMhz":  2475,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  995,
+                                                                     "baseFrequencyMhz":  2490,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1000,
+                                                                     "baseFrequencyMhz":  2505,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1010,
+                                                                     "baseFrequencyMhz":  2505,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1015,
+                                                                     "baseFrequencyMhz":  2520,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1020,
+                                                                     "baseFrequencyMhz":  2535,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1025,
+                                                                     "baseFrequencyMhz":  2535,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1035,
+                                                                     "baseFrequencyMhz":  2550,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1040,
+                                                                     "baseFrequencyMhz":  2550,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1045,
+                                                                     "baseFrequencyMhz":  2565,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1050,
+                                                                     "baseFrequencyMhz":  2565,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1060,
+                                                                     "baseFrequencyMhz":  2580,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1065,
+                                                                     "baseFrequencyMhz":  2580,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1070,
+                                                                     "baseFrequencyMhz":  2580,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1075,
+                                                                     "baseFrequencyMhz":  2580,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1085,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1090,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1095,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1100,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1110,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1115,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1120,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1125,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1135,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1140,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1145,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1150,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1160,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1165,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1170,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1175,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1185,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1190,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1195,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1200,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1210,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1215,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1220,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1225,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1235,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 },
+                                                                 {
+                                                                     "voltageMv":  1240,
+                                                                     "baseFrequencyMhz":  2595,
+                                                                     "offsetKhz":  0
+                                                                 }
+                                                             ],
+                                                   "minimumOffsetKhz":  -200000,
+                                                   "maximumOffsetKhz":  200000,
+                                                   "error":  null,
+                                                   "observedAtUtc":  "2026-10-28T09:00:04.8751958+00:00",
+                                                   "source":  "nvapi",
+                                                   "memoryOffsetKhz":  0,
+                                                   "memoryMinimumOffsetKhz":  -1000000,
+                                                   "memoryMaximumOffsetKhz":  3000000,
+                                                   "coreOffsetKhz":  0,
+                                                   "coreMinimumOffsetKhz":  -1000000,
+                                                   "coreMaximumOffsetKhz":  1000000,
+                                                   "voltageBoostPercent":  null,
+                                                   "voltageBoostError":  null
+                                               },
+                                     "keyboardLighting":  {
+                                                              "effect":  "Fixed",
+                                                              "brightness":  100,
+                                                              "red":  0,
+                                                              "green":  51,
+                                                              "blue":  255,
+                                                              "brightnessLevel":  3,
+                                                              "logoEnabled":  true,
+                                                              "speed":  1
+                                                          },
+                                     "strongCooling":  false,
+                                     "activeFanControlPlan":  null,
+                                     "quickSettings":  [
+                                                           {
+                                                               "setting":  "wifi",
+                                                               "enabled":  true,
+                                                               "reason":  null
+                                                           },
+                                                           {
+                                                               "setting":  "bluetooth",
+                                                               "enabled":  true,
+                                                               "reason":  null
+                                                           },
+                                                           {
+                                                               "setting":  "touchpad",
+                                                               "enabled":  false,
+                                                               "reason":  null
+                                                           },
+                                                           {
+                                                               "setting":  "fnLock",
+                                                               "enabled":  false,
+                                                               "reason":  null
+                                                           },
+                                                           {
+                                                               "setting":  "lidLogo",
+                                                               "enabled":  true,
+                                                               "reason":  null
+                                                           }
+                                                       ],
+                                     "oemCpuConfiguration":  {
+                                                                 "capturedAtUtc":  "2026-10-28T09:00:06.0814256+00:00",
+                                                                 "customModeByte":  0,
+                                                                 "splWatts":  0,
+                                                                 "fpptWatts":  0,
+                                                                 "temperatureLimitC":  0,
+                                                                 "itsm":  0,
+                                                                 "stsm":  0
+                                                             }
+                                 },
+                    "phase":  "Completed",
+                    "exitDefaults":  null,
+                    "bootStartedAtUtc":  "2026-10-26T13:55:25.091542+00:00",
+                    "powerContinuity":  {
+                                            "lastWakeTime":  0,
+                                            "lastSleepTime":  0
+                                        },
+                    "previousCompletedArchiveSha256":  "2ACBD71FDAB08468550CD4A2040462E68207DE7235DC0BD46AD3E7ADD13DE000"
+                },
+    "Events":  [
+
+               ],
+    "Service":  {
+                    "Name":  "JiaolongControlService",
+                    "State":  "Running",
+                    "ProcessId":  41828,
+                    "PathName":  "\"C:\\Program Files\\Jiaolong Control Center\\Jiaolong.Service.exe\" --control-journal-root \"C:\\ProgramData\\JiaolongControlCenter\\control-journal-110\""
+                },
+    "LhmHashes":  [
+                      {
+                          "Path":  "C:\\Program Files\\Jiaolong Control Center\\LibreHardwareMonitorLib.dll",
+                          "Hash":  "984B539048880D37257A5EDEAB36378152C54943069F400D68A34565292D35DA"
+                      },
+                      {
+                          "Path":  "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\tools\\Xisura.ReadOnlyHost\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\LibreHardwareMonitorLib.dll",
+                          "Hash":  "984B539048880D37257A5EDEAB36378152C54943069F400D68A34565292D35DA"
+                      }
+                  ],
+    "Processes":  [
+                      {
+                          "Name":  "amdfendrsr.exe",
+                          "ProcessId":  4056,
+                          "ParentProcessId":  1620,
+                          "ExecutablePath":  "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\amdfendr.inf_amd64_bea53a1d416fbcfa\\amdfendrsr.exe",
+                          "CreationDate":  "\/Date(1793022929601)\/"
+                      },
+                      {
+                          "Name":  "AmdPpkgSvc.exe",
+                          "ProcessId":  5432,
+                          "ParentProcessId":  1620,
+                          "ExecutablePath":  "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\amdppkg.inf_amd64_560eeb9a923ac8eb\\AmdPpkgSvc.exe",
+                          "CreationDate":  "\/Date(1793022929869)\/"
+                      },
+                      {
+                          "Name":  "AMDRSServ.exe",
+                          "ProcessId":  24524,
+                          "ParentProcessId":  25172,
+                          "ExecutablePath":  "C:\\Program Files\\AMD\\CNext\\CNext\\AMDRSServ.exe",
+                          "CreationDate":  "\/Date(1793022962363)\/"
+                      },
+                      {
+                          "Name":  "AMDRSSrcExt.exe",
+                          "ProcessId":  8956,
+                          "ParentProcessId":  24524,
+                          "ExecutablePath":  "C:\\Program Files\\AMD\\CNext\\CNext\\AMDRSSrcExt.exe",
+                          "CreationDate":  "\/Date(1793022962437)\/"
+                      },
+                      {
+                          "Name":  "amdow.exe",
+                          "ProcessId":  4888,
+                          "ParentProcessId":  24524,
+                          "ExecutablePath":  "C:\\Program Files\\AMD\\CNext\\CNext\\amdow.exe",
+                          "CreationDate":  "\/Date(1793022962502)\/"
+                      },
+                      {
+                          "Name":  "Jiaolong.Service.exe",
+                          "ProcessId":  41828,
+                          "ParentProcessId":  1620,
+                          "ExecutablePath":  "C:\\Program Files\\Jiaolong Control Center\\Jiaolong.Service.exe",
+                          "CreationDate":  "\/Date(1793117621637)\/"
+                      }
+                  ]
+}

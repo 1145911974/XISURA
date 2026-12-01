@@ -1,0 +1,28 @@
+{
+  "Stage": "3-code",
+  "SourceReady": true,
+  "RootReviewComplete": true,
+  "AReview": "No remaining blocker after call-boundary review.",
+  "BReview": "MUX admission gap found, fixed, and re-reviewed; no remaining blocker.",
+  "ChangedFilesManifest": "docs/progress/parallel/luna-max/code-inputs.csv",
+  "FinalValidation": {
+    "Status": "Passed",
+    "Command": "dotnet test tests/Jiaolong.Service.Tests/Jiaolong.Service.Tests.csproj --no-restore --filter 'FullyQualifiedName~Archived_A_plan_does_not_replace_interrupted_B_baseline|FullyQualifiedName~Archived_A_plan_requires_exact_archive_before_B_restore|FullyQualifiedName~Archived_A_plan_does_not_authorize_B_restore_over_third_party_value|FullyQualifiedName~Fully_verified_Closing_plan_finishes_original_session_without_hardware_writes|FullyQualifiedName~Verified_fan_drift_refuses_Closing_finalization_without_changing_records|FullyQualifiedName~Pending_cpu_or_lighting_blocks_new_writes_and_internal_recovery_still_allows_next_session|FullyQualifiedName~Pending_cpu_allows_reads_and_catalog_publication_but_blocks_preset_and_automatic_intent|FullyQualifiedName~Queued_write_is_rechecked_inside_gate_after_prior_write_becomes_unresolved|FullyQualifiedName~Pending_operation_blocks_mux_at_gate_and_preserves_same_id_conflict|FullyQualifiedName~Windows_rollback_restart_preserves_partial_exit_plan_and_retries_without_replaying_parent' --logger 'console;verbosity=normal'",
+    "ExitCode": 0,
+    "Passed": 10,
+    "Failed": 0,
+    "BuildMutex": "Local\\Xisura-release108-build",
+    "InputHashesStable": true,
+    "Log": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\CpuProtocolAudit\\luna-stage3\\final-20261017-235314-844-7fa2642d.log"
+  },
+  "MuxRed": {
+    "ExitCode": 1,
+    "Expected": true,
+    "Observed": "RollbackFailed expected; actual null before the helper fix.",
+    "Log": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\CpuProtocolAudit\\luna-stage3\\red-mux-20261017-235239-129-3fed4fe4.log"
+  },
+  "MuxTestLimit": "The fake provider has no MUX capability; the regression directly tests persisted admission. The reviewer statically checked both runtime call sites and the in-gate route. No hardware validation was performed.",
+  "HardwareOrInstallValidation": false,
+  "CommitCreated": false,
+  "PushPerformed": false
+}

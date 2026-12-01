@@ -506,7 +506,7 @@ public sealed class ModeVisualSystemTests
 
     private static string SourcePath(params string[] segments)
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        var root = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
         while (root.Parent is not null && !File.Exists(Path.Combine(root.FullName, "Jiaolong.ControlCenter.slnx")))
             root = root.Parent;
         return Path.Combine(new[] { root.FullName }.Concat(segments).ToArray());

@@ -1,10 +1,29 @@
 using Jiaolong_ControlCenter.Prototype.Controls;
+using Jiaolong.Contracts.Models;
 
 namespace Jiaolong.ControlCenter.Tests;
 
 [TestClass]
 public sealed class FanCurveDraftTests
 {
+    [TestMethod]
+    public void Active_fan_preset_requires_matching_curve_layout()
+    {
+        var points = FanCurveDraft.Recommended(1);
+        var shared = new FanCurveState(1, true, points, points, points);
+        var independent = shared with { IsShared = false };
+        var fanPoints = points.Select(p => new FanPoint(p.Temperature, p.TargetPercent)).ToArray();
+        var sharedPlan = new FanControlPlan(fanPoints);
+        var independentPlan = sharedPlan with { GpuPoints = fanPoints.ToArray() };
+        Assert.IsTrue(FanWorkspaceV2.MatchesActiveFanPreset(shared, sharedPlan, false));
+        Assert.IsTrue(FanWorkspaceV2.MatchesActiveFanPreset(independent, independentPlan, false));
+        Assert.IsFalse(FanWorkspaceV2.MatchesActiveFanPreset(shared, independentPlan, false));
+        Assert.IsFalse(FanWorkspaceV2.MatchesActiveFanPreset(independent, sharedPlan, false));
+        Assert.IsTrue(FanWorkspaceV2.MatchesActiveFanPreset(shared with { Strategy = "Auto" }, null, false));
+        Assert.IsTrue(FanWorkspaceV2.MatchesActiveFanPreset(shared with { Strategy = "Fixed" },
+            sharedPlan with { Strategy = "Fixed", FixedRpm = shared.FixedRpm }, false));
+    }
+
     [TestMethod]
     public void Curve_readback_compares_values_and_ignores_unrelated_control_settings()
     {

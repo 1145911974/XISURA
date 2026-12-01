@@ -1,0 +1,1380 @@
+﻿{
+    "Hello":  {
+                  "kind":  "helloAck",
+                  "replyToMessageId":  "7f0ae992-ecbb-4c31-bae5-bfb995b1c562",
+                  "serviceVersion":  "1.0.0",
+                  "serviceInstanceId":  "82f58c46-f05e-4858-8d75-01ade0eaeb48",
+                  "protocolVersion":  {
+                                          "major":  1,
+                                          "minor":  1
+                                      },
+                  "messageId":  "e2f29b50-127e-4643-bf12-f4aebf2c73bc",
+                  "sentAtUtc":  "2026-10-28T08:59:44.7708266+00:00"
+              },
+    "getDeviceState":  {
+                           "capabilities":  {
+                                                "items":  [
+                                                              {
+                                                                  "key":  "performanceMode",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "muxMode",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "cpuTuning",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "cpuTuning:curveOptimizer",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "cpuTuning:smu",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "cpuTuning:pbo",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "fanControl",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "strongCooling",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "keyboardLighting",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "gpuVfCurve",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "gpuMemoryOffset",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "gpuCoreOffset",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "gpuFrequencyLimit",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "quickSetting:wifi",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "quickSetting:bluetooth",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "quickSetting:touchpad",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "quickSetting:fnLock",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "quickSetting:lidLogo",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "monitoring",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "SetAdaptiveAutomationConfigurationCommand",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "UpdateAdaptiveAutomationContextCommand",
+                                                                  "state":  "available"
+                                                              },
+                                                              {
+                                                                  "key":  "controlPlan:v1.1",
+                                                                  "state":  "available"
+                                                              }
+                                                          ],
+                                                "fields":  [
+                                                               {
+                                                                   "key":  "acMaxFrequencyMhz",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  0,
+                                                                   "maximum":  6000,
+                                                                   "step":  1,
+                                                                   "unit":  "MHz",
+                                                                   "source":  "windowsPowerApi",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.979152+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "dcMaxFrequencyMhz",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  0,
+                                                                   "maximum":  6000,
+                                                                   "step":  1,
+                                                                   "unit":  "MHz",
+                                                                   "source":  "windowsPowerApi",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9792554+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "isBoostEnabled",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "windowsPowerApi",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9792556+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "windowsPowerSchemeId",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "windowsPowerApi",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9792556+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "acMinActiveCoresPercent",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  0,
+                                                                   "maximum":  100,
+                                                                   "step":  1,
+                                                                   "unit":  "%",
+                                                                   "source":  "windowsPowerApi",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9792558+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "dcMinActiveCoresPercent",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  0,
+                                                                   "maximum":  100,
+                                                                   "step":  1,
+                                                                   "unit":  "%",
+                                                                   "source":  "windowsPowerApi",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9792592+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "temperatureLimitC",
+                                                                   "availability":  "readOnly",
+                                                                   "readable":  true,
+                                                                   "writable":  false,
+                                                                   "unit":  "°C",
+                                                                   "source":  "oemModeSideEffectUnknown",
+                                                                   "nativeModeSideEffect":  "Unknown",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "splWatts",
+                                                                   "availability":  "unavailable",
+                                                                   "readable":  false,
+                                                                   "writable":  false,
+                                                                   "unit":  "W",
+                                                                   "source":  "oemModeSideEffectUnknown",
+                                                                   "nativeModeSideEffect":  "Unknown",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "spptWatts",
+                                                                   "availability":  "unavailable",
+                                                                   "readable":  false,
+                                                                   "writable":  false,
+                                                                   "unit":  "W",
+                                                                   "source":  "oemModeSideEffectUnknown",
+                                                                   "nativeModeSideEffect":  "Unknown",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "negativeCurveOptimizer",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  -50,
+                                                                   "maximum":  0,
+                                                                   "step":  1,
+                                                                   "unit":  "",
+                                                                   "source":  "hardwareReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.979878+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "pboScalar",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  1,
+                                                                   "maximum":  10,
+                                                                   "step":  1,
+                                                                   "unit":  "",
+                                                                   "source":  "hardwareReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9798784+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "advancedCpuTuning",
+                                                                   "availability":  "readOnly",
+                                                                   "readable":  true,
+                                                                   "writable":  false,
+                                                                   "unit":  "",
+                                                                   "source":  "advancedProtocolUnsupported",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "pptWatts",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  45,
+                                                                   "maximum":  120,
+                                                                   "step":  0.001,
+                                                                   "unit":  "W",
+                                                                   "source":  "hardwareReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9811472+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "mp1TemperatureC",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  40,
+                                                                   "maximum":  100,
+                                                                   "step":  1,
+                                                                   "unit":  "°C",
+                                                                   "source":  "hardwareReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9812791+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "tdcCurrentMilliamps",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  1000,
+                                                                   "maximum":  200000,
+                                                                   "step":  1,
+                                                                   "unit":  "mA",
+                                                                   "source":  "hardwareReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9814004+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "edcCurrentMilliamps",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  1000,
+                                                                   "maximum":  200000,
+                                                                   "step":  1,
+                                                                   "unit":  "mA",
+                                                                   "source":  "hardwareReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816353+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "coreFrequencyLimitMhz",
+                                                                   "availability":  "available",
+                                                                   "readable":  false,
+                                                                   "writable":  true,
+                                                                   "minimum":  210,
+                                                                   "maximum":  3105,
+                                                                   "step":  1,
+                                                                   "unit":  "MHz",
+                                                                   "source":  "nvidiaSmiSubmission",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816365+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "coreOffsetKhz",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  -1000000,
+                                                                   "maximum":  1000000,
+                                                                   "step":  1000,
+                                                                   "unit":  "kHz",
+                                                                   "source":  "nvapiReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.981639+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "memoryOffsetKhz",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  -1000000,
+                                                                   "maximum":  3000000,
+                                                                   "step":  1000,
+                                                                   "unit":  "kHz",
+                                                                   "source":  "nvapiReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816392+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "vfOffsetsKhz",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "unit":  "kHz",
+                                                                   "source":  "nvapiReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816394+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "strategy",
+                                                                   "availability":  "available",
+                                                                   "readable":  false,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "ecFanControl",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816395+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "maximumRpm",
+                                                                   "availability":  "available",
+                                                                   "readable":  false,
+                                                                   "writable":  true,
+                                                                   "minimum":  1800,
+                                                                   "maximum":  5800,
+                                                                   "step":  100,
+                                                                   "unit":  "RPM",
+                                                                   "source":  "ecFanControl",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.98164+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "fixedRpm",
+                                                                   "availability":  "available",
+                                                                   "readable":  false,
+                                                                   "writable":  true,
+                                                                   "minimum":  1800,
+                                                                   "maximum":  5800,
+                                                                   "step":  100,
+                                                                   "unit":  "RPM",
+                                                                   "source":  "ecFanControl",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816402+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "cpu",
+                                                                   "availability":  "available",
+                                                                   "readable":  false,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "ecFanControl",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816404+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "gpu",
+                                                                   "availability":  "available",
+                                                                   "readable":  false,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "ecFanControl",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816405+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "shared",
+                                                                   "availability":  "available",
+                                                                   "readable":  false,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "ecFanControl",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816407+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "isShared",
+                                                                   "availability":  "available",
+                                                                   "readable":  false,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "ecFanControl",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816409+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "strongCooling",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "oemFirmwareReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816412+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "effect",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "oemModeOrSoftwareEffectReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816491+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "brightness",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "minimum":  0,
+                                                                   "maximum":  3,
+                                                                   "step":  1,
+                                                                   "unit":  "",
+                                                                   "source":  "oemLightingReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816493+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "hex",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "oemLightingReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816495+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "speed",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "staticCanonicalOrSoftwareEffectReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816497+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               },
+                                                               {
+                                                                   "key":  "logo",
+                                                                   "availability":  "available",
+                                                                   "readable":  true,
+                                                                   "writable":  true,
+                                                                   "unit":  "",
+                                                                   "source":  "oemLogoReadback",
+                                                                   "nativeModeSideEffect":  "PreservesSelectedMode",
+                                                                   "verifiedAtUtc":  "2026-10-27T16:13:44.9816509+00:00",
+                                                                   "hardwareEpoch":  639287144230054284
+                                                               }
+                                                           ],
+                                                "isOnAcPower":  true,
+                                                "identity":  {
+                                                                 "boardProduct":  "MRID6-23",
+                                                                 "biosVersion":  "MRID6_23_P_V35",
+                                                                 "cpuModel":  "AMD Ryzen 7 7745HX with Radeon Graphics",
+                                                                 "gpuName":  "NVIDIA GeForce RTX 4070 Laptop GPU"
+                                                             },
+                                                "supportState":  "ready"
+                                            },
+                           "telemetry":  {
+                                             "capturedAtUtc":  "2026-10-28T08:59:44.8757761+00:00",
+                                             "hardwareState":  "normal",
+                                             "cpuTemperatureC":  69,
+                                             "gpuTemperatureC":  68,
+                                             "cpuPowerWatts":  36,
+                                             "gpuPowerWatts":  98,
+                                             "cpuUsagePercent":  35.11000061035156,
+                                             "cpuUsageObservedAtUtc":  "2026-10-28T08:59:43.181497+00:00",
+                                             "gpuUsageObservedAtUtc":  "2026-10-28T08:59:43.181497+00:00",
+                                             "cpuTemperatureObservedAtUtc":  "2026-10-28T08:59:44.8757949+00:00",
+                                             "gpuTemperatureObservedAtUtc":  "2026-10-28T08:59:43.181497+00:00",
+                                             "batterySaver":  false,
+                                             "cpuFrequencyMhz":  3172.75,
+                                             "cpuVoltageVolts":  0.668749988079071,
+                                             "gpuUsagePercent":  99,
+                                             "gpuFrequencyMhz":  2460,
+                                             "gpuCoreVoltageVolts":  0.9850000143051147,
+                                             "gpuPerformanceState":  "P0",
+                                             "gpuPerformanceLimitReason":  "可靠性限制",
+                                             "gpuEnforcedPowerLimitWatts":  106.76,
+                                             "gpuMaximumPowerLimitWatts":  140,
+                                             "gpuPowerRawWatts":  97.9280014038086,
+                                             "gpuPowerRawObservedAtUtc":  "2026-10-28T08:59:43.181497+00:00",
+                                             "gpuPowerObservedAtUtc":  "2026-10-28T08:59:43.181497+00:00",
+                                             "gpuPowerRawSource":  "LibreHardwareMonitor:NVIDIA GeForce RTX 4070 Laptop GPU/GPU Package",
+                                             "gpuPowerSource":  "LibreHardwareMonitor",
+                                             "gpuPowerUnit":  "W",
+                                             "gpuPowerQuality":  "good",
+                                             "gpuPowerRawQuality":  "good",
+                                             "gpuPowerSelectionReason":  "freshSensorWithinDriverRangeOrUnbounded",
+                                             "gpuMemoryUsedGb":  7.0712890625,
+                                             "gpuMemoryTotalGb":  7.99609375,
+                                             "memoryUsedGb":  22.031784057617188,
+                                             "memoryTotalGb":  31.17629623413086,
+                                             "systemDriveUsedGb":  235.18455505371094,
+                                             "systemDriveTotalGb":  298.05761337280273,
+                                             "allDrivesUsedGb":  1427.496238708496,
+                                             "allDrivesTotalGb":  2120.607105255127,
+                                             "cpuFanRpm":  4303,
+                                             "gpuFanRpm":  4278,
+                                             "biosVersion":  "MRID6_23_P_V35",
+                                             "acPowerConnected":  true,
+                                             "batteryPercent":  97
+                                         },
+                           "controls":  {
+                                            "performanceMode":  "balanced",
+                                            "strongCooling":  false,
+                                            "quickSettings":  [
+                                                                  {
+                                                                      "setting":  "wifi",
+                                                                      "enabled":  true
+                                                                  },
+                                                                  {
+                                                                      "setting":  "bluetooth",
+                                                                      "enabled":  true
+                                                                  },
+                                                                  {
+                                                                      "setting":  "touchpad",
+                                                                      "enabled":  false
+                                                                  },
+                                                                  {
+                                                                      "setting":  "fnLock",
+                                                                      "enabled":  false
+                                                                  },
+                                                                  {
+                                                                      "setting":  "lidLogo",
+                                                                      "enabled":  true
+                                                                  }
+                                                              ],
+                                            "executionState":  {
+                                                                   "generation":  0,
+                                                                   "hardwareEpoch":  639287144230054284,
+                                                                   "configurationRevision":  0,
+                                                                   "logicalMode":  "gaming",
+                                                                   "nativeMode":  "balanced",
+                                                                   "pages":  [
+
+                                                                             ],
+                                                                   "fields":  {
+
+                                                                              },
+                                                                   "nativeModeApplyState":  "confirmed"
+                                                               },
+                                            "modeEvidence":  {
+                                                                 "capturedAtUtc":  "2026-10-28T08:59:44.8908498+00:00",
+                                                                 "source":  "root\\WMI/MICommonInterface/8",
+                                                                 "responseOffset":  4,
+                                                                 "rawResponseHex":  "008000080000000000000000000000000000000000000000000000000000",
+                                                                 "rawValue":  0,
+                                                                 "parsedMode":  "balanced",
+                                                                 "verificationLevel":  "RequestStateUnverified",
+                                                                 "effectiveState":  {
+
+                                                                                    }
+                                                             },
+                                            "adaptiveAutomation":  {
+                                                                       "enabled":  false,
+                                                                       "running":  false,
+                                                                       "reason":  "自动调度已关闭。",
+                                                                       "ownerConfigurationIdentity":  "806C5ADEA9BF595A",
+                                                                       "revision":  56
+                                                                   },
+                                            "muxMode":  "discrete",
+                                            "cpuTuning":  {
+                                                              "temperatureLimitC":  99,
+                                                              "maxFrequencyMhz":  4700,
+                                                              "boostEnabled":  true,
+                                                              "enabledCoreCount":  8,
+                                                              "windowsPowerSchemeId":  "381b4222-f694-41f0-9685-ff5bb260df2e",
+                                                              "negativeCurveOptimizer":  -50,
+                                                              "curveOptimizerVerification":  "hardwareReadback",
+                                                              "acMaxFrequencyMhz":  4700,
+                                                              "dcMaxFrequencyMhz":  4700,
+                                                              "acMinActiveCoresPercent":  100,
+                                                              "dcMinActiveCoresPercent":  17,
+                                                              "acBoostMode":  2,
+                                                              "dcBoostMode":  2,
+                                                              "windowsPowerSchemeName":  "平衡",
+                                                              "pboScalar":  1,
+                                                              "perCoreCurveOptimizer":  {
+                                                                                            "0":  -50,
+                                                                                            "1":  -50,
+                                                                                            "2":  -50,
+                                                                                            "3":  -50,
+                                                                                            "4":  -50,
+                                                                                            "5":  -50,
+                                                                                            "6":  -50,
+                                                                                            "7":  -50
+                                                                                        },
+                                                              "advancedLimits":  {
+                                                                                     "pptWatts":  65,
+                                                                                     "tdcCurrentMilliamps":  108000,
+                                                                                     "edcCurrentMilliamps":  160001,
+                                                                                     "mp1TemperatureC":  99
+                                                                                 }
+                                                          },
+                                            "keyboardLighting":  {
+                                                                     "effect":  "Fixed",
+                                                                     "brightness":  100,
+                                                                     "red":  0,
+                                                                     "green":  51,
+                                                                     "blue":  255,
+                                                                     "brightnessLevel":  3,
+                                                                     "logoEnabled":  true,
+                                                                     "speed":  1
+                                                                 },
+                                            "keyboardLightingPreviewAvailable":  true,
+                                            "keyboardLightingNativeCycleAvailable":  false,
+                                            "keyboardLightingPreviewActive":  false,
+                                            "fanTargetCeilingAvailable":  true,
+                                            "fanAutomaticCeilingAvailable":  true,
+                                            "gpuCurveFactoryResetAvailable":  true,
+                                            "fanAutomaticCeilingActive":  false,
+                                            "gpuVf":  {
+                                                          "nodes":  [
+                                                                        {
+                                                                            "voltageMv":  450,
+                                                                            "baseFrequencyMhz":  210,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  460,
+                                                                            "baseFrequencyMhz":  210,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  465,
+                                                                            "baseFrequencyMhz":  210,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  470,
+                                                                            "baseFrequencyMhz":  240,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  475,
+                                                                            "baseFrequencyMhz":  270,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  485,
+                                                                            "baseFrequencyMhz":  315,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  490,
+                                                                            "baseFrequencyMhz":  360,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  495,
+                                                                            "baseFrequencyMhz":  405,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  500,
+                                                                            "baseFrequencyMhz":  435,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  510,
+                                                                            "baseFrequencyMhz":  480,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  515,
+                                                                            "baseFrequencyMhz":  525,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  520,
+                                                                            "baseFrequencyMhz":  555,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  525,
+                                                                            "baseFrequencyMhz":  600,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  535,
+                                                                            "baseFrequencyMhz":  630,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  540,
+                                                                            "baseFrequencyMhz":  675,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  545,
+                                                                            "baseFrequencyMhz":  705,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  550,
+                                                                            "baseFrequencyMhz":  750,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  560,
+                                                                            "baseFrequencyMhz":  780,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  565,
+                                                                            "baseFrequencyMhz":  825,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  570,
+                                                                            "baseFrequencyMhz":  855,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  575,
+                                                                            "baseFrequencyMhz":  900,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  585,
+                                                                            "baseFrequencyMhz":  930,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  590,
+                                                                            "baseFrequencyMhz":  960,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  595,
+                                                                            "baseFrequencyMhz":  1005,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  600,
+                                                                            "baseFrequencyMhz":  1035,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  610,
+                                                                            "baseFrequencyMhz":  1065,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  615,
+                                                                            "baseFrequencyMhz":  1110,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  620,
+                                                                            "baseFrequencyMhz":  1140,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  625,
+                                                                            "baseFrequencyMhz":  1170,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  635,
+                                                                            "baseFrequencyMhz":  1200,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  640,
+                                                                            "baseFrequencyMhz":  1230,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  645,
+                                                                            "baseFrequencyMhz":  1260,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  650,
+                                                                            "baseFrequencyMhz":  1290,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  660,
+                                                                            "baseFrequencyMhz":  1320,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  665,
+                                                                            "baseFrequencyMhz":  1350,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  670,
+                                                                            "baseFrequencyMhz":  1380,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  675,
+                                                                            "baseFrequencyMhz":  1410,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  685,
+                                                                            "baseFrequencyMhz":  1440,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  690,
+                                                                            "baseFrequencyMhz":  1470,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  695,
+                                                                            "baseFrequencyMhz":  1500,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  700,
+                                                                            "baseFrequencyMhz":  1515,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  710,
+                                                                            "baseFrequencyMhz":  1545,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  715,
+                                                                            "baseFrequencyMhz":  1575,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  720,
+                                                                            "baseFrequencyMhz":  1590,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  725,
+                                                                            "baseFrequencyMhz":  1620,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  735,
+                                                                            "baseFrequencyMhz":  1635,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  740,
+                                                                            "baseFrequencyMhz":  1665,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  745,
+                                                                            "baseFrequencyMhz":  1680,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  750,
+                                                                            "baseFrequencyMhz":  1710,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  760,
+                                                                            "baseFrequencyMhz":  1725,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  765,
+                                                                            "baseFrequencyMhz":  1755,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  770,
+                                                                            "baseFrequencyMhz":  1770,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  775,
+                                                                            "baseFrequencyMhz":  1785,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  785,
+                                                                            "baseFrequencyMhz":  1815,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  790,
+                                                                            "baseFrequencyMhz":  1830,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  795,
+                                                                            "baseFrequencyMhz":  1860,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  800,
+                                                                            "baseFrequencyMhz":  1890,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  810,
+                                                                            "baseFrequencyMhz":  1920,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  815,
+                                                                            "baseFrequencyMhz":  1935,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  820,
+                                                                            "baseFrequencyMhz":  1965,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  825,
+                                                                            "baseFrequencyMhz":  1995,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  835,
+                                                                            "baseFrequencyMhz":  2010,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  840,
+                                                                            "baseFrequencyMhz":  2040,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  845,
+                                                                            "baseFrequencyMhz":  2055,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  850,
+                                                                            "baseFrequencyMhz":  2085,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  860,
+                                                                            "baseFrequencyMhz":  2100,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  865,
+                                                                            "baseFrequencyMhz":  2130,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  870,
+                                                                            "baseFrequencyMhz":  2145,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  875,
+                                                                            "baseFrequencyMhz":  2160,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  885,
+                                                                            "baseFrequencyMhz":  2190,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  890,
+                                                                            "baseFrequencyMhz":  2205,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  895,
+                                                                            "baseFrequencyMhz":  2220,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  900,
+                                                                            "baseFrequencyMhz":  2250,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  910,
+                                                                            "baseFrequencyMhz":  2265,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  915,
+                                                                            "baseFrequencyMhz":  2280,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  920,
+                                                                            "baseFrequencyMhz":  2295,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  925,
+                                                                            "baseFrequencyMhz":  2310,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  935,
+                                                                            "baseFrequencyMhz":  2340,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  940,
+                                                                            "baseFrequencyMhz":  2355,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  945,
+                                                                            "baseFrequencyMhz":  2370,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  950,
+                                                                            "baseFrequencyMhz":  2400,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  960,
+                                                                            "baseFrequencyMhz":  2415,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  965,
+                                                                            "baseFrequencyMhz":  2430,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  970,
+                                                                            "baseFrequencyMhz":  2445,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  975,
+                                                                            "baseFrequencyMhz":  2445,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  985,
+                                                                            "baseFrequencyMhz":  2460,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  990,
+                                                                            "baseFrequencyMhz":  2475,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  995,
+                                                                            "baseFrequencyMhz":  2490,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1000,
+                                                                            "baseFrequencyMhz":  2505,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1010,
+                                                                            "baseFrequencyMhz":  2505,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1015,
+                                                                            "baseFrequencyMhz":  2520,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1020,
+                                                                            "baseFrequencyMhz":  2535,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1025,
+                                                                            "baseFrequencyMhz":  2535,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1035,
+                                                                            "baseFrequencyMhz":  2550,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1040,
+                                                                            "baseFrequencyMhz":  2550,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1045,
+                                                                            "baseFrequencyMhz":  2565,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1050,
+                                                                            "baseFrequencyMhz":  2565,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1060,
+                                                                            "baseFrequencyMhz":  2580,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1065,
+                                                                            "baseFrequencyMhz":  2580,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1070,
+                                                                            "baseFrequencyMhz":  2580,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1075,
+                                                                            "baseFrequencyMhz":  2580,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1085,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1090,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1095,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1100,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1110,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1115,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1120,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1125,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1135,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1140,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1145,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1150,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1160,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1165,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1170,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1175,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1185,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1190,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1195,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1200,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1210,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1215,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1220,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1225,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1235,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        },
+                                                                        {
+                                                                            "voltageMv":  1240,
+                                                                            "baseFrequencyMhz":  2595,
+                                                                            "offsetKhz":  0
+                                                                        }
+                                                                    ],
+                                                          "minimumOffsetKhz":  -200000,
+                                                          "maximumOffsetKhz":  200000,
+                                                          "observedAtUtc":  "2026-10-28T08:59:44.9546376+00:00",
+                                                          "source":  "nvapi",
+                                                          "memoryOffsetKhz":  0,
+                                                          "memoryMinimumOffsetKhz":  -1000000,
+                                                          "memoryMaximumOffsetKhz":  3000000,
+                                                          "coreOffsetKhz":  0,
+                                                          "coreMinimumOffsetKhz":  -1000000,
+                                                          "coreMaximumOffsetKhz":  1000000
+                                                      },
+                                            "gpuClockLimit":  {
+                                                                  "minimumMhz":  210,
+                                                                  "maximumMhz":  3105,
+                                                                  "hasSubmission":  false
+                                                              }
+                                        }
+                       },
+    "getSnapshot":  {
+                        "capturedAtUtc":  "2026-10-28T08:59:44.8757761+00:00",
+                        "hardwareState":  "normal",
+                        "cpuTemperatureC":  69,
+                        "gpuTemperatureC":  68,
+                        "cpuPowerWatts":  36,
+                        "gpuPowerWatts":  98,
+                        "cpuUsagePercent":  35.11000061035156,
+                        "cpuUsageObservedAtUtc":  "2026-10-28T08:59:43.181497+00:00",
+                        "gpuUsageObservedAtUtc":  "2026-10-28T08:59:43.181497+00:00",
+                        "cpuTemperatureObservedAtUtc":  "2026-10-28T08:59:44.8757949+00:00",
+                        "gpuTemperatureObservedAtUtc":  "2026-10-28T08:59:43.181497+00:00",
+                        "batterySaver":  false,
+                        "cpuFrequencyMhz":  3172.75,
+                        "cpuVoltageVolts":  0.668749988079071,
+                        "gpuUsagePercent":  99,
+                        "gpuFrequencyMhz":  2460,
+                        "gpuCoreVoltageVolts":  0.9850000143051147,
+                        "gpuPerformanceState":  "P0",
+                        "gpuPerformanceLimitReason":  "可靠性限制",
+                        "gpuEnforcedPowerLimitWatts":  106.76,
+                        "gpuMaximumPowerLimitWatts":  140,
+                        "gpuPowerRawWatts":  97.9280014038086,
+                        "gpuPowerRawObservedAtUtc":  "2026-10-28T08:59:43.181497+00:00",
+                        "gpuPowerObservedAtUtc":  "2026-10-28T08:59:43.181497+00:00",
+                        "gpuPowerRawSource":  "LibreHardwareMonitor:NVIDIA GeForce RTX 4070 Laptop GPU/GPU Package",
+                        "gpuPowerSource":  "LibreHardwareMonitor",
+                        "gpuPowerUnit":  "W",
+                        "gpuPowerQuality":  "good",
+                        "gpuPowerRawQuality":  "good",
+                        "gpuPowerSelectionReason":  "freshSensorWithinDriverRangeOrUnbounded",
+                        "gpuMemoryUsedGb":  7.0712890625,
+                        "gpuMemoryTotalGb":  7.99609375,
+                        "memoryUsedGb":  22.031784057617188,
+                        "memoryTotalGb":  31.17629623413086,
+                        "systemDriveUsedGb":  235.18455505371094,
+                        "systemDriveTotalGb":  298.05761337280273,
+                        "allDrivesUsedGb":  1427.496238708496,
+                        "allDrivesTotalGb":  2120.607105255127,
+                        "cpuFanRpm":  4303,
+                        "gpuFanRpm":  4278,
+                        "biosVersion":  "MRID6_23_P_V35",
+                        "acPowerConnected":  true,
+                        "batteryPercent":  97
+                    },
+    "CapturedAt":  "2026-10-28T16:59:44.8004569+08:00"
+}

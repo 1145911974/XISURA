@@ -104,13 +104,36 @@ public sealed partial class PagePresetToolbar : UserControl
     private void UpdateContext()
     {
         if (ContextText is null) return;
-        string current = CurrentSourceKey is { } key
-            ? $"当前使用：{PresetPicker.DisplayNameFor(key)}{(currentModified ? " · 已调整" : string.Empty)}"
-            : "当前电脑 · 手动设置";
-        if (submittedPreset is { } submitted) current += $"　｜　已提交：{PresetPicker.DisplayNameFor(submitted)} · 部分设置未读回";
+        string current = FormatContextText(
+            IsEditingPreset,
+            PresetPicker.SelectedDisplayName,
+            CurrentSourceKey is { } key ? PresetPicker.DisplayNameFor(key) : null,
+            currentModified,
+            submittedPreset is { } submitted ? PresetPicker.DisplayNameFor(submitted) : null,
+            FollowPresetButton.Visibility == Visibility.Visible ? followPreset : null);
         if (ContextText.Text == current) return;
         ContextText.Text = current;
         ToolTipService.SetToolTip(ContextText, ContextText.Text);
+    }
+
+    internal static string FormatContextText(
+        bool isEditingPreset,
+        string selectedDisplayName,
+        string? currentSourceDisplayName,
+        bool currentModified,
+        string? submittedDisplayName,
+        bool? followPresetEnabled)
+    {
+        if (isEditingPreset)
+            return $"正在编辑预设：{selectedDisplayName} · 保存不改变当前电脑";
+        string current = currentSourceDisplayName is { Length: > 0 } source
+            ? $"当前使用：{source}{(currentModified ? " · 已调整" : string.Empty)}"
+            : "当前电脑 · 手动设置";
+        if (submittedDisplayName is { Length: > 0 } submitted)
+            current += $"　｜　已提交：{submitted}";
+        if (followPresetEnabled is bool follow)
+            current += follow ? "　｜　随模式应用" : "　｜　不随模式切换";
+        return current;
     }
 
     public void ConfigureFollowPreset(bool enabled)
@@ -124,6 +147,7 @@ public sealed partial class PagePresetToolbar : UserControl
         followPreset = enabled;
         FollowPresetButton.IsChecked = enabled;
         ApplyActionAvailability();
+        UpdateContext();
     }
 
     private void OnFollowPresetClick(object sender, RoutedEventArgs e)
@@ -153,21 +177,21 @@ public sealed partial class PagePresetToolbar : UserControl
 
     private void ApplyActionAvailability()
     {
-        PresetPicker.IsEnabled = requestedSaveEnabled || requestedUseEnabled;
-        ManageButton.IsEnabled = IsEditingPreset && (requestedSaveEnabled || requestedUseEnabled);
-        ManagePresetMenuItem.IsEnabled = requestedSaveEnabled || requestedUseEnabled;
+        PresetPicker.IsEnabled = true;
+        ManageButton.IsEnabled = true;
+        ManagePresetMenuItem.IsEnabled = true;
         ManagePresetMenuItem.Visibility = IsEditingPreset ? Visibility.Collapsed : Visibility.Visible;
         SaveCurrentMenuItem.Visibility = IsEditingPreset ? Visibility.Collapsed : Visibility.Visible;
-        SaveCurrentMenuItem.IsEnabled = requestedSaveEnabled && CurrentSourceKey.HasValue;
+        SaveCurrentMenuItem.IsEnabled = true;
         SaveButton.IsTabStop = ManageButton.IsTabStop = IsEditingPreset;
         ToolTipService.SetToolTip(SaveButton, IsEditingPreset ? "保存编辑草稿，不改变电脑" : "将当前设置保存到来源预设");
         ManageButton.Content = "返回当前电脑";
         UseButton.Text = IsEditingPreset ? "保存并应用" : "应用调整";
-        UseButton.Visibility = IsEditingPreset || requestedUseEnabled ? Visibility.Visible : Visibility.Collapsed;
-        SaveButton.IsEnabled = requestedSaveEnabled && IsEditingPreset;
-        SaveAsButton.IsEnabled = requestedSaveEnabled;
-        UseButton.IsEnabled = requestedUseEnabled;
-        PresetPicker.SetResetEnabled(IsEditingPreset && requestedSaveEnabled);
+        UseButton.Visibility = Visibility.Visible;
+        SaveButton.IsEnabled = true;
+        SaveAsButton.IsEnabled = true;
+        UseButton.IsEnabled = true;
+        PresetPicker.SetResetEnabled(true);
     }
 
     private void StopManagementTransition()
@@ -235,11 +259,34 @@ public sealed partial class PagePresetToolbar : UserControl
     }
 
     private void OnSelectedKeyChanged(object? sender, PresetKey key) { UpdateContext(); SelectedKeyChanged?.Invoke(this, key); }
-    private void OnSaveClick(object sender, RoutedEventArgs e) { if (requestedSaveEnabled) SaveRequested?.Invoke(this, EventArgs.Empty); }
-    private void OnUseClick(object sender, RoutedEventArgs e) { if (requestedUseEnabled) UseRequested?.Invoke(this, EventArgs.Empty); }
+    private void OnSaveClick(object sender, RoutedEventArgs e)
+    {
+        if (!IsEditingPreset && !CurrentSourceKey.HasValue)
+        {
+            _ = ShowTransientStatusAsync("当前未关联预设槽，请使用“另存为预设”");
+            return;
+        }
+        if (!requestedSaveEnabled)
+        {
+            _ = ShowTransientStatusAsync("正在处理当前操作，请稍候再保存");
+            return;
+        }
+        SaveRequested?.Invoke(this, EventArgs.Empty);
+    }
+    private void OnUseClick(object sender, RoutedEventArgs e)
+    {
+        if (requestedUseEnabled || IsEditingPreset)
+            UseRequested?.Invoke(this, EventArgs.Empty);
+        else
+            _ = ShowTransientStatusAsync("当前参数无需额外确认，调整滑轨或输入框即可生效");
+    }
     private async void OnSaveAsClick(object sender, RoutedEventArgs e)
     {
-        if (!requestedSaveEnabled) return;
+        if (!requestedSaveEnabled)
+        {
+            await ShowTransientStatusAsync("正在处理当前操作，请稍候再另存");
+            return;
+        }
         var picker = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         foreach (var key in PresetKey.All)
             picker.Items.Add(new ComboBoxItem { Content = PresetPicker.DisplayNameFor(key), Tag = key });

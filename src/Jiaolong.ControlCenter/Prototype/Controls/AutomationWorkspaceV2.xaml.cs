@@ -178,7 +178,7 @@ public sealed partial class AutomationWorkspaceV2 : UserControl
         SetCard(BalancedCard, BalancedBadge, BalancedRadioRing, BalancedRadioDot, AdaptiveStrategyId.BalancedAdaptive);
         SetCard(ResponseCard, ResponseBadge, ResponseRadioRing, ResponseRadioDot, AdaptiveStrategyId.ResponseFirst);
         UseStrategyButton.Visibility = selection.Editing == selection.Active ? Visibility.Collapsed : Visibility.Visible;
-        UseStrategyButton.IsEnabled = !HasUnsavedChanges && !servicePublishBusy;
+        UseStrategyButton.IsEnabled = true;
     }
 
     private bool HasUnsavedChanges => draftMap != savedMap || draftPolicy != savedPolicy || draftAppearance != savedAppearance;
@@ -477,7 +477,7 @@ public sealed partial class AutomationWorkspaceV2 : UserControl
         GameTargetText.Text = TargetName(ac ? draftMap.AcGame : draftMap.DcGame, names);
         TurboTargetText.Text = ac ? TargetName(draftMap.AcTurbo, names) : "电池供电不可用";
         TurboTargetStatusText.Text = ac ? "按温度门槛判定" : "电池不可用";
-        TurboTargetButton.IsEnabled = ac;
+        TurboTargetButton.IsEnabled = true;
         var stroke = (Brush)Application.Current.Resources["PrototypeStrokeBrush"];
         var accent = (Brush)Application.Current.Resources["ModeAccentBrush"];
         AcMapButton.BorderBrush = ac ? accent : stroke;

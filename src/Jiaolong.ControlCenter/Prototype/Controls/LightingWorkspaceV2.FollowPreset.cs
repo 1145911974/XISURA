@@ -81,6 +81,9 @@ public sealed partial class LightingWorkspaceV2
         }
         if (!saved) return;
         if (Catalog is not null) await Catalog.FollowPreferenceChangedAsync(ControlPageId.Lighting, requested);
+        if (requested && session?.State is { } current &&
+            LightingPresetPolicy.ResolveTarget(current.Controls, lightingSlots, confirmedCustomLighting, confirmedPerformanceLighting) is { } key)
+            await UsePresetAsync(key);
         await FollowCurrentPresetAsync();
     }
 

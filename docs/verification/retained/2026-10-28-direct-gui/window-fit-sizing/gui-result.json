@@ -1,0 +1,56 @@
+﻿{
+    "StartedAt":  "2026-10-28T16:41:46.0784757+08:00",
+    "Success":  false,
+    "DirectHardwareCommandRequests":  0,
+    "OriginalKeyboardLayout":  134481924,
+    "CandidateDllSha":  "8CE4891040D8242FBC366E76DCF47F5029308FC3E1F202C81E11F64AFCD05B24",
+    "ProcessId":  32932,
+    "ProcessPath":  "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.ControlCenter.exe",
+    "WindowRect":  [
+                       2725,
+                       281,
+                       1589,
+                       991
+                   ],
+    "Display":  "\\\\.\\DISPLAY1",
+    "InitialClientDip":  [
+                             1573,
+                             983
+                         ],
+    "ResizedClient":  [
+                          1280,
+                          800
+                      ],
+    "ResizeDpi":  96,
+    "FittedClient":  [
+                         1638,
+                         1024
+                     ],
+    "FitRestorePassed":  true,
+    "CancelledSizingKeptFitCache":  true,
+    "NativeSizingAfterFit":  true,
+    "CloseHidesToTray":  true,
+    "NormalExit":  true,
+    "SavedRemember":  true,
+    "SavedDip":  [
+                     1360,
+                     850
+                 ],
+    "ReopenedProcessId":  23240,
+    "ReopenedDip":  [
+                        1360,
+                        850
+                    ],
+    "ReopenedNormalExit":  true,
+    "DisabledReopenedProcessId":  44744,
+    "DisabledReopenedDip":  [
+                                1573,
+                                983
+                            ],
+    "DisabledReopenedNormalExit":  true,
+    "ControlsUnchanged":  false,
+    "GpuOffsetsUnchanged":  true,
+    "OriginalKeyboardLayoutAfter":  134481924,
+    "PreferencesRestored":  true,
+    "FinishedAt":  "2026-10-28T16:42:10.1534737+08:00"
+}

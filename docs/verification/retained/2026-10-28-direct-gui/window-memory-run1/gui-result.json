@@ -1,0 +1,33 @@
+﻿{
+    "StartedAt":  "2026-10-28T16:17:10.0199119+08:00",
+    "Success":  false,
+    "DirectHardwareCommandRequests":  0,
+    "OriginalKeyboardLayout":  134481924,
+    "CandidateDllSha":  "3AF9CFD097C0C8B055F9580ACB54E52A59C0BBE8F58E4DBA102E5CB5D011D479",
+    "ProcessId":  36036,
+    "ProcessPath":  "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\src\\Jiaolong.ControlCenter\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Jiaolong.ControlCenter.exe",
+    "WindowRect":  [
+                       2725,
+                       281,
+                       1589,
+                       991
+                   ],
+    "Display":  "\\\\.\\DISPLAY1",
+    "ResizedClient":  [
+                          1280,
+                          800
+                      ],
+    "ResizeDpi":  96,
+    "CloseHidesToTray":  true,
+    "NormalExit":  true,
+    "SavedRemember":  true,
+    "SavedDip":  [
+                     1280,
+                     800
+                 ],
+    "ReopenedProcessId":  11392,
+    "Error":  "方法调用失败，因为 [System.Object[]] 不包含名为“op_Division”的方法。\r\n所在位置 C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108\\docs\\verification\\retained\\2026-10-28-direct-gui\r\n\\Test-GpuDisplay.ps1:133 字符: 3\r\n+   $report.ReopenedDip=@($client.Right*96/$dpi,$client.Bottom*96/$dpi)\r\n+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : InvalidOperation: (op_Division:String) []，RuntimeException\r\n    + FullyQualifiedErrorId : MethodNotFound\r\n \r\n",
+    "CleanupNormalExit":  true,
+    "PreferencesRestored":  true,
+    "FinishedAt":  "2026-10-28T16:17:25.2220470+08:00"
+}

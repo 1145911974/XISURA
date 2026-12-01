@@ -1,0 +1,9 @@
+{
+  "RecordedAtUtc": "2026-11-03T02:06:13.3123874Z",
+  "Action": "Remove verified generated tests/Jiaolong.Automation.Tests/bin and obj",
+  "Outcome": "Tool rejected before process creation",
+  "Reason": "blocked by policy",
+  "AttemptedBytes": 71319028,
+  "RemovedBytes": 0,
+  "Retried": false
+}

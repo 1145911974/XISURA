@@ -48,11 +48,21 @@ public sealed partial class AutomationWorkspaceV2
             RenderSelection();
             var configuration = await BuildServiceConfigurationAsync(strategy, policy, map, enabled, deadline.Token);
             if (revision != configurationRevision) throw new InvalidOperationException("调度设置已更新，请重试");
+            var cpuBindings = CpuFollowBindings(configuration);
+            long connection = automationService.ConnectionGeneration;
+            deadline.CancelAfter(Timeout.InfiniteTimeSpan);
+            if (cpuBindings.Length > 0 && !await ConfirmCpuFollowRiskAsync(cpuBindings)) return false;
+            deadline.CancelAfter(TimeSpan.FromSeconds(20));
+            deadline.Token.ThrowIfCancellationRequested();
+            if (revision != configurationRevision || connection != automationService.ConnectionGeneration)
+                throw new InvalidOperationException("连接或调度设置已变化，请重新确认 CPU 自动提交");
             submitted = true;
             await ConfirmServiceConfigurationAsync(configuration, deadline.Token, changeEnabled
                 ? enabled ? Jiaolong.Contracts.Models.AutomationConfigurationIntent.Enable : Jiaolong.Contracts.Models.AutomationConfigurationIntent.Disable
                 : Jiaolong.Contracts.Models.AutomationConfigurationIntent.Update);
             if (revision != configurationRevision) throw new InvalidOperationException("调度设置已更新，请重试");
+            if (cpuBindings.Length > 0)
+                await AuthorizeCpuFollowAsync(cpuBindings, connection, deadline.Token);
             preferences.Update(current => changeEnabled
                 ? current with { AdaptiveModeEnabled = enabled }
                 : current with { ActiveAdaptiveStrategy = strategy });

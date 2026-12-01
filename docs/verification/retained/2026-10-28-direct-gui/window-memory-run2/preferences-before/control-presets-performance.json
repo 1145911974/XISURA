@@ -1,0 +1,1352 @@
+{
+  "Turbo:2": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "turbo",
+      "slot": 2
+    },
+    "displayName": "\u72C2\u98D9\u6A21\u5F0F \u00B7 \u5747\u8861",
+    "payload": {
+      "mode": "turbo",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 95,
+      "splWatts": 75,
+      "spptWatts": 75,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 4500,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3540964\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Office:1": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "office",
+      "slot": 1
+    },
+    "displayName": "\u529E\u516C\u6A21\u5F0F \u00B7 \u5B89\u9759",
+    "payload": {
+      "mode": "quiet",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 75,
+      "splWatts": 45,
+      "spptWatts": 45,
+      "acMaxFrequencyMhz": 3200,
+      "dcMaxFrequencyMhz": 2400,
+      "maxFrequencyMhz": 3200,
+      "isBoostEnabled": false,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.2872098\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 5,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3200
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 2400
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": false
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Office:2": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "office",
+      "slot": 2
+    },
+    "displayName": "\u529E\u516C\u6A21\u5F0F \u00B7 \u5747\u8861",
+    "payload": {
+      "mode": "quiet",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 80,
+      "splWatts": 45,
+      "spptWatts": 50,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 4500,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": false,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3521792\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": false
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Office:3": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "office",
+      "slot": 3
+    },
+    "displayName": "\u6027\u80FD",
+    "payload": {
+      "mode": "quiet",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 85,
+      "splWatts": 45,
+      "spptWatts": 55,
+      "acMaxFrequencyMhz": 4700,
+      "dcMaxFrequencyMhz": 3200,
+      "maxFrequencyMhz": 4700,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:19:37.6534453\u002B00:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": true,
+    "revision": 16,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 4700
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3200
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Gaming:1": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "gaming",
+      "slot": 1
+    },
+    "displayName": "\u5B89\u9759",
+    "payload": {
+      "mode": "balanced",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 80,
+      "splWatts": 45,
+      "spptWatts": 50,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 3000,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3531935\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 4500
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3000
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Gaming:2": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "gaming",
+      "slot": 2
+    },
+    "displayName": "\u6E38\u620F\u6A21\u5F0F \u00B7 \u5747\u8861",
+    "payload": {
+      "mode": "balanced",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 85,
+      "splWatts": 50,
+      "spptWatts": 60,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 4500,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3534443\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Gaming:3": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "gaming",
+      "slot": 3
+    },
+    "displayName": "\u6027\u80FD",
+    "payload": {
+      "mode": "balanced",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 90,
+      "splWatts": 60,
+      "spptWatts": 70,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 3600,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3536703\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3600
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Turbo:1": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "turbo",
+      "slot": 1
+    },
+    "displayName": "\u5B89\u9759",
+    "payload": {
+      "mode": "turbo",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 90,
+      "splWatts": 65,
+      "spptWatts": 70,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 3300,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3538843\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 4500
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3300
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Turbo:3": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "turbo",
+      "slot": 3
+    },
+    "displayName": "\u6027\u80FD",
+    "payload": {
+      "mode": "turbo",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 95,
+      "splWatts": 75,
+      "spptWatts": 75,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 3800,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3542944\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3800
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Custom1:1": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "custom1",
+      "slot": 1
+    },
+    "displayName": "\u5B89\u9759",
+    "payload": {
+      "mode": "quiet",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 75,
+      "splWatts": 45,
+      "spptWatts": 45,
+      "acMaxFrequencyMhz": 3200,
+      "dcMaxFrequencyMhz": 2400,
+      "maxFrequencyMhz": 3200,
+      "isBoostEnabled": false,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3544952\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3200
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 2400
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": false
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Custom1:2": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "custom1",
+      "slot": 2
+    },
+    "displayName": "\u5747\u8861",
+    "payload": {
+      "mode": "quiet",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 80,
+      "splWatts": 45,
+      "spptWatts": 50,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 4500,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": false,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3546925\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": false
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Custom1:3": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "custom1",
+      "slot": 3
+    },
+    "displayName": "\u6027\u80FD",
+    "payload": {
+      "mode": "quiet",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 85,
+      "splWatts": 45,
+      "spptWatts": 55,
+      "acMaxFrequencyMhz": 4700,
+      "dcMaxFrequencyMhz": 3200,
+      "maxFrequencyMhz": 4700,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3548864\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 4700
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3200
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Custom2:1": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "custom2",
+      "slot": 1
+    },
+    "displayName": "\u5B89\u9759",
+    "payload": {
+      "mode": "balanced",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 80,
+      "splWatts": 45,
+      "spptWatts": 50,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 3000,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3550884\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 4500
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3000
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Custom2:2": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "custom2",
+      "slot": 2
+    },
+    "displayName": "\u5747\u8861",
+    "payload": {
+      "mode": "balanced",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 85,
+      "splWatts": 50,
+      "spptWatts": 60,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 4500,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3552878\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Custom2:3": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "custom2",
+      "slot": 3
+    },
+    "displayName": "\u6027\u80FD",
+    "payload": {
+      "mode": "balanced",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 90,
+      "splWatts": 60,
+      "spptWatts": 70,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 3600,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3554851\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3600
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Custom3:1": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "custom3",
+      "slot": 1
+    },
+    "displayName": "\u5B89\u9759",
+    "payload": {
+      "mode": "turbo",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 90,
+      "splWatts": 65,
+      "spptWatts": 70,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 3300,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.355685\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 4500
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3300
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Custom3:2": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "custom3",
+      "slot": 2
+    },
+    "displayName": "\u5747\u8861",
+    "payload": {
+      "mode": "turbo",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 95,
+      "splWatts": 75,
+      "spptWatts": 75,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 4500,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3559638\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  },
+  "Custom3:3": {
+    "schemaVersion": 2,
+    "page": "performance",
+    "key": {
+      "mode": "custom3",
+      "slot": 3
+    },
+    "displayName": "\u6027\u80FD",
+    "payload": {
+      "mode": "turbo",
+      "useOfficialCpuPolicy": true,
+      "temperatureLimitC": 95,
+      "splWatts": 75,
+      "spptWatts": 75,
+      "acMaxFrequencyMhz": 4500,
+      "dcMaxFrequencyMhz": 3800,
+      "maxFrequencyMhz": 4500,
+      "isBoostEnabled": true,
+      "windowsPowerSchemeId": "00000000-0000-0000-0000-000000000000",
+      "acMinActiveCoresPercent": null,
+      "dcMinActiveCoresPercent": null,
+      "negativeCurveOptimizer": -30,
+      "advancedCpuTuning": null
+    },
+    "savedAtUtc": "2026-10-10T00:24:11.3561706\u002B08:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": false,
+    "revision": 2,
+    "settings": {
+      "temperatureLimitC": {
+        "intent": "official",
+        "value": null
+      },
+      "splWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "spptWatts": {
+        "intent": "official",
+        "value": null
+      },
+      "acMaxFrequencyMhz": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMaxFrequencyMhz": {
+        "intent": "set",
+        "value": 3800
+      },
+      "isBoostEnabled": {
+        "intent": "set",
+        "value": true
+      },
+      "windowsPowerSchemeId": {
+        "intent": "official",
+        "value": null
+      },
+      "acMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "dcMinActiveCoresPercent": {
+        "intent": "official",
+        "value": null
+      },
+      "negativeCurveOptimizer": {
+        "intent": "set",
+        "value": -30
+      },
+      "advancedCpuTuning": {
+        "intent": "official",
+        "value": null
+      }
+    }
+  }
+}

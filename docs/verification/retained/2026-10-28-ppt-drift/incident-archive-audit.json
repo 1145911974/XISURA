@@ -1,0 +1,149 @@
+{
+  "CapturedAt": "2026-11-03T09:02:18.3445790+08:00",
+  "Rows": [
+    {
+      "Archive": "C:\\ProgramData\\JiaolongControlCenter\\control-journal-110\\completed-client-sessions\\79d2fb94a2594da8bf41c72bc18c5a07.json",
+      "Sha256": "6EC529EC2EA777E072E200C295079BFD28C6454CF01C10D5435E427B17A96E66",
+      "PreviousCompletedArchiveSha256": "1C5B85C2CC6F950119F85F2586F991B10C8F021F655510D79D90ABE3DF470A8D",
+      "SessionId": "79d2fb94-a259-4da8-bf41-c72bc18c5a07",
+      "ServiceSessionId": "82f58c46-f05e-4858-8d75-01ade0eaeb48",
+      "HardwareEpoch": 639287144230054284,
+      "ProcessId": 32932,
+      "ProcessCreatedAtUtc": "2026-10-28T08:41:46.7392802Z",
+      "CapturedAt": "2026-10-28T16:41:50.3070424+08:00",
+      "BaselinePptWatts": 65,
+      "Phase": "Completed",
+      "KeepChanges": false,
+      "RestoreSteps": [
+        {
+          "Key": "performance.negativeCurveOptimizer",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "gpu.coreOffsetKhz",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "gpu.vfOffsetsKhz",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "gpu.memoryOffsetKhz",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "lighting",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": false
+        }
+      ],
+      "FanEcRecoveryPresent": false,
+      "FanFirmwareRecoveryPresent": false
+    },
+    {
+      "Archive": "C:\\ProgramData\\JiaolongControlCenter\\control-journal-110\\completed-client-sessions\\f37ca7060d2741b189930509dfc76928.json",
+      "Sha256": "8C3BDAA47F38680EC5D040FE62971819773AE16778A285F9342E0AD19E595E26",
+      "PreviousCompletedArchiveSha256": "6EC529EC2EA777E072E200C295079BFD28C6454CF01C10D5435E427B17A96E66",
+      "SessionId": "f37ca706-0d27-41b1-8993-0509dfc76928",
+      "ServiceSessionId": "82f58c46-f05e-4858-8d75-01ade0eaeb48",
+      "HardwareEpoch": 639287144230054284,
+      "ProcessId": 23240,
+      "ProcessCreatedAtUtc": "2026-10-28T08:41:58.0001836Z",
+      "CapturedAt": "2026-10-28T16:42:01.4687924+08:00",
+      "BaselinePptWatts": 120,
+      "Phase": "Completed",
+      "KeepChanges": false,
+      "RestoreSteps": [
+        {
+          "Key": "performance.negativeCurveOptimizer",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "gpu.coreOffsetKhz",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "gpu.vfOffsetsKhz",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "gpu.memoryOffsetKhz",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "lighting",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": false
+        }
+      ],
+      "FanEcRecoveryPresent": false,
+      "FanFirmwareRecoveryPresent": false
+    },
+    {
+      "Archive": "C:\\ProgramData\\JiaolongControlCenter\\control-journal-110\\completed-client-sessions\\49a29f3c7b0b4814990b3d9f97e33e5f.json",
+      "Sha256": "FD78A5D6C88CE9AB2DA12ED6D088E4C14820CE4CC8C0707D7B7FE7CBB54A0097",
+      "PreviousCompletedArchiveSha256": "8C3BDAA47F38680EC5D040FE62971819773AE16778A285F9342E0AD19E595E26",
+      "SessionId": "49a29f3c-7b0b-4814-990b-3d9f97e33e5f",
+      "ServiceSessionId": "82f58c46-f05e-4858-8d75-01ade0eaeb48",
+      "HardwareEpoch": 639287144230054284,
+      "ProcessId": 44744,
+      "ProcessCreatedAtUtc": "2026-10-28T08:42:04.2624091Z",
+      "CapturedAt": "2026-10-28T16:42:07.9860755+08:00",
+      "BaselinePptWatts": 120,
+      "Phase": "Completed",
+      "KeepChanges": false,
+      "RestoreSteps": [
+        {
+          "Key": "performance.negativeCurveOptimizer",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "gpu.coreOffsetKhz",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "gpu.vfOffsetsKhz",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "gpu.memoryOffsetKhz",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": true
+        },
+        {
+          "Key": "lighting",
+          "Status": "Verified",
+          "ExpectedEqualsTarget": false
+        }
+      ],
+      "FanEcRecoveryPresent": false,
+      "FanFirmwareRecoveryPresent": false
+    }
+  ],
+  "ChainLinks": [
+    {
+      "SessionId": "f37ca706-0d27-41b1-8993-0509dfc76928",
+      "PreviousArchiveShaMatches": true
+    },
+    {
+      "SessionId": "49a29f3c-7b0b-4814-990b-3d9f97e33e5f",
+      "PreviousArchiveShaMatches": true
+    }
+  ],
+  "LastArchived65At": "2026-10-28T16:41:50.3070424+08:00",
+  "FirstArchived120At": "2026-10-28T16:42:01.4687924+08:00",
+  "IntervalSeconds": 11.16175,
+  "AnyPptOrModeRestoreStep": false,
+  "Interpretation": "120 was observed before the second GUI exit; second/third exits cannot initiate the first observed transition. First exit, second initialization, read/cache/firmware/external effects remain unassigned. Final Verified status is not a per-write timestamp or proof of no writes."
+}

@@ -1,0 +1,41 @@
+Source excerpts (verbatim, line numbers from pinned `RyzenSMU.p`, commit 24425a5299e84410751da882c121f322fb030b82):
+
+```pawn
+// CPUID 0x1961 package selection (source lines 149-150)
+case 0x1961:
+    return pkg_type == 1 ? CPU_DragonRange : CPU_Raphael;
+
+// command mailbox address table and family indices (194-200, 219, 231)
+new const k_addrinfo[][ADDRINFO] = [
+    [ 0x3B10524,  0x3B10570,  0x3B10A40  ],
+    ...
+];
+/* Raphael = */ 0,
+/* DragonRange = */ 0,
+
+// PM version (436-450), base (491-495, 526-536), refresh (465-467)
+case CPU_Raphael, ..., CPU_DragonRange, ...:
+    return send_command2(0x05, version);
+case CPU_Raphael, ..., CPU_DragonRange, ...:
+    return send_command2(0x03);
+case CPU_Raphael, ..., CPU_DragonRange, ...: {
+    fn[0] = 0x04;
+    class = 1;
+}
+args[0] = 1;
+args[1] = 1;
+status = send_command(fn[0], args);
+if (!NT_SUCCESS(status)) return status;
+base = ((args[1] << 32) | args[0]);
+return STATUS_SUCCESS;
+
+// command helper writes mailbox args and command ID (356-390)
+status = write_reg(addr_rsp, 0);
+for (new i = 0; i < SMU_REQ_MAX_ARGS; ++i)
+    status = write_reg(addr_args + 4 * i, args[i]);
+status = write_reg(addr_cmd, msg);
+```
+
+For this mapping the command/address triplet is cmd `0x3B10524`, response `0x3B10570`, args base `0x3B10A40`. The resolved PM-table base is returned by SMU opcode `0x04`; there is no fixed address or fallback opcode for Raphael/DragonRange. `ioctl_read_pm_table` maps this returned base and uses `virtual_read_qword`; `ioctl_update_pm_table` only dispatches refresh opcode `0x03`.
+
+The helper writes SMU mailbox registers as part of command transport. In the PM table path these carry only opcodes `0x05`, `0x04`, `0x03` and base-query args `1,1`; no PPT target or 65/120 value is sent. The generic exported write-register/set-command IOCTLs are separate and are not called by LHM's `GetCodeName`/`ResolvePmTable`/`UpdatePmTable`/`ReadPmTable` wrapper path.

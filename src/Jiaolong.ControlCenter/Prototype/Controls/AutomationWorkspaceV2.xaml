@@ -17,7 +17,7 @@
                                     <VisualState x:Name="Normal"><VisualState.Setters><Setter Target="IconRoot.Opacity" Value="0.8" /></VisualState.Setters></VisualState>
                                     <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="IconRoot.Opacity" Value="1" /></VisualState.Setters></VisualState>
                                     <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="IconRoot.Opacity" Value="0.55" /></VisualState.Setters></VisualState>
-                                    <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="IconRoot.Opacity" Value="0.35" /></VisualState.Setters></VisualState>
+                                    <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="IconRoot.Opacity" Value="0.8" /></VisualState.Setters></VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" />
@@ -94,6 +94,13 @@
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="0">
+                <Border Style="{StaticResource AutoSurface}" Padding="18" Margin="1,0,3,16">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="CPU 未验证项自动提交" FontSize="16" Foreground="{StaticResource PrototypeTextBrush}" />
+                        <TextBlock Text="仅在性能页开启随模式应用且目标包含未验证项时需要授权。配置更新或连接变化后需重新授权；提交结果仍为未验证，不能自动恢复。授权不代表已提交或生效。" TextWrapping="Wrap" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
+                        <Button x:Name="AuthorizeCpuFollowButton" Content="检查并授权 CPU 自动提交" Click="OnAuthorizeCpuFollow" HorizontalAlignment="Left" Style="{StaticResource PerformanceV2ActionButtonStyle}" />
+                    </StackPanel>
+                </Border>
                 <Border x:Name="DecisionSurface" Style="{StaticResource AutoSurface}" MinHeight="208" Padding="18" Margin="1,0,3,16" SizeChanged="OnAnimatedSurfaceSizeChanged">
                     <StackPanel Spacing="20">
                         <Grid>

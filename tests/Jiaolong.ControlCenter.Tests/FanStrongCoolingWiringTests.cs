@@ -6,7 +6,7 @@ public sealed class FanStrongCoolingWiringTests
     [TestMethod]
     public void Fan_button_routes_to_shared_command_and_readback_not_a_local_preview()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        var root = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
         while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "src", "Jiaolong.ControlCenter"))) root = root.Parent;
         Assert.IsNotNull(root);
         string Read(string path) => File.ReadAllText(Path.Combine(root.FullName, "src", "Jiaolong.ControlCenter", path));
@@ -22,5 +22,9 @@ public sealed class FanStrongCoolingWiringTests
         StringAssert.Contains(fan, "StrongCoolingRequested?.Invoke");
         StringAssert.Contains(fan, "if (syncingStrongCooling) return");
         Assert.IsFalse(fan.Contains("Temporary UI override"));
+        var handler = window[window.IndexOf("private void OnStrongCoolingChanged(bool enabled)")..
+            window.IndexOf("private void OnQuickSettingChanged(")];
+        Assert.IsFalse(handler.Contains("pendingQuickSettings.ShouldPreserve"),
+            "The shared coordinator must receive the latest toggle while an earlier request is pending.");
     }
 }

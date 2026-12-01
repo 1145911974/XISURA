@@ -1,0 +1,86 @@
+{
+  "StartedAt": "2026-10-28T17:53:17.1320087+08:00",
+  "Passed": true,
+  "TaskRunInvocations": 0,
+  "GuiLaunches": 0,
+  "Events": [
+    {
+      "Stage": "fresh-original-absent",
+      "At": "2026-10-28T17:53:17.2128509+08:00",
+      "Task": null
+    },
+    {
+      "Stage": "seed-enabled-True",
+      "At": "2026-10-28T17:53:17.3224649+08:00",
+      "Task": {
+        "Xml": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.4\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <RegistrationInfo>\r\n    <Description>XISURA 当前用户登录后立即启动</Description>\r\n    <URI>\\XISURA Startup S-1-5-21-3939928782-1164681919-3713003453-500</URI>\r\n  </RegistrationInfo>\r\n  <Principals>\r\n    <Principal id=\"CurrentUser\">\r\n      <UserId>S-1-5-21-3939928782-1164681919-3713003453-500</UserId>\r\n      <LogonType>InteractiveToken</LogonType>\r\n    </Principal>\r\n  </Principals>\r\n  <Settings>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n    <Priority>4</Priority>\r\n    <RestartOnFailure>\r\n      <Count>3</Count>\r\n      <Interval>PT1M</Interval>\r\n    </RestartOnFailure>\r\n    <StartWhenAvailable>true</StartWhenAvailable>\r\n    <IdleSettings>\r\n      <StopOnIdleEnd>true</StopOnIdleEnd>\r\n      <RestartOnIdle>false</RestartOnIdle>\r\n    </IdleSettings>\r\n    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\r\n  </Settings>\r\n  <Triggers>\r\n    <LogonTrigger>\r\n      <Enabled>false</Enabled>\r\n      <Delay>PT1M</Delay>\r\n      <UserId>强风吹拂\\Administrator</UserId>\r\n    </LogonTrigger>\r\n  </Triggers>\r\n  <Actions Context=\"CurrentUser\">\r\n    <Exec>\r\n      <Command>C:\\Program Files\\Jiaolong Control Center\\retired\\Jiaolong.ControlCenter.exe</Command>\r\n      <WorkingDirectory>C:\\Program Files\\Jiaolong Control Center</WorkingDirectory>\r\n    </Exec>\r\n  </Actions>\r\n</Task>",
+        "Enabled": true,
+        "State": 3,
+        "LastRunTime": "1999-11-30T00:00:00",
+        "TriggerEnabled": false,
+        "TriggerDelay": "PT1M"
+      }
+    },
+    {
+      "Stage": "migrated-enabled-True",
+      "At": "2026-10-28T17:53:17.3501551+08:00",
+      "Task": {
+        "Xml": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.4\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <RegistrationInfo>\r\n    <Description>XISURA 当前用户登录后立即启动</Description>\r\n    <URI>\\XISURA Startup S-1-5-21-3939928782-1164681919-3713003453-500</URI>\r\n  </RegistrationInfo>\r\n  <Principals>\r\n    <Principal id=\"CurrentUser\">\r\n      <UserId>S-1-5-21-3939928782-1164681919-3713003453-500</UserId>\r\n      <LogonType>InteractiveToken</LogonType>\r\n      <RunLevel>HighestAvailable</RunLevel>\r\n    </Principal>\r\n  </Principals>\r\n  <Settings>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n    <Priority>4</Priority>\r\n    <RestartOnFailure>\r\n      <Count>3</Count>\r\n      <Interval>PT1M</Interval>\r\n    </RestartOnFailure>\r\n    <StartWhenAvailable>true</StartWhenAvailable>\r\n    <IdleSettings>\r\n      <StopOnIdleEnd>true</StopOnIdleEnd>\r\n      <RestartOnIdle>false</RestartOnIdle>\r\n    </IdleSettings>\r\n    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\r\n  </Settings>\r\n  <Triggers>\r\n    <LogonTrigger>\r\n      <UserId>强风吹拂\\Administrator</UserId>\r\n    </LogonTrigger>\r\n  </Triggers>\r\n  <Actions Context=\"CurrentUser\">\r\n    <Exec>\r\n      <Command>C:\\Program Files\\Jiaolong Control Center\\Jiaolong.ControlCenter.exe</Command>\r\n      <WorkingDirectory>C:\\Program Files\\Jiaolong Control Center</WorkingDirectory>\r\n    </Exec>\r\n  </Actions>\r\n</Task>",
+        "Enabled": true,
+        "State": 3,
+        "LastRunTime": "1999-11-30T00:00:00",
+        "TriggerEnabled": true,
+        "TriggerDelay": ""
+      }
+    },
+    {
+      "Stage": "restored-after-enabled-True",
+      "At": "2026-10-28T17:53:17.4201775+08:00",
+      "Task": null
+    },
+    {
+      "Stage": "seed-enabled-False",
+      "At": "2026-10-28T17:53:17.4319612+08:00",
+      "Task": {
+        "Xml": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.4\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <RegistrationInfo>\r\n    <Description>XISURA 当前用户登录后立即启动</Description>\r\n    <URI>\\XISURA Startup S-1-5-21-3939928782-1164681919-3713003453-500</URI>\r\n  </RegistrationInfo>\r\n  <Principals>\r\n    <Principal id=\"CurrentUser\">\r\n      <UserId>S-1-5-21-3939928782-1164681919-3713003453-500</UserId>\r\n      <LogonType>InteractiveToken</LogonType>\r\n    </Principal>\r\n  </Principals>\r\n  <Settings>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n    <Enabled>false</Enabled>\r\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n    <Priority>4</Priority>\r\n    <RestartOnFailure>\r\n      <Count>3</Count>\r\n      <Interval>PT1M</Interval>\r\n    </RestartOnFailure>\r\n    <StartWhenAvailable>true</StartWhenAvailable>\r\n    <IdleSettings>\r\n      <StopOnIdleEnd>true</StopOnIdleEnd>\r\n      <RestartOnIdle>false</RestartOnIdle>\r\n    </IdleSettings>\r\n    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\r\n  </Settings>\r\n  <Triggers>\r\n    <LogonTrigger>\r\n      <Enabled>false</Enabled>\r\n      <Delay>PT1M</Delay>\r\n      <UserId>强风吹拂\\Administrator</UserId>\r\n    </LogonTrigger>\r\n  </Triggers>\r\n  <Actions Context=\"CurrentUser\">\r\n    <Exec>\r\n      <Command>C:\\Program Files\\Jiaolong Control Center\\retired\\Jiaolong.ControlCenter.exe</Command>\r\n      <WorkingDirectory>C:\\Program Files\\Jiaolong Control Center</WorkingDirectory>\r\n    </Exec>\r\n  </Actions>\r\n</Task>",
+        "Enabled": false,
+        "State": 1,
+        "LastRunTime": "1999-11-30T00:00:00",
+        "TriggerEnabled": false,
+        "TriggerDelay": "PT1M"
+      }
+    },
+    {
+      "Stage": "disabled-repair-preserved",
+      "At": "2026-10-28T17:53:17.4469195+08:00",
+      "Task": {
+        "Xml": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.4\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <RegistrationInfo>\r\n    <Description>XISURA 当前用户登录后立即启动</Description>\r\n    <URI>\\XISURA Startup S-1-5-21-3939928782-1164681919-3713003453-500</URI>\r\n  </RegistrationInfo>\r\n  <Principals>\r\n    <Principal id=\"CurrentUser\">\r\n      <UserId>S-1-5-21-3939928782-1164681919-3713003453-500</UserId>\r\n      <LogonType>InteractiveToken</LogonType>\r\n    </Principal>\r\n  </Principals>\r\n  <Settings>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n    <Enabled>false</Enabled>\r\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n    <Priority>4</Priority>\r\n    <RestartOnFailure>\r\n      <Count>3</Count>\r\n      <Interval>PT1M</Interval>\r\n    </RestartOnFailure>\r\n    <StartWhenAvailable>true</StartWhenAvailable>\r\n    <IdleSettings>\r\n      <StopOnIdleEnd>true</StopOnIdleEnd>\r\n      <RestartOnIdle>false</RestartOnIdle>\r\n    </IdleSettings>\r\n    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\r\n  </Settings>\r\n  <Triggers>\r\n    <LogonTrigger>\r\n      <Enabled>false</Enabled>\r\n      <Delay>PT1M</Delay>\r\n      <UserId>强风吹拂\\Administrator</UserId>\r\n    </LogonTrigger>\r\n  </Triggers>\r\n  <Actions Context=\"CurrentUser\">\r\n    <Exec>\r\n      <Command>C:\\Program Files\\Jiaolong Control Center\\retired\\Jiaolong.ControlCenter.exe</Command>\r\n      <WorkingDirectory>C:\\Program Files\\Jiaolong Control Center</WorkingDirectory>\r\n    </Exec>\r\n  </Actions>\r\n</Task>",
+        "Enabled": false,
+        "State": 1,
+        "LastRunTime": "1999-11-30T00:00:00",
+        "TriggerEnabled": false,
+        "TriggerDelay": "PT1M"
+      }
+    },
+    {
+      "Stage": "migrated-enabled-False",
+      "At": "2026-10-28T17:53:17.4640825+08:00",
+      "Task": {
+        "Xml": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.4\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <RegistrationInfo>\r\n    <Description>XISURA 当前用户登录后立即启动</Description>\r\n    <URI>\\XISURA Startup S-1-5-21-3939928782-1164681919-3713003453-500</URI>\r\n  </RegistrationInfo>\r\n  <Principals>\r\n    <Principal id=\"CurrentUser\">\r\n      <UserId>S-1-5-21-3939928782-1164681919-3713003453-500</UserId>\r\n      <LogonType>InteractiveToken</LogonType>\r\n      <RunLevel>HighestAvailable</RunLevel>\r\n    </Principal>\r\n  </Principals>\r\n  <Settings>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n    <Priority>4</Priority>\r\n    <RestartOnFailure>\r\n      <Count>3</Count>\r\n      <Interval>PT1M</Interval>\r\n    </RestartOnFailure>\r\n    <StartWhenAvailable>true</StartWhenAvailable>\r\n    <IdleSettings>\r\n      <StopOnIdleEnd>true</StopOnIdleEnd>\r\n      <RestartOnIdle>false</RestartOnIdle>\r\n    </IdleSettings>\r\n    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\r\n  </Settings>\r\n  <Triggers>\r\n    <LogonTrigger>\r\n      <UserId>强风吹拂\\Administrator</UserId>\r\n    </LogonTrigger>\r\n  </Triggers>\r\n  <Actions Context=\"CurrentUser\">\r\n    <Exec>\r\n      <Command>C:\\Program Files\\Jiaolong Control Center\\Jiaolong.ControlCenter.exe</Command>\r\n      <WorkingDirectory>C:\\Program Files\\Jiaolong Control Center</WorkingDirectory>\r\n    </Exec>\r\n  </Actions>\r\n</Task>",
+        "Enabled": true,
+        "State": 3,
+        "LastRunTime": "1999-11-30T00:00:00",
+        "TriggerEnabled": true,
+        "TriggerDelay": ""
+      }
+    },
+    {
+      "Stage": "restored-after-enabled-False",
+      "At": "2026-10-28T17:53:17.4822041+08:00",
+      "Task": null
+    }
+  ],
+  "CandidateSha256": "3D7F7AD3FE122240ED77C1D461EC769AECBAE39899B0EE7AF5C759878FE26B29",
+  "OriginalRestored": true,
+  "FinishedAt": "2026-10-28T17:53:17.4847356+08:00"
+}

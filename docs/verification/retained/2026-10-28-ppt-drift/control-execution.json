@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "identity": {
+    "boardProduct": "MRID6-23",
+    "biosVersion": "MRID6_23_P_V35",
+    "cpuModel": "AMD Ryzen 7 7745HX with Radeon Graphics",
+    "gpuName": "NVIDIA GeForce RTX 4070 Laptop GPU"
+  },
+  "lastConfirmedMode": "balanced",
+  "current": {
+    "generation": 0,
+    "hardwareEpoch": 639287144230054284,
+    "configurationRevision": 0,
+    "logicalMode": "gaming",
+    "nativeMode": "balanced",
+    "pages": [],
+    "fields": {},
+    "nativeModeApplyState": "confirmed",
+    "nativeModeOwnerClientSessionId": null,
+    "windowsScopeSessionId": null,
+    "cpuWriteBatch": null,
+    "windowsWriteProofHash": null,
+    "pendingStep": null
+  },
+  "unresolved": [],
+  "currentOwnerSid": "S-1-5-21-3939928782-1164681919-3713003453-500",
+  "recoveryScope": {
+    "serviceSessionId": "82f58c46-f05e-4858-8d75-01ade0eaeb48",
+    "fields": {},
+    "nativeModeTarget": null,
+    "nativeModeEpoch": 0,
+    "fanOwnerClientSessionId": null
+  },
+  "fanEcRecovery": null,
+  "fanFirmwareRecovery": null
+}

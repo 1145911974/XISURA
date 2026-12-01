@@ -1,0 +1,63 @@
+diff --git a/tests/Jiaolong.Service.Tests/HomeServiceRuntimeTests.cs b/tests/Jiaolong.Service.Tests/HomeServiceRuntimeTests.cs
+--- a/tests/Jiaolong.Service.Tests/HomeServiceRuntimeTests.cs
++++ b/tests/Jiaolong.Service.Tests/HomeServiceRuntimeTests.cs
+@@ -1083,1 +1083,58 @@
+-    private sealed class AdaptiveTestTimeProvider(DateTimeOffset start) : TimeProvider
++    [TestMethod]
++    public void Foreground_rule_falls_back_only_after_the_absence_grace()
++    {
++        var start = DateTimeOffset.UnixEpoch;
++        var clock = new AdaptiveTestTimeProvider(start);
++        var session = new Jiaolong_ControlCenter.Services.AdaptiveFilteredSession();
++        var policy = new Jiaolong_ControlCenter.Services.AdaptiveTriggerPolicy(50, 50, 3, true, 85, 85, 3, 5, 5, 3)
++        {
++            TurboExitCpuPercent = 70,
++            TurboExitGpuPercent = 75,
++            TurboExitSeconds = 1,
++            TurboMinimumDwellSeconds = 1,
++            Advanced = new Jiaolong_ControlCenter.Services.AdaptiveAdvancedSettings
++            {
++                CooldownSeconds = 1,
++                MinimumDwellSeconds = 1,
++                CpuTemperatureCeiling = 90,
++                GpuTemperatureCeiling = 80,
++                ApplicationSeconds = 1,
++                ApplicationRules = [new Jiaolong_ControlCenter.Services.AdaptiveApplicationRule("game.exe", true, Jiaolong_ControlCenter.Services.AdaptiveStage.Turbo)
++                    { RequireActivity = false }]
++            }
++        };
++        var input = new Jiaolong_ControlCenter.Services.AdaptiveTrialInput
++        {
++            Current = Jiaolong_ControlCenter.Services.AdaptiveStage.Game,
++            AcConnected = true,
++            BatteryPercent = 95,
++            BatterySaver = false,
++            CpuPercent = 10,
++            GpuPercent = 10,
++            CpuTemperature = 60,
++            GpuTemperature = 50,
++            Executable = "game.exe",
++            Foreground = true
++        };
++
++        for (int second = 0; second <= 3; second++)
++        {
++            clock.Now = start.AddSeconds(second);
++            var result = session.Evaluate(policy, input, clock.GetUtcNow(), (clock.GetUtcNow() - start).TotalSeconds);
++            if (second == 3) Assert.AreEqual(Jiaolong_ControlCenter.Services.AdaptiveStage.Turbo, result.Target);
++        }
++
++        input = input with { Current = Jiaolong_ControlCenter.Services.AdaptiveStage.Turbo, Foreground = false };
++        for (int second = 4; second <= 6; second++)
++        {
++            clock.Now = start.AddSeconds(second);
++            Assert.IsNull(session.Evaluate(policy, input, clock.GetUtcNow(), (clock.GetUtcNow() - start).TotalSeconds).Target,
++                "The prior app target must remain through the three-second foreground-absence grace.");
++        }
++
++        clock.Now = start.AddSeconds(7);
++        Assert.AreEqual(Jiaolong_ControlCenter.Services.AdaptiveStage.Game,
++            session.Evaluate(policy, input, clock.GetUtcNow(), (clock.GetUtcNow() - start).TotalSeconds).Target);
++    }
++
++    private sealed class AdaptiveTestTimeProvider(DateTimeOffset start) : TimeProvider

@@ -1,0 +1,80 @@
+diff --git a/src/Jiaolong.Contracts/Models/PresetValidation.cs b/src/Jiaolong.Contracts/Models/PresetValidation.cs
+--- a/src/Jiaolong.Contracts/Models/PresetValidation.cs
++++ b/src/Jiaolong.Contracts/Models/PresetValidation.cs
+@@ -159 +159 @@
+-                        Number("pboScalar", 1, 10, true, 1); Number("curveOptimizerAll", -50, 30, true, 1);
++                        Number("pboScalar", 1, 10, true, 1); Number("curveOptimizerAll", -50, 0, true, 1);
+@@ -163 +163 @@
+-                                !int.TryParse(p.Name, out var index) || index is < 0 or >= 16 || !p.Value.TryGetInt32(out var co) || co is < -50 or > 30))
++                                !int.TryParse(p.Name, out var index) || index is < 0 or >= 16 || !p.Value.TryGetInt32(out var co) || co is < -50 or > 0))
+diff --git a/src/Jiaolong.ControlCenter/ViewModels/PerformanceDraftValidator.cs b/src/Jiaolong.ControlCenter/ViewModels/PerformanceDraftValidator.cs
+--- a/src/Jiaolong.ControlCenter/ViewModels/PerformanceDraftValidator.cs
++++ b/src/Jiaolong.ControlCenter/ViewModels/PerformanceDraftValidator.cs
+@@ -30 +30 @@
+-                 advanced.PerCoreCurveOptimizer.Any(pair => pair.Key is < 0 or >= 16 || pair.Value is < -50 or > 30)))
++                 advanced.PerCoreCurveOptimizer.Any(pair => pair.Key is < 0 or >= 16 || pair.Value is < -50 or > 0)))
+@@ -39,2 +39,2 @@
+-            if (advanced.CurveOptimizerAll is < -50 or > 30)
+-                errors.Add("全核 Curve Optimizer 必须在 -50–30 之间");
++            if (advanced.CurveOptimizerAll is < -50 or > 0)
++                errors.Add("全核 Curve Optimizer 必须在 -50–0 之间");
+diff --git a/tests/Jiaolong.ControlCenter.Tests/ControlPresetStoreTests.cs b/tests/Jiaolong.ControlCenter.Tests/ControlPresetStoreTests.cs
+--- a/tests/Jiaolong.ControlCenter.Tests/ControlPresetStoreTests.cs
++++ b/tests/Jiaolong.ControlCenter.Tests/ControlPresetStoreTests.cs
+@@ -9,0 +10,20 @@
+ public sealed class ControlPresetStoreTests
+ {
++    [TestMethod]
++    public void Curve_optimizer_payload_validation_enforces_negative_through_zero_for_all_and_per_core()
++    {
++        static JsonElement AllCore(int value) => JsonSerializer.SerializeToElement(
++            new { advancedCpuTuning = new { curveOptimizerAll = value } });
++        static JsonElement PerCore(int value) => JsonSerializer.SerializeToElement(
++            new { advancedCpuTuning = new { perCoreCurveOptimizer = new Dictionary<int, int> { [0] = value } } });
++
++        foreach (var value in new[] { -50, 0 })
++        {
++            Assert.IsTrue(PresetValidation.ValidatePayload(ControlPageId.Performance, AllCore(value)).IsValid, $"all-core {value}");
++            Assert.IsTrue(PresetValidation.ValidatePayload(ControlPageId.Performance, PerCore(value)).IsValid, $"per-core {value}");
++        }
++        foreach (var value in new[] { 1, 30 })
++        {
++            Assert.IsFalse(PresetValidation.ValidatePayload(ControlPageId.Performance, AllCore(value)).IsValid, $"all-core {value}");
++            Assert.IsFalse(PresetValidation.ValidatePayload(ControlPageId.Performance, PerCore(value)).IsValid, $"per-core {value}");
++        }
++    }
++
+     [TestMethod]
+     public async Task Lighting_follow_snapshots_cover_native_modes_when_adaptive_targets_are_empty()
+diff --git a/tests/Jiaolong.ControlCenter.Tests/CurveOptimizerExtendedRangeTests.cs b/tests/Jiaolong.ControlCenter.Tests/CurveOptimizerExtendedRangeTests.cs
+--- a/tests/Jiaolong.ControlCenter.Tests/CurveOptimizerExtendedRangeTests.cs
++++ b/tests/Jiaolong.ControlCenter.Tests/CurveOptimizerExtendedRangeTests.cs
+@@ -29,0 +30,25 @@
+         Assert.IsFalse(PerformanceDraftValidator.Validate(new PerformanceDraft { NegativeCurveOptimizer = 1 }).IsValid);
+     }
++
++    [TestMethod]
++    public void Draft_validation_enforces_negative_through_zero_for_all_and_per_core()
++    {
++        var state = new CpuTuningState(85, 45, 65, 4700, true, 8, null, -50, "hardwareReadback")
++            { PerCoreCurveOptimizer = Enumerable.Range(0, 8).ToDictionary(core => core, _ => -50) };
++        var advanced = AdvancedCpuTuningDraft.FromCurveReadback(state, null);
++
++        foreach (var value in new[] { -50, 0 })
++        {
++            Assert.IsTrue(PerformanceDraftValidator.Validate(new PerformanceDraft
++                { AdvancedCpuTuning = advanced with { CurveOptimizerMode = CpuCurveOptimizerMode.AllCore, CurveOptimizerAll = value } }).IsValid);
++            Assert.IsTrue(PerformanceDraftValidator.Validate(new PerformanceDraft
++                { AdvancedCpuTuning = advanced with { CurveOptimizerMode = CpuCurveOptimizerMode.PerCore,
++                    PerCoreCurveOptimizer = new Dictionary<int, int> { [0] = value } } }).IsValid);
++        }
++        foreach (var value in new[] { 1, 30 })
++        {
++            Assert.IsFalse(PerformanceDraftValidator.Validate(new PerformanceDraft
++                { AdvancedCpuTuning = advanced with { CurveOptimizerMode = CpuCurveOptimizerMode.AllCore, CurveOptimizerAll = value } }).IsValid);
++            Assert.IsFalse(PerformanceDraftValidator.Validate(new PerformanceDraft
++                { AdvancedCpuTuning = advanced with { CurveOptimizerMode = CpuCurveOptimizerMode.PerCore,
++                    PerCoreCurveOptimizer = new Dictionary<int, int> { [0] = value } } }).IsValid);
++        }
++    }
+ }

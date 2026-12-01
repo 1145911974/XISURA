@@ -1,0 +1,1 @@
+{"kind":"smu-capture-completed","captureId":"f34440d8-1e04-4601-8ae0-7bc3770ac15c","output":"C:\\Users\\Administrator\\Documents\\ChatGPT\\\u86DF\u9F99\\.worktrees\\release108\\docs\\verification\\retained\\2026-11-03-exit-step-diagnostics\\candidate-raw.ndjson","samples":30}

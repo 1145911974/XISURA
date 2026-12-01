@@ -1,0 +1,40 @@
+{
+  "CollectedAt": "2026-10-28T18:06:58.3976152+08:00",
+  "ServiceDllSha256": "4EB8086C5CB14F21767D61B49E0C7C26B210D6204EB542D920DE473C5B3E1549",
+  "ProcessId": 15552,
+  "Executable": "pwsh.exe",
+  "Samples": [
+    {
+      "At": "2026-10-28T18:06:54.2779851+08:00",
+      "Percent": null,
+      "CompletedAt": "2026-10-28T18:06:54.3095849+08:00"
+    },
+    {
+      "At": "2026-10-28T18:06:55.3351041+08:00",
+      "Percent": 0.2789462609358836,
+      "CompletedAt": "2026-10-28T18:06:55.3449030+08:00"
+    },
+    {
+      "At": "2026-10-28T18:06:56.3570581+08:00",
+      "Percent": 0.0,
+      "CompletedAt": "2026-10-28T18:06:56.3630443+08:00"
+    },
+    {
+      "At": "2026-10-28T18:06:57.3666352+08:00",
+      "Percent": 0.09612814888130829,
+      "CompletedAt": "2026-10-28T18:06:57.3730333+08:00"
+    },
+    {
+      "At": "2026-10-28T18:06:58.3762163+08:00",
+      "Percent": 0.0,
+      "CompletedAt": "2026-10-28T18:06:58.3830204+08:00"
+    }
+  ],
+  "KnownSamples": 4,
+  "ScopeResetUnknown": true,
+  "InvalidSessionUnknown": true,
+  "NoWorkloadStarted": true,
+  "HardwareProvidersCreated": 0,
+  "GuiLaunches": 0,
+  "Passed": true
+}

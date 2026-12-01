@@ -79,7 +79,7 @@ public sealed partial class HomeHero : UserControl
         suppressAdaptiveModeChanged = true;
         try
         {
-            AutomaticModeButton.IsEnabled = available;
+            AutomaticModeButton.IsEnabled = true;
             AutomaticModeButton.IsHitTestVisible = !pending;
             AutomaticModeButton.IsChecked = targetEnabled;
             if (previousEnabled != targetEnabled)

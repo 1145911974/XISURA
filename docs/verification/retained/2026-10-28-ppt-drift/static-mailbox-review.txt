@@ -1,0 +1,186 @@
+Service=JiaolongControlService; PID=41828; PathName="C:\Program Files\Jiaolong Control Center\Jiaolong.Service.exe" --control-journal-root "C:\ProgramData\JiaolongControlCenter\control-journal-110"
+FILE=C:\Program Files\Jiaolong Control Center\Jiaolong.Service.dll
+SHA256=69953DE2D78B4B400BC15113F4770601FF3F836AD13A31A94E5ADECD68C136F6
+AssemblyVersion=1.0.113.0
+METHOD=PawnIoCurveOptimizerTransport::.ctor; ILBytes=54
+IL0011: stfld mailboxGate
+IL0017: ldstr Global\Access_PCI
+IL001C: stfld pciMutexName
+METHOD=PawnIoCurveOptimizerTransport::.ctor; ILBytes=45
+METHOD=PawnIoCurveOptimizerTransport::.ctor; ILBytes=26
+IL0014: stfld pciMutexName
+METHOD=PawnIoCurveOptimizerTransport::.ctor; ILBytes=26
+IL0014: stfld pciMutexName
+METHOD=PawnIoCurveOptimizerTransport::AcquirePciBus; ILBytes=119
+IL0002: ldfld pciMutexName
+IL001D: call get_WaitHandle
+IL0028: call WaitAny
+IL0031: leave.s IL0042
+IL0036: ldstr cpuSmuPciMutexAbandoned
+IL0044: call ThrowIfCancellationRequested
+IL004C: ldstr cpuSmuPciMutexTimeout
+IL005E: leave.s IL0075
+IL0062: brfalse.s IL006A
+IL0065: callvirt ReleaseMutex
+IL006A: leave.s IL0073
+IL006D: callvirt Dispose
+IL0072: endfinally 
+EH Catch: try IL000F+0x0024; handler IL0033+0x000F
+EH Finally: try IL0061+0x000B; handler IL006C+0x0007
+EH Catch: try IL000F+0x0051; handler IL0060+0x0015
+METHOD=PawnIoCurveOptimizerTransport::WriteAdvancedLimit; ILBytes=213
+IL0002: call ThrowIfCancellationRequested
+IL0009: call EnsureHardwareAccess
+IL000F: call TryInitialize
+IL0016: ldstr advancedCpuProtocolUnavailable
+IL0022: ldfld mailboxGate
+IL002D: call Enter
+IL0034: call AcquirePciBus
+IL003B: callvirt get_Mp1
+IL0040: brfalse.s IL0070
+IL0043: callvirt get_FallbackRsmu
+IL004C: call get_HasValue
+IL0051: brfalse.s IL0070
+IL0055: call GetValueOrDefault
+IL005D: callvirt get_Command
+IL0064: callvirt get_Argument
+IL0069: call SendCurveCommand
+IL006E: leave.s IL00D4
+IL0072: callvirt get_Mp1
+IL0086: callvirt get_Mp1
+IL009A: callvirt get_Mp1
+IL00AE: callvirt get_Command
+IL00B4: callvirt get_Argument
+IL00B9: call SendMailbox
+IL00BE: leave.s IL00D4
+IL00C1: brfalse.s IL00C9
+IL00C4: callvirt Dispose
+IL00C9: endfinally 
+IL00CB: brfalse.s IL00D3
+IL00CE: call Exit
+IL00D3: endfinally 
+EH Finally: try IL003A+0x0086; handler IL00C0+0x000A
+EH Finally: try IL002A+0x00A0; handler IL00CA+0x000A
+METHOD=PawnIoCurveOptimizerTransport::ReadLimitSnapshot; ILBytes=451
+IL0002: call ThrowIfCancellationRequested
+IL0009: call EnsureHardwareAccess
+IL000F: call TryInitialize
+IL0016: ldstr advancedCpuProtocolUnavailable
+IL0022: ldfld mailboxGate
+IL002D: call Enter
+IL0034: call AcquirePciBus
+IL0042: ldstr ioctl_resolve_pm_table
+IL0047: call token:0x2B0001C6
+IL004F: call Execute
+IL0099: ldstr advancedCpuPmTableUnsupported
+IL00A7: callvirt get_Data
+IL00AC: ldstr pmTableId
+IL00BC: ldstr 0x
+IL00C1: call AppendLiteral
+IL00CB: ldstr X
+IL00D0: call token:0x2B0001C7
+IL00D7: call ToStringAndClear
+IL00DC: callvirt set_Item
+IL00E3: callvirt get_Data
+IL00E8: ldstr pmTableResolutionSucceeded
+IL00EF: call ToString
+IL00F4: callvirt set_Item
+IL00FB: callvirt get_Data
+IL0100: ldstr pmTableAddressAvailable
+IL0110: call ToString
+IL0115: callvirt set_Item
+IL012C: call get_WaitHandle
+IL0133: callvirt WaitOne
+IL0138: brfalse.s IL0141
+IL013C: call ThrowIfCancellationRequested
+IL0142: ldstr ioctl_update_pm_table
+IL0147: call token:0x2B0001C6
+IL014F: call Execute
+IL0163: brfalse.s IL0125
+IL0170: brfalse.s IL0188
+IL0173: ldstr ioctl_read_pm_table
+IL0178: call token:0x2B0001C6
+IL0181: call Execute
+IL0188: ldstr advancedCpuPmTableReadFailed
+IL0199: call op_Implicit
+IL019E: call token:0x2B0001C8
+IL01A3: call DecodeSnapshot
+IL01AA: leave.s IL01C0
+IL01AD: brfalse.s IL01B5
+IL01B0: callvirt Dispose
+IL01B5: endfinally 
+IL01B7: brfalse.s IL01BF
+IL01BA: call Exit
+IL01BF: endfinally 
+EH Finally: try IL003A+0x0172; handler IL01AC+0x000A
+EH Finally: try IL002A+0x018C; handler IL01B6+0x000A
+FILE=C:\Program Files\Jiaolong Control Center\LibreHardwareMonitorLib.dll
+SHA256=984B539048880D37257A5EDEAB36378152C54943069F400D68A34565292D35DA
+AssemblyVersion=0.9.6.0
+METHOD=RyzenSmu::ReadPmTable; ILBytes=57
+IL0005: call WaitPciBus
+IL000C: ldstr Timeout waiting for PCI bus mutex
+IL0019: ldfld _pawnIO
+IL001E: ldstr ioctl_read_pm_table
+IL0023: call token:0x2B00003B
+IL0029: callvirt Execute
+IL002F: leave.s IL0037
+IL0031: call ReleasePciBus
+IL0036: endfinally 
+EH Finally: try IL0018+0x0019; handler IL0031+0x0006
+METHOD=RyzenSmu::UpdatePmTable; ILBytes=56
+IL0005: call WaitPciBus
+IL000C: ldstr Timeout waiting for PCI bus mutex
+IL0019: ldfld _pawnIO
+IL001E: ldstr ioctl_update_pm_table
+IL0023: call token:0x2B00003B
+IL0029: callvirt Execute
+IL002F: leave.s IL0037
+IL0031: call ReleasePciBus
+IL0036: endfinally 
+EH Finally: try IL0018+0x0019; handler IL0031+0x0006
+METHOD=RyzenSmu::ResolvePmTable; ILBytes=68
+IL0005: call WaitPciBus
+IL000C: ldstr Timeout waiting for PCI bus mutex
+IL0019: ldfld _pawnIO
+IL001E: ldstr ioctl_resolve_pm_table
+IL0023: call token:0x2B00003B
+IL0029: callvirt Execute
+IL003B: leave.s IL0043
+IL003D: call ReleasePciBus
+IL0042: endfinally 
+EH Finally: try IL0018+0x0025; handler IL003D+0x0006
+METHOD=Mutexes::Open; ILBytes=76
+IL0000: ldstr Global\Access_ISABUS.HTP.Method
+IL0005: call <Open>g__CreateOrOpenExistingMutex|5_0
+IL000F: ldstr Global\Access_PCI
+IL0014: call <Open>g__CreateOrOpenExistingMutex|5_0
+IL001E: ldstr Global\Access_EC
+IL0023: call <Open>g__CreateOrOpenExistingMutex|5_0
+IL002D: ldstr Global\RazerReadWriteGuardMutex
+IL0032: call <Open>g__CreateOrOpenExistingMutex|5_0
+IL003C: ldstr Global\Access_USB_Sensors
+IL0041: call <Open>g__CreateOrOpenExistingMutex|5_0
+METHOD=Mutexes::WaitMutex; ILBytes=29
+IL0009: callvirt WaitOne
+IL000F: leave.s IL001B
+IL0014: leave.s IL001B
+IL0019: leave.s IL001B
+EH Catch: try IL0006+0x000B; handler IL0011+0x0005
+EH Catch: try IL0006+0x000B; handler IL0016+0x0005
+METHOD=RyzenSMU::.ctor; ILBytes=2405
+IL0007: ldc.i4 1966084
+IL033F: ldc.i4 2361603
+IL0475: ldc.i4 3672069
+IL0579: ldc.i4 5505028
+IL0905: stfld _supportedPmTableVersions
+EH Catch: try IL0910+0x0043; handler IL0953+0x0011
+METHOD=RyzenSMU::IsPmTableLayoutDefined; ILBytes=18
+IL0001: ldfld _supportedPmTableVersions
+IL0007: ldfld _pmTableVersion
+IL000C: callvirt ContainsKey
+METHOD=Processor::UpdateSensors; ILBytes=2126
+IL076C: callvirt IsPmTableLayoutDefined
+IL0771: brfalse IL084D
+IL0781: callvirt GetPmTable
+EH Finally: try IL0795+0x00AA; handler IL083F+0x000E

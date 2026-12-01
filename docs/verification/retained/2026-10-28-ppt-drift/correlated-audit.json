@@ -1,0 +1,73 @@
+{
+  "CapturedAt": "2026-10-28T17:02:28.2462635+08:00",
+  "RawSamples": 30,
+  "CompletionEventValid": true,
+  "AllPpt65": true,
+  "Controls": [
+    {
+      "Field": "performanceMode",
+      "Equal": true
+    },
+    {
+      "Field": "strongCooling",
+      "Equal": true
+    },
+    {
+      "Field": "quickSettings",
+      "Equal": true
+    },
+    {
+      "Field": "muxMode",
+      "Equal": true
+    },
+    {
+      "Field": "cpuTuning",
+      "Equal": true
+    },
+    {
+      "Field": "keyboardLighting",
+      "Equal": true
+    },
+    {
+      "Field": "gpuVf",
+      "Equal": false
+    },
+    {
+      "Field": "gpuClockLimit",
+      "Equal": true
+    }
+  ],
+  "ConfigHashes": [
+    {
+      "File": "control-presets-fan.json",
+      "Equal": true
+    },
+    {
+      "File": "control-presets-gpu.json",
+      "Equal": true
+    },
+    {
+      "File": "control-presets-lighting.json",
+      "Equal": true
+    },
+    {
+      "File": "control-presets-performance.json",
+      "Equal": true
+    },
+    {
+      "File": "last-applied-controls.json",
+      "Equal": true
+    },
+    {
+      "File": "preferences.json",
+      "Equal": true
+    }
+  ],
+  "GuiResultPassed": true,
+  "NoGuiOrSampler": true,
+  "SessionCompleted": true,
+  "RecoveryVerified": true,
+  "RecoverySteps": 5,
+  "WrapperError": "Start-Process Process.ExitCode was null; original gui-correlated-run.json retained false. Independent sample-count/captureId/completion event proves capture completed, not a hardware failure.",
+  "IncidentResolved": false
+}

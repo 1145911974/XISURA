@@ -24,8 +24,6 @@ public sealed partial class TrayQuickConsoleWindow
     private ControlModeId? previewMode;
     private ControlModeId? observedMode;
     private HomeControlState? observedControls;
-    private DateTimeOffset observedModeAt;
-    private bool observedModeUnverified;
     private ControlModeId? displayedMode;
     private PresetKey? confirmedPreset;
     private AdaptiveStrategyId? confirmedStrategy;
@@ -71,18 +69,11 @@ public sealed partial class TrayQuickConsoleWindow
 
     private void RefreshModeReadbackText()
     {
-        var age = DateTimeOffset.UtcNow - observedModeAt;
-        bool fresh = serviceConnected && observedMode is not null && age >= TimeSpan.FromSeconds(-1) && age <= TimeSpan.FromSeconds(3);
-        var readback = fresh ? observedMode : null;
-        var current = !serviceConnected ? null : previewMode ?? readback;
-        SelectedModeText.Text = current is { } mode ? ModeLabel(mode) : "模式未读取";
-        ModeReadbackHeaderText.Text = !serviceConnected ? "服务未连接" : previewMode is not null ? "请求模式 · 待完成" :
-            observedModeUnverified && fresh ? "接口读回 · 实际效果待验证" : "当前性能模式";
-        if (observedModeUnverified && fresh)
-            ToolTipService.SetToolTip(ModeSelectorButton, "此档位来自接口读回；实际功耗与性能尚未独立确认。展开选择模式与预设。");
-        if (displayedMode != readback)
+        var current = previewMode ?? observedMode ?? confirmedMode;
+        SelectedModeText.Text = current is { } mode ? ModeLabel(mode) : "选择模式";
+        if (displayedMode != current)
         {
-            displayedMode = readback;
+            displayedMode = current;
             RefreshVisualState(isVisible);
         }
     }
@@ -416,7 +407,7 @@ public sealed partial class TrayQuickConsoleWindow
             var mode = modes[i];
             var tile = new Grid { Height = 56, VerticalAlignment = VerticalAlignment.Center };
             var body = SelectionButton(new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { new FontIcon { Glyph = mode switch { ControlModeId.Office => "\uE7F4", ControlModeId.Gaming => "\uE7FC", ControlModeId.Turbo => "\uE945", _ => "\uE9E9" }, FontSize = 17 }, new TextBlock { Text = ModeLabel(mode), FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center } } }, ModeLabel(mode));
-            body.Padding = new Thickness(4); body.BorderThickness = new Thickness(1); body.IsEnabled = serviceConnected;
+            body.Padding = new Thickness(4); body.BorderThickness = new Thickness(1); body.IsEnabled = true;
             body.Height = body.MinHeight = body.MaxHeight = 56;
             body.MinWidth = 0;
             body.VerticalAlignment = VerticalAlignment.Stretch;
@@ -465,7 +456,7 @@ public sealed partial class TrayQuickConsoleWindow
             var name = new TextBlock { Text = string.IsNullOrWhiteSpace(info.Item1) ? $"预设 {slot}" : info.Item1, FontSize = 11, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             var status = new TextBlock { Text = active ? "正在使用" : !info.Item2 ? "不可用" : remembered ? "已记忆" : "可用", FontSize = 9, Foreground = TrayBrush("TraySecondaryBrush"), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(name, 1); Grid.SetColumn(status, 2); row.Children.Add(number); row.Children.Add(name); row.Children.Add(status);
-            var button = SelectionButton(row, $"{ModeLabel(mode)}预设{slot}"); button.IsEnabled = serviceConnected && info.Item2;
+            var button = SelectionButton(row, $"{ModeLabel(mode)}预设{slot}"); button.IsEnabled = true;
             if (active) { button.BorderBrush = accentStroke; button.Background = accentFill; }
             AutomationProperties.SetName(button, $"{ModeLabel(mode)}，预设 {slot}，{name.Text}，{status.Text}");
             ToolTipService.SetToolTip(button, info.Item2 ? active ? $"{name.Text}：已确认应用" : remembered ? $"{name.Text}：模式记忆的预设，尚未确认当前应用" : name.Text : info.Item3 ?? "请先在主界面配置此预设");
@@ -487,7 +478,7 @@ public sealed partial class TrayQuickConsoleWindow
         {
             bool active = confirmedStrategy == strategy;
             var button = SelectionButton(new TextBlock { Text = $"{StrategyLabel(strategy)}{(active ? "  · 当前策略" : "")}", FontSize = 11, TextWrapping = TextWrapping.Wrap }, StrategyLabel(strategy));
-            button.IsEnabled = !strategyBusy && serviceConnected && strategyRequested is not null;
+            button.IsEnabled = true;
             if (active) { button.BorderBrush = accentStroke; button.Background = accentFill; }
             AutomationProperties.SetName(button, $"选择{StrategyLabel(strategy)}，不改变自适应启用状态");
             button.Click += (_, _) => { ShowStatus("正在保存调度策略…"); strategyRequested?.Invoke(strategy); };

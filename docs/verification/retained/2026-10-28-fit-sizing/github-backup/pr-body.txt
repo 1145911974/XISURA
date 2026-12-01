@@ -1,0 +1,5 @@
+Application mode rules now use process activity sampling and preserve unresolved hardware ownership when no write is needed. Restoring a window after fitting it to the work area keeps its size in DIP; completing a manual resize exits the fit state so Remember Window Size saves the user's new size. Cancelled resizing, movement and DPI-only changes retain the fit cache.
+
+Validation: service regression 585/585 for the automation patches; GUI regression 583/583 for the earlier DIP fix; the latest sizing patch builds in Release and passes 8/8 targeted tests, zero skipped. User acceptance of touchpad and Fn Lock on installed 1.0.113 closes HOME-06/HOME-07; the ledger is 31/79 complete.
+
+Draft: the sizing candidate has not been launched, installed or released. SET-02 still needs actual Remember/reopen, off-switch and interactive sizing acceptance; AUTO-11 still needs activity thresholds, application start/stop and cross-mode recovery. Installed/public release remains 1.0.113. Current raw targeted TRX and results are retained in this PR; earlier Temp evidence is unavailable following concurrent cleanup. The zero-test exit0 attempt is retained as failed verification.

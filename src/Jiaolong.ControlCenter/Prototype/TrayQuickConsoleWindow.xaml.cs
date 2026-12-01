@@ -38,8 +38,10 @@ public sealed partial class TrayQuickConsoleWindow : Window
     private readonly Stopwatch entranceClock = new();
     private readonly DispatcherTimer freshnessTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private IReadOnlySet<QuickSettingKind>? availableQuickSettings;
+    private readonly Dictionary<QuickSettingKind, string?> quickSettingReasons = new();
     private HardwareSnapshot? latestTelemetry;
     private bool serviceConnected;
+    private bool sessionReadOnly;
     private bool suppressAdaptiveToggle;
     private bool displayedAdaptiveEnabled;
     private bool adaptiveRequestPending;
@@ -112,7 +114,8 @@ public sealed partial class TrayQuickConsoleWindow : Window
         var preferences = new UserPreferencesStore().Load();
         var layout = trayQuickMenuLayout ?? QuickMenuLayout.FromPersisted(preferences.QuickMenuEnabled, preferences.QuickMenuOrder);
         var catalog = QuickMenuCatalog.CreateDefault().ToDictionary(item => item.Kind);
-        var items = layout.EnabledOrder.Where(catalog.ContainsKey).Take(6).ToArray();
+        var items = layout.EnabledOrder.Where(kind => catalog.ContainsKey(kind) &&
+            (kind != QuickSettingKind.StrongCooling || StrongCoolingQuickSettingAvailable)).Take(6).ToArray();
         for (var index = 0; index < 6; index++)
         {
             var button = new PrototypeButton { Width = 86, Height = new UISettings().TextScaleFactor > 1 ? double.NaN : 56, MinHeight = 56, Padding = new Thickness(4), CornerRadius = new CornerRadius(11), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Style = (Style)Application.Current.Resources["PrototypeQuickActionStyle"] };
@@ -143,14 +146,20 @@ public sealed partial class TrayQuickConsoleWindow : Window
         }
     }
 
+    private bool StrongCoolingQuickSettingAvailable => serviceConnected &&
+        availableQuickSettings?.Contains(QuickSettingKind.StrongCooling) == true;
+
     private void RefreshQuickButton(QuickSettingKind kind)
     {
         if (!quickButtons.TryGetValue(kind, out var button)) return;
+        button.Visibility = kind == QuickSettingKind.StrongCooling && !StrongCoolingQuickSettingAvailable
+            ? Visibility.Collapsed : Visibility.Visible;
         var enabled = quickSettings.GetValueOrDefault(kind);
         var pending = pendingQuickSettings.Contains(kind);
         bool action = kind == QuickSettingKind.DisplayOff;
-        bool supported = QuickMenuCatalog.IsLocal(kind) || serviceConnected && (availableQuickSettings?.Contains(kind) ?? true);
-        button.IsEnabled = !pending && supported && (action || enabled.HasValue);
+        bool supported = QuickMenuCatalog.IsLocal(kind) || serviceConnected && (availableQuickSettings?.Contains(kind) ?? true) ||
+            QuickMenuCatalog.IsInteractiveRadioAvailable(kind, sessionReadOnly, availableQuickSettings?.Contains(kind) == true);
+        button.IsEnabled = true;
         var label = QuickSettingLabel(kind);
         var selected = enabled.HasValue && (kind == QuickSettingKind.FnLock
             ? enabled.Value : HomeQuickSettingSemantics.ToUiEnabled(kind, enabled.Value));
@@ -165,8 +174,9 @@ public sealed partial class TrayQuickConsoleWindow : Window
         visual.Pending.IsActive = pending;
         visual.Pending.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
         var state = pending ? "正在执行" : action ? "执行一次" : !enabled.HasValue ? "状态未读取" : kind is QuickSettingKind.FnLock or QuickSettingKind.Fn or QuickSettingKind.WinKey ? selected ? "已锁定" : "未锁定" : selected ? "已启用" : "已停用";
-        AutomationProperties.SetName(button, $"{label}，{state}");
-        ToolTipService.SetToolTip(button, !supported ? "当前连接或设备不支持此功能" : $"{label} · {state}");
+        string detail = !supported ? QuickMenuCatalog.UnavailableMessage(quickSettingReasons.GetValueOrDefault(kind), !serviceConnected && !sessionReadOnly) : $"{label} · {state}";
+        AutomationProperties.SetName(button, $"{label}，{(!supported ? detail : state)}");
+        ToolTipService.SetToolTip(button, detail);
     }
 
     public void SetSelectedMode(PrototypePerformanceMode mode, string? customProfile = null)
@@ -204,7 +214,12 @@ public sealed partial class TrayQuickConsoleWindow : Window
     {
         ApplyModeReadback(snapshot.Controls);
         var catalog = QuickMenuCatalog.CreateDefault();
+        bool strongCoolingWasAvailable = StrongCoolingQuickSettingAvailable;
+        quickSettingReasons.Clear();
+        foreach (var item in catalog)
+            quickSettingReasons[item.Kind] = snapshot.Capabilities.Items.FirstOrDefault(capability => capability.Key == item.CapabilityKey)?.Reason;
         availableQuickSettings = catalog.Where(item => QuickMenuCatalog.IsAvailable(item, snapshot)).Select(item => item.Kind).ToHashSet();
+        if (strongCoolingWasAvailable != StrongCoolingQuickSettingAvailable) PopulateQuickMenu();
         SetQuickSettingState(QuickSettingKind.StrongCooling, snapshot.Controls.StrongCooling);
         foreach (var setting in snapshot.Controls.QuickSettings) SetQuickSettingState(setting.Setting, setting.Enabled);
         if (snapshot.Telemetry is { } telemetry) ApplyTelemetry(telemetry);
@@ -213,21 +228,22 @@ public sealed partial class TrayQuickConsoleWindow : Window
     public void ApplyModeReadback(HomeControlState? controls)
     {
         observedControls = controls;
-        var evidence = controls?.ModeEvidence;
-        observedMode = TrayIconAssetCatalog.DisplayMode(controls, true, evidence?.CapturedAtUtc ?? DateTimeOffset.UtcNow, confirmedMode);
-        observedModeAt = evidence?.CapturedAtUtc ?? DateTimeOffset.MinValue;
-        observedModeUnverified = !TrayIconAssetCatalog.ReadbackConfirmed(controls);
+        observedMode = TrayIconAssetCatalog.DisplayMode(controls, true, DateTimeOffset.UtcNow, observedMode ?? confirmedMode);
         RefreshModeReadbackText();
     }
 
     public void ApplyQuickSettingState(QuickSettingKind setting, bool? enabled) => SetQuickSettingState(setting, enabled);
-    public void ApplyAvailability(bool connected, IReadOnlySet<QuickSettingKind>? available = null)
+    public void ApplyAvailability(bool connected, IReadOnlySet<QuickSettingKind>? available = null, bool readOnly = false)
     {
         bool connectionChanged = serviceConnected != connected;
+        bool strongCoolingWasAvailable = StrongCoolingQuickSettingAvailable;
         serviceConnected = connected;
+        sessionReadOnly = readOnly;
         if (!connected) { fanConnected = false; fanStrongCooling = null; }
-        if (!connected) foreach (var kind in quickSettings.Keys.Where(kind => !QuickMenuCatalog.IsLocal(kind)).ToArray()) quickSettings[kind] = null;
         if (available is not null) availableQuickSettings = available;
+        if (!connected) foreach (var kind in quickSettings.Keys.Where(kind => !QuickMenuCatalog.IsLocal(kind) &&
+            !QuickMenuCatalog.IsInteractiveRadioAvailable(kind, sessionReadOnly, availableQuickSettings?.Contains(kind) == true)).ToArray()) quickSettings[kind] = null;
+        if (strongCoolingWasAvailable != StrongCoolingQuickSettingAvailable) PopulateQuickMenu();
         foreach (var kind in quickButtons.Keys) RefreshQuickButton(kind);
         RefreshTelemetry();
         RefreshFanValues();
@@ -253,7 +269,7 @@ public sealed partial class TrayQuickConsoleWindow : Window
         adaptiveRequestPending = pending;
         suppressAdaptiveToggle = true;
         AdaptiveModeToggle.IsOn = enabled;
-        AdaptiveModeToggle.IsEnabled = available;
+        AdaptiveModeToggle.IsEnabled = true;
         AdaptiveModeToggle.IsHitTestVisible = !pending;
         ToolTipService.SetToolTip(AdaptiveModeToggle, available ? "自适应调度独立于策略选择" : "当前连接或设备不可用");
         suppressAdaptiveToggle = false;
@@ -321,7 +337,15 @@ public sealed partial class TrayQuickConsoleWindow : Window
     private void OnQuickSettingClick(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: QuickSettingKind setting }) return;
+        if (pendingQuickSettings.Contains(setting)) { ShowStatus($"正在确认{QuickSettingLabel(setting)}…"); return; }
         if (setting == QuickSettingKind.DisplayOff) { HideImmediately(); displayOffRequested(); return; }
+        bool supported = QuickMenuCatalog.IsLocal(setting) || serviceConnected && (availableQuickSettings?.Contains(setting) ?? true) ||
+            QuickMenuCatalog.IsInteractiveRadioAvailable(setting, sessionReadOnly, availableQuickSettings?.Contains(setting) == true);
+        if (!supported)
+        {
+            ShowStatus(QuickMenuCatalog.UnavailableMessage(quickSettingReasons.GetValueOrDefault(setting), !serviceConnected && !sessionReadOnly));
+            return;
+        }
         if (!quickSettings.TryGetValue(setting, out var enabled) || enabled is null) { ShowStatus("当前服务未返回此开关状态"); return; }
         SetQuickSettingBusy(setting, true);
         ShowStatus($"正在确认{QuickSettingLabel(setting)}…");

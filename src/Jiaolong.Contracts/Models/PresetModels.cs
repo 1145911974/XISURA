@@ -44,6 +44,23 @@ public readonly record struct PresetKey(ControlModeId Mode, int Slot)
             .ToArray();
 }
 
+[JsonConverter(typeof(LowerCamelEnumConverter<CpuUnverifiedSubmissionField>))]
+public enum CpuUnverifiedSubmissionField
+{
+    OemTemperatureLimitC,
+    OemSplWatts,
+    OemSpptWatts,
+    SmuStapmMilliwatts,
+    SmuFastPptMilliwatts,
+    SmuSlowPptMilliwatts,
+    SmuVrmMilliamps,
+    SmuRsmuTemperatureC
+}
+
+// Saved input only: units are integer W (OEM), mW/mA (SMU), or °C as named by Field.
+// This carries neither a write intent nor risk confirmation or evidence of effective state.
+public sealed record CpuUnverifiedSubmission(CpuUnverifiedSubmissionField Field, int Value);
+
 public sealed record PagePresetEnvelope(
     int SchemaVersion,
     ControlPageId Page,
@@ -52,10 +69,12 @@ public sealed record PagePresetEnvelope(
     JsonElement Payload,
     DateTimeOffset SavedAtUtc)
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 4;
     public string FactoryRevision { get; init; } = "";
     // Unversioned input has unknown provenance and must never be treated as factory data.
     public bool UserModified { get; init; } = true;
     public long Revision { get; init; }
     public Dictionary<string, SettingRequest> Settings { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<CpuUnverifiedSubmission>? CpuUnverifiedSubmissions { get; init; }
 }

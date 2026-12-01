@@ -50,6 +50,21 @@ public sealed class PerformanceControllerTests
     }
 
     [TestMethod]
+    public async Task Cpu_batch_repeated_field_reports_last_target_without_rolling_back_successful_writes()
+    {
+        var fixture = new CpuTuningFixture(CpuTuningField.SplWatts);
+        var result = await fixture.Controller.ApplyCpuTuningBatchAsync([
+            new(null, null, null, 4400, null, null, null, null),
+            new(null, null, null, 4600, null, null, null, null)
+        ], true, CancellationToken.None);
+        Assert.AreEqual(CommandState.Applied, result.State, result.Error?.Details.GetValueOrDefault("cause"));
+        Assert.IsNull(result.Error);
+        Assert.AreEqual(new WindowsPowerFrequencyValue(4600, 4600), result.FinalValues[CpuTuningField.MaxFrequencyMhz]);
+        Assert.AreEqual(new WindowsPowerFrequencyValue(4600, 4600), fixture.CurrentValues[CpuTuningField.MaxFrequencyMhz]);
+        Assert.AreEqual(2, fixture.WriteCount);
+    }
+
+    [TestMethod]
     public async Task Batch_skips_confirmed_equal_values_but_rechecks_after_native_mode_reset()
     {
         var unchanged = new CpuTuningFixture(CpuTuningField.SplWatts);

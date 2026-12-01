@@ -9,6 +9,16 @@ namespace Jiaolong.ControlCenter.Tests;
 public sealed class GpuViewModelTests
 {
     [TestMethod]
+    [DataRow(109.8, 140d, "当前 110 / 最高 140 W")]
+    [DataRow(109.8, null, "当前上限 110 W")]
+    [DataRow(null, 140d, "当前 -- / 最高 140 W")]
+    [DataRow(null, null, "驱动上限 -- W")]
+    public void Power_ceiling_keeps_each_available_reading(double? enforcedWatts, double? maximumWatts, string expected)
+    {
+        Assert.AreEqual(expected, GpuViewModel.FormatPowerCeiling(enforcedWatts, maximumWatts));
+    }
+
+    [TestMethod]
     public async Task Mux_command_is_not_sent_without_restart_impact_confirmation()
     {
         var client = new RecordingControlCenterClient();

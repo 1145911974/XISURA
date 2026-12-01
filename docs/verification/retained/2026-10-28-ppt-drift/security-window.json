@@ -1,0 +1,23 @@
+{
+  "CollectedAt": "2026-10-28T17:37:50.7731948+08:00",
+  "Start": "2026-10-28T16:41:00.0000000",
+  "End": "2026-10-28T16:45:00.0000000",
+  "Enabled": true,
+  "RecordCount": 32616,
+  "OldestEventAt": "2026-10-22T18:12:43.9161917+08:00",
+  "NewestEventAt": "2026-10-28T17:36:20.5024716+08:00",
+  "WindowEventCount": 2,
+  "EventCounts": [
+    {
+      "Name": "5379",
+      "Count": 2
+    }
+  ],
+  "ProcessAndRegistryEvents": [],
+  "AuditPolicy": [
+    "计算机名称，策略目标，子类别，子类别 GUID，包含设置，排除设置",
+    "",
+    "强风吹拂,系统,进程创建,{0CCE922B-69AE-11D9-BED3-505054503030},无审核,",
+    ""
+  ]
+}

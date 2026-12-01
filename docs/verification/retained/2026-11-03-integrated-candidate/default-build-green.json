@@ -1,0 +1,39 @@
+{
+  "CapturedAtUtc": "2026-11-03T06:03:42.9342379Z",
+  "Cases": [
+    {
+      "Project": "src/Jiaolong.ControlCenter/Jiaolong.ControlCenter.csproj",
+      "ExplicitFalse": false,
+      "Expected": "true",
+      "Actual": "true",
+      "OutputType": "WinExe",
+      "Passed": true
+    },
+    {
+      "Project": "src/Jiaolong.ControlCenter/Jiaolong.ControlCenter.csproj",
+      "ExplicitFalse": true,
+      "Expected": "false",
+      "Actual": "false",
+      "OutputType": "WinExe",
+      "Passed": true
+    },
+    {
+      "Project": "src/Jiaolong.Service/Jiaolong.Service.csproj",
+      "ExplicitFalse": false,
+      "Expected": "true",
+      "Actual": "true",
+      "OutputType": "Exe",
+      "Passed": true
+    },
+    {
+      "Project": "src/Jiaolong.Service/Jiaolong.Service.csproj",
+      "ExplicitFalse": true,
+      "Expected": "false",
+      "Actual": "false",
+      "OutputType": "Exe",
+      "Passed": true
+    }
+  ],
+  "Total": 4,
+  "Passed": 4
+}

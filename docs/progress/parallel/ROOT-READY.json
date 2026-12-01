@@ -1,0 +1,42 @@
+{
+  "Ready": true,
+  "ReleasedAt": "2026-10-17T22:53:46.6499073+08:00",
+  "Branch": "codex/read-only-field-clarity-110",
+  "Worktree": "C:\\Users\\Administrator\\Documents\\ChatGPT\\蛟龙\\.worktrees\\release108",
+  "ExecutionBook": "docs/progress/delegation/luna-max-stage3-code.md",
+  "ReleasedExistingFiles": [
+    {
+      "Path": "src/Jiaolong.Service/Home/HomeServiceRuntime.ClientSession.Exit.cs",
+      "SHA256": "5A7C144A133F26B2DE69EEDAAB3D7CD521A95177590489610404819DE3858E99"
+    },
+    {
+      "Path": "src/Jiaolong.Service/Home/HomeServiceRuntime.ClientSession.PriorResume.cs",
+      "SHA256": "4758F22136E0D92D318CA52BCC8E63F60AEAB39E7D2C32407EB93A0855637391"
+    },
+    {
+      "Path": "src/Jiaolong.Service/Home/HomeServiceRuntime.ClientSession.Restart.cs",
+      "SHA256": "467057B1D783A803C55B8D786EA618F58A2250F79C4C80A187304472F62937CD"
+    },
+    {
+      "Path": "src/Jiaolong.Service/Home/HomeServiceRuntime.cs",
+      "SHA256": "E90EF0920FF0CA87EF32BA191E6324C2C3B034D39EC178A5E304B9E08E15DEBE"
+    }
+  ],
+  "AllowedNewFiles": [
+    "src/Jiaolong.Service/Home/HomeServiceRuntime.ClientSession.LunaFinalization.cs",
+    "src/Jiaolong.Service/Home/HomeServiceRuntime.LunaPendingAdmission.cs",
+    "tests/Jiaolong.Service.Tests/ClientSessionExitRecoveryTests.LunaFinalization.cs",
+    "tests/Jiaolong.Service.Tests/ClientSessionExitRecoveryTests.LunaAdmission.cs"
+  ],
+  "RootReserved": [
+    "ClientSessionRecoveryWorker.cs",
+    "HomeServiceRuntime.ClientSession.Process.cs",
+    "HomeServiceRuntime.ClientSession.cs",
+    "domain recovery helpers",
+    "client/IPC integration"
+  ],
+  "BuildMutex": "Local\\Xisura-release108-build",
+  "NoHardwareValidationPermission": true,
+  "Delivery": "User must send execution book to existing Luna chat; no cross-chat dispatch tool available",
+  "Meaning": "Source released after lighting unit; not proof Luna started or completed"
+}

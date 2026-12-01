@@ -1,0 +1,14 @@
+# 生命周期入场提案（未执行）
+- 证据入口：最近正常停止报告 docs/verification/2026-10-19-candidate-normal-stop.md；候选参数在 CandidateJournalRoot.cs:11-20，标记触发正常 StopApplication 在 CandidateStopWorker.cs:3-12。
+- 入场阻断：沿用最新产物/原日志边界；109 服务须 Stopped/Disabled、无其他控制台/候选host争用；原日志、session、配置不得移动/清空；退出前 fresh state 必须可读。
+- 只启动候选 manifest 指定的同一服务二进制：& $CandidateHost --control-journal-root $JournalRoot --candidate-stop-file $Stop1；journal 用当前权威路径，stop marker 用日志目录外既有 C 盘父目录中的新文件。
+- 正常启动候选客户端后仅观察，不改值。HomeControlSession.StartAsync 开始 managed session；RestoreWhenReadyAsync 对 managed session 跳过旧状态重放（HomeControlSession.cs:97-105,392-401）。
+- 当前记录的自动化/跟随/启动恢复开关均 false，设备 ExitDefaults 文件不存在，−30 未激活；fresh 00:50：Turbo、CO −50、VF127全0、固定橙灯3/1，fanEC未知（配置证据见 startup-config-state.md）。
+- 不调参时退出仍生成恢复计划/日志；GPU目标0、灯光目标为session基线，匹配时 ExitMatches 跳过命令；CO −30无已启用默认值。若观察值变化或存在已拥有字段，仍可能恢复写入。
+- Fan 计划仅由当前 session 的 fan owner/owned fan fields 触发（HomeServiceRuntime.ClientSession.Exit.cs:224-230）；强冷标志本身不等于风扇写入，fresh fanEC未知，故不能宣称风扇零写/全硬件可验。
+- 只从托盘退出走正式路径；失败应保留窗口与记录。窗口 X 只隐藏；ExitFromTray 等待 EndControlSessionAsync 成功（PrototypeWindow.xaml.cs:764-783）。
+- 客户端完全退出后以 CreateNew 创建 $Stop1，等待候选 host 正常消失；不 Kill。随后保留原 authority 运行 Xisura.ReadOnlyHost.exe --capture-current-state $JournalRoot $FreshCOutput。
+- --capture-baseline 会因 session 文件存在而拒绝；current-state 只允许该文件共存，仍做公开只读采集/CreateNew，不解析 Completed 或证明退出恢复。调用前另核 Unresolved=0、Fields=0、NativeModeOwner/WindowsScope=null、session Completed、退出步全 Verified。
+- 停止的 host 无法承载重开：以同一候选/同一 journal 串行重启、换 $Stop2，再开客户端；Completed 由 recovery worker 忽略，Begin 会归档旧 Completed 并写新 session（ClientSessionRecoveryWorker.cs、HomeServiceRuntime.ClientSession.cs:107-110）。
+- 完成重开观察后仍走托盘退出、停止第二个 host，再做一次 current-state 读回并复核原日志及新 session。任一未知硬件项、未验证恢复、配置开关漂移或其它 host/PID 存在即阻断。
+- 本提案仅列入场次序与已知条件；未启动任何进程、未操作硬件/配置，也不授权写参数。

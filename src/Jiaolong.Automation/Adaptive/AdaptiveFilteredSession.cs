@@ -91,6 +91,27 @@ public sealed class AdaptiveFilteredSession
         }
         if (input.AcConnected is not null && (newCpu || newGpu)) { if (samples++ == 0) warmSince = now; }
         if (loadMissing) ResetLoad(now);
+        // Observe rule changes even when load/power guards defer the decision below.
+        var rule = input.ApplicationContextAvailable ? settings.ApplicationRules.FirstOrDefault(item =>
+            string.Equals(item.Executable, input.Executable.Trim(), StringComparison.OrdinalIgnoreCase) && (!item.ForegroundOnly || input.Foreground)) : null;
+        if (!string.Equals(rule?.Executable, lastRule, StringComparison.OrdinalIgnoreCase))
+        {
+            conditions.Remove("application"); conditions.Remove("activity"); conditions.Remove("activityAbsent");
+            if (rule is not null) ruleTarget = null;
+            lastRule = rule?.Executable;
+        }
+        bool active = Valid(input.ProcessCpuPercent) && input.ProcessCpuPercent >= 5 || Valid(input.ProcessGpuPercent) && input.ProcessGpuPercent >= 10;
+        bool applicationWarm = samples >= 3 && now - warmSince >= 2;
+        double match = Continuous("application", rule is not null && (applicationWarm || conditions.ContainsKey("application")), now);
+        double activity = Continuous("activity", active && rule is not null && (applicationWarm || conditions.ContainsKey("activity")), now);
+        if (rule is not null && match >= settings.ApplicationSeconds && (!rule.RequireActivity || activity >= 3))
+        {
+            ruleTarget = rule.Target;
+            conditions.Remove("ruleAbsent");
+            if (active || !rule.RequireActivity) conditions.Remove("activityAbsent");
+        }
+        if (Continuous("ruleAbsent", rule is null, now) >= 3 || Continuous("activityAbsent", rule is not null && rule.RequireActivity && !active, now) >= 15)
+            ruleTarget = null;
         var cpuTempAt = input.CpuTemperatureObservedAtUtc ?? sampleAt;
         var gpuTempAt = input.GpuTemperatureObservedAtUtc ?? sampleAt;
         bool cpuTempValid = Temperature(input.CpuTemperature) && Fresh(cpuTempAt, sampleAt);
@@ -146,25 +167,6 @@ public sealed class AdaptiveFilteredSession
         double game = Continuous("game", gameCondition, gameTime), turbo = Continuous("turbo", turboCondition, bothTime);
         double office = Continuous("office", officeCondition, bothTime), exit = Continuous("turboExit", exitCondition, bothTime);
         if (samples < 3 || now - warmSince < 2) return Hold("暖机，等待3个不同样本。");
-        var rule = input.ApplicationContextAvailable ? settings.ApplicationRules.FirstOrDefault(item =>
-            string.Equals(item.Executable, input.Executable.Trim(), StringComparison.OrdinalIgnoreCase) && (!item.ForegroundOnly || input.Foreground)) : null;
-        if (!string.Equals(rule?.Executable, lastRule, StringComparison.OrdinalIgnoreCase))
-        {
-            conditions.Remove("application"); conditions.Remove("activity"); conditions.Remove("activityAbsent");
-            if (rule is not null) ruleTarget = null;
-            lastRule = rule?.Executable;
-        }
-        bool active = Valid(input.ProcessCpuPercent) && input.ProcessCpuPercent >= 5 || Valid(input.ProcessGpuPercent) && input.ProcessGpuPercent >= 10;
-        double match = Continuous("application", rule is not null, now);
-        double activity = Continuous("activity", active && rule is not null, now);
-        if (rule is not null && match >= settings.ApplicationSeconds && (!rule.RequireActivity || activity >= 3))
-        {
-            ruleTarget = rule.Target;
-            conditions.Remove("ruleAbsent");
-            if (active || !rule.RequireActivity) conditions.Remove("activityAbsent");
-        }
-        if (Continuous("ruleAbsent", rule is null, now) >= 3 || Continuous("activityAbsent", rule is not null && rule.RequireActivity && !active, now) >= 15)
-            ruleTarget = null;
         if (rule is { RequireActivity: true } && match >= settings.ApplicationSeconds &&
             !Valid(input.ProcessCpuPercent) && !Valid(input.ProcessGpuPercent))
             cap = (AdaptiveStage)Math.Min((int)cap, (int)rule.Target);

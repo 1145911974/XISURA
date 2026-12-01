@@ -14,9 +14,11 @@
 
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <AssemblyMetadata Include="XisuraTestSourceRoot" Value="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Jiaolong.ControlCenter\Jiaolong.ControlCenter.csproj" />
     <ProjectReference Include="..\..\src\Jiaolong.Service\Jiaolong.Service.csproj" />
     <ProjectReference Include="..\..\src\Jiaolong.Simulator\Jiaolong.Simulator.csproj" />
     <ProjectReference Include="..\..\src\Jiaolong.Hardware.Mechrevo\Jiaolong.Hardware.Mechrevo.csproj" />

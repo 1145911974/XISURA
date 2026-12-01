@@ -1,0 +1,61 @@
+{
+  "Gaming:1": {
+    "schemaVersion": 1,
+    "page": "lighting",
+    "key": {
+      "mode": "gaming",
+      "slot": 1
+    },
+    "displayName": "\u6E38\u620F\u6A21\u5F0F \u00B7 \u5B89\u9759",
+    "payload": {
+      "Effect": "Static",
+      "Brightness": 2,
+      "Hex": "#BCBCBC",
+      "Logo": true,
+      "Speed": 1
+    },
+    "savedAtUtc": "2026-10-05T04:16:06.271807\u002B00:00"
+  },
+  "Office:3": {
+    "schemaVersion": 2,
+    "page": "lighting",
+    "key": {
+      "mode": "office",
+      "slot": 3
+    },
+    "displayName": "\u6027\u80FD",
+    "payload": {
+      "Effect": "Gradient",
+      "Brightness": 2,
+      "Hex": "#00D7E8",
+      "Logo": true,
+      "Speed": 1
+    },
+    "savedAtUtc": "2026-10-10T00:36:14.5448861\u002B00:00",
+    "factoryRevision": "2026-10-10.control-v3",
+    "userModified": true,
+    "revision": 17,
+    "settings": {
+      "effect": {
+        "intent": "set",
+        "value": "Gradient"
+      },
+      "brightness": {
+        "intent": "set",
+        "value": 2
+      },
+      "hex": {
+        "intent": "set",
+        "value": "#00D7E8"
+      },
+      "speed": {
+        "intent": "set",
+        "value": 1
+      },
+      "logo": {
+        "intent": "set",
+        "value": true
+      }
+    }
+  }
+}

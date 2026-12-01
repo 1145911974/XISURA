@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.Json;
 using Jiaolong_ControlCenter.Services;
 using Jiaolong.Contracts.Commands;
@@ -40,6 +40,8 @@ public sealed partial class FanWorkspaceV2 : UserControl
     private readonly TelemetryTransition[] fanTemperatures = [new(), new()];
     private readonly Stopwatch fanTextClock = Stopwatch.StartNew();
     private bool syncingStrongCooling;
+    private bool awaitingFixedTarget;
+    private bool awaitingCurveTarget;
     public event Action<bool>? StrongCoolingRequested;
     public void SetPageActive(bool active) { pageActive = active; UpdateMotionState(); }
     private readonly ControlPresetStore presetStore;
@@ -65,7 +67,7 @@ public sealed partial class FanWorkspaceV2 : UserControl
     {
         UpdateFanActiveBadge(state);
         string signature = JsonSerializer.Serialize(state.Controls.ActiveFanControlPlan);
-        if (!PresetToolbar.IsEditingPreset && !applyingPreset && !liveFanQueued &&
+        if (!PresetToolbar.IsEditingPreset && !applyingPreset && !liveFanQueued && !awaitingFixedTarget && !awaitingCurveTarget &&
             !fanSliderPointerHeld && !FanCurveWorkspace.IsInteracting && !FixedTarget.IsInputPending && !MaximumRpmTarget.IsInputPending &&
             lastFanReadback != signature)
         { RestoreLiveFanState(state); lastFanReadback = signature; }
@@ -82,6 +84,8 @@ public sealed partial class FanWorkspaceV2 : UserControl
     }
     private static bool CanEditFanDraft(HomeSessionStatus? status, CapabilitySnapshot? capabilities, bool editingPreset) =>
         editingPreset || status == HomeSessionStatus.Connected && capabilities?.IsAvailable("fanControl") == true;
+    private static bool FanFieldWritable(CapabilitySnapshot? capabilities, string key) =>
+        capabilities?.Fields.Any(field => field.Key == key && field.Availability == CapabilityState.Available && field.Writable) == true;
     private bool FanHardwareAvailable => CanEditFanDraft(session?.Status, session?.State?.Capabilities, false);
     private bool FanDraftEditable => !savingPreset && !applyingPreset && !fanEditorLoading &&
         CanEditFanDraft(session?.Status, session?.State?.Capabilities, PresetToolbar.IsEditingPreset);
@@ -89,26 +93,68 @@ public sealed partial class FanWorkspaceV2 : UserControl
     private void UpdateFanPresetAvailability()
     {
         bool idle = !savingPreset && !applyingPreset && !fanEditorLoading;
+        var capabilities = session?.State?.Capabilities;
+        bool editingPreset = PresetToolbar.IsEditingPreset;
+        bool fixedAvailable = editingPreset || FanFieldWritable(capabilities, "fixedRpm");
+        bool curveAvailable = editingPreset || new[] { "cpu", "gpu", "shared" }.Any(key => FanFieldWritable(capabilities, key));
+        FanAdvancedPanel.Visibility = Visibility.Visible;
+        PresetToolbar.Visibility = Visibility.Visible;
+        FixedStrategyPanel.Visibility = Visibility.Visible;
+        CurveStrategy.Visibility = Visibility.Visible;
+        FanCurveWorkspace.Visibility = Visibility.Visible;
+        AutomaticCeilingPanel.Visibility = Visibility.Visible;
         PresetToolbar.SetActionAvailability(idle, idle && PresetToolbar.IsEditingPreset && FanHardwareAvailable);
-        bool editable = FanDraftEditable;
-        AutoStrategy.IsEnabled = FixedStrategy.IsEnabled = CurveStrategy.IsEnabled = editable;
-        FixedTarget.IsEnabled = FixedTargetSlider.IsEnabled = editable && FixedStrategy.IsChecked == true;
-        FanCurveWorkspace.SetEditingEnabled(editable && (PresetToolbar.IsEditingPreset || CurveStrategy.IsChecked == true));
+        AutoStrategy.IsEnabled = true;
+        FixedStrategy.IsEnabled = true;
+        CurveStrategy.IsEnabled = true;
+        FixedTarget.Visibility = FixedTargetSlider.Visibility = Visibility.Visible;
+        FixedTarget.IsEnabled = FixedTargetSlider.IsEnabled = true;
+        bool curveSelected = CurveStrategy.IsChecked == true;
+        ApplyCurveButton.Visibility = curveSelected && !editingPreset ? Visibility.Visible : Visibility.Collapsed;
+        ApplyCurveButton.IsEnabled = true;
+        FanCurveWorkspace.Opacity = 1;
+        FanCurveWorkspace.IsEnabled = true;
+        FanCurveWorkspace.SetEditingEnabled(true);
+        FanCurveWorkspace.SetRecommendationVisible(curveSelected);
         UpdateMaximumRpmAvailability();
+        string? unavailable = FanHardwareAvailable ? null : FanUnavailableReason(session?.Status, capabilities);
+        ToolTipService.SetToolTip(PresetToolbar, unavailable);
+        if (idle && unavailable != lastFanUnavailableReason)
+        {
+            lastFanUnavailableReason = unavailable;
+            if (unavailable is not null) _ = PresetToolbar.ShowTransientStatusAsync(unavailable);
+        }
+    }
+    private string? lastFanUnavailableReason;
+    private static string FanUnavailableReason(HomeSessionStatus? status, CapabilitySnapshot? capabilities)
+    {
+        string reason = status switch
+        {
+            null or HomeSessionStatus.Disconnected => "服务未连接",
+            HomeSessionStatus.Connecting => "服务正在连接",
+            HomeSessionStatus.ReadOnly => "服务处于只读状态",
+            HomeSessionStatus.RepairRequired => "服务需要修复",
+            _ => capabilities?.Items.FirstOrDefault(item => item.Key == "fanControl")?.Reason
+                ?? capabilities?.Reason ?? "服务未提供可写的风扇能力"
+        };
+        return $"可编辑和保存风扇预设；当前不能应用：{reason}。";
     }
     private readonly HashSet<PresetKey> dirtyPresets = [];
     private readonly HashSet<PresetKey> savedPresets = [];
     private int draftRevision;
-    private FanCurveState CaptureDraft() => FanCurveWorkspace.Export() with
+    private FanCurveState CaptureDraft() => CaptureFanDraft(FanCurveWorkspace.Export(),
+        AutoStrategy.IsChecked == true ? "Auto" : FixedStrategy.IsChecked == true ? "Fixed" : "Curve",
+        (int)FixedTarget.Value, MaximumRpmToggle.IsOn ? (int)MaximumRpmTarget.Value : null);
+
+    private static FanCurveState CaptureFanDraft(FanCurveState curves, string strategy, int fixedRpm, int? automaticCeiling) => curves with
     {
-        Strategy = AutoStrategy.IsChecked == true ? "Auto" : FixedStrategy.IsChecked == true ? "Fixed" : "Curve",
-        FixedRpm = (int)FixedTarget.Value,
-        MaximumRpm = MaximumRpmToggle.IsOn ? (int)MaximumRpmTarget.Value : null
+        Strategy = strategy,
+        FixedRpm = fixedRpm,
+        MaximumRpm = strategy == "Auto" ? automaticCeiling : null
     };
     private void RestoreDraft(FanCurveState state)
     {
         importingPreset = true;
-        if (PresetToolbar.IsEditingPreset) FanCurveWorkspace.Opacity = 1;
         FanCurveWorkspace.Import(state);
         (state.Strategy == "Auto" ? AutoStrategy : state.Strategy == "Fixed" ? FixedStrategy : CurveStrategy).IsChecked = true;
         FixedTarget.Value = state.FixedRpm;
@@ -141,8 +187,9 @@ public sealed partial class FanWorkspaceV2 : UserControl
 
     public FanWorkspaceV2()
     {
-        presetStore = new(capabilities: () => session?.State?.Capabilities);
-        InitializeComponent();
+        presetStore = new(capabilities: () => session?.State?.Capabilities, baseline: () => session?.SchedulingBaseline);
+        try { InitializeComponent(); }
+        catch (Exception error) { Jiaolong_ControlCenter.Services.AppRuntimeLog.Write($"FanWorkspaceV2 XAML initialization failed (0x{error.HResult:X8}): {error}"); throw; }
         PresetToolbar.PresetRenamed += async (_, key) =>
         {
             try { if (Catalog is not null) await Catalog.RenameAsync(key); }
@@ -165,7 +212,7 @@ public sealed partial class FanWorkspaceV2 : UserControl
             "日常页面调整当前电脑；管理预设时仅编辑，保存并应用才下发。EC 自动目标上限状态以服务报告为准。",
             "日常优先 EC 自动，或使用当前模式的推荐曲线；固定目标及 EC 上限软件范围 1800–5800 RPM。",
             "保留 EC 自动；降低噪声时逐步调整并观察温度，不把低转速直接当作安全值。",
-            "5800 RPM 仅为目标输入上限；CPU 达 95°C 或 GPU 达 87°C 会立即交还 EC，保护优先。强冷采用风扇支持的最高目标。",
+            "5800 RPM 仅为目标输入上限；CPU 达 95°C 或 GPU 达 87°C 会立即交还 EC，保护优先。强冷使用原生固件开关，实际转速随当前性能模式决定。",
             "EC 上限不是实际转速硬上限：超过目标 100 RPM 才临时接管，降温 3°C 后交还 EC。能力和启用状态以服务报告为准，强冷不改变性能模式。");
         Loaded += OnLoaded;
         PresetToolbar.SelectedKey = editingKey;
@@ -180,7 +227,15 @@ public sealed partial class FanWorkspaceV2 : UserControl
         FixedTargetSlider.AddHandler(PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => fanSliderPointerHeld = true), true);
         FixedTargetSlider.AddHandler(PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => fanSliderPointerHeld = false), true);
         FixedTargetSlider.AddHandler(PointerCaptureLostEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => fanSliderPointerHeld = false), true);
-        FanCurveWorkspace.DraftChanged += (_, _) => MarkDraftChanged();
+        FanCurveWorkspace.DraftChanged += (_, _) =>
+        {
+            if (!importingPreset && !fanEditorLoading)
+            {
+                awaitingCurveTarget = false;
+                if (CurveStrategy.IsChecked != true) CurveStrategy.IsChecked = true;
+            }
+            MarkDraftChanged();
+        };
         PresetToolbar.SelectedKeyChanged += async (_, key) => { if (!syncingPreset && PresetToolbar.IsEditingPreset) await SelectPresetAsync(key); };
         Loaded += (_, _) => { if (!PresetToolbar.IsEditingPreset && session?.State is { } current) RestoreLiveFanState(current); };
         Unloaded += (_, _) => StopMotion();
@@ -195,7 +250,7 @@ public sealed partial class FanWorkspaceV2 : UserControl
         draftRevision++;
         int version = ++presetLoadVersion;
         fanEditorLoading = true;
-        IsEnabled = false;
+        IsEnabled = true;
         PresetToolbar.SetActionAvailability(false, false);
         editingKey = key;
         syncingPreset = true;
@@ -217,7 +272,7 @@ public sealed partial class FanWorkspaceV2 : UserControl
         }
         var defaults = new FanCurveDraft(profile);
         RestoreDraft(new(profile, false, defaults.Cpu.ToArray(), defaults.Gpu.ToArray(), defaults.Shared.ToArray()));
-        FanCurveWorkspace.IsEnabled = false;
+        FanCurveWorkspace.IsEnabled = true;
         PresetToolbar.SetActionAvailability(false, false);
         try
         {
@@ -251,11 +306,6 @@ public sealed partial class FanWorkspaceV2 : UserControl
         }
     }
 
-    private static string FormatWarning(FanCurveState state, FanCurveWarning warning) =>
-        state.Strategy == "Fixed"
-            ? $"{warning.Series} {warning.StartC}–{warning.EndC}°C：固定目标 {state.FixedRpm / 100 * 100} RPM，本档建议约 {(1800 + warning.RecommendedPercent * 40 + 99) / 100 * 100} RPM"
-            : $"{warning.Series} {warning.StartC}–{warning.EndC}°C：目标最低 {warning.MinimumPercent}%，本档建议约 {warning.RecommendedPercent}%";
-
     private async void OnSavePreset(object? sender, EventArgs e) => await SaveFanPresetAsync();
 
     private async void OnResetFanPreset(object? sender, PresetKey key)
@@ -267,7 +317,6 @@ public sealed partial class FanWorkspaceV2 : UserControl
         {
             await (Catalog?.FlushAsync() ?? Task.CompletedTask);
             var envelope = await presetStore.ResetAsync(ControlPageId.Fan, key, CancellationToken.None);
-            if (Catalog is not null && session?.IsServiceConnected == true) await Catalog.PublishAsync(Catalog.CurrentLogicalMode(), CancellationToken.None);
             curveDrafts.Remove(key);
             dirtyPresets.Remove(key);
             savedPresets.Add(key);
@@ -277,6 +326,16 @@ public sealed partial class FanWorkspaceV2 : UserControl
                 draftRevision++;
                 RestoreDraft(envelope.Payload.Deserialize<FanCurveState>()!);
                 PresetToolbar.SetEditingState(key, false, true);
+            }
+            if (Catalog is not null && session?.IsServiceConnected == true)
+            {
+                try { await Catalog.PublishAsync(Catalog.CurrentLogicalMode(), CancellationToken.None); }
+                catch (Exception error)
+                {
+                    Jiaolong_ControlCenter.Services.AppRuntimeLog.Write($"Fan preset reset publication deferred: {error}");
+                    await PresetToolbar.ShowStatusAsync("本地默认值已恢复，服务同步未完成；使用预设时将重新同步");
+                    return;
+                }
             }
             await PresetToolbar.ShowTransientStatusAsync("此预设已恢复默认推荐值");
         }
@@ -297,37 +356,13 @@ public sealed partial class FanWorkspaceV2 : UserControl
         var state = CaptureDraft() with { Profile = profile };
         if (!PresetToolbar.IsEditingPreset)
         {
-            var plan = session!.State!.Controls.ActiveFanControlPlan;
-            var defaults = new FanCurveDraft(profile);
-            var cpu = plan?.Points.Select(p => new CurvePoint(p.TemperatureC, p.Percent)).ToArray() ?? defaults.Cpu.ToArray();
-            var gpu = plan?.GpuPoints?.Select(p => new CurvePoint(p.TemperatureC, p.Percent)).ToArray() ?? cpu;
-            state = new FanCurveState(profile, plan?.GpuPoints is null, cpu, gpu, cpu, plan?.Strategy ?? "Auto", plan?.FixedRpm ?? 3000)
-                { MaximumRpm = plan?.MaximumRpm };
+            state = CreateReadbackDraft(session!.State!.Controls.ActiveFanControlPlan, profile);
         }
         int revision = draftRevision;
         if (!state.IsValid()) { savingPreset = false; await PresetToolbar.ShowStatusAsync("预设数值无效"); return false; }
         PresetToolbar.SetActionAvailability(false, false);
         try
         {
-            var warnings = FanCurveSafety.Assess(state);
-            if (warnings.Count > 0)
-            {
-                string intervals = string.Join("\n", warnings.Select(w => FormatWarning(state, w)));
-                var dialog = new ContentDialog
-                {
-                    XamlRoot = XamlRoot,
-                    Title = "高温段风扇转速偏低",
-                    Content = new TextBlock
-                    {
-                        Text = $"{intervals}\n\n可能导致温度过高。请提高转速、降低负载，或准备其他散热方式。此操作仅保存本地预设，尚未应用到硬件。",
-                        TextWrapping = TextWrapping.Wrap
-                    },
-                    PrimaryButtonText = "仍要保存",
-                    CloseButtonText = "继续修改",
-                    DefaultButton = ContentDialogButton.Close
-                };
-                if (await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(dialog) != ContentDialogResult.Primary) return false;
-            }
             if (Catalog is null) return false;
             await Catalog.FlushAsync();
             await Catalog.SavePayloadAsync(ControlPageId.Fan, key, PresetToolbar.DisplayNameFor(key),
@@ -395,6 +430,7 @@ public sealed partial class FanWorkspaceV2 : UserControl
             fanEditorLoading = false;
             IsEnabled = true;
             if (session?.State is { } current) RestoreLiveFanState(current);
+            UpdateFanPresetAvailability();
             PresetToolbar.SetActionAvailability(true, false);
             if (pendingFanFollowTarget is { } pending)
             { pendingFanFollowTarget = null; followFanTarget = null; SetFollowPresetTarget(pending); }
@@ -403,31 +439,45 @@ public sealed partial class FanWorkspaceV2 : UserControl
 
     private async void OnFanSaveAsRequested(object? sender, PresetKey key) => await SaveFanPresetAsync(key);
 
+    private static bool IsFanPresetApplicationConfirmed(CommandResult result) =>
+        result is { State: CommandState.Applied, Error: null } &&
+        result.ExecutionState?.Pages.FirstOrDefault(page => page.Page == ControlPageId.Fan) is
+            { State: Jiaolong.Contracts.Models.ApplyState.Confirmed, ErrorCode: null };
+
     private async Task<bool> ApplyFanStateAsync(FanCurveState? liveState = null, bool preserveStrongCooling = false)
     {
+        if (!FanHardwareAvailable)
+        {
+            await PresetToolbar.ShowStatusAsync(FanUnavailableReason(session?.Status, session?.State?.Capabilities));
+            return false;
+        }
         if (liveState is null && Catalog is not null)
         {
             var result = await Catalog.ApplyAsync(editingKey.Mode, Catalog.NativeModeFor(editingKey), ControlOrigin.PresetUse,
                 ControlPageId.Fan, editingKey);
             if (result is not { State: CommandState.Applied, Error: null }) return false;
             var page = result.ExecutionState?.Pages.FirstOrDefault(p => p.Page == ControlPageId.Fan);
-            if (page?.State == Jiaolong.Contracts.Models.ApplyState.Confirmed) PresetToolbar.SetCurrentPreset(editingKey);
+            if (IsFanPresetApplicationConfirmed(result))
+            {
+                PresetToolbar.SetCurrentPreset(editingKey);
+                return true;
+            }
             else if (page?.State == Jiaolong.Contracts.Models.ApplyState.SubmittedUnverified)
             {
                 PresetToolbar.SetSubmittedPreset(editingKey);
                 await PresetToolbar.ShowTransientStatusAsync("已提交，实际生效未确认");
             }
-            return true;
-        }
-        if (applyingPreset || savingPreset || fanEditorLoading || session is null) return false;
-        if (!FanHardwareAvailable)
-        {
-            await PresetToolbar.ShowStatusAsync("风扇驱动或设备链路不可用");
+            else
+            {
+                PresetToolbar.SetConfirmedActivePreset(null);
+                await PresetToolbar.ShowStatusAsync("风扇预设未完整应用，请核查服务状态和实际转速后重试");
+            }
             return false;
         }
+        if (applyingPreset || savingPreset || fanEditorLoading || session is null) return false;
         var key = editingKey;
         applyingPreset = true;
-        IsEnabled = false;
+        IsEnabled = true;
         PresetToolbar.SetActionAvailability(false, false);
         try
         {
@@ -438,35 +488,6 @@ public sealed partial class FanWorkspaceV2 : UserControl
             {
                 savedPresets.Remove(key);
                 await PresetToolbar.ShowStatusAsync("已保存预设无效，请重新保存");
-                return false;
-            }
-            var warnings = FanCurveSafety.Assess(state);
-            string intervals = string.Join("\n", warnings.Select(w => FormatWarning(state, w)));
-            string strategy = state.Strategy switch
-            {
-                "Auto" => state.MaximumRpm is int ceiling
-                    ? $"EC 自动最大目标转速 {ceiling} RPM（约束控制目标，不是实时转速硬上限）"
-                    : "交还 EC 自动控制",
-                "Fixed" => $"固定转速 {state.FixedRpm} RPM",
-                _ => state.IsShared ? "CPU/GPU 共享温度曲线" : "CPU/GPU 独立温度曲线"
-            };
-            var dialog = new ContentDialog
-            {
-                XamlRoot = XamlRoot,
-                Title = warnings.Count > 0 ? "高温段风扇转速偏低" : "使用风扇预设",
-                Content = new TextBlock
-                {
-                    Text = $"将使用「{(saved?.DisplayName ?? "实时设置")}」：{strategy}。" +
-                        (warnings.Count == 0 ? "" : $"\n\n{intervals}\n\n应用后可能导致温度过高。请提高转速、降低负载，或准备其他散热方式。"),
-                    TextWrapping = TextWrapping.Wrap
-                },
-                PrimaryButtonText = "确认应用",
-                CloseButtonText = warnings.Count > 0 ? "继续修改" : "取消",
-                DefaultButton = ContentDialogButton.Close
-            };
-            if (warnings.Count > 0 && await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(dialog) != ContentDialogResult.Primary)
-            {
-                await PresetToolbar.ShowStatusAsync("已取消；没有提交命令");
                 return false;
             }
             bool automaticCeilingRequested = state.Strategy == "Auto" && state.MaximumRpm is not null;
@@ -569,74 +590,65 @@ public sealed partial class FanWorkspaceV2 : UserControl
         UpdateMotionState();
     }
 
+    private static bool ShouldDeferLiveFanStrategy(bool editing, bool importing, bool fixedMode, bool curveMode) =>
+        !editing && !importing && (fixedMode || curveMode);
+
     private void OnStrategyChanged(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded) return;
         UpdateStrategyPanels();
         UpdateFanPresetAvailability();
         if (!PresetToolbar.IsEditingPreset && !importingPreset) UpdateLiveFanPresentation();
+        if (ShouldDeferLiveFanStrategy(PresetToolbar.IsEditingPreset, importingPreset,
+            FixedStrategy.IsChecked == true, CurveStrategy.IsChecked == true))
+        {
+            // A strategy selection only opens the controls; a changed target triggers the write.
+            awaitingFixedTarget = FixedStrategy.IsChecked == true;
+            awaitingCurveTarget = CurveStrategy.IsChecked == true;
+            ++liveFanRevision;
+            liveFanQueued = false;
+            return;
+        }
+        if (!importingPreset) { awaitingFixedTarget = false; awaitingCurveTarget = false; }
         if (FanCurveWorkspace is not null) MarkDraftChanged();
+    }
+
+    private void OnApplyCurveClick(object sender, RoutedEventArgs e)
+    {
+        if (PresetToolbar.IsEditingPreset || CurveStrategy.IsChecked != true || !ApplyCurveButton.IsEnabled) return;
+        awaitingCurveTarget = false;
+        MarkDraftChanged();
     }
     private void UpdateStrategyPanels()
     {
         if (AutomaticCeilingPanel is null || FixedTargetPanel is null) return;
-        if (strategyPanelTransition is null && AutomaticCeilingPanel.Opacity == (AutoStrategy.IsChecked == true ? 1 : 0.48) &&
-            FixedTargetPanel.Opacity == (FixedStrategy.IsChecked == true ? 1 : 0.48)) return;
         StopStrategyPanelTransition();
-        if (!IsLoaded || ReducedMotion || !uiSettings.AnimationsEnabled)
-        {
-            SettleStrategyPanels();
-            return;
-        }
-        var storyboard = new Storyboard();
-        foreach (FrameworkElement panel in new FrameworkElement[] { AutomaticCeilingPanel, FixedTargetPanel })
-        {
-            var active = ReferenceEquals(panel, AutomaticCeilingPanel)
-                ? AutoStrategy.IsChecked == true : FixedStrategy.IsChecked == true;
-            var fade = new DoubleAnimation
-            {
-                From = panel.Opacity, To = active ? 1 : 0.48,
-                Duration = TimeSpan.FromMilliseconds(210),
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            };
-            Storyboard.SetTarget(fade, panel);
-            Storyboard.SetTargetProperty(fade, nameof(UIElement.Opacity));
-            storyboard.Children.Add(fade);
-        }
-        storyboard.Completed += (_, _) =>
-        {
-            if (!ReferenceEquals(storyboard, strategyPanelTransition)) return;
-            StopStrategyPanelTransition();
-            SettleStrategyPanels();
-        };
-        strategyPanelTransition = storyboard;
-        storyboard.Begin();
+        SettleStrategyPanels();
     }
 
     private void StopStrategyPanelTransition()
     {
-        var automaticOpacity = AutomaticCeilingPanel.Opacity;
-        var fixedOpacity = FixedTargetPanel.Opacity;
         strategyPanelTransition?.Stop();
         strategyPanelTransition = null;
-        AutomaticCeilingPanel.Opacity = automaticOpacity;
-        FixedTargetPanel.Opacity = fixedOpacity;
     }
 
     private void SettleStrategyPanels()
     {
-        AutomaticCeilingPanel.Opacity = AutoStrategy.IsChecked == true ? 1 : 0.48;
-        FixedTargetPanel.Opacity = FixedStrategy.IsChecked == true ? 1 : 0.48;
+        AutomaticCeilingPanel.Opacity = 1;
+        FixedTargetPanel.Opacity = 1;
     }
     private bool syncingFixedTarget;
     private void UpdateMaximumRpmAvailability()
     {
         if (MaximumRpmToggle is null || MaximumRpmTarget is null) return;
-        MaximumRpmToggle.IsEnabled = FanDraftEditable && maximumRpmAvailable && AutoStrategy.IsChecked == true;
-        MaximumRpmTarget.IsEnabled = MaximumRpmToggle.IsEnabled && MaximumRpmToggle.IsOn;
+        MaximumRpmTarget.Visibility = AutoStrategy.IsChecked == true && MaximumRpmToggle.IsOn ? Visibility.Visible : Visibility.Collapsed;
+        MaximumRpmToggle.IsEnabled = true;
+        MaximumRpmTarget.IsEnabled = true;
     }
     private void OnMaximumRpmChanged(object sender, RoutedEventArgs e)
     {
+        if (!importingPreset && !fanEditorLoading && MaximumRpmToggle.IsOn && AutoStrategy.IsChecked != true)
+            AutoStrategy.IsChecked = true;
         UpdateMaximumRpmAvailability();
         MarkDraftChanged();
     }
@@ -645,12 +657,22 @@ public sealed partial class FanWorkspaceV2 : UserControl
     {
         if (syncingFixedTarget || FixedTarget is null) return;
         syncingFixedTarget = true; FixedTarget.Value = e.NewValue; syncingFixedTarget = false;
+        if (!importingPreset)
+        {
+            awaitingFixedTarget = false;
+            if (!fanEditorLoading && FixedStrategy.IsChecked != true) FixedStrategy.IsChecked = true;
+        }
         MarkDraftChanged();
     }
     private void OnFixedValueChanged(object? sender, double value)
     {
         if (syncingFixedTarget || FixedTargetSlider is null) return;
         syncingFixedTarget = true; FixedTargetSlider.Value = value; syncingFixedTarget = false;
+        if (!importingPreset)
+        {
+            awaitingFixedTarget = false;
+            if (!fanEditorLoading && FixedStrategy.IsChecked != true) FixedStrategy.IsChecked = true;
+        }
         MarkDraftChanged();
     }
     private void OnStrongCoolingChanged(object sender, RoutedEventArgs e)
@@ -662,10 +684,12 @@ public sealed partial class FanWorkspaceV2 : UserControl
 
     public void ApplyStrongCoolingState(bool? enabled, bool available)
     {
+        _ = available;
         syncingStrongCooling = true;
         try
         {
-            StrongCoolingButton.IsEnabled = available && enabled.HasValue;
+            StrongCoolingButton.IsEnabled = true;
+            StrongCoolingPanel.Visibility = Visibility.Visible;
             StrongCoolingButton.IsChecked = enabled == true;
         }
         finally { syncingStrongCooling = false; }

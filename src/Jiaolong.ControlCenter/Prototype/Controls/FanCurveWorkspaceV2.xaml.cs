@@ -29,13 +29,18 @@ public sealed partial class FanCurveWorkspaceV2 : UserControl
     public void SetPresetCaption(string name) => EditingPresetText.Text = $"当前编辑：{name}";
     public FanCurveState Export() => CurvePlot.Export();
     public bool IsInteracting => CurvePlot.IsInteracting;
+    public void SetRecommendationVisible(bool visible)
+    {
+        CurvePlot.ShowRecommendation = visible;
+        RecommendationLegend.Visibility = RecommendationText.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
     public void SetEditingEnabled(bool enabled)
     {
         editingEnabled = enabled;
-        IndependentButton.IsEnabled = SharedButton.IsEnabled = RestoreCurveButton.IsEnabled = enabled;
-        AddNodeButton.IsEnabled = TemperatureBox.IsEnabled = TargetBox.IsEnabled = enabled;
-        DeleteButton.IsEnabled = enabled && CurvePlot.PointCount > 2;
-        CurvePlot.IsEnabled = enabled;
+        IndependentButton.IsEnabled = SharedButton.IsEnabled = RestoreCurveButton.IsEnabled = true;
+        AddNodeButton.IsEnabled = TemperatureBox.IsEnabled = TargetBox.IsEnabled = true;
+        DeleteButton.IsEnabled = true;
+        CurvePlot.IsEnabled = true;
     }
     public void Import(FanCurveState state)
     {
@@ -56,7 +61,7 @@ public sealed partial class FanCurveWorkspaceV2 : UserControl
             "使用办公、游戏、狂飙各模式可恢复的推荐基线，再按噪声需求微调；高温段优先保留推荐转速。",
             "沿用推荐曲线，温度节点递增；软件允许 0–100% 目标，但 0% 不是通用安全散热设置。",
             "软件节点温度范围 30–100°C、目标 0–100%，至少两个节点；100% 表示目标最高档，不保证固定实际 RPM。",
-            "高温段低于推荐值时保存前提醒；推荐曲线不是硬件安全保证。保存后使用预设才下发，实际转速以回读为准。");
+            "虚线显示推荐曲线，推荐值不是硬件安全保证。保存后使用预设才下发，实际转速以回读为准。");
         CurvePlot.SelectionChanged += OnSelectionChanged;
         CurvePlot.DraftChanged += (_, _) => DraftChanged?.Invoke(this, EventArgs.Empty);
         Loaded += (_, _) => UpdateInspector();
@@ -64,7 +69,15 @@ public sealed partial class FanCurveWorkspaceV2 : UserControl
 
     public void ResetRecommended() => CurvePlot.ResetRecommended();
     private void OnAddClick(object sender, RoutedEventArgs e) => CurvePlot.AddPoint();
-    private void OnDeleteClick(object sender, RoutedEventArgs e) => CurvePlot.DeletePoint();
+    private void OnDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (CurvePlot.PointCount <= 2)
+        {
+            EditHint.Text = "至少保留两个节点，无法继续删除";
+            return;
+        }
+        CurvePlot.DeletePoint();
+    }
     private void OnResetClick(object sender, RoutedEventArgs e) => ResetRecommended();
     private void OnLayoutChanged(object sender, RoutedEventArgs e)
     {
@@ -113,9 +126,9 @@ public sealed partial class FanCurveWorkspaceV2 : UserControl
         int recommended = FanCurveSafety.RecommendedPercent(CurvePlot.Profile, point.Temperature,
             CurvePlot.Draft.IsShared || CurvePlot.ActiveSeries == FanCurveSeries.Gpu);
         RecommendationText.Text = point.Temperature >= 70
-            ? $"{point.Temperature}°C 本档建议至少 {recommended}% · 高温低转速保存时提醒"
+            ? $"{point.Temperature}°C 本档参考 {recommended}% · 建议关注温度"
             : $"{point.Temperature}°C 本档参考 {recommended}% · 可自由调整转速";
-        DeleteButton.IsEnabled = editingEnabled && total > 2;
+        DeleteButton.IsEnabled = true;
         GpuSeriesButton.IsEnabled = true;
         AddNodeButton.Content = CurvePlot.IsAddingPoint ? "取消加点" : "＋ 添加节点";
         EditHint.Text = CurvePlot.IsAddingPoint ? "在图中按下并拖动放置新节点" : "空白处按下加点 · 拖动定位";

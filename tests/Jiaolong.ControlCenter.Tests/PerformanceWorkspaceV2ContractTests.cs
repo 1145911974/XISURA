@@ -10,6 +10,54 @@ namespace Jiaolong.ControlCenter.Tests;
 public sealed class PerformanceWorkspaceV2ContractTests
 {
     [TestMethod]
+    public void Read_only_cpu_readback_keeps_observed_values_without_granting_write_access()
+    {
+        var cpu = new CpuTuningState(99, 60, 120, 4700, true, 8, Guid.NewGuid(), -50, "hardwareReadback")
+        {
+            PerCoreCurveOptimizer = Enumerable.Range(0, 8).ToDictionary(core => core, _ => -50)
+        };
+        var snapshot = new HomeStateSnapshot(
+            new CapabilitySnapshot([new("cpuTuning", CapabilityState.ReadOnly, null)]) { SupportState = DeviceSupportState.ReadOnly },
+            null, new(PerformanceMode.Balanced, false, []) { CpuTuning = cpu });
+
+        var presentation = CpuReadbackPresentation.From(snapshot);
+
+        Assert.IsFalse(presentation.CanWrite);
+        Assert.IsNotNull(presentation.HardwareState, "A read-only capability must not discard successful CPU readback.");
+        Assert.AreEqual(99, presentation.HardwareState.TemperatureLimitC);
+        Assert.AreEqual(60, presentation.HardwareState.SplWatts);
+        Assert.AreEqual(120, presentation.HardwareState.SpptWatts);
+        Assert.AreEqual(4700, presentation.HardwareState.MaxFrequencyMhz);
+        CollectionAssert.AreEqual(Enumerable.Repeat(-50, 8).ToArray(), presentation.HardwareState.PerCoreCurveOptimizer!.OrderBy(pair => pair.Key).Select(pair => pair.Value).ToArray());
+    }
+
+    [TestMethod]
+    public void Read_only_partial_cpu_readback_preserves_unknowns_and_writability_stays_separate()
+    {
+        var partial = new CpuTuningState(null, null, null, 4700, null, null, null, null, null);
+        var snapshot = new HomeStateSnapshot(new CapabilitySnapshot([new("cpuTuning", CapabilityState.Available, null)]),
+            null, new(PerformanceMode.Balanced, false, []) { CpuTuning = partial });
+        var writable = CpuReadbackPresentation.From(snapshot);
+        Assert.IsTrue(writable.CanWrite);
+        Assert.AreSame(partial, writable.HardwareState);
+
+        var readOnly = CpuReadbackPresentation.From(snapshot with
+        { Capabilities = new CapabilitySnapshot([new("cpuTuning", CapabilityState.ReadOnly, null)]) });
+        Assert.IsFalse(readOnly.CanWrite);
+        Assert.IsNotNull(readOnly.HardwareState, "Partial readback remains useful without writable capability.");
+        Assert.AreEqual(4700, readOnly.HardwareState.MaxFrequencyMhz);
+        Assert.IsNull(readOnly.HardwareState.TemperatureLimitC);
+        Assert.IsNull(readOnly.HardwareState.SplWatts);
+        Assert.IsNull(readOnly.HardwareState.PboScalar);
+        Assert.IsNull(readOnly.HardwareState.PerCoreCurveOptimizer);
+
+        var missing = CpuReadbackPresentation.From(snapshot with
+        { Capabilities = new CapabilitySnapshot([]), Controls = snapshot.Controls with { CpuTuning = null } });
+        Assert.IsFalse(missing.CanWrite);
+        Assert.IsNull(missing.HardwareState);
+    }
+
+    [TestMethod]
     public void Numeric_editors_follow_verified_field_writability_and_oem_safety()
     {
         var method = typeof(PerformanceWorkspaceV2).GetMethod("CanEditField", BindingFlags.Static | BindingFlags.NonPublic);
@@ -27,6 +75,7 @@ public sealed class PerformanceWorkspaceV2ContractTests
         Assert.IsFalse(Editable(capabilities with { Fields = [verified with { NativeModeSideEffect = "Unknown" }] }, "splWatts", true));
         Assert.IsFalse(Editable(capabilities with { Fields = [verified with { Minimum = null }] }, "splWatts", true));
         Assert.IsFalse(Editable(capabilities with { Fields = [verified with { VerifiedAtUtc = null }] }, "splWatts", true));
+        Assert.IsFalse(Editable(capabilities with { Fields = [verified, verified with { Key = "pptWatts", HardwareEpoch = 2 }] }, "splWatts", true));
         Assert.IsTrue(Editable(capabilities with { Fields = [verified with { Key = "advancedCpuTuning", Minimum = null, Maximum = null }] },
             "advancedCpuTuning", false));
     }
@@ -124,6 +173,25 @@ public sealed class PerformanceWorkspaceV2ContractTests
         StringAssert.Contains(code, "ReadDraft");
         Assert.IsFalse(code.Contains("PerCoreOcClockMhz", StringComparison.Ordinal));
         StringAssert.Contains(code, "PerCoreCurveOptimizer");
+        StringAssert.Contains(workspace, "x:Name=\"OcClockUnavailableReasonText\"");
+        StringAssert.Contains(code, "OcClockUnavailableReasonText.Text = reason ?? string.Empty");
+        StringAssert.Contains(code, "OcClockInput.IsEnabled = true;");
+        string performance = File.ReadAllText(Path.Combine(root, "src", "Jiaolong.ControlCenter", "Prototype", "Controls", "PerformanceWorkspaceV2.xaml.cs"));
+        StringAssert.Contains(performance, "AdvancedWorkspace.SetOcClockUnavailableReason(SmuLimitSubmission.OcClockUnavailableReason(currentCapabilities))");
+        string smu = File.ReadAllText(Path.Combine(root, "src", "Jiaolong.ControlCenter", "Prototype", "Controls", "PerformanceWorkspaceV2.SmuSubmission.cs"));
+        string confirm = smu[smu.IndexOf("private async Task ConfirmSmuLimitAsync", StringComparison.Ordinal)..];
+        Assert.IsFalse(confirm.Contains("cpuTuningCapabilityAvailable", StringComparison.Ordinal),
+            "Independent OC submission fields must remain usable when ordinary CPU readback fails.");
+        StringAssert.Contains(confirm, "HomeSessionStatus.Connected");
+        StringAssert.Contains(confirm, "SmuLimitSubmission.CanSubmit(currentCapabilities, key)");
+        StringAssert.Contains(confirm, "currentHardwareEpoch != epoch");
+        StringAssert.Contains(confirm, "acPowerConnected is not true");
+        string smuAvailability = performance[performance.IndexOf("AdvancedWorkspace.SetSmuSubmissionAvailability", StringComparison.Ordinal)..];
+        smuAvailability = smuAvailability[..smuAvailability.IndexOf("PresetToolbar.SetActionAvailability", StringComparison.Ordinal)];
+        Assert.IsFalse(smuAvailability.Contains("powerWritable", StringComparison.Ordinal),
+            "Ordinary CPU readback is not authority for independent submission fields.");
+        StringAssert.Contains(smuAvailability, "session?.Status == HomeSessionStatus.Connected");
+        StringAssert.Contains(smuAvailability, "SmuLimitSubmission.CanSubmit(currentCapabilities, key)");
     }
 
     [TestMethod]
@@ -259,7 +327,7 @@ public sealed class PerformanceWorkspaceV2ContractTests
         StringAssert.Contains(code, "UpdateCoreTopology(state?.EnabledCoreCount)");
         StringAssert.Contains(code, "AdvancedWorkspace.SetCoreCount(enabledCores)");
         StringAssert.Contains(code, "ApplyPresetRecommendationsAsync");
-        StringAssert.Contains(code, "DefaultPerformancePresets.CreateDraft(key)");
+        StringAssert.Contains(code, "DefaultPerformancePresets.Create(selectedPreset, session?.State?.Capabilities, session?.SchedulingBaseline)");
         StringAssert.Contains(code, "SetRecommendedValueAnimatedAsync");
         StringAssert.Contains(workspace, "Title=\"曲线优化\"");
         StringAssert.Contains(workspace, "使用已保存的性能预设后才提交");
@@ -339,7 +407,7 @@ public sealed class PerformanceWorkspaceV2ContractTests
 
     private static string FindRepositoryRoot()
     {
-        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        for (DirectoryInfo? directory = new(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path); directory is not null; directory = directory.Parent)
         {
             if (Directory.Exists(Path.Combine(directory.FullName, "src", "Jiaolong.ControlCenter")))
                 return directory.FullName;

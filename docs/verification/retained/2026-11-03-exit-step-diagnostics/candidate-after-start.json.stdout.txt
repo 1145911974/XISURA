@@ -1,0 +1,1 @@
+{"Captured":true,"ServiceVersion":"1.0.0","Output":"C:\\Users\\Administrator\\Documents\\ChatGPT\\òÔÁú\\.worktrees\\release108\\docs\\verification\\retained\\2026-11-03-exit-step-diagnostics\\candidate-after-start.json","ReadOnlyOperations":2}

@@ -80,7 +80,11 @@ public sealed partial class GpuRouteDiagram : UserControl
     }
 
     public event EventHandler<MuxMode>? ModeRequested;
-    public void SetAvailable(bool available) => HybridButton.IsEnabled = DiscreteButton.IsEnabled = available;
+    public void SetAvailable(bool available)
+    {
+        _ = available;
+        HybridButton.IsEnabled = DiscreteButton.IsEnabled = true;
+    }
 
     public void SetGpuName(string? name)
     {

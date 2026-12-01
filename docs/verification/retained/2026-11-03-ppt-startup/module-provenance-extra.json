@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "checkedAtUtc": "2026-11-03",
+  "method": "GitHub REST metadata/tree/commit APIs only; no release asset or source binary downloaded",
+  "localArtifact": {
+    "path": "C:\\Program Files\\Jiaolong Control Center\\LibreHardwareMonitorLib.dll",
+    "version": "0.9.6.0",
+    "sha256": "984B539048880D37257A5EDEAB36378152C54943069F400D68A34565292D35DA",
+    "resourceName": "LibreHardwareMonitor.Resources.PawnIo.RyzenSMU.bin",
+    "resourceGitBlob": "efc55f7748e61d9c3dd4e0ad92ff3e78479e31c3",
+    "resourceBytes": 38036,
+    "resourceSha256": "0CF0FE1296C5C38F4BEE0F96352B35F14D32AB97CB58FD17600646D98507D8AA"
+  },
+  "lhm": {
+    "repository": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor",
+    "tag": "0.9.6",
+    "tagCommit": "3d331e3370efb858411f19511373eff65a218701",
+    "resourcePath": "LibreHardwareMonitorLib/Resources/PawnIo/RyzenSMU.bin",
+    "tagTreeBlob": "efc55f7748e61d9c3dd4e0ad92ff3e78479e31c3",
+    "pathLastCommit": "4b3ed8bb4623128927480aaa8cdf0d9e09ebc999",
+    "pathLastCommitDateUtc": "2026-01-20T16:19:50Z",
+    "pathLastCommitMessage": "Update PawnIO modules to 2.2 (#2174) - https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.2; Update RyzenSMU.cs From RyzenSMU module",
+    "pathCommitUrl": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/commit/4b3ed8bb4623128927480aaa8cdf0d9e09ebc999",
+    "sourceReview": "docs/verification/retained/2026-10-28-ppt-drift/official-smu-source-review.md"
+  },
+  "pawnIo": {
+    "repository": "https://github.com/namazso/PawnIO.Modules",
+    "releaseTag": "0.2.2",
+    "releaseUrl": "https://github.com/namazso/PawnIO.Modules/releases/tag/0.2.2",
+    "annotatedTagObject": "95a194e64ef7f044c8d441d857daabe21e44952f",
+    "tagTargetSourceCommit": "e12a858d952461ee2e919897cacbff7f905fe370",
+    "tagTargetDateUtc": "2026-01-18T12:07:16Z",
+    "sourcePath": "RyzenSMU.p",
+    "sourceBlobAtTag": "e9fd285d6447fb95b7bc6b0a9d65ceddf6c39855",
+    "sourceLastCommit": "81e0ad4567e12d8780d095be043a38c45087fd87",
+    "sourceLastCommitMessage": "RyzenSMU: Add Z2 Extreme to StrixPoint models",
+    "releaseAsset": {
+      "name": "release_0_2_2.zip",
+      "assetId": 342276036,
+      "size": 47526,
+      "digest": "sha256:b9e05e52c07fd76b7f9db3da0f542b710d55511dc995d4f4ca08e9179b4c4032",
+      "metadataUrl": "https://api.github.com/repos/namazso/PawnIO.Modules/releases/assets/342276036"
+    }
+  },
+  "conclusion": "Strong provenance chain: exact installed 38036-byte module equals the LHM 0.9.6 tag Git blob; the LHM path update commit explicitly cites PawnIO.Modules release 0.2.2, whose annotated tag object (which carries an SSH signature; signature not independently verified here) resolves to source commit e12a858d... and RyzenSMU.p blob e9fd285.... Not byte-for-byte source-build proof: release asset digest covers the whole ZIP, and no module binary was downloaded to compare asset contents or establish compiler/reproducible-build provenance."
+}

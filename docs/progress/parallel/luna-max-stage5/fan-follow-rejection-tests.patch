@@ -1,0 +1,4 @@
+# FAN-07: no executable test diff proposed
+# Source review found the rejection side-effect guards already present.
+# A trustworthy page-level behavior test is not isolated by the current WinUI/UserPreferencesStore construction.
+# Do not apply this note as a git patch; add an injectable test host before proposing behavioral tests.

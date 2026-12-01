@@ -40,7 +40,15 @@ public sealed partial class GpuWorkspaceV2
                 coreOffsetReady && (!changedOnly || coreOffsetDirty) ? (int)Math.Round(CoreOffsetValueBox.Value * 1000) : null,
             editing ? (gpuVfDirty ? gpuVfDraft : selectedGpuPreset?.VfOffsetsKhz)?.ToArray() :
                 gpuVfDirty ? gpuVfDraft?.ToArray() : changedOnly ? null : lastGpuVf?.Nodes.Select(node => node.OffsetKhz).ToArray())
-            { ResetCoreFrequencyLimit = gpuEditorResetClock && (!changedOnly || clockDirty) };
+            {
+                ResetCoreFrequencyLimit = gpuEditorResetClock && (!changedOnly || clockDirty),
+                VoltageLockMillivoltsSetting = editing
+                    ? voltageLockPresetDirty ? CaptureVoltageLockPresetMillivolts(VoltageLockMillivoltsInput.Value) : selectedGpuPreset?.VoltageLockMillivoltsSetting
+                    : null,
+                VoltageBoostPercentSetting = editing
+                    ? voltageBoostPresetDirty ? CaptureVoltageBoostPresetPercent(VoltageBoostPercentInput.Value) : selectedGpuPreset?.VoltageBoostPercentSetting
+                    : null
+            };
     }
 
     private async void OnFollowPresetChanged(object? sender, bool enabled)
@@ -51,6 +59,7 @@ public sealed partial class GpuWorkspaceV2
         { PresetToolbar.SetFollowPreset(IsFollowingPreset); await PresetToolbar.ShowStatusAsync("保存跟随设置失败"); return; }
         IsFollowingPreset = enabled;
         if (Catalog is not null) await Catalog.FollowPreferenceChangedAsync(ControlPageId.Gpu, enabled);
+        if (enabled) await PresetToolbar.ShowStatusAsync("自动跟随按已发布预设的 Voltage Boost 百分比目标执行；需要活动会话、服务可写能力和真实读回，退出可恢复首次原值。");
     }
 
     public async void SetFollowPresetTarget(PresetKey key)
@@ -128,7 +137,9 @@ public sealed partial class GpuWorkspaceV2
         // NVAPI exposes submitted clock limits, not verified clock-limit readback.
         if (state is null || preset.ResetCoreFrequencyLimit || preset.CoreFrequencyLimitMhz is not null) return false;
         var vf = state.Controls.GpuVf;
-        return (preset.MemoryOffsetKhz is null || preset.MemoryOffsetKhz == vf?.MemoryOffsetKhz) &&
+        return preset.VoltageLockMillivoltsSetting is null && (preset.VoltageBoostPercentSetting is null || vf is { Error: null or "gpuVfReadFailed", VoltageBoostError: null, VoltageBoostPercent: <= 100 }
+                && vf.Source?.StartsWith("suspended", StringComparison.Ordinal) != true && preset.VoltageBoostPercentSetting == vf.VoltageBoostPercent) &&
+            (preset.MemoryOffsetKhz is null || preset.MemoryOffsetKhz == vf?.MemoryOffsetKhz) &&
             (preset.CoreOffsetKhz is null || preset.CoreOffsetKhz == vf?.CoreOffsetKhz) &&
             (preset.VfOffsetsKhz is null || vf is { Error: null } && preset.VfOffsetsKhz.SequenceEqual(vf.Nodes.Select(node => node.OffsetKhz)));
     }

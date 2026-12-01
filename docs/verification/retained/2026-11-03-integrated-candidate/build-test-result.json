@@ -1,0 +1,21 @@
+{
+  "StartedUtc": "2026-11-03T05:57:36.7088253Z",
+  "ProcessId": 26764,
+  "ExitCode": 0,
+  "Steps": [
+    {
+      "Name": "gui-build",
+      "ExitCode": 0
+    },
+    {
+      "Name": "gui-regression",
+      "ExitCode": 0
+    },
+    {
+      "Name": "diagnostics-regression",
+      "ExitCode": 0
+    }
+  ],
+  "Error": null,
+  "FinishedUtc": "2026-11-03T05:58:57.4423739Z"
+}

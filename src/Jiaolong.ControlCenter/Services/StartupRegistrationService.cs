@@ -16,6 +16,8 @@ public sealed class StartupRegistrationService : IStartupRegistration
 {
     private const string RunKeyPath = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     private const string ValueName = "JiaolongControlCenter";
+    // Startup repair and the settings page use separate service instances.
+    private static readonly object registrationGate = new();
     private static string UserSid
     {
         get
@@ -30,7 +32,8 @@ public sealed class StartupRegistrationService : IStartupRegistration
     {
         get
         {
-            return WithTaskFolder(folder => ReadTaskEnabled(folder)) || LegacyEnabled;
+            lock (registrationGate)
+                return WithTaskFolder(folder => ReadTaskEnabled(folder)) || LegacyEnabled;
         }
     }
 
@@ -42,41 +45,77 @@ public sealed class StartupRegistrationService : IStartupRegistration
         if (!File.Exists(path)) throw new FileNotFoundException("开机启动程序不存在。", path);
         // Run entries cannot elevate the administrator UI during sign-in. A user-owned
         // interactive logon task preserves elevation without credentials or a UAC prompt.
-        WithTaskFolder(folder =>
+        lock (registrationGate)
         {
-            dynamic task = folder.RegisterTask(TaskName, CreateTaskXml(path, UserSid), 6, UserSid, null, 3, null);
-            try
+            WithTaskFolder(folder =>
             {
-                if (!(bool)task.Enabled) throw new InvalidOperationException("开机启动任务未启用。");
-            }
-            finally { Marshal.ReleaseComObject(task); }
-            return true;
-        });
-        DeleteLegacyEntry();
+                dynamic task = folder.RegisterTask(TaskName, CreateTaskXml(path, UserSid), 6, UserSid, null, 3, null);
+                try
+                {
+                    if (!(bool)task.Enabled) throw new InvalidOperationException("开机启动任务未启用。");
+                }
+                finally { Marshal.ReleaseComObject(task); }
+                return true;
+            });
+            DeleteLegacyEntry();
+        }
     }
 
     public void Disable()
     {
-        WithTaskFolder(folder =>
+        using var legacyKey = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+        DisableRegistration(legacyKey, () => WithTaskFolder(folder =>
         {
             try { folder.DeleteTask(TaskName, 0); }
             catch (Exception exception) when (exception.HResult == unchecked((int)0x80070002)) { }
             return true;
-        });
-        DeleteLegacyEntry();
+        }));
+    }
+
+    internal static void DisableRegistration(RegistryKey? legacyKey, Action removeTask)
+    {
+        lock (registrationGate)
+        {
+            var original = legacyKey?.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            var originalKind = original is null ? RegistryValueKind.Unknown : legacyKey!.GetValueKind(ValueName);
+            // Registry failure must happen before removing the task; scheduler failure restores the exact Run entry.
+            legacyKey?.DeleteValue(ValueName, throwOnMissingValue: false);
+            try { removeTask(); }
+            catch (Exception error)
+            {
+                if (original is not null)
+                {
+                    try
+                    {
+                        if (legacyKey!.GetValue(ValueName) is not null)
+                            throw new IOException("开机启动旧注册在恢复前被修改，未覆盖新值。");
+                        legacyKey.SetValue(ValueName, original, originalKind);
+                    }
+                    catch (Exception recoveryError)
+                    { throw new AggregateException("关闭开机启动失败，旧注册未能准确恢复。", error, recoveryError); }
+                }
+                throw;
+            }
+        }
     }
 
     public void RepairEnabledRegistration()
     {
         try
         {
-            if (IsEnabled) Enable();
+            RepairRegistration(() => IsEnabled, () => Enable());
         }
         catch (Exception exception)
         {
             // Startup repair must not prevent the window from opening or hide the cause.
             AppRuntimeLog.Write($"[{DateTime.Now:O}] 开机启动登记修复失败：{exception}\n");
         }
+    }
+
+    internal static void RepairRegistration(Func<bool> isEnabled, Action enable)
+    {
+        lock (registrationGate)
+            if (isEnabled()) enable();
     }
 
     private static bool LegacyEnabled

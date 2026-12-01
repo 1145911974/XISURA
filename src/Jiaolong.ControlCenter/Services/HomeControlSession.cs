@@ -1,4 +1,4 @@
-using Jiaolong.Contracts.Commands;
+﻿using Jiaolong.Contracts.Commands;
 using Jiaolong.Contracts.Errors;
 using Jiaolong.Contracts.Models;
 
@@ -20,16 +20,20 @@ public enum HomeSessionStatus
 
 public sealed class HomeControlSession : IAsyncDisposable
 {
-    public static readonly TimeSpan ControlStateRefreshInterval = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan ControlStateRefreshInterval = TimeSpan.FromMilliseconds(250);
 
     private readonly ControlCenterClient client;
     private readonly ControlCenterClient modeClient;
+    private readonly ClientControlSessionLifecycle? controlSession;
     private readonly SemaphoreSlim modeCommandGate = new(1, 1);
     private long modeReadbackVersion;
     private long refreshSequence;
     private long appliedRefreshSequence;
     private readonly IInteractiveRadioController radioController;
     private readonly AppliedConfigurationRestore automaticRestore;
+    private readonly DeviceSchedulingBaselineStore schedulingBaselineStore;
+    private DeviceSchedulingBaseline? schedulingBaseline;
+    private bool baselineReadFailed;
     private readonly UserPreferencesStore preferences = new();
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim controlStateGate = new(1, 1);
@@ -45,22 +49,41 @@ public sealed class HomeControlSession : IAsyncDisposable
     private HomeSessionStatus status = HomeSessionStatus.Disconnected;
     private HomeSessionStatus? lastNotifiedUnavailableStatus;
     private bool started;
+    private bool keepChangesOnExit;
+    private int recoveryOnlyRequested;
+    private ClientSessionRecoveryAttachment? recoveryAttachment;
+    public bool IsRecoveryOnly => Volatile.Read(ref recoveryOnlyRequested) != 0;
+    private DateTimeOffset nextControlSessionAttempt;
 
     public HomeControlSession(
         ControlCenterClient? client = null,
         IInteractiveRadioController? radioController = null,
-        AppliedConfigurationRestore? automaticRestore = null)
+        AppliedConfigurationRestore? automaticRestore = null,
+        DeviceSchedulingBaselineStore? schedulingBaselineStore = null,
+        bool manageClientSession = false)
     {
         this.client = client ?? new ControlCenterClient();
         modeClient = this.client.CreatePeer();
+        if (manageClientSession)
+        {
+            this.client.RequireControlServiceIdentity();
+            var defaults = new ExitDeviceDefaultsStore();
+            controlSession = new(this.client.BeginClientSessionAsync, this.client.ConfigureClientSessionAsync,
+                (id, token) => this.client.EndClientSessionAsync(id, token, keepChangesOnExit), defaults.Load);
+        }
         this.radioController = radioController ?? new WindowsInteractiveRadioController();
         this.automaticRestore = automaticRestore ?? new AppliedConfigurationRestore();
+        this.schedulingBaselineStore = schedulingBaselineStore ?? new DeviceSchedulingBaselineStore();
     }
 
     public event Action<HomeStateSnapshot>? StateChanged;
+    internal event Action<HomeStateSnapshot, long>? ModeReadbackObserved;
+    internal long ConnectionGeneration => client.ConnectionGeneration;
     public event Action<HardwareSnapshot>? TelemetryUpdated;
     public event Action<string>? NotificationRequested;
     public event Action<string>? RestoreWarning;
+    public event Action<string>? PreviousRestorationWarning;
+    private bool previousRestorationWarningRaised;
     public event Action? ConfigurationRestorationCompleted;
 
     public HomeSessionStatus Status
@@ -76,7 +99,68 @@ public sealed class HomeControlSession : IAsyncDisposable
     }
 
     public bool ConfigurationRestorationSettled => restoreScheduled && Volatile.Read(ref restoreTask)?.IsCompleted == true;
+    public DeviceSchedulingBaseline? SchedulingBaseline => schedulingBaseline?.Identity == State?.Capabilities.Identity ? schedulingBaseline : null;
     public bool IsServiceConnected => client.IsConnected;
+
+    public Task<HomeStateSnapshot> ReadFreshStateAsync(CancellationToken token) => client.GetHomeStateAsync(token);
+
+    public async Task<ClientControlSessionHandle> GetRecoveryOfferAsync(CancellationToken token)
+    {
+        var result = await client.GetClientSessionRecoveryOfferAsync(token);
+        if (result is not { State: CommandState.Applied, Error: null, SubmissionStatus: "RecoveryAvailable",
+            ClientSession: { } offered } || offered.SessionId == Guid.Empty || offered.HardwareEpoch <= 0 ||
+            !DeviceRecoveryKey.IsValid(offered.DeviceKey))
+            throw new InvalidOperationException("没有已验证的可恢复会话；未附着或启动控制会话。");
+        return offered;
+    }
+
+    public async Task AttachRecoverySessionAsync(Guid sessionId, CancellationToken token)
+    {
+        if (sessionId == Guid.Empty) throw new ArgumentException("恢复会话 ID 为空。", nameof(sessionId));
+        if (controlSession is null) throw new InvalidOperationException("恢复附着需要受管理的控制会话。");
+        Interlocked.Exchange(ref recoveryOnlyRequested, 1);
+        Status = HomeSessionStatus.ReadOnly;
+        SupersedeAutomaticRestore();
+        await controlStateGate.WaitAsync(token);
+        try
+        {
+            if (recoveryAttachment is { } previous && previous.OriginalSession.SessionId != sessionId)
+                throw new InvalidOperationException("恢复附着不能替换为其它会话。");
+            async Task<CommandResult> AttachValidatedAsync(CancellationToken cancellation)
+            {
+                var result = await client.AttachClientSessionRecoveryAsync(sessionId, cancellation);
+                if (result is not { State: CommandState.Applied, Error: null, SubmissionStatus: "RecoveryAttachmentReadOnly",
+                    RecoveryAttachment: { AttachmentId: var id, OriginalSession: { } original } attached } ||
+                    id == Guid.Empty || original.SessionId != sessionId || original.HardwareEpoch <= 0 || !DeviceRecoveryKey.IsValid(original.DeviceKey))
+                    throw new InvalidOperationException("恢复会话附着未确认；保持只读，未启动控制会话。");
+                if (recoveryAttachment is { } prior && prior.OriginalSession != original)
+                    throw new InvalidOperationException("恢复会话捕获已变化，请重新检查原记录。");
+                recoveryAttachment = attached;
+                return result with { ClientSession = original };
+            }
+            // A lifecycle attachment remains read-only; connection-bound IPC authority must be renewed explicitly.
+            if (recoveryAttachment is not null) await AttachValidatedAsync(token);
+            else await controlSession.AttachRecoveryAsync(AttachValidatedAsync, token);
+        }
+        finally
+        {
+            Status = HomeSessionStatus.ReadOnly;
+            controlStateGate.Release();
+        }
+    }
+
+    public Task<CommandResult> ContinueRecoverySessionAsync(CancellationToken token)
+    {
+        if (!IsRecoveryOnly || recoveryAttachment is not { } attached)
+            throw new InvalidOperationException("恢复会话尚未附着。");
+        return client.ContinueClientSessionRecoveryAsync(attached.AttachmentId, token);
+    }
+
+    private static CommandResult RecoveryReadOnly(HardwareCommand command) => new(command.OperationId,
+        CommandState.Rejected, null, RequiredUserAction.None,
+        ServiceError.Create(ErrorCode.CapabilityUnavailable, command.OperationId, false), false)
+        { Mutation = HardwareMutation.NoMutation };
+
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -94,7 +178,7 @@ public sealed class HomeControlSession : IAsyncDisposable
         await controlStateGate.WaitAsync(cancellationToken);
         try
         {
-            return await client.SendCommandAsync(new UpdateAdaptiveAutomationContextCommand(Guid.NewGuid(), context), cancellationToken);
+            return await SendBoundCommandAsync(client, new UpdateAdaptiveAutomationContextCommand(Guid.NewGuid(), context), cancellationToken);
         }
         finally { controlStateGate.Release(); }
     }
@@ -110,7 +194,7 @@ public sealed class HomeControlSession : IAsyncDisposable
         if (client.NegotiatedProtocol.Minor < 1)
             return new(operationId, CommandState.Rejected, null, RequiredUserAction.None,
                 ServiceError.Create(ErrorCode.CapabilityUnavailable, operationId, false), false) { Mutation = HardwareMutation.NoMutation };
-        return await client.SendCommandAsync(new PublishPresetCatalogCommand(operationId, expectedRevision, items)
+        return await SendBoundCommandAsync(client, new PublishPresetCatalogCommand(operationId, expectedRevision, items)
             { Selections = selections }, token);
     }
 
@@ -126,7 +210,7 @@ public sealed class HomeControlSession : IAsyncDisposable
             return new(operationId, CommandState.Rejected, null, RequiredUserAction.None,
                 ServiceError.Create(ErrorCode.CapabilityUnavailable, operationId, false), false) { Mutation = HardwareMutation.NoMutation };
         var command = new ApplyControlRequestCommand(operationId, new(operationId, 0, origin, logicalMode, nativeMode, pages));
-        var result = await modeClient.SendCommandAsync(command, token);
+        var result = await SendBoundCommandAsync(modeClient, command, token);
         if (version != Interlocked.Read(ref manualCommandVersion)) return result;
         HomeStateSnapshot? submitted;
         lock (gate)
@@ -149,16 +233,28 @@ public sealed class HomeControlSession : IAsyncDisposable
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
             { if (version == Interlocked.Read(ref manualCommandVersion)) Notify("模式已确认，但本地恢复记录保存失败；请检查配置目录。"); }
         }
-        if (result.Error is null || result.Mutation != HardwareMutation.NoMutation) await RefreshStateAsync(token);
+        if (result.Error is null || result.Mutation != HardwareMutation.NoMutation)
+        {
+            try { await RefreshStateAsync(token); }
+            // Cancelling a readback cannot revoke the service's acknowledged result.
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception error) when (error is IOException or TimeoutException or ControlCenterServiceException)
+            { AppRuntimeLog.Write($"Control request {operationId} acknowledged; state refresh failed: {error}\n"); }
+        }
         if (version == Interlocked.Read(ref manualCommandVersion) && result.Error is not null && result.Error.Code != ErrorCode.CancelledBeforeApply)
             Notify(ErrorText(result.Error));
         return result;
     }
 
     public async Task<CommandResult> ExecuteAsync(HardwareCommand command, CancellationToken cancellationToken,
-        CancellationToken queueCancellationToken)
+        CancellationToken queueCancellationToken) =>
+        await ExecuteAsync(command, cancellationToken, queueCancellationToken, null);
+
+    public async Task<CommandResult> ExecuteAsync(HardwareCommand command, CancellationToken cancellationToken,
+        CancellationToken queueCancellationToken, Func<CancellationToken, Task<bool>>? beforeDispatch)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (IsRecoveryOnly) return RecoveryReadOnly(command);
         if (command is not (SetAdaptiveAutomationConfigurationCommand or UpdateAdaptiveAutomationContextCommand or PublishPresetCatalogCommand))
             Interlocked.Increment(ref manualCommandVersion);
         if (command is SetQuickSettingCommand { Setting: QuickSettingKind.Wifi or QuickSettingKind.Bluetooth } radioCommand)
@@ -182,7 +278,19 @@ public sealed class HomeControlSession : IAsyncDisposable
             try
             {
                 queueCancellationToken.ThrowIfCancellationRequested();
-                var result = await client.SendCommandAsync(command, cancellationToken);
+                if (beforeDispatch is not null && !await beforeDispatch(queueCancellation.Token))
+                    return new(command.OperationId, CommandState.Rejected, null, RequiredUserAction.None,
+                        ServiceError.Create(ErrorCode.CancelledBeforeApply, command.OperationId, false), false)
+                    { Mutation = HardwareMutation.NoMutation };
+                if (command is SetAdaptiveAutomationConfigurationCommand
+                    { Intent: AutomationConfigurationIntent.Update, Configuration.Enabled: false } followConfiguration)
+                {
+                    // A preceding manual lighting write may advance the revision while this metadata waits in the queue.
+                    await RefreshStateAsync(cancellationToken);
+                    if (State?.Controls.AdaptiveAutomation is not { Enabled: true })
+                        command = followConfiguration with { ExpectedRevision = State?.Controls.AdaptiveAutomation?.Revision ?? 0 };
+                }
+                var result = await SendBoundCommandAsync(client, command, cancellationToken);
                 long replyMs = commandClock.ElapsedMilliseconds;
                 try
                 {
@@ -192,6 +300,11 @@ public sealed class HomeControlSession : IAsyncDisposable
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
                 {
                     RestoreWarning?.Invoke("本次应用结果已返回，但自动恢复快照保存失败；已保留原文件，请检查存储后重试");
+                }
+                if (command is SubmitCpuOemLimitCommand or SubmitCpuSmuLimitCommand or AuthorizeCpuPresetFollowCommand)
+                {
+                    if (result.Error is not null) Notify(ErrorText(result.Error));
+                    return result;
                 }
                 if (result.Error is not null)
                 {
@@ -240,7 +353,7 @@ public sealed class HomeControlSession : IAsyncDisposable
             // A separate connection keeps a slow monitoring response out of the mode request's path.
             await modeClient.ConnectAsync(token);
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var result = await modeClient.SendCommandAsync(command, token);
+            var result = await SendBoundCommandAsync(modeClient, command, token);
             long replyMs = clock.ElapsedMilliseconds;
             if (result is { State: CommandState.Applied, Error: null } &&
                 (result.VerifiedPerformanceMode == command.Mode ||
@@ -280,9 +393,38 @@ public sealed class HomeControlSession : IAsyncDisposable
         finally { modeCommandGate.Release(); }
     }
 
+    private Task<CommandResult> SendBoundCommandAsync(ControlCenterClient connection, HardwareCommand command, CancellationToken token) =>
+        IsRecoveryOnly ? Task.FromResult(RecoveryReadOnly(command)) :
+        controlSession is null ? connection.SendCommandAsync(command, token) : controlSession.SendAsync(command, connection.SendCommandAsync, token);
+
+    public Task<bool> PrepareControlSessionExitAsync(bool keepChanges,
+        Func<RestrictedOcExitPreview, Task<bool>> confirm, CancellationToken token) =>
+        controlSession is null ? Task.FromResult(true) : RestrictedOcExitConsent.PrepareAsync(keepChanges,
+            command => controlSession.SendExitCommandAsync(command, client.SendCommandAsync, token), confirm);
+
+    public Task CancelEmptyExitPreparationAsync(CancellationToken token) =>
+        controlSession?.CancelEmptyExitPreparationAsync(token) ?? Task.CompletedTask;
+
+    public async Task<CommandResult?> EndControlSessionAsync(CancellationToken token, bool keepChanges = false)
+    {
+        if (IsRecoveryOnly)
+            throw new InvalidOperationException("恢复只读会话不能使用原进程的退出授权；原恢复记录保持不变。");
+        if (controlSession is null) return null;
+        keepChangesOnExit = keepChanges;
+        SupersedeAutomaticRestore();
+        lifetime.Cancel();
+        foreach (var task in new[] { restoreTask, telemetryTask, controlStateTask })
+            if (task is not null)
+            {
+                try { await task; }
+                catch (Exception error) { AppRuntimeLog.Write($"Session exit background drain: {error.Message}\n"); }
+            }
+        return await controlSession.EndAsync(token);
+    }
+
     public async ValueTask DisposeAsync()
     {
-        if (ConfigurationRestorationSettled && Status == HomeSessionStatus.Connected &&
+        if (!IsRecoveryOnly && ConfigurationRestorationSettled && Status == HomeSessionStatus.Connected &&
             State?.Controls.ExecutionState is { NativeModeApplyState: ApplyState.Confirmed } confirmed &&
             State.Controls.PerformanceMode is { } mode && confirmed.NativeMode == mode)
         {
@@ -355,6 +497,8 @@ public sealed class HomeControlSession : IAsyncDisposable
         {
             if (previous is not null) { try { await previous; } catch { } }
             previousCancellation?.Dispose();
+            // A managed console captures this startup's hardware; it must not replay an older session's settings.
+            if (controlSession is not null) return;
             if (!automaticRestore.HasSavedState) return;
             await Task.Delay(1000, cancellationToken);
             for (int attempt = 0; attempt < 3; attempt++)
@@ -375,7 +519,7 @@ public sealed class HomeControlSession : IAsyncDisposable
             {
                 await RefreshStateAsync(cancellationToken);
                 if (Status != HomeSessionStatus.Connected) return;
-                var report = await automaticRestore.RestoreAsync(client.SendCommandAsync,
+                var report = await automaticRestore.RestoreAsync((command, token) => SendBoundCommandAsync(client, command, token),
                     () => version == Interlocked.Read(ref manualCommandVersion),
                     State?.Controls.AdaptiveAutomation?.Enabled == true, cancellationToken,
                     command => State?.Controls.AdaptiveAutomation?.Enabled != true && command is SetPerformanceModeCommand && IsRestoreAllowed(command));
@@ -395,6 +539,8 @@ public sealed class HomeControlSession : IAsyncDisposable
 
     private bool IsRestoreAllowed(HardwareCommand command)
     {
+        // Manual operation must retain the mode observed on this device at startup.
+        if (command is SetPerformanceModeCommand && !preferences.Load().PerformanceFollowPreset) return false;
         var snapshot = State;
         if (snapshot?.Capabilities.SupportState != DeviceSupportState.Ready) return false;
         if (snapshot.Telemetry?.AcPowerConnected != true &&
@@ -445,6 +591,45 @@ public sealed class HomeControlSession : IAsyncDisposable
         long sequence = Interlocked.Increment(ref refreshSequence);
         long readbackVersion = Interlocked.Read(ref modeReadbackVersion);
         var updated = await client.GetHomeStateAsync(cancellationToken);
+        if (!IsRecoveryOnly && controlSession is { IsReady: false } && client.IsControlServiceCurrent &&
+            updated.Capabilities.SupportState == DeviceSupportState.Ready && DateTimeOffset.UtcNow >= nextControlSessionAttempt)
+        {
+            nextControlSessionAttempt = DateTimeOffset.UtcNow.AddSeconds(2);
+            try { await controlSession.StartAsync(cancellationToken); }
+            catch (Exception error) when (error is InvalidOperationException or InvalidDataException)
+            { AppRuntimeLog.Write($"Control session not ready; retaining read-only state: {error.Message}\n"); }
+            if (!previousRestorationWarningRaised && controlSession.PreviousRestorationStatus is { } priorRestorationStatus)
+            {
+                string? warning = priorRestorationStatus switch
+                {
+                    "CpuOcExitDefaultSkipped" => "上次退出时，CPU OC 状态未验证且未恢复；为保留该状态，退出 CO 默认值未应用。",
+                    "CpuOcUnverifiedRetained" => "上次退出时保留了未验证的 CPU OC 状态；原状态无法自动恢复。",
+                    _ => null
+                };
+                if (warning is not null) { previousRestorationWarningRaised = true; PreviousRestorationWarning?.Invoke(warning); }
+            }
+        }
+        bool sessionRecoveryReadOnly = IsRecoveryOnly || controlSession is not null && (!client.IsControlServiceCurrent || !controlSession.IsReady) &&
+            updated.Capabilities.SupportState == DeviceSupportState.Ready;
+        if (sessionRecoveryReadOnly)
+        {
+            const string reason = "clientSessionRecoveryRequired";
+            updated = updated with
+            {
+                Capabilities = updated.Capabilities with
+                {
+                    SupportState = DeviceSupportState.ReadOnly,
+                    Reason = reason,
+                    Items = updated.Capabilities.Items.Select(item =>
+                        item.State == CapabilityState.Available &&
+                        (IsRecoveryOnly ? item.Key != "monitoring" : item.Key is not ("monitoring" or "quickSetting:wifi" or "quickSetting:bluetooth"))
+                            ? item with { State = CapabilityState.ReadOnly, Reason = reason } : item).ToArray(),
+                    Fields = updated.Capabilities.Fields.Select(field => field.Writable
+                        ? field with { Writable = false, Availability = field.Availability == CapabilityState.Available
+                            ? CapabilityState.ReadOnly : field.Availability } : field).ToArray()
+                }
+            };
+        }
         HomeStateSnapshot? previous;
         lock (gate)
         {
@@ -453,7 +638,17 @@ public sealed class HomeControlSession : IAsyncDisposable
             previous = homeState;
             homeState = updated;
         }
-        if (ConfigurationRestorationSettled && updated.Capabilities.SupportState == DeviceSupportState.Ready &&
+        if (!IsRecoveryOnly && SchedulingBaseline is null && !baselineReadFailed && Interlocked.Read(ref manualCommandVersion) == 0)
+        {
+            try { schedulingBaseline = await schedulingBaselineStore.LoadOrCaptureAsync(updated, cancellationToken, allowPartial: true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                baselineReadFailed = true;
+                RestoreWarning?.Invoke("本机均衡基准无法读取或保存；原文件已保留，未应用配置。");
+                AppRuntimeLog.Write($"Device scheduling baseline: {error.Message}");
+            }
+        }
+        if (!IsRecoveryOnly && ConfigurationRestorationSettled && updated.Capabilities.SupportState == DeviceSupportState.Ready &&
             updated.Controls.ExecutionState is { NativeModeApplyState: ApplyState.Confirmed } confirmed &&
             updated.Controls.PerformanceMode is { } observedMode && confirmed.NativeMode == observedMode)
         {
@@ -476,6 +671,7 @@ public sealed class HomeControlSession : IAsyncDisposable
             };
             if (previous is null || previousStatus != Status || !HomeStateEquivalence.HaveSameControls(previous, updated))
                 StateChanged?.Invoke(updated);
+            ModeReadbackObserved?.Invoke(updated, ConnectionGeneration);
             bool shouldNotify = false;
             if (Status is HomeSessionStatus.ReadOnly or HomeSessionStatus.RepairRequired)
             {
@@ -486,17 +682,19 @@ public sealed class HomeControlSession : IAsyncDisposable
             {
                 lastNotifiedUnavailableStatus = null;
             }
-            if (shouldNotify) Notify(HomeSessionMessages.ReadOnlyMode);
+            if (shouldNotify && Status == HomeSessionStatus.RepairRequired && !sessionRecoveryReadOnly)
+                Notify(HomeSessionMessages.ReadOnlyMode);
         }
     }
 
     private async Task ConsumeControlStateAsync(CancellationToken cancellationToken)
     {
+        using var refreshTimer = new PeriodicTimer(ControlStateRefreshInterval);
         while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
-                await Task.Delay(ControlStateRefreshInterval, cancellationToken);
+                if (!await refreshTimer.WaitForNextTickAsync(cancellationToken)) return;
                 if (Status == HomeSessionStatus.Disconnected)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
@@ -536,7 +734,6 @@ public sealed class HomeControlSession : IAsyncDisposable
             catch
             {
                 Status = HomeSessionStatus.Disconnected;
-                Notify("硬件遥测连接中断，正在重新连接");
                 try { await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken); } catch (OperationCanceledException) { return; }
                 await ConnectAndRefreshAsync(cancellationToken, notifyFailure: false);
             }
@@ -556,6 +753,7 @@ public sealed class HomeControlSession : IAsyncDisposable
         var writeAttempted = false;
         try
         {
+            if (IsRecoveryOnly) return RecoveryReadOnly(command);
             try
             {
                 var before = await radioController.ReadAsync(cancellationToken);
@@ -565,6 +763,7 @@ public sealed class HomeControlSession : IAsyncDisposable
                 if (previousEnabled is not bool previous)
                     return RadioRejected(command, ErrorCode.CapabilityUnavailable);
 
+                if (IsRecoveryOnly) return RecoveryReadOnly(command);
                 writeAttempted = true;
                 var accepted = await radioController.SetAsync(command.Setting, command.Enabled, cancellationToken);
 
@@ -679,6 +878,10 @@ public sealed class HomeControlSession : IAsyncDisposable
     {
         if (error.Details.GetValueOrDefault("reason") is { } reason)
         {
+            if (reason == "bldingFanMappingNotConfirmed")
+                return "风扇控制接口未能确认映射，风扇设置未完成；请导出诊断反馈。";
+            if (reason == "smuSubmissionRecoveryOwnershipConflict")
+                return "本次未写入：该 CPU 字段与当前会话的恢复设置共用接口。请正常退出并重开后再操作。";
             if (reason == "gpuPersistedRecoveryRequired")
                 return "GPU 存在尚未验证恢复的设置，本次未写入。请导出诊断，完成恢复验证后再重试。";
             if (reason is "gpuRecoveryJournalUnavailable" or "gpuRecoveryAdmissionMissing" or "gpuRecoveryAdmissionMismatch" or
