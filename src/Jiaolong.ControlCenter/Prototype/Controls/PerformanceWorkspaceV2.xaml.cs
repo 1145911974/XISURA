@@ -104,7 +104,23 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         AdvancedWorkspace.SmuSubmissionRequested += async (_, key) => await ConfirmSmuLimitAsync(key);
         AdvancedWorkspace.OcAdoptionRequested += async (_, _) => await ConfirmOcAdoptionAsync();
         AdvancedWorkspace.BootProcessorLimitRequested += async (_, target) => await ConfirmBootProcessorLimitAsync(target);
-        AdvancedWorkspace.CurveModeAutoSwitched += (_, _) => { synchronizing = true; CurveModeSelector.SelectedIndex = 2; synchronizing = false; };
+        AdvancedWorkspace.CurveModeAutoSwitched += (_, switchedMode) =>
+        {
+            bool wasSynchronizing = synchronizing;
+            synchronizing = true;
+            CurveModeSelector.SelectedIndex = (int)switchedMode;
+            CurveOptimizerRow.SetDescription(switchedMode == CpuCurveOptimizerMode.AllCore
+                ? "全核负偏移"
+                : switchedMode == CpuCurveOptimizerMode.PerCore ? "逐核偏移" : "沿用 BIOS");
+            synchronizing = wasSynchronizing;
+        };
+        AdvancedWorkspace.AllCoreCurveChanged += (_, curve) =>
+        {
+            bool wasSynchronizing = synchronizing;
+            synchronizing = true;
+            CurveOptimizerRow.SetValue(curve);
+            synchronizing = wasSynchronizing;
+        };
         PresetToolbar.PresetRenamed += async (_, key) =>
         {
             try { if (Catalog is not null) await Catalog.RenameAsync(key); }
@@ -610,7 +626,8 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         BoostToggle.IsEnabled = true;
         PowerPlanSelector.IsEnabled = true;
         AdvancedWorkspace.SetAvailability(available && currentState is not null && !applyInProgress && !liveEditApplying && !presetEditorLoading,
-            advancedCapabilityAvailable, pboCapabilityAvailable, pptFieldWritable, mp1FieldWritable, tdcFieldWritable, edcFieldWritable);
+            advancedCapabilityAvailable, pboCapabilityAvailable, pptFieldWritable, mp1FieldWritable, tdcFieldWritable, edcFieldWritable,
+            hasHardwareState: currentState is not null, editingPreset: PresetToolbar.IsEditingPreset);
         AdvancedWorkspace.SetOcClockUnavailableReason(SmuLimitSubmission.OcClockUnavailableReason(currentCapabilities));
         AdvancedWorkspace.SetSmuSubmissionAvailability(!PresetToolbar.IsEditingPreset, key =>
             session?.Status == HomeSessionStatus.Connected && acPowerConnected is true &&

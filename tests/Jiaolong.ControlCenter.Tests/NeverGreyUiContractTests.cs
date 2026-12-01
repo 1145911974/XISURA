@@ -113,6 +113,29 @@ public sealed class NeverGreyUiContractTests
         Assert.AreEqual(InteractionGateStatus.RecoveryOnly, recoveryBlocked.Status);
     }
 
+    [TestMethod]
+    public void Advanced_cpu_balances_columns_and_uses_unified_sliders_and_exclusive_curve_modes()
+    {
+        string root = FindRoot();
+        string xaml = File.ReadAllText(Path.Combine(root, "src/Jiaolong.ControlCenter/Prototype/Controls/AdvancedCpuTuningWorkspaceV2.xaml"));
+        string code = File.ReadAllText(Path.Combine(root, "src/Jiaolong.ControlCenter/Prototype/Controls/AdvancedCpuTuningWorkspaceV2.xaml.cs"));
+
+        int leftSmuIdx = xaml.IndexOf("x:Name=\"AdvancedSmuPanel\"", StringComparison.Ordinal);
+        int rightPboIdx = xaml.IndexOf("x:Name=\"AdvancedPboPanel\"", StringComparison.Ordinal);
+        int tempIdx = xaml.IndexOf("x:Name=\"TemperatureBoundaryHelp\"", StringComparison.Ordinal);
+        Assert.IsTrue(leftSmuIdx >= 0 && tempIdx > leftSmuIdx && tempIdx < rightPboIdx,
+            "Temperature boundary must reside in the left column to balance left/right card heights.");
+
+        StringAssert.Contains(xaml, "<ToggleSwitch x:Name=\"OcEnabledToggle\"");
+        StringAssert.Contains(xaml, "shared:AdvancedCpuFieldRowV2 x:Name=\"BootProcessorRow\"");
+        StringAssert.Contains(xaml, "shared:AdvancedCpuFieldRowV2 x:Name=\"AllCoreCurveRow\"");
+        StringAssert.Contains(xaml, "shared:AdvancedCpuFieldRowV2 x:Name=\"OcClockInput\"");
+        StringAssert.Contains(xaml, "shared:AdvancedCpuFieldRowV2 x:Name=\"OcClockOffsetInput\"");
+        StringAssert.Contains(xaml, "shared:AdvancedCpuFieldRowV2 x:Name=\"OcVoltageInput\"");
+        StringAssert.Contains(code, "AllCoreCurveRow.Visibility = isAllCore ? Visibility.Visible : Visibility.Collapsed;");
+        StringAssert.Contains(code, "PerCoreCurvePanel.Visibility = isPerCore ? Visibility.Visible : Visibility.Collapsed;");
+    }
+
     private static string FindRoot()
     {
         var dir = new DirectoryInfo(TestSourceRoot.Path);

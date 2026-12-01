@@ -1,3 +1,18 @@
+## 2026-12-01 高级 CPU / GPU 排版重平衡、控件样式与互斥逻辑重构、1.0.120.0 构建与 GitHub Release 发布（v1.0.120）
+- **布局均衡、控件统一与互斥逻辑重构**：
+  - `AdvancedCpuFieldRowV2` 新增紧凑行内操作按钮支持，并将原参数白话作用与读回状态合并展示（不再用“当前值不可读”覆盖原说明）；
+  - `AdvancedCpuTuningWorkspaceV2` 左右栏重平衡：将 `温度边界（MP1 / RSMU）` 移至左栏底部消除左栏大块空白；`STAPM`/`Fast PPT`/`Slow PPT`/`VRM`/`RSMU` 改用行内「提交」按钮；`启动逻辑处理器上限` 改用统一滑轨行；曲线优化增加 `沿用 BIOS / 全核统一 / 逐核设置` 三选一互斥切换并与主面板双向联动，每次仅展开当前选中的调节面板；实验性手动全核超频默认折叠并重构为 `ToggleSwitch` + 3 条统一滑轨；修正 `AvailabilityText` 在已有硬件读回时误报“硬件待连接”的问题；
+  - `GpuWorkspaceV2` 底部 `电压 Boost (%)` 与 `GPU 绝对电压锁 (mV)` 收纳入统一双栏 `GpuCardStyle` 毛玻璃卡片，新增双向联动滑轨 `GpuVoltageBoostSlider` 与 `GpuVoltageLockSlider`。
+- **1.0.120.0 回归测试（当前 Medium 权限）与发布产物**：
+  - `Jiaolong.ControlCenter.Tests` **656/656**（含新增布局均衡、互斥曲线与统一滑轨契约校验）、`Jiaolong.Service.Tests` **843 通过 / 0 失败 / 3 跳过**（`XISURA_*_COPY`，过滤排除 10 项管理员命名管道用例）、`Jiaolong.Hardware.Tests` **147/147**、`Jiaolong.Contracts.Tests` **31/31**、`Jiaolong.Installer.Tests` **16/16**、`Jiaolong.Diagnostics.Tests` **15/15**、`Jiaolong.ControlCenter.UiTests` **12/12**、`Jiaolong.IntegrationTests` **10/10**（过滤排除 1 项管理员命名管道用例）、`Jiaolong.Automation.Tests` **9/9**、`Jiaolong.Architecture.Tests` **3/3**，全部 0 失败。
+  - 发布目录 `D:\Workspace\Builds\Xisura\release-1.0.120-20261201\release-assets\`：
+    - `XISURA-1.0.120-Stable.msi`：`183,475,903` 字节，`ProductCode={323F2C82-8901-4152-B045-5F18E56A56DA}`，`ProductVersion=1.0.120.0`，SHA-256 `169EC72FD58A751E019DF4FB8B295BF4860F62165B7E7A18883C7389F53BD0DD`；
+    - `XISURA-1.0.120-Portable.zip`：`200,423,819` 字节，SHA-256 `839793F3F0FE053EAED4D63BA752AC11DC41D01094BFCA120B083AB6820A3AAE`；
+    - `Jiaolong.Service.dll`：`1,640,448` 字节，`1.0.120.0`，SHA-256 `B36EC438BE39E0105D409FD037FBF636683A14DBBA7083745C2AB7397F306085`；
+    - `Jiaolong.ControlCenter.dll`：`2,178,048` 字节，`1.0.120.0`，SHA-256 `8D406E1F736A529841292BD9CE00DCA6033615D3A337203DBCDF5BB1C325FCEE`。
+  - 本地一键升级脚本：`D:\Workspace\Builds\Xisura\release-1.0.120-20261201\Upgrade-To-1.0.120.ps1`。
+  - GitHub Release：`https://github.com/1145911974/XISURA/releases/tag/v1.0.120`（标签 `v1.0.120`，`--latest`）。
+
 ## 2026-12-01 软件收口（EXT-01 能力完善）、GPU-08 只读探测、1.0.119.0 正式版构建与 GitHub Release 发布（v1.0.119）
 - **软件与能力收口**：
   - `WindowsHomeHardwareProvider.FieldCapabilities.cs` 补齐 `bootProcessorLimit` 字段能力报告（`windowsBcdEdit`、`1..InstalledLogicalProcessors`、单位 `"线程"`），并新增 `Field_capabilities_exposes_boot_processor_limit_with_logical_core_bounds` 单元测试；台账 `EXT-08` 正式转为 `Connected`，79 项台账现为 **`71/79 Connected`（89.9%）**、**`8/79 NeedsAudit`（10.1%，均为需现场授权写硬件或物理复核的 `FAN-02/03/04/05/07`、`EXT-03/04`、`GPU-08`）**、**`0/79 Missing`**。

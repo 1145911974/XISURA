@@ -2,6 +2,7 @@ using Jiaolong_ControlCenter.ViewModels;
 using Jiaolong_ControlCenter.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Jiaolong_ControlCenter.Prototype.Controls;
 
@@ -22,65 +23,74 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     private CpuCurveOptimizerMode curveMode;
     private int allCoreCurveValue;
     private int? hardwarePboScalar;
-    private bool parkingDraftSpecified;
     private bool pboDraftDirty;
     private bool pboDraftSpecified;
     private bool pboAvailable;
     private int? hardwareAcParking;
     private int? hardwareDcParking;
+    private bool parkingDraftSpecified;
     private bool useHardwareFallback = true;
     private bool parkingAvailable;
+    private bool ocPanelExpanded;
+    private bool hasSmuHardwareReadback;
 
     public AdvancedCpuTuningWorkspaceV2()
     {
         InitializeComponent();
         Unloaded += (_, _) => { manualSmuTargets.Clear(); ++SmuEditVersion; };
         CoreHelpButton.Help = Help(
-            "显示电脑启用的物理核心和逻辑线程，帮助确认可并行执行多少任务；这里只查看状态。",
-            "保持全部可用核心，由 Windows 调度。",
-            "保持当前核心配置；这里不关闭或屏蔽核心。",
-            "以处理器和 Windows 实际读回数量为准；本功能没有可填写的数值极限。",
-            "核心停泊不等于关闭物理核心；减少核心可能降低并行性能。");
+            "显示电脑启用的物理核心和逻辑线程，可通过启动上限限制开机可用线程数。",
+            "日常保持全部可用核心，由 Windows 调度。",
+            "修改启动逻辑处理器上限需重启生效；可随时一键恢复全部核心。",
+            "范围 1 到本机最大逻辑处理器数；修改仅影响 Windows 启动引导配置。",
+            "核心停泊不等于关闭物理核心；减少启动核心会降低多线程峰值性能。");
         CoreParkingHelp.Help = Help(
-            "设置当前 Windows 计划至少保持多少逻辑处理器活跃；比例高响应更及时，比例低更利于省电，不指定某个核心。",
-            "接通电源优先保留当前系统值；内置预设使用 100%，电池使用 17%，仅作软件参考。",
-            "保留当前 Windows 值；需节能时逐步降低电池比例，并检查唤醒延迟。",
-            "输入范围 0–100%；100% 禁用核心停泊，0% 允许系统尽量停泊，不代表关闭全部核心。",
-            "使用预设前必须能读回原值；过高增加待机功耗，过低可能增加响应延迟。");
+            "设置当前 Windows 计划至少保持多少逻辑处理器活跃；比例高响应更及时，比例低更利于省电。",
+            "接通电源优先保持 100%，电池可使用 17–25%。",
+            "需要节电时逐步下调电池比例，如出现卡顿请适当提高。",
+            "输入范围 0–100%；100% 禁用核心停泊，0% 允许系统尽量停泊。",
+            "过高增加待机功耗，过低可能增加响应延迟。");
         PowerBoundaryHelp.Help = Help(
-            "限制处理器长时和短时允许消耗的功率；提高可改善持续性能，也会增加热量与噪声。各字段按独立读回和验证结果开放。",
-            "优先采用本机厂商当前值；PPT 软件输入 45–120 W，其余功耗项 45–75 W；优先保留当前值。",
+            "限制处理器长时、中长和短时允许消耗的功率；提高可改善持续性能，也会增加热量与噪声。",
+            "PPT 支持滑轨实时调校；STAPM / Fast PPT / Slow PPT 调整后点击右侧「提交」生效。",
             "保留已验证的当前值；需降温时逐步下调，避免同时提高多个功耗项。",
-            "PPT 的 120 W 来自本机 V35 原生档读值，是软件输入上限，不是稳定保证；准确恢复不受输入上限截断。",
-            "保存是草稿，使用后才写入；过高可能触发温度或供电保护，过低降低持续性能。");
+            "PPT 120 W 来自 V35 原生档读值；其余单向项软件输入范围 45–75 W。",
+            "原值不可读的单向项无法自动恢复；过高可能触发温度或供电保护。");
         CurrentBoundaryHelp.Help = Help(
-            "限制处理器持续和瞬时可用电流；提高可能减少电流限制降频，也会增加供电压力。本机 VRM 与 TDC 为同一限值，须一致。",
-            "保留本机读回的厂商电流值；缺少厂商规格与稳定性验证时不提高。",
-            "保持当前值；需降低供电压力时小幅下调并检查性能。软件输入范围 1–200 A。",
-            "200 A（200000 mA）仅是软件输入上限；没有通用硬件安全电流，不以界面最大值作为建议。",
-            "供电和处理器承受能力因设备而异；过高可能过热或触发保护。");
+            "限制处理器持续和瞬时可用电流；提高可减少电流限制降频，也会增加主板供电负载。",
+            "TDC / EDC 支持滑轨实时调校；VRM 电流需点击右侧「提交」生效。",
+            "保持当前读回值；需降低供电发热时小幅下调。",
+            "200 A（200000 mA）仅为软件输入上限，不代表安全建议值。",
+            "VRM 过流保护依赖主板设计与散热条件。");
         TemperatureBoundaryHelp.Help = Help(
-            "设置处理器开始温度限制的阈值；调低更容易降温、降噪，调高会延后温度限制。编辑 MP1 不会自动提交 RSMU 或 OEM 温限。",
-            "优先保留本机厂商温限；内置办公、游戏、狂飙标准档分别使用 75、85、90°C，仅作软件参考。",
-            "保持厂商值，或在性能可接受时逐步降低；软件输入范围 40–100°C。",
-            "100°C 是软件输入上限，不是推荐温度或硬件安全保证；实际可写范围以本机能力为准。",
-            "提高可能增加温度、噪声和长期热负担；降低可能提前降频。");
+            "设置处理器开始温度降频的阈值；调低更容易降温降噪，调高会延后降频。",
+            "MP1 支持滑轨实时调校；RSMU 为独立温限，需点击右侧「提交」生效。",
+            "保持厂商值，或在噪声/温度敏感时逐步降低；软件范围 40–100°C。",
+            "100°C 仅为软件输入上限，不是推荐温度或安全保证。",
+            "提高会增加热负担；降低会更早降频。");
         AutoBoostHelp.Help = Help(
-            "调整固件允许自动加速的判断尺度，可能延长较高频率的维持时间；不是把实际频率乘以这个数字。",
-            "1X 为界面参考起点；已有稳定配置可保持本机当前 Scalar。",
-            "保留当前值或从 1X 开始，避免放大加速条件。",
-            "软件输入 1–10X；10X 是输入边界，不代表十倍频率或稳定保证。",
-            "保存后使用预设并确认才写入；须先读回原值，失败会恢复。增大可能增加温度与功耗。");
+            "调整 PBO 自动加速维持尺度（1–10X）；数值越大睿频激进时长越久，不是频率倍率。",
+            "日常保持 1X；追求持续高负载可适当微调。",
+            "保留当前值或从 1X 起步，避免盲目拉满。",
+            "软件输入 1–10X。",
+            "增大可能增加温度与功耗。");
         CurveHelp.Help = Help(
-            "调整处理器频率对应的电压请求；负偏移可能降低功耗、温度，但过大会崩溃。全核统一调整，逐核只提交已编辑的核心。",
-            "优先沿用 BIOS；需要调整时从接近 0 步开始，验证轻载、待机和重负载稳定性。",
-            "沿用 BIOS 不额外写入；0 步是一个新目标，不等于恢复此前 BIOS 值。",
-            "输入 -50–0 步；-50 只是软件负向边界，步数不等于固定毫伏，不能作为通用稳定值。",
-            "使用保存的性能预设后才提交；沿用 BIOS 不撤销已有软件偏移，异常时应恢复已知稳定设置。");
+            "通过负偏移降低同频率下的请求电压（Curve Optimizer），兼顾低温与高频；全核与逐核模式互斥显示。",
+            "优先沿用 BIOS；需要降压时选「全核统一」或「逐核设置」并从接近 0 步开始微调。",
+            "沿用 BIOS 不额外写入；0 步是新目标，不等于恢复 BIOS 旧值。",
+            "输入 -50–0 步；步数过大可能导致轻载或重负载蓝屏崩溃。",
+            "7745HX 平台不支持独立逐核定频，逐核模式仅作用于电压频率曲线负偏移。");
+        SetupRows();
         UpdateCurveMode();
+        UpdateOcPanelVisual();
+    }
+
+    private void SetupRows()
+    {
         foreach (var row in SmuLimitRows())
         {
             row.EnableDraftEditing();
+            row.ActionClicked += OnRowInlineActionClicked;
             if (ReferenceEquals(row, Mp1Row) || ReferenceEquals(row, RsmuRow))
                 row.Maximum = row.LimitValue = 100;
             else if (ReferenceEquals(row, VrmRow) || ReferenceEquals(row, TdcRow) || ReferenceEquals(row, EdcRow))
@@ -92,17 +102,24 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
                 row.RecommendedValue = 55;
             }
         }
+        foreach (var ocRow in new[] { OcClockInput, OcClockOffsetInput, OcVoltageInput })
+        {
+            ocRow.UseHardwareFallback = false;
+            ocRow.EnableDraftEditing();
+            ocRow.ActionClicked += OnRowInlineActionClicked;
+            ocRow.ValueChanged += (_, _) => RefreshOcDraft();
+        }
+        BootProcessorRow.EnableDraftEditing();
+        BootProcessorRow.ActionClicked += OnRowInlineActionClicked;
+        AllCoreCurveRow.EnableDraftEditing();
+        AllCoreCurveRow.ValueChanged += OnRowValueChanged;
+
         foreach (AdvancedCpuFieldRowV2 row in Rows())
             row.ValueChanged += OnRowValueChanged;
         CoreParkingAcRow.ValueChanged += OnRowValueChanged;
         CoreParkingDcRow.ValueChanged += OnRowValueChanged;
         CoreParkingAcRow.ValueChanged += (_, _) => RefreshCoreParkingStatus();
         CoreParkingDcRow.ValueChanged += (_, _) => RefreshCoreParkingStatus();
-        CurveParkingSetup();
-    }
-
-    private void CurveParkingSetup()
-    {
         PboScalarRow.EnableDraftEditing();
         CoreParkingAcRow.EnableDraftEditing();
         CoreParkingDcRow.EnableDraftEditing();
@@ -111,7 +128,7 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     }
 
     private static ParameterHelpContent Help(string effect, string recommended, string safe, string extreme, string risk) =>
-        new(effect, "由硬件回读；未连接时显示不可用。", recommended, safe, extreme, risk);
+        new(effect, "由硬件回读；未连接时等待状态同步。", recommended, safe, extreme, risk);
 
     public event EventHandler? CollapseRequested;
     public event EventHandler? Changed;
@@ -127,11 +144,14 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     public event EventHandler? OcAdoptionRequested;
     public event EventHandler<int?>? BootProcessorLimitRequested;
     public event EventHandler<CpuCurveOptimizerMode>? CurveModeAutoSwitched;
+    public event EventHandler<int>? AllCoreCurveChanged;
+
     public AdvancedCpuFieldRowV2? SmuSubmissionRow(string key) => key switch
     {
         "stapmWatts" => StapmRow, "fastPptWatts" => FastPptRow, "slowPptWatts" => SlowPptRow,
         "vrmCurrentMilliamps" => VrmRow, "rsmuTemperatureC" => RsmuRow, _ => null
     };
+
     public void SetOcClockUnavailableReason(string? reason)
     {
         OcClockUnavailableReasonText.Text = reason ?? string.Empty;
@@ -144,47 +164,72 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
         {
             manualSmuMode = manual;
             manualSmuTargets.Clear(); ++SmuEditVersion;
-            OcEnabledSelector.SelectedIndex = -1;
-            OcClockInput.Value = double.NaN;
-            OcClockOffsetInput.Value = double.NaN;
-            OcVoltageInput.Value = double.NaN;
+            synchronizing = true;
+            OcEnabledToggle.IsOn = false;
+            OcClockInput.SetValue(null);
+            OcClockOffsetInput.SetValue(null);
+            OcVoltageInput.SetValue(null);
+            synchronizing = false;
         }
         canSubmitSmu = canSubmit;
         canAdoptOc = allowOcAdoption;
-        foreach (var (button, key) in new[] {
-            (StapmSubmitButton, "stapmWatts"), (FastPptSubmitButton, "fastPptWatts"),
-            (SlowPptSubmitButton, "slowPptWatts"), (VrmSubmitButton, "vrmCurrentMilliamps"),
-            (RsmuSubmitButton, "rsmuTemperatureC") })
+        foreach (var row in new[] { StapmRow, FastPptRow, SlowPptRow, VrmRow, RsmuRow })
         {
-            button.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
-            button.IsEnabled = true;
-            if (manual) SmuSubmissionRow(key)!.IsEnabled = true;
+            row.IsEnabled = true;
+            row.ShowInlineAction(manual);
         }
         OcSubmissionPanel.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
         OcAdoptionButton.IsEnabled = true;
-        OcEnabledSelector.IsEnabled = true;
+        OcEnabledToggle.IsEnabled = true;
+        OcEnabledSubmitButton.IsEnabled = true;
         OcClockInput.IsEnabled = true;
         OcClockOffsetInput.IsEnabled = true;
         OcVoltageInput.IsEnabled = true;
-        foreach (var (button, _) in new[] { (OcEnabledSubmitButton, "ocEnabled"),
-            (OcClockSubmitButton, "ocClockMhz"), (OcClockOffsetSubmitButton, "ocClockOffsetMhz"), (OcVoltageSubmitButton, "ocVoltageMillivolts") })
-            button.IsEnabled = true;
+        OcClockInput.ShowInlineAction(manual);
+        OcClockOffsetInput.ShowInlineAction(manual);
+        OcVoltageInput.ShowInlineAction(manual);
     }
 
     public double? SmuSubmissionValue(string key) => key switch
     {
-        "ocEnabled" => OcEnabledSelector.SelectedIndex is 0 or 1 ? OcEnabledSelector.SelectedIndex : null,
-        "ocClockMhz" => double.IsFinite(OcClockInput.Value) ? OcClockInput.Value : null,
-        "ocClockOffsetMhz" => double.IsFinite(OcClockOffsetInput.Value) ? OcClockOffsetInput.Value : null,
-        "ocVoltageMillivolts" => double.IsFinite(OcVoltageInput.Value) ? OcVoltageInput.Value : null,
+        "ocEnabled" => OcEnabledToggle.IsOn ? 1d : 0d,
+        "ocClockMhz" => OcClockInput.Value,
+        "ocClockOffsetMhz" => OcClockOffsetInput.Value,
+        "ocVoltageMillivolts" => OcVoltageInput.Value,
         _ => SmuSubmissionRow(key)?.Value
     };
 
-    private void OnOcDraftChanged(object sender, SelectionChangedEventArgs e) => RefreshOcDraft();
-    private void OnOcNumberChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => RefreshOcDraft();
+    private void OnRowInlineActionClicked(object? sender, string actionTag)
+    {
+        if (actionTag == "bootProcessorApply")
+        {
+            int? target = BootProcessorRow.Value is double value && double.IsFinite(value)
+                ? (int)Math.Round(value)
+                : null;
+            BootProcessorLimitRequested?.Invoke(this, target ?? -1);
+            return;
+        }
+        SmuSubmissionRequested?.Invoke(this, actionTag);
+    }
+
+    private void OnOcExpandClick(object sender, RoutedEventArgs e)
+    {
+        ocPanelExpanded = !ocPanelExpanded;
+        UpdateOcPanelVisual();
+    }
+
+    private void UpdateOcPanelVisual()
+    {
+        OcContentPanel.Visibility = ocPanelExpanded ? Visibility.Visible : Visibility.Collapsed;
+        OcExpandStateText.Text = ocPanelExpanded ? "点击收起" : "已收起 · 需逐项确认";
+        if (OcExpandChevron.RenderTransform is RotateTransform chevron)
+            chevron.Angle = ocPanelExpanded ? 90d : 0d;
+    }
+
+    private void OnOcToggleChanged(object sender, RoutedEventArgs e) => RefreshOcDraft();
     private void RefreshOcDraft()
     {
-        if (!IsLoaded) return;
+        if (!IsLoaded || synchronizing) return;
         ++SmuEditVersion;
         SetSmuSubmissionAvailability(manualSmuMode, canSubmitSmu, canAdoptOc);
     }
@@ -195,21 +240,7 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
             SmuSubmissionRequested?.Invoke(this, key);
     }
 
-    private void OnOcAdoptionClick(object sender, RoutedEventArgs e)
-    {
-        OcAdoptionRequested?.Invoke(this, EventArgs.Empty);
-    }
-    private void OnSmuSubmitClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string key })
-            SmuSubmissionRequested?.Invoke(this, key);
-    }
-
-    private void OnBootProcessorApplyClick(object sender, RoutedEventArgs e)
-    {
-        int? target = double.IsFinite(BootProcessorInput.Value) ? (int)Math.Round(BootProcessorInput.Value) : null;
-        BootProcessorLimitRequested?.Invoke(this, target ?? -1);
-    }
+    private void OnOcAdoptionClick(object sender, RoutedEventArgs e) => OcAdoptionRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnBootProcessorRestoreClick(object sender, RoutedEventArgs e) =>
         BootProcessorLimitRequested?.Invoke(this, null);
@@ -217,9 +248,10 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     public void SetBootProcessorHardware(int? configuredLimit, int? installedLogicalProcessors)
     {
         int maxLogical = installedLogicalProcessors is > 0 and <= 64 ? installedLogicalProcessors.Value : 16;
-        BootProcessorInput.Maximum = maxLogical;
-        if (!BootProcessorInput.FocusState.HasFlag(FocusState.Keyboard) && !BootProcessorInput.FocusState.HasFlag(FocusState.Pointer))
-            BootProcessorInput.Value = configuredLimit ?? maxLogical;
+        BootProcessorRow.Maximum = maxLogical;
+        BootProcessorRow.LimitValue = maxLogical;
+        BootProcessorRow.RecommendedValue = maxLogical;
+        BootProcessorRow.SetValue(configuredLimit ?? maxLogical);
         BootProcessorStatusText.Text = configuredLimit is int limit
             ? $"已配置下次启动上限：{limit} / {maxLogical} 个逻辑处理器 · 重启电脑后生效"
             : $"当前启动配置：未限制（启用全部 {maxLogical} 个逻辑处理器）";
@@ -236,7 +268,8 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     private bool independentTdcAvailable;
 
     public void SetAvailability(bool available, bool advancedAvailable, bool pboScalarAvailable = false,
-        bool pptAvailable = false, bool mp1Available = false, bool tdcAvailable = false, bool edcAvailable = false)
+        bool pptAvailable = false, bool mp1Available = false, bool tdcAvailable = false, bool edcAvailable = false,
+        bool hasHardwareState = false, bool editingPreset = false)
     {
         IsEnabled = true;
         foreach (AdvancedCpuFieldRowV2 row in Rows())
@@ -245,6 +278,9 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
         Mp1Row.IsEnabled = true;
         TdcRow.IsEnabled = true;
         EdcRow.IsEnabled = true;
+        AllCoreCurveRow.IsEnabled = true;
+        BootProcessorRow.IsEnabled = true;
+        BootProcessorRestoreButton.IsEnabled = true;
         independentTdcAvailable = tdcAvailable;
         pboAvailable = available && pboScalarAvailable && hardwarePboScalar is not null;
         PboScalarRow.IsEnabled = true;
@@ -256,9 +292,17 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
         PerCoreCurveRow.IsEnabled = true;
         CurveCoreSelector.IsEnabled = true;
         UpdateCurveMode();
-        AvailabilityText.Text = available
-            ? advancedAvailable || pboAvailable || pptAvailable || mp1Available || tdcAvailable || edcAvailable ? "已连接" : "高级能力按独立项提交"
-            : "草稿可编辑 · 硬件待连接";
+
+        bool hardwareConnected = available || hasHardwareState || hasSmuHardwareReadback ||
+            hardwarePboScalar is not null || hardwareAcParking is not null;
+        AvailabilityText.Text = editingPreset
+            ? hardwareConnected ? "正在编辑预设 · 硬件已连接" : "正在编辑预设 · 等待硬件状态"
+            : hardwareConnected
+                ? advancedAvailable || pboAvailable || pptAvailable || mp1Available || tdcAvailable || edcAvailable
+                    ? "硬件已连接 · 实时参数可滑轨调节，标记「提交」项需手动确认"
+                    : "硬件已读回 · 高级参数按独立能力提交"
+                : "等待硬件状态同步 · 预设草稿可先编辑";
+        AvailabilityDot.Fill = (Brush)Application.Current.Resources[hardwareConnected ? "ModeAccentBrush" : "PrototypeSecondaryTextBrush"];
     }
 
     public void SetPboHardware(int? scalar)
@@ -276,6 +320,9 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
 
     public void SetSmuHardware(Jiaolong.Contracts.Commands.AdvancedCpuTuningPlan? limits)
     {
+        hasSmuHardwareReadback = limits is not null &&
+            (limits.PptWatts is not null || limits.TdcCurrentMilliamps is not null ||
+             limits.EdcCurrentMilliamps is not null || limits.Mp1TemperatureC is not null);
         StapmRow.SetHardwareValue(limits?.StapmWatts);
         FastPptRow.SetHardwareValue(limits?.FastPptWatts);
         SlowPptRow.SetHardwareValue(limits?.SlowPptWatts);
@@ -290,10 +337,12 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     public void SetCurveHardware(IReadOnlyDictionary<int, int>? values)
     {
         hardwareCurveOptimizer = values;
-        CurveHelp.Help = CurveHelp.Help with { CurrentValue =
-            values?.TryGetValue(selectedCore, out int current) == true
+        CurveHelp.Help = CurveHelp.Help with
+        {
+            CurrentValue = values?.TryGetValue(selectedCore, out int current) == true
                 ? $"已读回 {values.Count} 核；核心 {selectedCore + 1}：{current} 步。"
-                : "硬件偏移未读回。" };
+                : "硬件偏移未读回。"
+        };
         if (!useHardwareFallback || touched) return;
         bool wasSynchronizing = synchronizing;
         synchronizing = true;
@@ -375,6 +424,7 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
         curveMode = draft?.ResolveCurveOptimizerMode(legacyAllCore)
             ?? (legacyAllCore.HasValue ? CpuCurveOptimizerMode.AllCore : CpuCurveOptimizerMode.Bios);
         allCoreCurveValue = draft?.CurveOptimizerAll ?? legacyAllCore ?? 0;
+        AllCoreCurveRow.SetValue(allCoreCurveValue);
         UpdateCurveMode();
         RefreshCoreLabels();
         ApplySelectedCoreValues();
@@ -449,6 +499,25 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
         if (synchronizing)
             return;
 
+        if (ReferenceEquals(sender, AllCoreCurveRow) && value is double allCore)
+        {
+            if (curveMode != CpuCurveOptimizerMode.AllCore)
+            {
+                curveMode = CpuCurveOptimizerMode.AllCore;
+                curveModeEdited = true;
+                UpdateCurveMode();
+                CurveModeAutoSwitched?.Invoke(this, curveMode);
+            }
+            allCoreCurveValue = (int)Math.Round(Math.Clamp(allCore, -50, 0));
+            liveCurveEdited = true;
+            advancedEdited = true;
+            touched = true;
+            UnsavedText.Visibility = Visibility.Visible;
+            AllCoreCurveChanged?.Invoke(this, allCoreCurveValue);
+            Changed?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         ++SmuEditVersion;
         if (manualSmuMode && sender is AdvancedCpuFieldRowV2 smuRow &&
             new[] { StapmRow, FastPptRow, SlowPptRow, VrmRow, RsmuRow }.Contains(smuRow))
@@ -496,6 +565,16 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    private void OnCurveModeButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string raw } || !int.TryParse(raw, out int index) || index is < 0 or > 2)
+            return;
+        var next = (CpuCurveOptimizerMode)index;
+        if (curveMode == next) return;
+        SelectCurveMode(next);
+        CurveModeAutoSwitched?.Invoke(this, next);
+    }
+
     private void OnCoreSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
         if (synchronizing || sender is not ComboBox selector || selector.SelectedIndex < 0)
@@ -522,6 +601,10 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     {
         if (curveMode != CpuCurveOptimizerMode.AllCore || !double.IsFinite(value)) return;
         allCoreCurveValue = (int)Math.Round(Math.Clamp(value, -50, 30));
+        bool wasSynchronizing = synchronizing;
+        synchronizing = true;
+        AllCoreCurveRow.SetValue(allCoreCurveValue);
+        synchronizing = wasSynchronizing;
         if (!userEdited) return;
         liveCurveEdited = true;
         advancedEdited = true;
@@ -557,9 +640,7 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
         synchronizing = true;
         CurveCoreSelector.Items.Clear();
         for (int core = 0; core < coreCount; core++)
-        {
             CurveCoreSelector.Items.Add(string.Empty);
-        }
         selectedCore = Math.Clamp(selectedCore, 0, Math.Max(0, coreCount - 1));
         CurveCoreSelector.SelectedIndex = coreCount > 0 ? selectedCore : -1;
         RefreshCoreLabels();
@@ -581,9 +662,31 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     {
         CurveCoreSelector.IsEnabled = true;
         PerCoreCurveRow.IsEnabled = true;
-        PerCoreModeHint.Text = curveMode == CpuCurveOptimizerMode.PerCore
-            ? "逐核电压频率曲线负偏移（7745HX 平台不支持独立逐核定频）"
-            : "调整下方任意核心将自动切为逐核偏移模式";
+        AllCoreCurveRow.IsEnabled = true;
+        bool isBios = curveMode == CpuCurveOptimizerMode.Bios;
+        bool isAllCore = curveMode == CpuCurveOptimizerMode.AllCore;
+        bool isPerCore = curveMode == CpuCurveOptimizerMode.PerCore;
+
+        AllCoreCurveRow.Visibility = isAllCore ? Visibility.Visible : Visibility.Collapsed;
+        PerCoreCurvePanel.Visibility = isPerCore ? Visibility.Visible : Visibility.Collapsed;
+        PerCoreModeHint.Visibility = Visibility.Visible;
+        PerCoreModeHint.Text = isBios
+            ? "当前沿用 BIOS 默认曲线，不额外写入软件偏移；切换右侧「全核统一」或「逐核设置」可单独展开调节。"
+            : isAllCore
+                ? "全核统一负偏移（与上方主面板滑轨联动；已隐藏逐核面板避免混淆）。"
+                : "逐核电压频率曲线负偏移（7745HX 平台不支持独立逐核定频；已隐藏全核滑轨）。";
+
+        StyleCurveButton(CurveModeBiosButton, isBios);
+        StyleCurveButton(CurveModeAllCoreButton, isAllCore);
+        StyleCurveButton(CurveModePerCoreButton, isPerCore);
+    }
+
+    private static void StyleCurveButton(Button button, bool selected)
+    {
+        if (Application.Current?.Resources is null) return;
+        button.Background = (Brush)Application.Current.Resources[selected ? "ModeSelectionBrush" : "ControlButtonNeutralBrush"];
+        button.BorderBrush = (Brush)Application.Current.Resources[selected ? "ModeAccentBrush" : "PrototypeStrokeBrush"];
+        button.Foreground = (Brush)Application.Current.Resources[selected ? "PrototypeTextBrush" : "PrototypeSecondaryTextBrush"];
     }
 
     private void OnCollapseClick(object sender, RoutedEventArgs e) => CollapseRequested?.Invoke(this, EventArgs.Empty);

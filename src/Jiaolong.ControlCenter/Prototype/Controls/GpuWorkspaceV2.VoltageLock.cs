@@ -11,6 +11,7 @@ public sealed partial class GpuWorkspaceV2
     private bool voltageLockBusy;
     private bool voltageLockPresetDirty;
     private bool voltageLockEditorBound;
+    private bool voltageLockSynchronizing;
     private double lastVoltageLockPresetMillivolts = 800;
 
     private static int CaptureVoltageLockPresetMillivolts(double value)
@@ -24,8 +25,23 @@ public sealed partial class GpuWorkspaceV2
     {
         if (voltageLockEditorBound) return;
         voltageLockEditorBound = true;
-        VoltageLockMillivoltsInput.ValueChanged += (_, _) =>
+        GpuVoltageLockSlider.Configure();
+        GpuVoltageLockSlider.SetValue(VoltageLockMillivoltsInput.Value);
+        GpuVoltageLockSlider.ValueChanged += (_, value) =>
         {
+            if (voltageLockSynchronizing) return;
+            voltageLockSynchronizing = true;
+            try { VoltageLockMillivoltsInput.Value = Math.Round(value); }
+            finally { voltageLockSynchronizing = false; }
+        };
+        VoltageLockMillivoltsInput.ValueChanged += (_, value) =>
+        {
+            if (!voltageLockSynchronizing)
+            {
+                voltageLockSynchronizing = true;
+                try { GpuVoltageLockSlider.SetValue(value); }
+                finally { voltageLockSynchronizing = false; }
+            }
             if (gpuPresetLoading || gpuEditorLoading || !PresetToolbar.IsEditingPreset) return;
             try { CaptureVoltageLockPresetMillivolts(VoltageLockMillivoltsInput.Value); }
             catch (ArgumentOutOfRangeException)
@@ -54,6 +70,7 @@ public sealed partial class GpuWorkspaceV2
         BindVoltageLockEditor();
         bool available = CanSubmitVoltageLock(state);
         VoltageLockMillivoltsInput.IsEnabled = true;
+        GpuVoltageLockSlider.IsEnabled = true;
         VoltageLockApplyButton.IsEnabled = true;
         string reason = session?.Status != HomeSessionStatus.Connected ? "服务未连接或不可写"
             : session.IsRecoveryOnly ? "当前会话仅允许恢复"

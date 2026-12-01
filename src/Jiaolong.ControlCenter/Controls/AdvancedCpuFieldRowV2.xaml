@@ -11,6 +11,7 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="82" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
         <StackPanel VerticalAlignment="Center" Spacing="2">
@@ -41,6 +42,19 @@
             TextChanged="OnValueBoxTextChanged"
             LostFocus="OnValueBoxLostFocus" />
 
-        <TextBlock x:Name="UnitText" Grid.Column="3" FontSize="13" Foreground="{StaticResource PrototypeSecondaryTextBrush}" VerticalAlignment="Center" />
+        <TextBlock x:Name="UnitText" Grid.Column="3" MinWidth="24" FontSize="13" Foreground="{StaticResource PrototypeSecondaryTextBrush}" VerticalAlignment="Center" />
+
+        <Button
+            x:Name="InlineActionButton"
+            Grid.Column="4"
+            Height="32"
+            MinHeight="32"
+            Padding="10,0"
+            CornerRadius="8"
+            FontSize="12"
+            Style="{StaticResource ControlGlassButtonStyle}"
+            Visibility="Collapsed"
+            VerticalAlignment="Center"
+            Click="OnInlineActionClick" />
     </Grid>
 </UserControl>

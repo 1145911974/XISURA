@@ -10,48 +10,60 @@
                 <ColumnDefinition Width="1*" />
                 <ColumnDefinition Width="1*" />
             </Grid.ColumnDefinitions>
-            <Border x:Name="AdvancedSmuPanel" Grid.Column="0" Background="{StaticResource PerformanceV2CardBrush}" BorderBrush="{StaticResource PerformanceV2CardBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource PerformanceV2CardCornerRadius}" Padding="18">
-                <StackPanel Spacing="4">
+
+            <!-- 左栏：功耗、电流与温度边界（与右栏高度均衡） -->
+            <Border x:Name="AdvancedSmuPanel" Grid.Column="0" VerticalAlignment="Stretch" Background="{StaticResource PerformanceV2CardBrush}" BorderBrush="{StaticResource PerformanceV2CardBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource PerformanceV2CardCornerRadius}" Padding="18">
+                <StackPanel Spacing="6">
                     <Grid Height="38">
-                        <TextBlock Text="功耗与电流" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" VerticalAlignment="Center" />
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="22" VerticalAlignment="Center">
+                        <TextBlock Text="功耗与电流 · 温度边界" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="20" VerticalAlignment="Center">
                             <TextBlock Text="编辑值" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
                             <TextBlock Text="推荐值" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
-                            <TextBlock Text="控制上限" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
+                            <TextBlock Text="上限" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
                         </StackPanel>
                     </Grid>
+
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,2">
                         <TextBlock Text="功耗边界" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
                         <shared:ParameterHelpButton x:Name="PowerBoundaryHelp" ParameterName="功耗边界" />
                     </StackPanel>
-                    <shared:AdvancedCpuFieldRowV2 x:Name="StapmRow" Label="STAPM（短时功耗）" Description="平台短时功耗限制" Minimum="45" Maximum="75" RecommendedValue="55" LimitValue="75" Unit="W" />
-                    <Button x:Name="StapmSubmitButton" Content="手动提交此项…" Tag="stapmWatts" Click="OnSmuSubmitClick" />
-                    <shared:AdvancedCpuFieldRowV2 x:Name="FastPptRow" Label="Fast PPT（瞬时功耗）" Description="瞬时封装功耗限制" Minimum="45" Maximum="75" RecommendedValue="55" LimitValue="75" Unit="W" />
-                    <Button x:Name="FastPptSubmitButton" Content="手动提交此项…" Tag="fastPptWatts" Click="OnSmuSubmitClick" />
-                    <shared:AdvancedCpuFieldRowV2 x:Name="SlowPptRow" Label="Slow PPT（长时功耗）" Description="持续封装功耗限制" Minimum="45" Maximum="75" RecommendedValue="55" LimitValue="75" Unit="W" />
-                    <Button x:Name="SlowPptSubmitButton" Content="手动提交此项…" Tag="slowPptWatts" Click="OnSmuSubmitClick" />
-                    <shared:AdvancedCpuFieldRowV2 x:Name="PptRow" Label="PPT（总封装功耗）" Description="总封装功耗边界" Minimum="45" Maximum="75" RecommendedValue="55" LimitValue="75" StepFrequency="0.001" Unit="W" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,2">
+                    <shared:AdvancedCpuFieldRowV2 x:Name="StapmRow" Label="STAPM（平均功耗）" Description="长时发热墙 · 需点提交" ActionText="提交" ActionTag="stapmWatts" Minimum="45" Maximum="75" RecommendedValue="55" LimitValue="75" Unit="W" />
+                    <shared:AdvancedCpuFieldRowV2 x:Name="FastPptRow" Label="Fast PPT（瞬时功耗）" Description="突发峰值墙 · 需点提交" ActionText="提交" ActionTag="fastPptWatts" Minimum="45" Maximum="75" RecommendedValue="55" LimitValue="75" Unit="W" />
+                    <shared:AdvancedCpuFieldRowV2 x:Name="SlowPptRow" Label="Slow PPT（持续功耗）" Description="中长负载墙 · 需点提交" ActionText="提交" ActionTag="slowPptWatts" Minimum="45" Maximum="75" RecommendedValue="55" LimitValue="75" Unit="W" />
+                    <shared:AdvancedCpuFieldRowV2 x:Name="PptRow" Label="PPT（总封装功耗）" Description="调高更强更热 · 实时生效" Minimum="45" Maximum="75" RecommendedValue="55" LimitValue="75" StepFrequency="0.001" Unit="W" />
+
+                    <Border Height="1" Background="{StaticResource PrototypeDividerBrush}" Margin="0,6,0,2" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,2">
                         <TextBlock Text="电流边界" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
                         <shared:ParameterHelpButton x:Name="CurrentBoundaryHelp" ParameterName="电流边界" />
                     </StackPanel>
-                    <shared:AdvancedCpuFieldRowV2 x:Name="VrmRow" Label="VRM（VRM 电流上限）" Description="供电模块电流限制" Minimum="1000" Maximum="200000" RecommendedValue="90000" LimitValue="200000" DisplayScale="0.001" Unit="A" />
-                    <Button x:Name="VrmSubmitButton" Content="手动提交此项…" Tag="vrmCurrentMilliamps" Click="OnSmuSubmitClick" />
-                    <shared:AdvancedCpuFieldRowV2 x:Name="TdcRow" Label="TDC（持续电流）" Description="持续电流限制" Minimum="1000" Maximum="200000" RecommendedValue="95000" LimitValue="200000" DisplayScale="0.001" Unit="A" />
-                    <shared:AdvancedCpuFieldRowV2 x:Name="EdcRow" Label="EDC（峰值电流）" Description="峰值电流限制" Minimum="1000" Maximum="200000" RecommendedValue="140000" LimitValue="200000" DisplayScale="0.001" Unit="A" />
+                    <shared:AdvancedCpuFieldRowV2 x:Name="VrmRow" Label="VRM（供电电流）" Description="主板供电墙 · 需点提交" ActionText="提交" ActionTag="vrmCurrentMilliamps" Minimum="1000" Maximum="200000" RecommendedValue="90000" LimitValue="200000" DisplayScale="0.001" Unit="A" />
+                    <shared:AdvancedCpuFieldRowV2 x:Name="TdcRow" Label="TDC（持续电流）" Description="满载持续电流 · 实时生效" Minimum="1000" Maximum="200000" RecommendedValue="95000" LimitValue="200000" DisplayScale="0.001" Unit="A" />
+                    <shared:AdvancedCpuFieldRowV2 x:Name="EdcRow" Label="EDC（峰值电流）" Description="瞬间电流峰值 · 实时生效" Minimum="1000" Maximum="200000" RecommendedValue="140000" LimitValue="200000" DisplayScale="0.001" Unit="A" />
+
+                    <Border Height="1" Background="{StaticResource PrototypeDividerBrush}" Margin="0,6,0,2" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,2">
+                        <TextBlock Text="温度边界" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
+                        <shared:ParameterHelpButton x:Name="TemperatureBoundaryHelp" ParameterName="温度边界" />
+                    </StackPanel>
+                    <shared:AdvancedCpuFieldRowV2 x:Name="Mp1Row" Label="MP1（核心温限）" Description="调低更早降温 · 实时生效" Minimum="40" Maximum="100" RecommendedValue="95" LimitValue="100" Unit="°C" />
+                    <shared:AdvancedCpuFieldRowV2 x:Name="RsmuRow" Label="RSMU（独立温限）" Description="RSMU 温限 · 需点提交" ActionText="提交" ActionTag="rsmuTemperatureC" Minimum="40" Maximum="100" RecommendedValue="90" LimitValue="100" Unit="°C" />
                 </StackPanel>
             </Border>
-            <Border x:Name="AdvancedPboPanel" Grid.Column="1" Background="{StaticResource PerformanceV2CardBrush}" BorderBrush="{StaticResource PerformanceV2CardBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource PerformanceV2CardCornerRadius}" Padding="18">
-                <StackPanel Spacing="4">
+
+            <!-- 右栏：核心与自动加速（调度、曲线互斥模式、实验性手动超频） -->
+            <Border x:Name="AdvancedPboPanel" Grid.Column="1" VerticalAlignment="Stretch" Background="{StaticResource PerformanceV2CardBrush}" BorderBrush="{StaticResource PerformanceV2CardBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource PerformanceV2CardCornerRadius}" Padding="18">
+                <StackPanel Spacing="6">
                     <Grid Height="38">
                         <TextBlock Text="核心与自动加速" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" VerticalAlignment="Center" />
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="22" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="20" VerticalAlignment="Center">
                             <TextBlock Text="编辑值" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
                             <TextBlock Text="推荐值" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
-                            <TextBlock Text="控制上限" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
+                            <TextBlock Text="上限" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
                         </StackPanel>
                     </Grid>
-                    <Grid Height="74" ColumnSpacing="16" AutomationProperties.Name="核心状态，只读">
+
+                    <Grid Height="64" ColumnSpacing="16" AutomationProperties.Name="核心状态，只读">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -61,70 +73,94 @@
                             <TextBlock Text="核心状态" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
                             <shared:ParameterHelpButton x:Name="CoreHelpButton" ParameterName="核心状态" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" MinWidth="96">
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" MinWidth="90">
                             <TextBlock Text="启用核心" FontSize="11" HorizontalAlignment="Center" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
                             <TextBlock x:Name="EnabledCoreValueText" Text="--" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{StaticResource PrototypeTextBrush}" />
                         </StackPanel>
-                        <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" MinWidth="96">
+                        <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center" MinWidth="90">
                             <TextBlock Text="逻辑处理器" FontSize="11" HorizontalAlignment="Center" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
                             <TextBlock x:Name="LogicalProcessorValueText" Text="--" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{StaticResource PrototypeTextBrush}" />
                         </StackPanel>
                     </Grid>
-                    <StackPanel x:Name="BootProcessorPanel" Spacing="6" Margin="0,2,0,4">
-                        <Grid ColumnSpacing="8">
+
+                    <StackPanel x:Name="BootProcessorPanel" Spacing="4" Margin="0,0,0,2">
+                        <shared:AdvancedCpuFieldRowV2 x:Name="BootProcessorRow" Label="启动逻辑处理器上限" Description="限制启用线程数 · 重启生效" ActionText="应用" ActionTag="bootProcessorApply" Minimum="1" Maximum="16" StepFrequency="1" RecommendedValue="16" LimitValue="16" Unit="线程" />
+                        <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <NumberBox x:Name="BootProcessorInput" Header="Windows 启动逻辑处理器上限（重启生效）" PlaceholderText="1–16" Minimum="1" Maximum="16" Value="16" SmallChange="1" SpinButtonPlacementMode="Inline" />
-                            <Button x:Name="BootProcessorApplyButton" Grid.Column="1" VerticalAlignment="Bottom" Content="应用（重启生效）" Click="OnBootProcessorApplyClick" />
-                            <Button x:Name="BootProcessorRestoreButton" Grid.Column="2" VerticalAlignment="Bottom" Content="恢复全部核心" Click="OnBootProcessorRestoreClick" />
+                            <TextBlock x:Name="BootProcessorStatusText" Text="当前启动配置：未限制（启用全部逻辑处理器）" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
+                            <Button x:Name="BootProcessorRestoreButton" Grid.Column="1" Height="28" MinHeight="28" Padding="10,0" CornerRadius="8" FontSize="11" Style="{StaticResource ControlGlassButtonStyle}" Content="恢复全部核心" Click="OnBootProcessorRestoreClick" />
                         </Grid>
-                        <TextBlock x:Name="BootProcessorStatusText" Text="当前启动配置：未限制（启用全部逻辑处理器）" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,2">
+
+                    <Border Height="1" Background="{StaticResource PrototypeDividerBrush}" Margin="0,6,0,2" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,2">
                         <TextBlock Text="Windows 核心停泊" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
                         <shared:ParameterHelpButton x:Name="CoreParkingHelp" ParameterName="核心停泊" />
                     </StackPanel>
-                    <shared:AdvancedCpuFieldRowV2 x:Name="CoreParkingAcRow" Label="接通电源 · 最低活跃比例" Description="逻辑处理器最低唤醒比例" Minimum="0" Maximum="100" RecommendedValue="100" LimitValue="100" Unit="%" />
-                    <shared:AdvancedCpuFieldRowV2 x:Name="CoreParkingDcRow" Label="电池供电 · 最低活跃比例" Description="逻辑处理器最低唤醒比例" Minimum="0" Maximum="100" RecommendedValue="25" LimitValue="100" Unit="%" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,2">
+                    <shared:AdvancedCpuFieldRowV2 x:Name="CoreParkingAcRow" Label="接通电源 · 最低活跃" Description="100% 不休眠响应最快 · 实时" Minimum="0" Maximum="100" RecommendedValue="100" LimitValue="100" Unit="%" />
+                    <shared:AdvancedCpuFieldRowV2 x:Name="CoreParkingDcRow" Label="电池供电 · 最低活跃" Description="调低更省电，过低会卡顿 · 实时" Minimum="0" Maximum="100" RecommendedValue="25" LimitValue="100" Unit="%" />
+
+                    <Border Height="1" Background="{StaticResource PrototypeDividerBrush}" Margin="0,6,0,2" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,2">
                         <TextBlock Text="自动加速" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
                         <shared:ParameterHelpButton x:Name="AutoBoostHelp" ParameterName="自动加速" />
                     </StackPanel>
-                    <shared:AdvancedCpuFieldRowV2 x:Name="PboScalarRow" Label="PBO Scalar（倍频放大）" Description="自动加速判断尺度" Minimum="1" Maximum="10" RecommendedValue="1" LimitValue="10" Unit="X" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,16,0,8">
-                        <TextBlock Text="逐核曲线细调" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
-                        <shared:ParameterHelpButton x:Name="CurveHelp" ParameterName="逐核曲线细调" />
-                    </StackPanel>
-                    <TextBlock x:Name="PerCoreModeHint" Text="逐核偏移" FontSize="12" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
-                    <StackPanel x:Name="PerCoreCurvePanel" Spacing="8" Margin="0,8,0,0">
+                    <shared:AdvancedCpuFieldRowV2 x:Name="PboScalarRow" Label="PBO Scalar（倍频尺度）" Description="数值越高维持高睿频更久 · 实时" Minimum="1" Maximum="10" RecommendedValue="1" LimitValue="10" Unit="X" />
+
+                    <Border Height="1" Background="{StaticResource PrototypeDividerBrush}" Margin="0,6,0,2" />
+                    <Grid Margin="0,2,0,2">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="逐核曲线细调" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
+                            <shared:ParameterHelpButton x:Name="CurveHelp" ParameterName="逐核曲线细调" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" VerticalAlignment="Center">
+                            <Button x:Name="CurveModeBiosButton" Content="沿用 BIOS" Height="30" MinHeight="30" Padding="10,0" CornerRadius="8" FontSize="12" Style="{StaticResource ControlGlassButtonStyle}" Click="OnCurveModeButtonClick" Tag="0" />
+                            <Button x:Name="CurveModeAllCoreButton" Content="全核统一" Height="30" MinHeight="30" Padding="10,0" CornerRadius="8" FontSize="12" Style="{StaticResource ControlGlassButtonStyle}" Click="OnCurveModeButtonClick" Tag="1" />
+                            <Button x:Name="CurveModePerCoreButton" Content="逐核设置" Height="30" MinHeight="30" Padding="10,0" CornerRadius="8" FontSize="12" Style="{StaticResource ControlGlassButtonStyle}" Click="OnCurveModeButtonClick" Tag="2" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="PerCoreModeHint" Text="当前沿用 BIOS 默认电压频率曲线" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
+                    <shared:AdvancedCpuFieldRowV2 x:Name="AllCoreCurveRow" Label="全核曲线偏移" Description="所有核心统一负偏移降压降温" Minimum="-50" Maximum="0" RecommendedValue="0" LimitValue="0" Unit="步" Visibility="Collapsed" />
+                    <StackPanel x:Name="PerCoreCurvePanel" Spacing="6" Margin="0,2,0,0" Visibility="Collapsed">
                         <ComboBox x:Name="CurveCoreSelector" HorizontalAlignment="Stretch" PlaceholderText="等待核心拓扑" SelectionChanged="OnCoreSelectionChanged" AutomationProperties.Name="选择曲线优化核心，显示已编辑偏移" />
-                        <shared:AdvancedCpuFieldRowV2 x:Name="PerCoreCurveRow" Label="核心偏移" Description="仅编辑所选核心，其他核心值保留" Minimum="-50" Maximum="0" RecommendedValue="0" LimitValue="0" Unit="步" />
+                        <shared:AdvancedCpuFieldRowV2 x:Name="PerCoreCurveRow" Label="单核曲线偏移" Description="仅编辑所选核心，负值降压更凉爽" Minimum="-50" Maximum="0" RecommendedValue="0" LimitValue="0" Unit="步" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,2">
-                        <TextBlock Text="温度边界" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
-                        <shared:ParameterHelpButton x:Name="TemperatureBoundaryHelp" ParameterName="温度边界" />
-                    </StackPanel>
-                    <shared:AdvancedCpuFieldRowV2 x:Name="Mp1Row" Label="MP1（核心温度上限）" Description="核心温度保护阈值" Minimum="40" Maximum="100" RecommendedValue="95" LimitValue="100" Unit="°C" />
-                    <shared:AdvancedCpuFieldRowV2 x:Name="RsmuRow" Label="RSMU（核心温度上限）" Description="按独立能力验证开放" Minimum="40" Maximum="100" RecommendedValue="90" LimitValue="100" Unit="°C" />
-                    <Button x:Name="RsmuSubmitButton" Content="手动提交此项…" Tag="rsmuTemperatureC" Click="OnSmuSubmitClick" />
-                    <StackPanel x:Name="OcSubmissionPanel" Spacing="8" Margin="0,16,0,0" Visibility="Collapsed">
-                        <TextBlock Text="全核超频 · 单项提交" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
-                        <TextBlock Text="本机实际效果未验证，原状态不可读且不能自动恢复。以下每项均需单独确认。" TextWrapping="Wrap" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
-                        <Button x:Name="OcAdoptionButton" Content="检查并接管此前超频记录…" Click="OnOcAdoptionClick" />
-                        <ComboBox x:Name="OcEnabledSelector" PlaceholderText="选择启用或关闭超频" SelectionChanged="OnOcDraftChanged" HorizontalAlignment="Stretch">
-                            <x:String>关闭超频模式</x:String><x:String>启用超频模式</x:String>
-                        </ComboBox>
-                        <Button x:Name="OcEnabledSubmitButton" Content="提交超频模式…" Tag="ocEnabled" Click="OnOcSubmitClick" />
-                        <NumberBox x:Name="OcClockInput" Header="全核频率（MHz）" PlaceholderText="输入 1800–5100" Minimum="1800" Maximum="5100" SmallChange="1" ValueChanged="OnOcNumberChanged" />
-                        <Button x:Name="OcClockSubmitButton" Content="提交全核频率…" Tag="ocClockMhz" Click="OnOcSubmitClick" />
-                        <TextBlock x:Name="OcClockUnavailableReasonText" TextWrapping="Wrap" Foreground="{StaticResource PrototypeSecondaryTextBrush}" Visibility="Collapsed" />
-                        <NumberBox x:Name="OcClockOffsetInput" Header="全核 OC 频率偏移（MHz，待验证）" PlaceholderText="输入 -500–1000" Minimum="-500" Maximum="1000" SmallChange="1" ValueChanged="OnOcNumberChanged" />
-                        <Button x:Name="OcClockOffsetSubmitButton" Content="提交全核频率偏移…" Tag="ocClockOffsetMhz" Click="OnOcSubmitClick" />
-                        <NumberBox x:Name="OcVoltageInput" Header="全核电压（mV）" PlaceholderText="输入 800–1200，步长 25" Minimum="800" Maximum="1200" SmallChange="25" ValueChanged="OnOcNumberChanged" />
-                        <Button x:Name="OcVoltageSubmitButton" Content="提交全核电压…" Tag="ocVoltageMillivolts" Click="OnOcSubmitClick" />
+
+                    <Border Height="1" Background="{StaticResource PrototypeDividerBrush}" Margin="0,6,0,2" />
+                    <StackPanel x:Name="OcSubmissionPanel" Spacing="8" Visibility="Visible">
+                        <Button x:Name="OcExpandButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Style="{StaticResource ControlGlassButtonStyle}" Height="40" Padding="12,0" CornerRadius="10" Click="OnOcExpandClick">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <FontIcon x:Name="OcExpandChevron" Glyph="&#xE76C;" FontSize="12" Foreground="{StaticResource PrototypeTextBrush}" RenderTransformOrigin="0.5,0.5">
+                                        <FontIcon.RenderTransform><RotateTransform Angle="0" /></FontIcon.RenderTransform>
+                                    </FontIcon>
+                                    <TextBlock Text="实验性 · 全核手动超频（与 PBO 互斥）" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
+                                </StackPanel>
+                                <TextBlock x:Name="OcExpandStateText" Text="已收起 · 需逐项确认" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
+                            </Grid>
+                        </Button>
+                        <StackPanel x:Name="OcContentPanel" Spacing="8" Visibility="Collapsed">
+                            <TextBlock Text="直接锁频/锁压（SMU 0x5D/0x5F/0x61），与上方自动睿频 / PBO 曲线互斥；原值不可读且不能自动恢复。" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
+                            <Grid ColumnSpacing="10" Height="38">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="启用手动全核超频模式" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" VerticalAlignment="Center" />
+                                <ToggleSwitch x:Name="OcEnabledToggle" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" Toggled="OnOcToggleChanged" AutomationProperties.Name="启用手动全核超频模式" />
+                                <Button x:Name="OcEnabledSubmitButton" Grid.Column="2" Height="32" MinHeight="32" Padding="10,0" CornerRadius="8" FontSize="12" Style="{StaticResource ControlGlassButtonStyle}" Content="提交开关" Tag="ocEnabled" Click="OnOcSubmitClick" />
+                                <Button x:Name="OcAdoptionButton" Grid.Column="3" Height="32" MinHeight="32" Padding="10,0" CornerRadius="8" FontSize="12" Style="{StaticResource ControlGlassButtonStyle}" Content="接管超频记录" Click="OnOcAdoptionClick" />
+                            </Grid>
+                            <shared:AdvancedCpuFieldRowV2 x:Name="OcClockInput" Label="全核频率（MHz）" Description="待协议确认 · 谨慎操作" ActionText="提交" ActionTag="ocClockMhz" Minimum="1800" Maximum="5100" StepFrequency="25" RecommendedValue="3800" LimitValue="5100" Unit="MHz" />
+                            <TextBlock x:Name="OcClockUnavailableReasonText" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource PrototypeSecondaryTextBrush}" Visibility="Collapsed" />
+                            <shared:AdvancedCpuFieldRowV2 x:Name="OcClockOffsetInput" Label="全核频率偏移" Description="相对基准偏移 · 需点提交" ActionText="提交" ActionTag="ocClockOffsetMhz" Minimum="-500" Maximum="1000" StepFrequency="25" RecommendedValue="0" LimitValue="1000" Unit="MHz" />
+                            <shared:AdvancedCpuFieldRowV2 x:Name="OcVoltageInput" Label="全核固定电压" Description="步长 25 mV · 需点提交" ActionText="提交" ActionTag="ocVoltageMillivolts" Minimum="800" Maximum="1200" StepFrequency="25" RecommendedValue="1000" LimitValue="1200" Unit="mV" />
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -138,7 +174,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Ellipse Width="9" Height="9" Fill="{StaticResource ModeAccentBrush}" />
+                    <Ellipse x:Name="AvailabilityDot" Width="9" Height="9" Fill="{StaticResource ModeAccentBrush}" />
                     <TextBlock Text="硬件读取状态" FontSize="13" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
                 </StackPanel>
                 <TextBlock Grid.Column="1" x:Name="AvailabilityText" Text="等待硬件回读" FontSize="13" Foreground="{StaticResource PrototypeSecondaryTextBrush}" VerticalAlignment="Center" />

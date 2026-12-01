@@ -11,6 +11,8 @@ public sealed partial class GpuWorkspaceV2
     private bool voltageBoostBusy;
     private bool voltageBoostInitialized;
     private bool voltageBoostPresetDirty;
+    private bool voltageBoostSliderBound;
+    private bool voltageBoostSynchronizing;
     private double lastVoltageBoostPresetPercent;
 
     private static uint CaptureVoltageBoostPresetPercent(double percent)
@@ -35,17 +37,42 @@ public sealed partial class GpuWorkspaceV2
     private static (bool Input, bool Apply) ResolveVoltageBoostControls(bool editing, bool writable, bool busy) =>
         (!busy && (editing || writable), !busy && !editing && writable);
 
+    private void BindVoltageBoostSlider()
+    {
+        if (voltageBoostSliderBound) return;
+        voltageBoostSliderBound = true;
+        GpuVoltageBoostSlider.Configure();
+        GpuVoltageBoostSlider.SetValue(VoltageBoostPercentInput.Value);
+        GpuVoltageBoostSlider.ValueChanged += (_, value) =>
+        {
+            if (voltageBoostSynchronizing) return;
+            voltageBoostSynchronizing = true;
+            try { VoltageBoostPercentInput.Value = Math.Round(value); }
+            finally { voltageBoostSynchronizing = false; }
+        };
+        VoltageBoostPercentInput.ValueChanged += (_, value) =>
+        {
+            if (voltageBoostSynchronizing) return;
+            voltageBoostSynchronizing = true;
+            try { GpuVoltageBoostSlider.SetValue(value); }
+            finally { voltageBoostSynchronizing = false; }
+        };
+    }
+
     private void ApplyVoltageBoostState(HomeStateSnapshot? snapshot)
     {
+        BindVoltageBoostSlider();
         bool allowed = snapshot is not null && session?.Status == HomeSessionStatus.Connected && session.IsRecoveryOnly == false &&
             CreateVoltageBoostCommand(snapshot.Capabilities, snapshot.Controls.GpuVf, 0, true) is not null;
         _ = ResolveVoltageBoostControls(PresetToolbar.IsEditingPreset, allowed,
             voltageBoostBusy || GpuWritePending || gpuEditorLoading);
         VoltageBoostPercentInput.IsEnabled = true;
+        GpuVoltageBoostSlider.IsEnabled = true;
         VoltageBoostApplyButton.IsEnabled = true;
         if (!PresetToolbar.IsEditingPreset && !voltageBoostInitialized && allowed && !VoltageBoostPercentInput.IsInputPending)
         {
             VoltageBoostPercentInput.Value = snapshot!.Controls.GpuVf!.VoltageBoostPercent!.Value;
+            GpuVoltageBoostSlider.SetValue(VoltageBoostPercentInput.Value);
             voltageBoostInitialized = true;
         }
         VoltageBoostAvailabilityText.Text = PresetToolbar.IsEditingPreset

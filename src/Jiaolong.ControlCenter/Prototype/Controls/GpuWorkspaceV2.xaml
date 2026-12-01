@@ -173,23 +173,60 @@
             </Grid>
             </Border>
             <prototype:GpuVoltageFrequencyCurve x:Name="VoltageFrequencyCurve" Grid.Row="3" />
-            <StackPanel Grid.Row="4" Spacing="8">
-                <TextBlock x:Name="VoltageBoostReadbackText" Text="电压 Boost（%）· 只读：等待驱动读回" TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <shared:GpuValueStepper x:Name="VoltageBoostPercentInput" Width="122" Minimum="0" Maximum="100" SmallChange="1" Value="0" AutomationProperties.Name="Voltage Boost 百分比，非毫伏电压" />
-                    <Button x:Name="VoltageBoostApplyButton" Content="应用百分比…" Click="OnApplyVoltageBoostClick" />
-                </StackPanel>
-                <TextBlock x:Name="VoltageBoostAvailabilityText" Text="当前只读：等待服务可写能力与真实读回。百分比不是 mV 电压。" TextWrapping="Wrap" />
-                <StackPanel Spacing="8" Loaded="OnVoltageLockLoaded">
-                    <TextBlock Text="GPU 绝对电压锁（mV）· 本机未验证" FontWeight="SemiBold" />
-                    <TextBlock Text="300–1300 mV 仅为输入边界，不是本机安全范围。错误电压可能导致不稳定或损坏；预设与自动跟随的本机效果尚未验证。" TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <shared:GpuValueStepper x:Name="VoltageLockMillivoltsInput" Width="122" Minimum="300" Maximum="1300" SmallChange="1" Value="800" AutomationProperties.Name="GPU 绝对电压锁，整数毫伏，本机未验证" />
-                        <Button x:Name="VoltageLockApplyButton" Content="确认电压锁…" Click="OnApplyVoltageLockClick" />
-                    </StackPanel>
-                    <TextBlock x:Name="VoltageLockAvailabilityText" Text="未开放：等待服务提供 gpuVoltageLock 能力。" TextWrapping="Wrap" />
-                </StackPanel>
-            </StackPanel>
+            <Border Grid.Row="4" Style="{StaticResource GpuCardStyle}">
+                <Grid ColumnSpacing="18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="1*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" RowSpacing="6">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="54" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="114" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="电压 Boost（%）· 动态提升比例" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
+                                <TextBlock x:Name="VoltageBoostReadbackText" Text="只读：等待驱动读回" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <shared:GpuValueStepper x:Name="VoltageBoostPercentInput" Grid.Column="1" VerticalAlignment="Center" Minimum="0" Maximum="100" SmallChange="1" Value="0" AutomationProperties.Name="Voltage Boost 百分比，非毫伏电压" />
+                            <Button x:Name="VoltageBoostApplyButton" Grid.Column="2" Height="34" MinHeight="34" Padding="12,0" CornerRadius="10" Style="{StaticResource ControlGlassButtonStyle}" Content="应用" Click="OnApplyVoltageBoostClick" />
+                        </Grid>
+                        <shared:PerformanceTuningRailV2 x:Name="GpuVoltageBoostSlider" Grid.Row="1" Margin="-16,-8,-16,0" Minimum="0" Maximum="100" StepFrequency="1" RecommendedValue="0" LimitValue="100" Unit=" %" ShowCurrentLabel="False" />
+                        <TextBlock x:Name="VoltageBoostAvailabilityText" Grid.Row="2" Text="当前只读：等待服务可写能力与真实读回。百分比不是 mV 电压。" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Border Grid.Column="1" Width="1" Margin="0,4" Background="{StaticResource PrototypeDividerBrush}" />
+                    <Grid Grid.Column="2" RowSpacing="6" Loaded="OnVoltageLockLoaded">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="54" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="114" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="GPU 绝对电压锁（mV）· 实验性" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrototypeTextBrush}" />
+                                <TextBlock Text="300–1300 mV 为输入边界 · 需手动确认" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <shared:GpuValueStepper x:Name="VoltageLockMillivoltsInput" Grid.Column="1" VerticalAlignment="Center" Minimum="300" Maximum="1300" SmallChange="1" Value="800" AutomationProperties.Name="GPU 绝对电压锁，整数毫伏，本机未验证" />
+                            <Button x:Name="VoltageLockApplyButton" Grid.Column="2" Height="34" MinHeight="34" Padding="12,0" CornerRadius="10" Style="{StaticResource ControlGlassButtonStyle}" Content="应用" Click="OnApplyVoltageLockClick" />
+                        </Grid>
+                        <shared:PerformanceTuningRailV2 x:Name="GpuVoltageLockSlider" Grid.Row="1" Margin="-16,-8,-16,0" Minimum="300" Maximum="1300" StepFrequency="5" RecommendedValue="800" LimitValue="1300" Unit=" mV" ShowCurrentLabel="False" />
+                        <TextBlock x:Name="VoltageLockAvailabilityText" Grid.Row="2" Text="未开放：等待服务提供 gpuVoltageLock 能力。" FontSize="11" Foreground="{StaticResource PrototypeSecondaryTextBrush}" TextWrapping="Wrap" />
+                    </Grid>
+                </Grid>
+            </Border>
         </Grid>
     </ScrollViewer>
 </UserControl>

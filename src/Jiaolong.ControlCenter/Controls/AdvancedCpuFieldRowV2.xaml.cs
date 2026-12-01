@@ -30,20 +30,35 @@ public sealed partial class AdvancedCpuFieldRowV2 : UserControl
     public double DisplayScale { get; set; } = 1d;
     public double StepFrequency { get; set; } = 1d;
     public string Unit { get; set; } = string.Empty;
+    public string ActionText { get; set; } = string.Empty;
+    public string ActionTag { get; set; } = string.Empty;
     public bool UseHardwareFallback { get; set; } = true;
 
     public double? Value => hasPendingValue ? pendingValue : draftValue;
 
     public event EventHandler<double?>? ValueChanged;
+    public event EventHandler<string>? ActionClicked;
     private bool allowUnknownDraft;
+    private bool? inlineActionVisible;
+
+    public void ShowInlineAction(bool visible)
+    {
+        inlineActionVisible = visible;
+        InlineActionButton.Visibility = visible && !string.IsNullOrWhiteSpace(ActionText)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        InlineActionButton.IsEnabled = true;
+    }
 
     public void SetHardwareValue(double? value)
     {
         hardwareRawValue = value;
-        hardwareValue = value.HasValue ? $"硬件 {Format(value.Value)} {Unit}" : "当前值不可读";
+        string readback = value.HasValue ? $"硬件 {Format(value.Value)} {Unit}".Trim() : "原值不可读";
+        hardwareValue = string.IsNullOrWhiteSpace(Description) ? readback : $"{Description} · {readback}";
         if (configured)
         {
             DescriptionText.Text = hardwareValue;
+            ToolTipService.SetToolTip(DescriptionText, hardwareValue);
             if (draftValue is null) SetValue(null);
         }
     }
@@ -82,7 +97,15 @@ public sealed partial class AdvancedCpuFieldRowV2 : UserControl
         LabelText.Text = Label;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ValueBox, Label);
         DescriptionText.Text = hardwareValue ?? Description;
+        ToolTipService.SetToolTip(DescriptionText, DescriptionText.Text);
         UnitText.Text = Unit;
+        if (!string.IsNullOrWhiteSpace(ActionText))
+        {
+            InlineActionButton.Content = ActionText;
+            InlineActionButton.Visibility = (inlineActionVisible ?? true) ? Visibility.Visible : Visibility.Collapsed;
+            InlineActionButton.IsEnabled = true;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(InlineActionButton, $"{Label} {ActionText}");
+        }
         Rail.Minimum = Minimum;
         Rail.Maximum = Maximum;
         Rail.RecommendedValue = RecommendedValue;
@@ -150,4 +173,7 @@ public sealed partial class AdvancedCpuFieldRowV2 : UserControl
 
     private bool TryParse(string text, out double value) =>
         double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value) && double.IsFinite(value);
+
+    private void OnInlineActionClick(object sender, RoutedEventArgs e) =>
+        ActionClicked?.Invoke(this, string.IsNullOrEmpty(ActionTag) ? Label : ActionTag);
 }
