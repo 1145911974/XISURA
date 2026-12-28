@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/jiaolong-contracts",
+    "crates/jiaolong-hardware",
+    "crates/jiaolong-service",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Proprietary"
+
+[workspace.dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tempfile = "3.27.0"
