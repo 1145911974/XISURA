@@ -142,6 +142,76 @@ public sealed partial class ControlExecutionJournal
         finally { gate.Release(); }
     }
 
+    internal async Task<string?> ArchiveAndResetForSelfHealAsync(string reason, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        try
+        {
+            string[] baseNames =
+            [
+                "control-execution.json",
+                "client-control-session.json",
+                "client-session-recovery.json",
+                "windows-power-scope.json"
+            ];
+            var targets = new List<string>();
+            foreach (var name in baseNames)
+            {
+                foreach (var suffix in new[] { "", ".1.bak", ".2.bak", ".3.bak" })
+                {
+                    string path = Path.Combine(RootDirectory, name + suffix);
+                    if (File.Exists(path)) targets.Add(path);
+                }
+            }
+
+            string? archiveDir = null;
+            if (targets.Count > 0)
+            {
+                string archivesRoot = Path.Combine(RootDirectory, "self-heal-archives");
+                Directory.CreateDirectory(archivesRoot);
+                archiveDir = Path.Combine(archivesRoot, $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(archiveDir);
+                foreach (var src in targets)
+                {
+                    try { File.Copy(src, Path.Combine(archiveDir, Path.GetFileName(src)), overwrite: true); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                }
+                try
+                {
+                    await File.WriteAllTextAsync(
+                        Path.Combine(archiveDir, "reason.txt"),
+                        $"TimestampUtc={DateTimeOffset.UtcNow:O}\nReason={reason}\n",
+                        token);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+
+                foreach (var src in targets)
+                {
+                    try { File.Delete(src); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                }
+
+                try
+                {
+                    var oldDirs = new DirectoryInfo(archivesRoot)
+                        .GetDirectories()
+                        .OrderByDescending(dir => dir.CreationTimeUtc)
+                        .Skip(20)
+                        .ToArray();
+                    foreach (var old in oldDirs)
+                    {
+                        try { old.Delete(recursive: true); } catch { }
+                    }
+                }
+                catch { }
+            }
+
+            snapshot = null;
+            return archiveDir;
+        }
+        finally { gate.Release(); }
+    }
+
     private async Task<ControlJournalSnapshot> LoadAsync(CancellationToken token)
     {
         if (snapshot is not null) return snapshot;

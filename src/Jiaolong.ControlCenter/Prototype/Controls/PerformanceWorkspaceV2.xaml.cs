@@ -45,7 +45,15 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         PresetToolbar.EnterPresetManagement();
         PresetToolbar.SelectedKey = PresetKey.Create(mode, selectedPreset.Slot);
     }
-    public bool ReducedMotion { set => CpuBoundary.ReducedMotion = value; }
+    public bool ReducedMotion
+    {
+        set
+        {
+            CpuBoundary.ReducedMotion = value;
+            CpuTemperatureTrendCurve.ReducedMotion = value;
+            CpuPowerTrendCurve.ReducedMotion = value;
+        }
+    }
     private static readonly JsonSerializerOptions PresetJson = new(JsonSerializerDefaults.General)
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -91,6 +99,8 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
     private bool splFieldWritable;
     private bool spptFieldWritable;
     private bool? acPowerConnected;
+    private bool UseSmuTemperatureInBasic => !PresetToolbar.IsEditingPreset && mp1FieldWritable;
+    private bool UseSmuPowerInBasic => !PresetToolbar.IsEditingPreset && pptFieldWritable;
     private IReadOnlyList<(Guid Id, string Name)> powerSchemes = [];
     private Guid? activePowerSchemeId;
     private DateTimeOffset lastPowerSchemeRead;
@@ -101,6 +111,7 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         presetStore = new(capabilities: () => session?.State?.Capabilities, baseline: () => session?.SchedulingBaseline);
         try { InitializeComponent(); }
         catch (Exception error) { Jiaolong_ControlCenter.Services.AppRuntimeLog.Write($"PerformanceWorkspaceV2 XAML initialization failed (0x{error.HResult:X8}): {error}"); throw; }
+        CpuTrendHost.SizeChanged += (_, args) => CpuTrendClip.Rect = new Windows.Foundation.Rect(0, 0, Math.Max(0, args.NewSize.Width), Math.Max(0, args.NewSize.Height));
         AdvancedWorkspace.SmuSubmissionRequested += async (_, key) => await ConfirmSmuLimitAsync(key);
         AdvancedWorkspace.OcAdoptionRequested += async (_, _) => await ConfirmOcAdoptionAsync();
         AdvancedWorkspace.BootProcessorLimitRequested += async (_, target) => await ConfirmBootProcessorLimitAsync(target);
@@ -192,39 +203,48 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
 
     private async void OnEditingModeChanged(object? sender, bool editing)
     {
-        ++presetLoadRevision;
-        if (editing)
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            liveEditTimer.Stop();
-            long revision = presetLoadRevision + 1;
-            await LoadSelectedPresetAsync(applyToEditor: true, animate: true);
-            if (!PresetToolbar.IsEditingPreset || revision != presetLoadRevision) return;
-            if (editorDrafts.TryGetValue(selectedPreset, out var retained)) ApplyDraft(retained, animate: true);
-            SetDirty(editorDrafts.ContainsKey(selectedPreset), updateStatus: false);
-        }
-        else
-        {
-            if (dirty && TryCreateDraft() is { } retained) editorDrafts[selectedPreset] = retained;
-            await (Catalog?.FlushAsync() ?? Task.CompletedTask);
-            dirty = false;
-            editorEditedFields.Clear();
-            presetEditorLoading = false;
-            ApplyHardwareState(currentState, useRecommendations: false, preservePresetState: true);
-            _ = PresetToolbar.SetDirtyStatusAsync(false);
-        }
-        SetInteractionAvailability(currentState is not null);
+            ++presetLoadRevision;
+            if (editing)
+            {
+                liveEditTimer.Stop();
+                TemperatureRow.SetRange(45d, 100d, 75d);
+                SustainedPowerRow.SetRange(45d, 75d, 55d);
+                BurstPowerRowBorder.Visibility = Visibility.Visible;
+                long revision = presetLoadRevision + 1;
+                await LoadSelectedPresetAsync(applyToEditor: true, animate: true);
+                if (!PresetToolbar.IsEditingPreset || revision != presetLoadRevision) return;
+                if (editorDrafts.TryGetValue(selectedPreset, out var retained)) ApplyDraft(retained, animate: true);
+                SetDirty(editorDrafts.ContainsKey(selectedPreset), updateStatus: false);
+            }
+            else
+            {
+                if (dirty && TryCreateDraft() is { } retained) editorDrafts[selectedPreset] = retained;
+                await (Catalog?.FlushAsync() ?? Task.CompletedTask);
+                dirty = false;
+                editorEditedFields.Clear();
+                presetEditorLoading = false;
+                ApplyHardwareState(currentState, useRecommendations: false, preservePresetState: true);
+                _ = PresetToolbar.SetDirtyStatusAsync(false);
+            }
+            SetInteractionAvailability(currentState is not null);
+        }, "PerformanceWorkspaceV2.OnEditingModeChanged", "切换性能预设失败，请重试。");
     }
 
     private async void OnPresetUseRequested(object? sender, PresetKey key)
     {
-        if (applyInProgress || liveEditApplying || liveEditPending || PresetToolbar.IsEditingPreset) return;
-        bool applied = await (presetActivator?.Invoke(key) ?? ApplyStoredPresetAsync(key, XamlRoot));
-        if (applied)
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            PresetApplied?.Invoke(key);
-        }
-        currentState = session?.State?.Controls.CpuTuning ?? currentState;
-        if (!PresetToolbar.IsEditingPreset) ApplyHardwareState(currentState, useRecommendations: false, preservePresetState: true);
+            if (applyInProgress || liveEditApplying || liveEditPending || PresetToolbar.IsEditingPreset) return;
+            bool applied = await (presetActivator?.Invoke(key) ?? ApplyStoredPresetAsync(key, XamlRoot));
+            if (applied)
+            {
+                PresetApplied?.Invoke(key);
+            }
+            currentState = session?.State?.Controls.CpuTuning ?? currentState;
+            if (!PresetToolbar.IsEditingPreset) ApplyHardwareState(currentState, useRecommendations: false, preservePresetState: true);
+        }, "PerformanceWorkspaceV2.OnPresetUseRequested", "应用性能预设失败，请重试。");
     }
 
     private void OnLiveEditTimerTick(object? sender, object e)
@@ -394,10 +414,45 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         PresetToolbar.ShowPicker();
     }
 
+    public void HydrateTelemetryHistory(IReadOnlyList<HardwareSnapshot> history)
+    {
+        if (history.Count == 0) return;
+        CpuTemperatureTrendCurve.HydrateHistory(history.Select(s => (s.CapturedAtUtc, s.CpuTemperatureC)).ToArray());
+        CpuPowerTrendCurve.HydrateHistory(history.Select(s => (s.CapturedAtUtc, s.CpuPowerWatts is int w ? (double?)w : null)).ToArray());
+    }
+
+    private void OnCpuTrendPointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        if (CpuTrendHost.ActualWidth <= 0) return;
+        double normX = Math.Clamp(e.GetCurrentPoint(CpuTrendHost).Position.X / CpuTrendHost.ActualWidth, 0, 1);
+        CpuTemperatureTrendCurve.SetExternalHover(normX);
+        CpuPowerTrendCurve.SetExternalHover(normX);
+        var t = CpuTemperatureTrendCurve.GetSampleAtNormalizedX(normX);
+        var p = CpuPowerTrendCurve.GetSampleAtNormalizedX(normX);
+        if (t is null && p is null)
+        {
+            CpuTrendHoverBadge.Opacity = 0;
+            return;
+        }
+        double age = Math.Max(0, (1 - normX) * 60d);
+        string ageText = age < 1 ? "现在" : $"{age:0}秒前";
+        CpuTrendHoverText.Text = $"{(t is double tv ? $"{tv:0}°C" : "--")} · {(p is double pv ? $"{pv:0}W" : "--")} ({ageText})";
+        CpuTrendHoverBadge.Opacity = 1;
+    }
+
+    private void OnCpuTrendPointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        CpuTemperatureTrendCurve.SetExternalHover(null);
+        CpuPowerTrendCurve.SetExternalHover(null);
+        CpuTrendHoverBadge.Opacity = 0;
+    }
+
     public void ApplyTelemetry(HardwareSnapshot snapshot)
     {
         acPowerConnected = snapshot.AcPowerConnected ?? acPowerConnected;
         CpuBoundary.ApplyTelemetry(snapshot);
+        CpuTemperatureTrendCurve.UpdateSample(snapshot.CpuTemperatureC, snapshot.CapturedAtUtc);
+        CpuPowerTrendCurve.UpdateSample(snapshot.CpuPowerWatts is int w ? w : null, snapshot.CapturedAtUtc);
         PowerStateText.Text = snapshot.AcPowerConnected switch
         {
             true => "已接通电源（AC）",
@@ -454,21 +509,24 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        Loaded -= OnLoaded;
-        await SetFrequencyModeAsync(editAc: true, animate: false);
-        if (session?.State is { } snapshot)
-            ApplyState(snapshot);
-
-        var envelope = await LoadSelectedPresetAsync(applyToEditor: PresetToolbar.IsEditingPreset);
-        if (PresetToolbar.IsEditingPreset && envelope is not null && selectedSavedDraft is not null)
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            SetDirty(false);
-            PresetToolbar.SetEditingState(selectedPreset, dirty: false, saved: true);
-            PresetSaved?.Invoke(selectedPreset);
-        }
-        SetInteractionAvailability(currentState is not null);
-        await RefreshPresetSummariesAsync();
-        _ = RefreshPowerSchemesAsync();
+            Loaded -= OnLoaded;
+            await SetFrequencyModeAsync(editAc: true, animate: false);
+            if (session?.State is { } snapshot)
+                ApplyState(snapshot);
+
+            var envelope = await LoadSelectedPresetAsync(applyToEditor: PresetToolbar.IsEditingPreset);
+            if (PresetToolbar.IsEditingPreset && envelope is not null && selectedSavedDraft is not null)
+            {
+                SetDirty(false);
+                PresetToolbar.SetEditingState(selectedPreset, dirty: false, saved: true);
+                PresetSaved?.Invoke(selectedPreset);
+            }
+            SetInteractionAvailability(currentState is not null);
+            await RefreshPresetSummariesAsync();
+            _ = RefreshPowerSchemesAsync();
+        }, "PerformanceWorkspaceV2.OnLoaded", null);
     }
 
     private void ApplyHardwareState(CpuTuningState? state, bool useRecommendations = true, bool preservePresetState = false)
@@ -476,14 +534,38 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         synchronizing = true;
         if (!liveEditPending && !liveEditApplying) liveEditedFields.Clear();
         if (!PresetToolbar.IsEditingPreset) windowsPowerSchemeDraftId = state?.WindowsPowerSchemeId;
-        TemperatureRow.SetValue((double?)state?.TemperatureLimitC ??
-            (useRecommendations && cpuTuningCapabilityAvailable ? TemperatureRow.RecommendedValue : null));
-        double? observedSpl = state?.SplWatts ?? state?.ObservedSplWatts;
+        if (UseSmuTemperatureInBasic)
+        {
+            var mp1Cap = currentCapabilities?.Fields.FirstOrDefault(item => item.Key.Equals("mp1TemperatureC", StringComparison.OrdinalIgnoreCase));
+            TemperatureRow.SetRange(mp1Cap?.Minimum ?? 40d, mp1Cap?.Maximum ?? 100d, 85d);
+        }
+        else
+        {
+            TemperatureRow.SetRange(45d, 100d, 75d);
+        }
+        if (UseSmuPowerInBasic)
+        {
+            var pptCap = currentCapabilities?.Fields.FirstOrDefault(item => item.Key.Equals("pptWatts", StringComparison.OrdinalIgnoreCase));
+            SustainedPowerRow.SetRange(pptCap?.Minimum ?? 45d, pptCap?.Maximum ?? 120d, 55d);
+        }
+        else
+        {
+            SustainedPowerRow.SetRange(45d, 75d, 55d);
+        }
+
+        double? observedTemp = UseSmuTemperatureInBasic
+            ? state?.AdvancedLimits?.Mp1TemperatureC ?? state?.TemperatureLimitC
+            : state?.TemperatureLimitC;
+        TemperatureRow.SetValue(observedTemp ?? (useRecommendations ? TemperatureRow.RecommendedValue : null));
+        double? observedSpl = UseSmuPowerInBasic
+            ? state?.AdvancedLimits?.PptWatts ?? state?.SplWatts ?? state?.ObservedSplWatts
+            : state?.SplWatts ?? state?.ObservedSplWatts;
+        SustainedPowerRow.SetValue(observedSpl ?? (useRecommendations ? SustainedPowerRow.RecommendedValue : null));
         double? observedSppt = state?.SpptWatts ?? state?.AdvancedLimits?.FastPptWatts;
-        SustainedPowerRow.SetValue(observedSpl ??
-            (useRecommendations && cpuTuningCapabilityAvailable ? SustainedPowerRow.RecommendedValue : null));
-        BurstPowerRow.SetValue(observedSppt ??
-            (useRecommendations && cpuTuningCapabilityAvailable ? BurstPowerRow.RecommendedValue : null));
+        BurstPowerRow.SetValue(observedSppt ?? (useRecommendations ? BurstPowerRow.RecommendedValue : null));
+        BurstPowerRowBorder.Visibility = PresetToolbar.IsEditingPreset || spptFieldWritable || observedSppt is not null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         acFrequencyMhz = state?.AcFrequency() is int ac && (ac == 0 || ac is >= 1500 and <= 5400) ? ac : null;
         dcFrequencyMhz = state?.DcFrequency() is int dc && (dc == 0 || dc is >= 1500 and <= 5400) ? dc : null;
         FrequencyRow.SetValue(editingAc ? acFrequencyMhz : dcFrequencyMhz);
@@ -494,26 +576,24 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         BoostToggle.IsOn = state?.BoostEnabled == true;
         UpdateCoreTopology(state?.EnabledCoreCount);
         UpdatePowerSchemeSelection();
-        ControlSourceText.Text = state is null ? "未连接" : "硬件回读";
-        TemperatureRow.SetDescription(temperatureLimitFieldWritable ? "手动提交 · 生效未验证，不能自动恢复" : "当前只读 · 本机温限写入尚未验证");
-        SustainedPowerRow.SetDescription(!splFieldWritable ? "当前只读 · 本机持续功率写入尚未验证" : observedSpl is double actualSpl
-            ? $"SMU观测 {actualSpl:0.###} W · 非OEM配置读回" : "手动提交 · 生效未验证，不能自动恢复");
-        BurstPowerRow.SetDescription(!spptFieldWritable ? "当前只读 · 本机短时功率写入尚未验证" : observedSppt is double actualSppt
-            ? $"SMU观测 {actualSppt:0.###} W · 非OEM配置读回" : "手动提交 · 生效未验证，不能自动恢复");
-        TemperatureRow.SetHelpCurrentValue(state?.TemperatureLimitC is int temperature
-            ? $"SMU温限 {temperature} °C；非OEM配置读回" : "硬件未提供当前温限；编辑值是预设配置，参考值不代表当前设置。");
+        ControlSourceText.Text = state is null ? "未连接" : "硬件同步";
+        TemperatureRow.SetDescription(UseSmuTemperatureInBasic
+            ? "处理器温度上限 (SMU MP1) · 实时生效"
+            : temperatureLimitFieldWritable ? "拖动调节后确认生效" : "由主板温控策略管理");
+        SustainedPowerRow.SetDescription(UseSmuPowerInBasic
+            ? (observedSpl is double actualPpt ? $"封装功耗上限 (SMU PPT) · 当前 {actualPpt:0.###} W" : "封装功耗上限 (SMU PPT) · 实时生效")
+            : splFieldWritable
+                ? (observedSpl is double actualSpl ? $"当前监测 {actualSpl:0.###} W · 拖动调节" : "长时持续功耗 · 拖动调节")
+                : "由主板功耗策略管理");
+        BurstPowerRow.SetDescription(!spptFieldWritable ? "由主板功耗策略管理" : observedSppt is double actualSppt
+            ? $"当前监测 {actualSppt:0.###} W · 拖动调节" : "短时爆发功耗 · 拖动调节");
+        TemperatureRow.SetHelpCurrentValue(observedTemp is double temperature
+            ? $"当前温限 {temperature:0} °C" : "默认参考配置；调整后可提交至处理器。");
         SustainedPowerRow.SetHelpCurrentValue(observedSpl is double spl
-            ? $"SMU观测 {spl:0.###} W；非OEM配置读回" : "硬件未提供当前 SPL；编辑值是预设配置，55 W 参考值不代表当前设置。");
+            ? $"当前功耗上限 {spl:0.###} W" : "默认参考功耗 55 W；调整后可提交至处理器。");
         BurstPowerRow.SetHelpCurrentValue(observedSppt is double sppt
-            ? $"SMU观测 {sppt:0.###} W；非OEM配置读回" : "硬件未提供当前 SPPT；编辑值是预设配置，55 W 参考值不代表当前设置。");
-        BoundarySourceText.Text = state is null
-            ? "等待读回"
-            : state.TemperatureLimitC is null || observedSpl is null || observedSppt is null
-                ? "部分为规格参考"
-                : "SMU限值观测，非OEM配置读回";
-        if (state is not null &&
-            (state.TemperatureLimitC is null || observedSppt is null || observedSpl is null))
-            ControlSourceText.Text = "硬件回读 · 部分上限缺失";
+            ? $"当前监测 {sppt:0.###} W" : "默认参考功耗 55 W；调整后可提交至处理器。");
+        BoundarySourceText.Text = state is null ? "等待同步" : "实时硬件监测";
         synchronizing = false;
         RefreshBoundaryFromEditor();
         if (!preservePresetState) SetDirty(false);
@@ -613,12 +693,12 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         PresetToolbar.IsEnabled = true;
         CurveModeSelector.IsEnabled = true;
         CurveOptimizerRow.SetEditorEnabled(true);
-        bool temperatureWritable = PresetToolbar.IsEditingPreset || (cpuTuningCapabilityAvailable && temperatureLimitFieldWritable && acPowerConnected is true &&
+        bool temperatureWritable = PresetToolbar.IsEditingPreset || (cpuTuningCapabilityAvailable && (temperatureLimitFieldWritable || UseSmuTemperatureInBasic) && acPowerConnected is true &&
             !applyInProgress && !liveEditApplying && !presetEditorLoading && session?.Status == HomeSessionStatus.Connected);
         TemperatureRow.SetEditorEnabled(temperatureWritable);
         bool powerWritable = PresetToolbar.IsEditingPreset || (cpuTuningCapabilityAvailable && acPowerConnected is true &&
             !applyInProgress && !liveEditApplying && !presetEditorLoading && session?.Status == HomeSessionStatus.Connected);
-        SustainedPowerRow.SetEditorEnabled(powerWritable && (PresetToolbar.IsEditingPreset || splFieldWritable));
+        SustainedPowerRow.SetEditorEnabled(powerWritable && (PresetToolbar.IsEditingPreset || splFieldWritable || UseSmuPowerInBasic));
         BurstPowerRow.SetEditorEnabled(powerWritable && (PresetToolbar.IsEditingPreset || spptFieldWritable));
         FrequencyRow.SetEditorEnabled(true);
         FrequencyAcButton.IsEnabled = true;
@@ -649,6 +729,19 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
     {
         if (!synchronizing)
         {
+            if (!PresetToolbar.IsEditingPreset)
+            {
+                if (ReferenceEquals(sender, TemperatureRow) && UseSmuTemperatureInBasic)
+                {
+                    AdvancedWorkspace.SetLiveSmuMp1Temperature(value);
+                    return;
+                }
+                if (ReferenceEquals(sender, SustainedPowerRow) && UseSmuPowerInBasic)
+                {
+                    AdvancedWorkspace.SetLiveSmuPptWatts(value);
+                    return;
+                }
+            }
             string field = ReferenceEquals(sender, TemperatureRow) ? "temperatureLimitC" :
                 ReferenceEquals(sender, SustainedPowerRow) ? "splWatts" : "spptWatts";
             if (!PresetToolbar.IsEditingPreset)
@@ -673,8 +766,20 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         OnUserDraftEdited(editingAc ? "acMaxFrequencyMhz" : "dcMaxFrequencyMhz");
     }
 
-    private async void OnFrequencyAcClick(object sender, RoutedEventArgs e) => await SetFrequencyModeAsync(editAc: true);
-    private async void OnFrequencyDcClick(object sender, RoutedEventArgs e) => await SetFrequencyModeAsync(editAc: false);
+    private async void OnFrequencyAcClick(object sender, RoutedEventArgs e)
+    {
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            await SetFrequencyModeAsync(editAc: true);
+        }, "PerformanceWorkspaceV2.OnFrequencyAcClick", "切换频率模式失败，请重试。");
+    }
+    private async void OnFrequencyDcClick(object sender, RoutedEventArgs e)
+    {
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            await SetFrequencyModeAsync(editAc: false);
+        }, "PerformanceWorkspaceV2.OnFrequencyDcClick", "切换频率模式失败，请重试。");
+    }
 
     private async Task SetFrequencyModeAsync(bool editAc, bool animate = true)
     {
@@ -756,8 +861,11 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
 
     private async void OnSavePresetClick(object? sender, EventArgs e)
     {
-        var key = PresetToolbar.IsEditingPreset ? selectedPreset : PresetToolbar.CurrentSourceKey;
-        if (key is { } target) await SavePresetToAsync(target);
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            var key = PresetToolbar.IsEditingPreset ? selectedPreset : PresetToolbar.CurrentSourceKey;
+            if (key is { } target) await SavePresetToAsync(target);
+        }, "PerformanceWorkspaceV2.OnSavePresetClick", "保存性能预设失败，请重试。");
     }
 
     private static long? ResolveHardwareEpoch(HomeStateSnapshot? snapshot) =>
@@ -1007,14 +1115,17 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
 
     private async void OnUsePresetClick(object? sender, EventArgs e)
     {
-        if (applyInProgress || !PresetToolbar.IsEditingPreset) return;
-        var key = selectedPreset;
-        if (!await SavePresetToAsync(key)) return;
-        if (await (presetActivator?.Invoke(key) ?? ApplyStoredPresetAsync(key, XamlRoot)))
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            PresetApplied?.Invoke(key);
-            if (selectedPreset == key) PresetToolbar.ExitPresetManagement();
-        }
+            if (applyInProgress || !PresetToolbar.IsEditingPreset) return;
+            var key = selectedPreset;
+            if (!await SavePresetToAsync(key)) return;
+            if (await (presetActivator?.Invoke(key) ?? ApplyStoredPresetAsync(key, XamlRoot)))
+            {
+                PresetApplied?.Invoke(key);
+                if (selectedPreset == key) PresetToolbar.ExitPresetManagement();
+            }
+        }, "PerformanceWorkspaceV2.OnUsePresetClick", "应用性能预设失败，请重试。");
     }
 
     public Task<bool> ApplyCustomPresetAsync(PresetKey key, XamlRoot confirmationRoot, Func<Task<bool>>? beforeApply = null) =>
@@ -1288,21 +1399,24 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
 
     private async void OnPresetKeyChanged(object? sender, PresetKey key)
     {
-        if (PresetToolbar.IsEditingPreset && dirty && TryCreateDraft() is { } retained) editorDrafts[selectedPreset] = retained;
-        await (Catalog?.FlushAsync() ?? Task.CompletedTask);
-        selectedPreset = key;
-        editorEditedFields.Clear();
-        selectedSavedDraft = null;
-        long revision = presetLoadRevision + 1;
-        PagePresetEnvelope? envelope = await LoadSelectedPresetAsync(applyToEditor: PresetToolbar.IsEditingPreset, animate: true);
-        if (selectedPreset != key || revision != presetLoadRevision) return;
-        await RefreshPresetSummariesAsync();
-        if (selectedPreset != key || revision != presetLoadRevision || !PresetToolbar.IsEditingPreset) return;
-        if (editorDrafts.TryGetValue(key, out var retainedDraft)) ApplyDraft(retainedDraft, animate: true);
-        bool hasSavedDraft = envelope is not null && selectedSavedDraft is not null;
-        SetDirty(editorDrafts.ContainsKey(key) || !hasSavedDraft);
-        PresetToolbar.SetEditingState(key, dirty, hasSavedDraft);
-        SetInteractionAvailability(currentState is not null);
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            if (PresetToolbar.IsEditingPreset && dirty && TryCreateDraft() is { } retained) editorDrafts[selectedPreset] = retained;
+            await (Catalog?.FlushAsync() ?? Task.CompletedTask);
+            selectedPreset = key;
+            editorEditedFields.Clear();
+            selectedSavedDraft = null;
+            long revision = presetLoadRevision + 1;
+            PagePresetEnvelope? envelope = await LoadSelectedPresetAsync(applyToEditor: PresetToolbar.IsEditingPreset, animate: true);
+            if (selectedPreset != key || revision != presetLoadRevision) return;
+            await RefreshPresetSummariesAsync();
+            if (selectedPreset != key || revision != presetLoadRevision || !PresetToolbar.IsEditingPreset) return;
+            if (editorDrafts.TryGetValue(key, out var retainedDraft)) ApplyDraft(retainedDraft, animate: true);
+            bool hasSavedDraft = envelope is not null && selectedSavedDraft is not null;
+            SetDirty(editorDrafts.ContainsKey(key) || !hasSavedDraft);
+            PresetToolbar.SetEditingState(key, dirty, hasSavedDraft);
+            SetInteractionAvailability(currentState is not null);
+        }, "PerformanceWorkspaceV2.OnPresetKeyChanged", "切换性能预设失败，请重试。");
     }
 
     private Task ApplyPresetRecommendationsAsync(PresetKey key, bool animate)
@@ -1449,7 +1563,13 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
     }
 
 
-    private async void OnAdvancedClick(object sender, RoutedEventArgs e) => await ShowAdvancedAnimatedAsync(!advancedOpen);
+    private async void OnAdvancedClick(object sender, RoutedEventArgs e)
+    {
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            await ShowAdvancedAnimatedAsync(!advancedOpen);
+        }, "PerformanceWorkspaceV2.OnAdvancedClick", "切换高级 CPU 调校面板失败，请重试。");
+    }
 
     private void OnCurveOffsetChanged(object? sender, double value)
     {
@@ -1608,16 +1728,16 @@ public sealed partial class PerformanceWorkspaceV2 : UserControl
         bool allCore = AdvancedWorkspace.CurveMode == CpuCurveOptimizerMode.AllCore;
         double curve = AdvancedWorkspace.AllCoreCurveValue;
         CurveModeSelector.SelectedIndex = (int)AdvancedWorkspace.CurveMode;
-        CurveOptimizerRow.SetValue(PresetToolbar.IsEditingPreset || liveEditPending || liveEditApplying || liveCurveReadbackKnown ? curve : null);
+        CurveOptimizerRow.SetValue(PresetToolbar.IsEditingPreset || liveEditPending || liveEditApplying || liveCurveReadbackKnown || allCore ? curve : null);
         CurveOptimizerRow.SetDescription(allCore
             ? "全核负偏移"
             : AdvancedWorkspace.CurveMode == CpuCurveOptimizerMode.PerCore ? "逐核偏移" : "沿用 BIOS");
-        CurveOptimizerRow.SetEditorEnabled(allCore && curveOptimizerCapabilityAvailable && !applyInProgress && !liveEditApplying && !presetEditorLoading);
+        CurveOptimizerRow.SetEditorEnabled((allCore || AdvancedWorkspace.CurveMode == CpuCurveOptimizerMode.Bios) && curveOptimizerCapabilityAvailable && !applyInProgress && !liveEditApplying && !presetEditorLoading);
         CurveModeSelector.IsEnabled = curveOptimizerCapabilityAvailable && !applyInProgress && !liveEditApplying && !presetEditorLoading;
         synchronizing = wasSynchronizing;
         CpuBoundary.ApplyLimits(
-            currentState?.TemperatureLimitC,
-            currentState?.SplWatts,
+            currentState?.TemperatureLimitC ?? currentState?.AdvancedLimits?.Mp1TemperatureC,
+            currentState?.SplWatts ?? (currentState?.AdvancedLimits?.PptWatts is double ppt ? (int)Math.Round(ppt) : null),
             editingAc ? currentState?.AcFrequency() : currentState?.DcFrequency(),
             voltage: null,
             automaticVoltage: true);

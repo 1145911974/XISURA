@@ -54,6 +54,17 @@ public sealed partial class PrototypeWindow
             motion.Translation > 0 ? TimeSpan.FromMilliseconds(220) : TimeSpan.Zero);
     }
 
+    internal static bool IsNativeModeAcknowledged(Jiaolong.Contracts.Commands.CommandResult? result, PerformanceMode target)
+    {
+        if (result is not { State: Jiaolong.Contracts.Commands.CommandState.Applied, Error: null }) return false;
+        if (result.VerifiedPerformanceMode == target) return true;
+        if (result.ModeEvidence is { VerificationLevel: "InterfaceAcknowledged" or "EffectiveStateConfirmed", ParsedMode: var parsed } && parsed == target)
+            return true;
+        return result.ExecutionState is { NativeMode: var execMode, NativeModeApplyState: Jiaolong.Contracts.Models.ApplyState.Confirmed or Jiaolong.Contracts.Models.ApplyState.SubmittedUnverified } &&
+            execMode == target &&
+            (result.ModeEvidence is null || result.ModeEvidence.ParsedMode == target);
+    }
+
     private async Task ApplyTurboTierAsync(string tier)
     {
         if (tier is not ("Normal" or "Quiet" or "Extreme")) return;
@@ -78,12 +89,16 @@ public sealed partial class PrototypeWindow
                     PageWorkspace.PauseFanPresetFollowingAsync(lifetimeCancellation.Token));
                 await turboBranch.ApplyAsync(tier, lifetimeCancellation.Token);
                 state.Mode = PrototypePerformanceMode.Turbo;
-                bool confirmed = turboBranch.LastResult is { VerifiedPerformanceMode: PerformanceMode.Turbo,
-                    ExecutionState.NativeModeApplyState: Jiaolong.Contracts.Models.ApplyState.Confirmed };
+                bool confirmed = IsNativeModeAcknowledged(turboBranch.LastResult, PerformanceMode.Turbo);
                 if (confirmed)
                 {
                     appliedMode.Confirm(state.Mode);
                     PublishConfirmedMode(ControlModeId.Turbo, null, animate: true);
+                    ShowOsd(
+                        tier == "Quiet" ? "性能模式 · 静音狂飙" : "性能模式 · 极限狂飙",
+                        tier == "Quiet" ? "静音低噪狂飙方案已生效" : "极限性能释放与强冷散热已生效",
+                        ControlModeId.Turbo,
+                        suppressInAppIsland: true);
                 }
                 else if (!allowClose) _ = ShowCustomProfileStatusAsync("已提交，实际生效未确认", WindowSurface.XamlRoot);
                 RequestModeVisuals(state.Mode, animate: true);

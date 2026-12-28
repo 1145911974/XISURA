@@ -102,6 +102,7 @@ public sealed record HomeControlState(
     public GpuPowerPolicyState? GpuPowerPolicy { get; init; }
     public FanEcControlState? FanEcControl { get; init; }
     public FanEcMappingState? FanEcMapping { get; init; }
+    public bool? StrongCoolingFirmwareFlag { get; init; }
 }
 
 public sealed record GpuClockLimitState(int MinimumMhz, int MaximumMhz, int? SubmittedMhz, bool HasSubmission, string? Error);

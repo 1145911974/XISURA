@@ -10,6 +10,7 @@ public sealed record ClientControlBaseline(PerformanceMode? PerformanceMode, Cpu
 {
     public QuickSettingStatus[] QuickSettings { get; init; } = [];
     public OemCpuConfigurationSnapshot? OemCpuConfiguration { get; init; }
+    public bool? StrongCoolingFirmwareFlag { get; init; }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<ClientControlSessionPhase>))]

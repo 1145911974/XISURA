@@ -1,4 +1,5 @@
 using Jiaolong.Contracts.Models;
+using Jiaolong_ControlCenter.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -11,11 +12,8 @@ public sealed partial class PagePresetToolbar : UserControl
     private bool followPreset = true;
     private bool requestedSaveEnabled = true;
     private bool requestedUseEnabled;
-    private int statusVersion;
     private bool statusVisible;
     private string statusDetail = string.Empty;
-    private Storyboard? transition;
-    private TaskCompletionSource? transitionCompletion;
     private Storyboard? managementTransition;
     private const double EditingActionsWidth = 264;
 
@@ -32,19 +30,13 @@ public sealed partial class PagePresetToolbar : UserControl
         EditingActionsHost.SizeChanged += (_, _) => EditingActionsClip.Rect = new(0, 0, EditingActionsHost.ActualWidth, 52);
         Unloaded += (_, _) =>
         {
-            ++statusVersion;
-            StopTransition();
             StopManagementTransition();
             SettleManagementLayout(IsEditingPreset);
             statusVisible = false;
-            PresetStatusHost.IsHitTestVisible = false;
-            PresetStatusHost.Opacity = 0;
-            PresetStatusHost.Visibility = Visibility.Visible;
-            PresetPickerTranslation.X = 162;
+            StatusIslandHub.Dismiss();
         };
     }
 
-    internal Microsoft.UI.Xaml.Media.TranslateTransform ModeSelectorTranslation => PresetPickerTranslation;
     public PresetKey SelectedKey { get => PresetPicker.SelectedKey; set => PresetPicker.SelectedKey = value; }
     public string SelectedDisplayName => PresetPicker.SelectedDisplayName;
     public string DisplayNameFor(PresetKey key) => PresetPicker.DisplayNameFor(key);
@@ -244,18 +236,10 @@ public sealed partial class PagePresetToolbar : UserControl
         new[] { "失败", "不可用", "未应用", "未提交", "未发送", "未完成", "未确认", "不支持", "无效", "请求中断", "结果未知", "无法", "超出", "缺少", "不一致" }
             .Any(text.Contains) && !text.StartsWith("已完成", StringComparison.Ordinal);
 
-    private bool failureDialogOpen;
-    private async Task ShowFailureDialogAsync(string text)
+    private Task ShowFailureDialogAsync(string text)
     {
-        await HideStatusAsync();
-        if (failureDialogOpen || XamlRoot?.IsHostVisible != true) return;
-        failureDialogOpen = true;
-        try
-        {
-            await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(new ContentDialog { XamlRoot = XamlRoot, Title = "操作未完成", Content = text, CloseButtonText = "知道了" });
-        }
-        catch (Exception error) { Jiaolong_ControlCenter.Services.AppRuntimeLog.Write($"Preset operation dialog: {error.Message}\n"); }
-        finally { failureDialogOpen = false; }
+        Jiaolong_ControlCenter.Services.StatusIslandHub.Show(text, Jiaolong_ControlCenter.Services.StatusIslandTone.Error, autoHide: true);
+        return Task.CompletedTask;
     }
 
     private void OnSelectedKeyChanged(object? sender, PresetKey key) { UpdateContext(); SelectedKeyChanged?.Invoke(this, key); }
@@ -300,89 +284,20 @@ public sealed partial class PagePresetToolbar : UserControl
             SaveAsRequested?.Invoke(this, chosenKey);
     }
 
-    private async Task ShowStatusAsync(string text, bool autoHide)
+    private Task ShowStatusAsync(string text, bool autoHide)
     {
-        if (statusVisible && statusDetail == text && !autoHide) return;
-        int version = ++statusVersion;
-        StopTransition();
-        if (statusVisible && PresetStatusHost.Opacity > .01 && statusDetail != text)
-        {
-            // Keep the occupied space and some visibility while replacing the status label.
-            await TransitionAsync(.25, PresetPickerTranslation.X);
-            if (version != statusVersion) return;
-        }
+        if (statusVisible && statusDetail == text && !autoHide) return Task.CompletedTask;
         statusDetail = text;
-        int separator = text.IndexOfAny(['。', '；', '\n']);
-        string summary = separator > 0 ? text[..separator] : text;
-        PresetStatusText.Text = summary.Length > 9 ? summary[..8] + "…" : summary;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PresetStatusHost, text);
-        ToolTipService.SetToolTip(PresetStatusHost, text);
-        PresetStatusHost.Visibility = Visibility.Visible;
-        PresetStatusHost.IsHitTestVisible = true;
         statusVisible = true;
-        await TransitionAsync(1, 0);
-
-        if (autoHide && version == statusVersion) _ = HideStatusAfterDelayAsync(version);
+        StatusIslandHub.Show(text, autoHide);
+        return Task.CompletedTask;
     }
 
-    private async Task HideStatusAfterDelayAsync(int version)
+    private Task HideStatusAsync()
     {
-        await Task.Delay(TimeSpan.FromSeconds(3));
-        if (version == statusVersion) await HideStatusAsync(version);
-    }
-
-    private Task HideStatusAsync() => HideStatusAsync(++statusVersion);
-
-    private async Task HideStatusAsync(int version)
-    {
-        if (version != statusVersion) return;
-        StopTransition();
         statusVisible = false;
-        PresetStatusHost.IsHitTestVisible = false;
-        await TransitionAsync(0, 162);
-        if (version == statusVersion) PresetStatusHost.Visibility = Visibility.Visible;
-    }
-
-    private void StopTransition()
-    {
-        if (transition is null) return;
-        // Commit the displayed values before removing animation precedence.
-        PresetStatusHost.Opacity = PresetStatusHost.Opacity;
-        PresetPickerTranslation.X = PresetPickerTranslation.X;
-        transition.Stop();
-        transition = null;
-        transitionCompletion?.TrySetResult();
-        transitionCompletion = null;
-    }
-
-    private Task TransitionAsync(double opacity, double pickerX)
-    {
-        StopTransition();
-        if (!IsLoaded || !new UISettings().AnimationsEnabled)
-        {
-            PresetStatusHost.Opacity = opacity;
-            PresetPickerTranslation.X = pickerX;
-            return Task.CompletedTask;
-        }
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var storyboard = new Storyboard();
-        AddAnimation(storyboard, PresetStatusHost, "Opacity", PresetStatusHost.Opacity, opacity);
-        AddAnimation(storyboard, PresetPickerTranslation, "X", PresetPickerTranslation.X, pickerX);
-        if (storyboard.Children.Count == 0) return Task.CompletedTask;
-        transition = storyboard;
-        transitionCompletion = completion;
-        storyboard.Completed += (_, _) =>
-        {
-            if (!ReferenceEquals(transition, storyboard)) return;
-            PresetStatusHost.Opacity = opacity;
-            PresetPickerTranslation.X = pickerX;
-            storyboard.Stop();
-            transition = null;
-            transitionCompletion = null;
-            completion.TrySetResult();
-        };
-        storyboard.Begin();
-        return completion.Task;
+        StatusIslandHub.Dismiss();
+        return Task.CompletedTask;
     }
 
     private static void AddAnimation(Storyboard storyboard, DependencyObject target, string property, double from, double to)

@@ -291,4 +291,31 @@ public sealed partial class FanEcRecoveryJournalTests
         Assert.AreEqual((byte)23, saved.Baseline[0xC83C]);
         Assert.IsTrue(ControlExecutionJournal.FanCheckpointComplete(saved));
     }
+
+    [TestMethod]
+    public async Task Completed_mapping_lease_allows_fresh_reacquisition_and_finish_within_same_session()
+    {
+        using var fixture = new Fixture();
+        await fixture.Seed();
+        await fixture.Capture();
+        var bus = new BldingLifecycleTests.PortBus { MappingGatesTargets = true, ThrowOnUnmappedTargetRead = true };
+        bus.Registers[0x1060] = 0;
+
+        for (int cycle = 0; cycle < 2; cycle++)
+        {
+            var writer = await fixture.Journal.CreateFanEcCheckpointWriterAsync(fixture.Scope.Identity, CancellationToken.None);
+            var transport = bus.Create(writer);
+            transport.Open();
+            transport.SetTargets((byte)(30 + cycle * 5), (byte)(35 + cycle * 5));
+            Assert.IsTrue(transport.HasWritten);
+            transport.FinishLease();
+            Assert.IsTrue(transport.LeaseCompleted);
+            Assert.AreEqual((byte)0, bus.Registers[0x1060]);
+            transport.Dispose();
+        }
+
+        // Mismatched original high-bit (0x80) must still fail fresh reacquisition.
+        var badWriter = await fixture.Journal.CreateFanEcCheckpointWriterAsync(fixture.Scope.Identity, CancellationToken.None);
+        Assert.ThrowsExactly<InvalidDataException>(() => badWriter(MappingCheckpoint(original: 0x80, expected: 0x80)));
+    }
 }

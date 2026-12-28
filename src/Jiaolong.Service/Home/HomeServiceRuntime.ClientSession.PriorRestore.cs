@@ -175,14 +175,19 @@ public sealed partial class HomeServiceRuntime
                 await VerifyPriorRestoreWriteAsync();
                 var live = await provider.ReadControlBaselineAsync(token, includeCpuAdvanced: true);
                 bool idleFanRelease = await VerifyIdleFanReleaseAsync(closing, plan.OperationId, live, token, saved);
-                if (!idleFanRelease && saved.Unresolved.Any(item => item.OperationId != plan.OperationId))
+                bool shutdownDeferredFanRelease = !idleFanRelease && plan.Steps.Any(step => step.Key == "fan") &&
+                    ControlExecutionJournal.IsActiveShutdownDeferredFanRelease(closing, saved) &&
+                    saved.Unresolved.All(item => item.OperationId == plan.OperationId ||
+                        (item.CommandKind == nameof(ReleaseFanControlCommand) && item.OwnerSid == "service"));
+                if (!idleFanRelease && !shutdownDeferredFanRelease && saved.Unresolved.Any(item => item.OperationId != plan.OperationId))
                     throw new InvalidDataException("idleFanReleaseEvidenceChanged");
-                if (idleFanRelease)
+                if (idleFanRelease || shutdownDeferredFanRelease)
                 {
+                    var resumedState = saved.Current! with { HardwareEpoch = closing.Handle.HardwareEpoch, Pages = [] };
                     // Only the shutdown release marker is redundant; the original End stays authoritative.
                     foreach (var item in saved.Unresolved.Where(item => item.OperationId != plan.OperationId))
-                        await journal.ResolveNoMutationAsync(item.OperationId, saved.Current, token, saved.RecoveryScope);
-                    Volatile.Write(ref controlExecutionState, saved.Current! with { Pages = [] });
+                        await journal.ResolveNoMutationAsync(item.OperationId, resumedState, token, saved.RecoveryScope);
+                    Volatile.Write(ref controlExecutionState, resumedState);
                 }
             }
             return await Execution.WithRecoveryAdmissionAsync(plan.OperationId, closing.OwnerSid,

@@ -127,9 +127,27 @@ public sealed partial class AutomationWorkspaceV2 : UserControl
         AnimateDisclosure(DecisionSurface, DecisionDetailsText, decisionOpen);
     }
 
-    private async void OnChooseQuiet(object sender, RoutedEventArgs e) => await ChooseAsync(AdaptiveStrategyId.QuietFirst);
-    private async void OnChooseBalanced(object sender, RoutedEventArgs e) => await ChooseAsync(AdaptiveStrategyId.BalancedAdaptive);
-    private async void OnChooseResponse(object sender, RoutedEventArgs e) => await ChooseAsync(AdaptiveStrategyId.ResponseFirst);
+    private async void OnChooseQuiet(object sender, RoutedEventArgs e)
+    {
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            await ChooseAsync(AdaptiveStrategyId.QuietFirst);
+        }, "AutomationWorkspaceV2.OnChooseQuiet", "切换自动调度策略失败，请重试。");
+    }
+    private async void OnChooseBalanced(object sender, RoutedEventArgs e)
+    {
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            await ChooseAsync(AdaptiveStrategyId.BalancedAdaptive);
+        }, "AutomationWorkspaceV2.OnChooseBalanced", "切换自动调度策略失败，请重试。");
+    }
+    private async void OnChooseResponse(object sender, RoutedEventArgs e)
+    {
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            await ChooseAsync(AdaptiveStrategyId.ResponseFirst);
+        }, "AutomationWorkspaceV2.OnChooseResponse", "切换自动调度策略失败，请重试。");
+    }
 
     private async Task ChooseAsync(AdaptiveStrategyId strategy)
     {
@@ -163,20 +181,23 @@ public sealed partial class AutomationWorkspaceV2 : UserControl
 
     private async void OnUseStrategy(object sender, RoutedEventArgs e)
     {
-        if (HasUnsavedChanges)
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            ReportStatus("请先保存目标映射和候选条件，再使用此方案。");
-            return;
-        }
-        await SelectSavedStrategyAsync(selection.Editing);
+            if (HasUnsavedChanges)
+            {
+                ReportStatus("请先保存目标映射和候选条件，再使用此方案。");
+                return;
+            }
+            await SelectSavedStrategyAsync(selection.Editing);
+        }, "AutomationWorkspaceV2.OnUseStrategy", "应用自动调度方案失败，请重试。");
     }
 
     private void RenderSelection()
     {
         RenderAppearances();
-        SetCard(QuietCard, QuietBadge, QuietRadioRing, QuietRadioDot, AdaptiveStrategyId.QuietFirst);
-        SetCard(BalancedCard, BalancedBadge, BalancedRadioRing, BalancedRadioDot, AdaptiveStrategyId.BalancedAdaptive);
-        SetCard(ResponseCard, ResponseBadge, ResponseRadioRing, ResponseRadioDot, AdaptiveStrategyId.ResponseFirst);
+        SetCard(QuietCard, QuietBadge, QuietRadioRing, QuietRadioDot, QuietStrategyIcon, AdaptiveStrategyId.QuietFirst);
+        SetCard(BalancedCard, BalancedBadge, BalancedRadioRing, BalancedRadioDot, BalancedStrategyIcon, AdaptiveStrategyId.BalancedAdaptive);
+        SetCard(ResponseCard, ResponseBadge, ResponseRadioRing, ResponseRadioDot, ResponseStrategyIcon, AdaptiveStrategyId.ResponseFirst);
         UseStrategyButton.Visibility = selection.Editing == selection.Active ? Visibility.Collapsed : Visibility.Visible;
         UseStrategyButton.IsEnabled = true;
     }
@@ -189,7 +210,7 @@ public sealed partial class AutomationWorkspaceV2 : UserControl
         StrategyStatusText.Visibility = Visibility.Visible;
     }
 
-    private void SetCard(Button card, TextBlock badge, Ellipse radioRing, Ellipse radioDot, AdaptiveStrategyId strategy)
+    private void SetCard(Button card, TextBlock badge, Ellipse radioRing, Ellipse radioDot, KineticIcon strategyIcon, AdaptiveStrategyId strategy)
     {
         var editing = selection.Editing == strategy;
         var active = selection.Active == strategy;
@@ -199,6 +220,7 @@ public sealed partial class AutomationWorkspaceV2 : UserControl
         radioRing.Stroke = (Brush)Application.Current.Resources[editing ? "ModeAccentBrush" : "PrototypeSecondaryTextBrush"];
         radioDot.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         badge.Text = strategy == AdaptiveStrategyId.BalancedAdaptive ? "推荐" : active && !editing ? "使用中" : "";
+        strategyIcon.SetActive(editing, animate: IsLoaded, reducedMotion: ReducedMotion);
     }
 
     private AdaptiveTargetMap LoadMap(AdaptiveStrategyId strategy)
@@ -482,8 +504,8 @@ public sealed partial class AutomationWorkspaceV2 : UserControl
         var accent = (Brush)Application.Current.Resources["ModeAccentBrush"];
         AcMapButton.BorderBrush = ac ? accent : stroke;
         DcMapButton.BorderBrush = ac ? stroke : accent;
-        AcMapButton.Background = (Brush)Application.Current.Resources[ac ? "ModeSelectionBrush" : "PrototypeControlAcrylicBrush"];
-        DcMapButton.Background = (Brush)Application.Current.Resources[ac ? "PrototypeControlAcrylicBrush" : "ModeSelectionBrush"];
+        AcMapButton.Background = (Brush)Application.Current.Resources[ac ? "ModeSelectionBrush" : "ControlButtonNeutralBrush"];
+        DcMapButton.Background = (Brush)Application.Current.Resources[ac ? "ControlButtonNeutralBrush" : "ModeSelectionBrush"];
         var editing = mapEditorOpen;
         OfficeTargetButton.BorderBrush = editing && mapStage == AdaptiveStage.Office ? accent : stroke;
         GameTargetButton.BorderBrush = editing && mapStage == AdaptiveStage.Game ? accent : stroke;
@@ -553,20 +575,23 @@ public sealed partial class AutomationWorkspaceV2 : UserControl
 
     private async void OnRestoreMap(object sender, RoutedEventArgs e)
     {
-        var dialog = new ContentDialog
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            XamlRoot = XamlRoot,
-            Title = "恢复当前方案的推荐值？",
-            Content = "恢复目标映射与候选触发阈值；不修改性能、显卡或风扇页的预设。恢复后仍需点击“保存方案”。",
-            PrimaryButtonText = "恢复推荐",
-            CloseButtonText = "取消"
-        };
-        if (await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(dialog) != ContentDialogResult.Primary) return;
-        draftMap = AdaptiveTargetMap.Recommended;
-        draftPolicy = AdaptiveTriggerPolicy.Recommended(selection.Editing);
-        RenderMapping();
-        RenderConditions();
-        RenderSelection();
-        ReportStatus("推荐值已载入；点击“保存方案”后才会保存。");
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = "恢复当前方案的推荐值？",
+                Content = "恢复目标映射与候选触发阈值；不修改性能、显卡或风扇页的预设。恢复后仍需点击“保存方案”。",
+                PrimaryButtonText = "恢复推荐",
+                CloseButtonText = "取消"
+            };
+            if (await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(dialog) != ContentDialogResult.Primary) return;
+            draftMap = AdaptiveTargetMap.Recommended;
+            draftPolicy = AdaptiveTriggerPolicy.Recommended(selection.Editing);
+            RenderMapping();
+            RenderConditions();
+            RenderSelection();
+            ReportStatus("推荐值已载入；点击“保存方案”后才会保存。");
+        }, "AutomationWorkspaceV2.OnRestoreMap", "恢复自动调度默认映射失败，请重试。");
     }
 }

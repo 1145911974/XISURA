@@ -62,7 +62,12 @@ public sealed partial class GpuWorkspaceV2
         public int? VoltageLockMillivoltsSetting { get; init; }
     }
 
-    private async void OnGpuPresetSelected(object? sender, PresetKey key) { if (PresetToolbar.IsEditingPreset) await LoadGpuPresetAsync(key); }
+    private async void OnGpuPresetSelected(object? sender, PresetKey key) {
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            if (PresetToolbar.IsEditingPreset) await LoadGpuPresetAsync(key);
+        }, "GpuWorkspaceV2.OnGpuPresetSelected", "加载显卡预设失败，请重试。");
+    }
 
     private async Task LoadGpuPresetAsync(PresetKey key, bool? restoreEditor = null)
     {
@@ -196,41 +201,56 @@ public sealed partial class GpuWorkspaceV2
 
     private async void OnUseGpuPreset(object? sender, EventArgs e)
     {
-        if (PresetToolbar.IsEditingPreset)
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            if (!await SaveGpuPresetAsync()) return;
-            if (await ApplyGpuPresetAsync(automatic: true)) PresetToolbar.ExitPresetManagement();
-        }
-        else await ApplyGpuPresetAsync(CaptureGpuEditor(true), automatic: true);
+            if (PresetToolbar.IsEditingPreset)
+            {
+                if (!await SaveGpuPresetAsync()) return;
+                if (await ApplyGpuPresetAsync(automatic: true)) PresetToolbar.ExitPresetManagement();
+            }
+            else await ApplyGpuPresetAsync(CaptureGpuEditor(true), automatic: true);
+        }, "GpuWorkspaceV2.OnUseGpuPreset", "应用显卡预设失败，请重试。");
     }
 
     private async void OnGpuPresetUseRequested(object? sender, PresetKey key)
     {
-        if (GpuWritePending) return;
-        if (PresetToolbar.IsEditingPreset) { await LoadGpuPresetAsync(key); return; }
-        ++liveGpuRevision; liveGpuQueued = false;
-        await LoadGpuPresetAsync(key, restoreEditor: false);
-        if (selectedGpuPreset is not null && PresetToolbar.SelectedKey == key) await ApplyGpuPresetAsync(automatic: true);
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            if (GpuWritePending) return;
+            if (PresetToolbar.IsEditingPreset) { await LoadGpuPresetAsync(key); return; }
+            ++liveGpuRevision; liveGpuQueued = false;
+            await LoadGpuPresetAsync(key, restoreEditor: false);
+            if (selectedGpuPreset is not null && PresetToolbar.SelectedKey == key) await ApplyGpuPresetAsync(automatic: true);
+        }, "GpuWorkspaceV2.OnGpuPresetUseRequested", "应用显卡预设失败，请重试。");
     }
 
     private async void OnGpuEditingModeChanged(object? sender, bool editing)
     {
-        ++liveGpuRevision; liveGpuQueued = false; ++gpuPresetLoadVersion;
-        await (Catalog?.FlushAsync() ?? Task.CompletedTask);
-        if (editing) await LoadGpuPresetAsync(PresetToolbar.SelectedKey);
-        else
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            if (!gpuEditorLoading && gpuPresetDirty && gpuEditingKey is { } key) gpuEditorDrafts[key] = CaptureGpuEditor(false);
-            gpuEditorLoading = false;
-            gpuPresetDirty = false;
-            RestoreLiveGpuState();
-            SetGpuPresetControlsEnabled(true);
-            if (pendingGpuFollowTarget is { } pending)
-            { pendingGpuFollowTarget = null; followGpuTarget = null; SetFollowPresetTarget(pending); }
-        }
+            ++liveGpuRevision; liveGpuQueued = false; ++gpuPresetLoadVersion;
+            await (Catalog?.FlushAsync() ?? Task.CompletedTask);
+            if (editing) await LoadGpuPresetAsync(PresetToolbar.SelectedKey);
+            else
+            {
+                if (!gpuEditorLoading && gpuPresetDirty && gpuEditingKey is { } key) gpuEditorDrafts[key] = CaptureGpuEditor(false);
+                gpuEditorLoading = false;
+                gpuPresetDirty = false;
+                RestoreLiveGpuState();
+                SetGpuPresetControlsEnabled(true);
+                if (pendingGpuFollowTarget is { } pending)
+                { pendingGpuFollowTarget = null; followGpuTarget = null; SetFollowPresetTarget(pending); }
+            }
+        }, "GpuWorkspaceV2.OnGpuEditingModeChanged", "加载显卡预设失败，请重试。");
     }
 
-    private async void OnGpuSaveAsRequested(object? sender, PresetKey key) => await SaveGpuPresetAsync(key);
+    private async void OnGpuSaveAsRequested(object? sender, PresetKey key)
+    {
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            await SaveGpuPresetAsync(key);
+        }, "GpuWorkspaceV2.OnGpuSaveAsRequested", "保存显卡预设失败，请重试。");
+    }
 
     private async void OnResetGpuPreset(object? sender, PresetKey key)
     {

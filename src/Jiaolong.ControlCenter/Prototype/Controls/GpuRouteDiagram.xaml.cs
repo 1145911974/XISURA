@@ -156,13 +156,17 @@ public sealed partial class GpuRouteDiagram : UserControl
         _ => "未能判定"
     };
 
-    private static void SetButtonState(Button button, bool selected)
+    private void SetButtonState(Button button, bool selected)
     {
         var accent = (Brush)Application.Current.Resources["ModeAccentBrush"];
         button.Background = selected ? (Brush)Application.Current.Resources["ModeSelectionBrush"]
             : (Brush)Application.Current.Resources["PrototypeControlAcrylicBrush"];
         button.BorderBrush = selected ? accent : new SolidColorBrush(Color.FromArgb(100, 112, 124, 136));
         button.BorderThickness = new Thickness(1);
+        if (ReferenceEquals(button, HybridButton))
+            HybridIcon.SetActive(selected, animate: IsLoaded, reducedMotion: ReducedMotion);
+        else if (ReferenceEquals(button, DiscreteButton))
+            DiscreteIcon.SetActive(selected, animate: IsLoaded, reducedMotion: ReducedMotion);
     }
 
     private void AnimateModeChange(params UIElement[] elements)

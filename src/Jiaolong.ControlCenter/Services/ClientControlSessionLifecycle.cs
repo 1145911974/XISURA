@@ -45,6 +45,34 @@ public sealed class ClientControlSessionLifecycle(
         finally { gate.Release(); }
     }
 
+    public async Task ResetForSelfHealAsync(Func<CancellationToken, Task<CommandResult>> resetBegin, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(resetBegin);
+        await gate.WaitAsync(token);
+        try
+        {
+            handle = null;
+            configured = false;
+            recoveryOnly = false;
+            emptyExitPreparation = false;
+            completed = null;
+            Interlocked.Exchange(ref closing, 0);
+            Interlocked.Exchange(ref endStarted, 0);
+            var result = await resetBegin(token);
+            if (result is not { State: CommandState.Applied, Error: null, ClientSession: { } next })
+                throw new InvalidOperationException("自愈重建控制会话失败，未应用设置。");
+            if (next.SessionId == Guid.Empty || next.HardwareEpoch <= 0 || !DeviceRecoveryKey.IsValid(next.DeviceKey))
+                throw new InvalidDataException("服务返回的自愈控制会话无效。");
+            handle = next;
+            PreviousRestorationStatus = result.RestorationStatus;
+            var configuredResult = await configure(new(handle.SessionId, loadDefaults(handle.DeviceKey)), token);
+            if (configuredResult is not { State: CommandState.Applied, Error: null })
+                throw new InvalidOperationException("自愈会话退出恢复目标未确认，未应用设置。");
+            configured = true;
+        }
+        finally { gate.Release(); }
+    }
+
     public async Task StartAsync(CancellationToken token)
     {
         await gate.WaitAsync(token);

@@ -34,11 +34,12 @@ public static class NvidiaSmiParser
         foreach (var row in rows)
         {
         var fields = row.Split(',', StringSplitOptions.TrimEntries);
-        var hasIdentity = fields.Length is 16 or 18 &&
+        var hasIdentity = fields.Length is 14 or 16 or 18 &&
             !double.TryParse(fields[0], NumberStyles.Float, CultureInfo.InvariantCulture, out _) &&
             double.TryParse(fields[2], NumberStyles.Float, CultureInfo.InvariantCulture, out _);
         var offset = hasIdentity ? 2 : 0;
-        if (fields.Length - offset is not (3 or 14 or 16) ||
+        var payloadCount = fields.Length - offset;
+        if (payloadCount is not (3 or 12 or 14 or 16) ||
             !double.TryParse(fields[offset], NumberStyles.Float, CultureInfo.InvariantCulture, out var temperature) ||
             !int.TryParse(fields[offset + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var utilization) ||
             !double.TryParse(fields[offset + 2], NumberStyles.Float, CultureInfo.InvariantCulture, out var power) ||
@@ -53,16 +54,39 @@ public static class NvidiaSmiParser
             (adapterName is null || !adapterName.Contains(expectedAdapterName, StringComparison.OrdinalIgnoreCase) &&
              !expectedAdapterName.Contains(adapterName, StringComparison.OrdinalIgnoreCase))) continue;
 
-        var limitOffset = offset + 14;
+        int reasonCount = 0;
+        int? limitOffset = null;
+        if (payloadCount == 12)
+        {
+            reasonCount = 8;
+        }
+        else if (payloadCount == 14)
+        {
+            if (IsEventReasonToken(fields[offset + 12]) && IsEventReasonToken(fields[offset + 13]))
+            {
+                reasonCount = 10;
+            }
+            else
+            {
+                reasonCount = 8;
+                limitOffset = offset + 12;
+            }
+        }
+        else if (payloadCount == 16)
+        {
+            reasonCount = 10;
+            limitOffset = offset + 14;
+        }
+
         value = new NvidiaSmiReading(temperature, utilization, RoundPower(power), DataQuality.Good)
         {
             RawPowerWatts = power,
             AdapterName = adapterName,
             AdapterUuid = hasIdentity ? fields[1] : null,
-            PerformanceState = fields.Length - offset >= 14 && IsPState(fields[offset + 3]) ? fields[offset + 3] : null,
-            PerformanceLimitReason = fields.Length - offset >= 14 ? ReadLimitReasons(fields, offset) : null,
-            EnforcedPowerLimitWatts = fields.Length - offset == 16 ? ReadPowerLimit(fields[limitOffset]) : null,
-            MaximumPowerLimitWatts = fields.Length - offset == 16 ? ReadPowerLimit(fields[limitOffset + 1]) : null
+            PerformanceState = reasonCount > 0 && IsPState(fields[offset + 3]) ? fields[offset + 3] : null,
+            PerformanceLimitReason = reasonCount > 0 ? ReadLimitReasons(fields, offset, reasonCount) : null,
+            EnforcedPowerLimitWatts = limitOffset is int lo ? ReadPowerLimit(fields[lo]) : null,
+            MaximumPowerLimitWatts = limitOffset is int lo2 ? ReadPowerLimit(fields[lo2 + 1]) : null
         };
         return true;
         }
@@ -77,12 +101,15 @@ public static class NvidiaSmiParser
         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var watts) && watts is > 0 and <= 5000
             ? watts : null;
 
-    private static string? ReadLimitReasons(string[] fields, int offset)
+    private static bool IsEventReasonToken(string value) => value is "Active" or "Not Active";
+
+    private static string? ReadLimitReasons(string[] fields, int offset, int reasonCount)
     {
         string[] descriptions = ["GPU 空闲", "应用时钟限制", "功耗限制", "硬件降频", "硬件过热", "供电限制", "温度限制", "同步提升", "板级限制", "可靠性限制"];
+        var limit = Math.Min(reasonCount, descriptions.Length);
         var active = new List<string>();
         bool unknown = false;
-        for (int index = 4; index < 14; index++)
+        for (int index = 4; index < 4 + limit; index++)
         {
             if (fields[offset + index] == "Active" && index != 4) active.Add(descriptions[index - 4]);
             else if (fields[offset + index] != "Not Active" && fields[offset + index] != "Active") unknown = true;

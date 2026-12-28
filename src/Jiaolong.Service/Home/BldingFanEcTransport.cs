@@ -33,23 +33,29 @@ internal sealed partial class BldingFanEcTransport : IDisposable
     private readonly Func<bool>? hardwareAccessAllowed;
     private readonly Func<bool>? hardwareReadAllowed;
     private readonly IFanEcPortAccess? portBackend;
+    private readonly bool allowWriteOnlyMapping;
     private bool portBackendClosed;
+    private bool writeOnlyMappingChipChecked;
+    private bool writeOnlyMappingChipVerified;
+    private bool writeOnlyMappingLatched;
     private Action<FanEcRecoveryCheckpoint>? Checkpoint { get; }
     public bool HasWritten { get; private set; }
     internal bool HasUnsettledCheckpoint => Checkpoint is not null && originalRegisters is not null && !checkpointSettled;
     internal long ValueWriteAttempts { get; private set; }
 
     public BldingFanEcTransport(Func<bool>? hardwareAccessAllowed = null, Func<bool>? hardwareReadAllowed = null,
-        Action<FanEcRecoveryCheckpoint>? checkpoint = null)
+        Action<FanEcRecoveryCheckpoint>? checkpoint = null, bool allowWriteOnlyMapping = false)
     {
         this.hardwareAccessAllowed = hardwareAccessAllowed;
         this.hardwareReadAllowed = hardwareReadAllowed;
         Checkpoint = checkpoint;
+        this.allowWriteOnlyMapping = allowWriteOnlyMapping;
     }
 
     internal BldingFanEcTransport(IFanEcPortAccess ports, Func<bool>? hardwareAccessAllowed = null,
-        Func<bool>? hardwareReadAllowed = null, Action<FanEcRecoveryCheckpoint>? checkpoint = null)
-        : this(hardwareAccessAllowed, hardwareReadAllowed, checkpoint)
+        Func<bool>? hardwareReadAllowed = null, Action<FanEcRecoveryCheckpoint>? checkpoint = null,
+        bool allowWriteOnlyMapping = false)
+        : this(hardwareAccessAllowed, hardwareReadAllowed, checkpoint, allowWriteOnlyMapping)
     {
         ArgumentNullException.ThrowIfNull(ports);
         portBackend = ports;
@@ -59,8 +65,8 @@ internal sealed partial class BldingFanEcTransport : IDisposable
 
     internal BldingFanEcTransport(Func<ushort, byte> portReader, Action<ushort, byte> portWriter,
         Action shutdownDriver, Func<bool>? hardwareAccessAllowed = null, Func<bool>? hardwareReadAllowed = null,
-        Action<FanEcRecoveryCheckpoint>? checkpoint = null)
-        : this(hardwareAccessAllowed, hardwareReadAllowed, checkpoint)
+        Action<FanEcRecoveryCheckpoint>? checkpoint = null, bool allowWriteOnlyMapping = false)
+        : this(hardwareAccessAllowed, hardwareReadAllowed, checkpoint, allowWriteOnlyMapping)
     {
         readPort = (ushort port, ref byte value, byte size) => { value = portReader(port); return true; };
         writePort = (port, value, size) => { portWriter(port, value); return true; };
@@ -277,7 +283,7 @@ internal sealed partial class BldingFanEcTransport : IDisposable
         if (portBackendClosed) throw new ObjectDisposedException(nameof(BldingFanEcTransport));
         if (ready)
         {
-            if (recovering) WithPortEcGate(() => { VerifyOwnedRegisters(allowReleased: true); return true; });
+            if (recovering) WithPortEcGate(() => { VerifyWriteOnlyMappingChip(recovering: true); VerifyOwnedRegisters(allowReleased: true); return true; });
             return;
         }
         if (module != 0 || initialized) throw new IOException("bldingInitializationRecoveryRequired");
@@ -290,6 +296,7 @@ internal sealed partial class BldingFanEcTransport : IDisposable
                     HardwareStage(() => { portBackend.Open(); initialized = true; });
                     if (ReadRegister(0x2000) != 0x55) throw new IOException("bldingEcSignatureMismatch");
                     signatureVerified = true;
+                    VerifyWriteOnlyMappingChip(recovering);
                     VerifyOwnedRegisters(allowReleased: recovering);
                     if (!recovering) previousInitialization ??= expectedRegisters![0x1060];
                     EnsureAccess();
@@ -332,6 +339,7 @@ internal sealed partial class BldingFanEcTransport : IDisposable
             {
                 if (ReadRegister(0x2000) != 0x55) throw new IOException("bldingEcSignatureMismatch");
                 signatureVerified = true;
+                VerifyWriteOnlyMappingChip(recovering);
                 VerifyOwnedRegisters(allowReleased: recovering);
                 if (!recovering) previousInitialization ??= expectedRegisters![0x1060];
                 return true;
@@ -359,6 +367,8 @@ internal sealed partial class BldingFanEcTransport : IDisposable
         {
             VerifyOwnedRegisters();
             previousInitialization ??= expectedRegisters![0x1060];
+            if (writeOnlyMappingLatched)
+                AssertWriteOnlyMappingBit();
             WriteRegister(0xC83D, gpu);
             WriteRegister(0x0B20, (byte)(ReadRegister(0x0B20) | 0x08));
             WriteRegister(0xC83C, cpu);
@@ -434,15 +444,18 @@ internal sealed partial class BldingFanEcTransport : IDisposable
         }
         if (originalRegisters is { Count: > 0 } && (originalRegisters[0x1060] & 0x80) == 0)
             throw new IOException("bldingFanBaselineMappingUnavailable");
-        byte mapping = ReadRegister(0x1060);
+        byte mapping = ReadLogicalMapping();
         if (originalRegisters is null && (mapping & 0x80) == 0)
             mapping = AcquireMappingLease(mapping);
         // Check mapping before reading targets: unavailable DLM RAM can return convincing zeroes.
         if ((mapping & 0x80) == 0)
             throw new IOException(expectedRegisters is null ? "bldingFanBaselineMappingUnavailable" : "bldingFanOwnershipChanged");
+        if (writeOnlyMappingLatched && IsAccessAllowed())
+            AssertWriteOnlyMappingBit();
         var actual = new Dictionary<ushort, byte> { [0x1060] = mapping };
         foreach (ushort address in new ushort[] { 0x0B20, 0xC83C, 0xC83D }) actual[address] = ReadRegister(address);
-        if ((ReadRegister(0x1060) & 0x80) == 0)
+        if (writeOnlyMappingLatched) actual[0x0B20] = (byte)(actual[0x0B20] & ~0x0A);
+        if ((ReadLogicalMapping() & 0x80) == 0)
             throw new IOException("bldingFanOwnershipChanged");
         if (expectedRegisters is { Count: > 0 } && !(allowReleased && RegistersReleased(actual)))
             foreach (var field in actual)
@@ -493,13 +506,17 @@ internal sealed partial class BldingFanEcTransport : IDisposable
         if (!signatureVerified) throw new IOException("bldingEcSignatureNotVerified");
         return WithPortEcGate(() =>
         {
-            byte mapping = ReadRegister(0x1060, true);
+            byte mapping = ReadLogicalMapping(true);
             if ((mapping & 0x80) == 0) throw new IOException("bldingFanBaselineMappingUnavailable");
+            if (writeOnlyMappingLatched && IsAccessAllowed())
+                AssertWriteOnlyMappingBit();
+            byte control = ReadRegister(0x0B20, true);
+            if (writeOnlyMappingLatched) control = (byte)(control & ~0x0A);
             var state = new Jiaolong.Contracts.Models.FanEcControlState(DateTimeOffset.UtcNow,
-                mapping, ReadRegister(0x0B20, true), ReadRegister(0xC83C, true),
+                mapping, control, ReadRegister(0xC83C, true),
                 ReadRegister(0xC83D, true), previousInitialization);
             // Mapping can change outside our process; an unmapped zero is not a valid target.
-            if ((ReadRegister(0x1060, true) & 0x80) == 0)
+            if ((ReadLogicalMapping(true) & 0x80) == 0)
                 throw new IOException("bldingFanBaselineMappingUnavailable");
             return state;
         }, readOnly: true);

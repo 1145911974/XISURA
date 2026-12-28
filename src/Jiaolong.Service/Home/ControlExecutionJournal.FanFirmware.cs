@@ -22,7 +22,7 @@ public sealed partial class ControlExecutionJournal
         var capture = await ValidateFanCaptureAsync(scope.Identity, token);
         if (scope != new FanEcRecoveryScope(capture.ServiceSessionId, capture.Handle.HardwareEpoch,
             capture.Handle.SessionId, capture.OwnerSid, capture.Identity)) throw new InvalidDataException("fanFirmwareCaptureMismatch");
-        if (capture.Baseline.StrongCooling is not bool original) throw new InvalidDataException("fanFirmwareBaselineUnavailable");
+        if ((capture.Baseline.StrongCoolingFirmwareFlag ?? capture.Baseline.StrongCooling) is not bool original) throw new InvalidDataException("fanFirmwareBaselineUnavailable");
         var record = new FanFirmwareRecoverySnapshot(scope, original ? (byte)1 : (byte)0, before, target, observed, restoring);
         if (!ValidFanFirmware(record)) throw new InvalidDataException("fanFirmwareCheckpointInvalid");
         await gate.WaitAsync(token);
@@ -35,7 +35,7 @@ public sealed partial class ControlExecutionJournal
             var prior = saved.FanFirmwareRecovery;
             if (prior is not null && prior.Scope != scope)
             {
-                if (prior.Scope.Identity != scope.Identity) throw new InvalidDataException("fanFirmwareDeviceChanged");
+                if (!SameHardwarePlatform(prior.Scope.Identity, scope.Identity)) throw new InvalidDataException("fanFirmwareDeviceChanged");
                 await VerifyArchivedFanFirmwareAsync(prior, token);
                 prior = null;
             }

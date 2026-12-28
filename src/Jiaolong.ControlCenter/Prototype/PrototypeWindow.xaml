@@ -4,9 +4,10 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Jiaolong_ControlCenter.Prototype.Controls"
+    xmlns:shared="using:Jiaolong_ControlCenter.Controls"
     Title="XISURA">
 
-    <Grid>
+    <Grid x:Name="WindowRootGrid">
     <Viewbox Stretch="Uniform">
     <Grid
         x:Name="WindowSurface"
@@ -43,9 +44,6 @@
     </Grid>
     </Viewbox>
     <TitleBar x:Name="WindowTitleBar" VerticalAlignment="Top" Background="Transparent" />
-    <InfoBar x:Name="RestoreInfo" IsOpen="False" IsClosable="True" Severity="Warning"
-             Title="提示" MaxWidth="720" Margin="24" VerticalAlignment="Bottom" HorizontalAlignment="Center" />
-    <InfoBar x:Name="PreviousRestorationInfo" IsOpen="False" IsClosable="True" Severity="Warning"
-             Title="上次退出状态" MaxWidth="720" Margin="24,64,24,24" VerticalAlignment="Top" HorizontalAlignment="Center" />
+    <shared:DynamicIslandToast x:Name="StatusIsland" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,12,0,0" />
     </Grid>
 </Window>

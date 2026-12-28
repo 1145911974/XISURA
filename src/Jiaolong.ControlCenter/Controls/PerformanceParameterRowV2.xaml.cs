@@ -185,6 +185,26 @@ public sealed partial class PerformanceParameterRowV2 : UserControl
     public void SetRecommendedValue(double value) => Rail.SetRecommendedValue(value);
     public Task SetRecommendedValueAnimatedAsync(double value) => Rail.SetRecommendedValueAnimatedAsync(value);
 
+    public void SetRange(double minimum, double maximum, double? recommendedValue = null)
+    {
+        if (Math.Abs(Minimum - minimum) < 0.001 && Math.Abs(Maximum - maximum) < 0.001 &&
+            (recommendedValue is null || Math.Abs(RecommendedValue - recommendedValue.Value) < 0.001))
+            return;
+
+        Minimum = minimum;
+        Maximum = maximum;
+        LimitValue = maximum;
+        if (recommendedValue is double recommended && double.IsFinite(recommended))
+            RecommendedValue = Math.Clamp(recommended, minimum, maximum);
+
+        Rail.Minimum = Minimum;
+        Rail.Maximum = Maximum;
+        Rail.LimitValue = LimitValue;
+        Rail.RecommendedValue = RecommendedValue;
+        if (configured)
+            Rail.Configure();
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (configured)

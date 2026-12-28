@@ -551,12 +551,17 @@ public sealed partial class HomeServiceRuntime
             mappingRecovery.Scope.ClientSessionId == AdmittedClientSessionId)
             mappingLeaseHeld |= !ControlExecutionJournal.FanCheckpointComplete(mappingRecovery.Checkpoint);
         // A target-only release retains the authority needed to restore mapping at session end.
+        bool mappingRestoredReleased = !mappingLeaseHeld &&
+            afterControls.FanEcMapping is { Restored: true, TargetReleaseVerified: true } restoredMapping &&
+            restoredMapping.CapturedAtUtc >= dispatchStartedUtc;
         bool fanTargetsReleased = command is ReleaseFanControlCommand && result is { State: CommandState.Applied, Error: null } &&
-            afterControls.ActiveFanControlPlan is null && afterControls.FanEcControl is { } ec &&
-            ec.CapturedAtUtc >= dispatchStartedUtc && (ec.Control & 0x0A) == 0 && ec.CpuTarget == 0 && ec.GpuTarget == 0 &&
-            (mappingLeaseHeld ? (ec.Initialization & 0x80) != 0 :
-                beforeControls.FanEcControl?.ExpectedInitialization is not byte expected ||
-                    (ec.Initialization & 0x80) == (expected & 0x80));
+            afterControls.ActiveFanControlPlan is null &&
+            (afterControls.FanEcControl is { } ec &&
+                ec.CapturedAtUtc >= dispatchStartedUtc && (ec.Control & 0x0A) == 0 && ec.CpuTarget == 0 && ec.GpuTarget == 0 &&
+                (mappingLeaseHeld ? (ec.Initialization & 0x80) != 0 :
+                    beforeControls.FanEcControl?.ExpectedInitialization is not byte expected ||
+                        (ec.Initialization & 0x80) == (expected & 0x80))
+             || mappingRestoredReleased);
         bool fanReleased = fanTargetsReleased && !mappingLeaseHeld;
         foreach (string field in TrackedCommandFields(command))
         {

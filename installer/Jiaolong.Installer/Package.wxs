@@ -3,12 +3,12 @@
   <Package
     Name="XISURA"
     Manufacturer="XISURA"
-    Version="1.0.120.0"
+    Version="1.0.174.0"
     UpgradeCode="6D5E0FE5-7C27-4BB5-AE48-CA1A5E7E9B39"
     Scope="perMachine"
     Codepage="65001"
     InstallerVersion="500">
-    <MediaTemplate EmbedCab="yes" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="JiaolongWaveApp.exe" SourceFile="$(var.PayloadPublishDir)\Assets\Brand\JiaolongWaveApp.ico" />
     <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer XISURA is already installed." />
     <Property Id="XISURA_SERVICE_ARGUMENTS" Secure="yes" />

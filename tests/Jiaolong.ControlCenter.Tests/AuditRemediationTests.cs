@@ -135,7 +135,9 @@ public sealed class AuditRemediationTests
             "Preset ceiling visibility must update when its toggle changes.");
         string fanXaml = Read("Prototype/Controls/FanWorkspaceV2.xaml");
         StringAssert.Contains(fanXaml, "x:Name=\"FixedTargetStatusText\"");
-        StringAssert.Contains(fanXaml, "设定目标（非实测）");
+        StringAssert.Contains(fanXaml, "目标转速");
+        Assert.IsFalse(fanXaml.Contains("非实测", StringComparison.Ordinal));
+        Assert.IsFalse(live.Contains("非实测", StringComparison.Ordinal));
         StringAssert.Contains(live, "当前固定目标");
     }
 
@@ -160,6 +162,11 @@ public sealed class AuditRemediationTests
         StringAssert.Contains(FormatToolbar(true, "游戏 · 预设 1", "游戏 · 预设 1", false, null, true), "正在编辑预设：游戏 · 预设 1 · 保存不改变当前电脑");
         StringAssert.Contains(FormatToolbar(false, "游戏 · 预设 1", "游戏 · 预设 1", true, null, true), "随模式应用");
         StringAssert.Contains(FormatToolbar(false, "游戏 · 预设 1", null, false, "游戏 · 预设 2", false), "不随模式切换");
+
+        string windowXaml = Read("Prototype/PrototypeWindow.xaml");
+        StringAssert.Contains(windowXaml, "x:Name=\"StatusIsland\"");
+        Assert.IsFalse(windowXaml.Contains("x:Name=\"RestoreInfo\"", StringComparison.Ordinal));
+        Assert.IsFalse(windowXaml.Contains("x:Name=\"PreviousRestorationInfo\"", StringComparison.Ordinal));
     }
 
     private static string Read(string relativePath)

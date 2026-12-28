@@ -46,7 +46,7 @@ public sealed class NvidiaClockLimitTransport
     public async Task<NvidiaPowerRange> ReadPowerRangeAsync(NvidiaClockDevice device, CancellationToken token)
     {
         _ = BuildArguments(device, null);
-        var output = await RunAsync(["-i", device.Uuid, "--query-gpu=power.min_limit,power.max_limit,power.default_limit,power.limit", "--format=csv,noheader,nounits"], token);
+        var output = await RunAsync(["-i", device.Uuid, "--query-gpu=power.min_limit,power.max_limit,power.default_limit,enforced.power.limit", "--format=csv,noheader,nounits"], token);
         return ParsePowerRange(output);
     }
 

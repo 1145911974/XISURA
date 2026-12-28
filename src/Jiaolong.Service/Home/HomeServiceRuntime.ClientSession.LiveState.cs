@@ -52,7 +52,9 @@ public sealed partial class HomeServiceRuntime
                 actual.GpuVf.Nodes.Any(node => node is null)) return "GpuLiveStateUnreadable";
             if (actual.KeyboardLighting is null || actual.KeyboardLightingPreviewActive || session.Baseline.KeyboardLighting is null)
                 return "LightingLiveStateUnreadable";
-            if (satisfiedPlan is not null && (satisfiedPlan.Steps.Any(step => !ExitMatches(step, actual, true)) ||
+            if (satisfiedPlan is not null && (satisfiedPlan.Steps.Any(step =>
+                    !(!actual.KeyboardLightingPreviewActive && IsUntouchedLightingStep(step, saved.Current?.Fields.Keys)) &&
+                    !ExitMatches(step, actual, true)) ||
                 !System.Text.Json.JsonElement.DeepEquals(System.Text.Json.JsonSerializer.SerializeToElement(actual.QuickSettings),
                     System.Text.Json.JsonSerializer.SerializeToElement(session.Baseline.QuickSettings))))
                 return "LegacyEmptyExitTargetUnmet";
@@ -62,6 +64,8 @@ public sealed partial class HomeServiceRuntime
             foreach (var page in new[] { ControlPageId.Performance, ControlPageId.Gpu, ControlPageId.Lighting, ControlPageId.Fan })
             {
                 if (nativeFanRecovery && page == ControlPageId.Fan || nativeGpuRecovery && page == ControlPageId.Gpu) continue;
+                if (page == ControlPageId.Lighting && !saved.Current.Fields.Keys.Any(k => k.StartsWith("lighting.", StringComparison.OrdinalIgnoreCase)))
+                    continue;
                 string prefix = page.ToString().ToLowerInvariant() + ".";
                 var expected = ControlPlanCompiler.Read(page, baseline);
                 var observed = ControlPlanCompiler.Read(page, actual);
@@ -87,6 +91,16 @@ public sealed partial class HomeServiceRuntime
                             satisfiedPlan?.Steps.FirstOrDefault(step => step.Key == key)?.TargetDetails ?? CaptureCpuRestoration(field, baseline.CpuTuning);
                         matches = details is not null && SameRestoration(details, CaptureCpuRestoration(field, actual.CpuTuning));
                     }
+                    else if (page == ControlPageId.Fan && field == "strongCooling")
+                    {
+                        matches = LegacyStrongCoolingMatches(
+                            expected.GetValueOrDefault(field),
+                            observed.GetValueOrDefault(field),
+                            hasStrongCoolingWrite: saved.Current.Fields.ContainsKey("fan.strongCooling"),
+                            baselineFirmwareFlag: session.Baseline.StrongCoolingFirmwareFlag,
+                            actualStrongCooling: actual.StrongCooling,
+                            actualFirmwareFlag: actual.StrongCoolingFirmwareFlag);
+                    }
                     else matches = ExitSame(expected.GetValueOrDefault(field), observed.GetValueOrDefault(field));
                     if (!matches) return "LiveStateConflict:" + key;
                 }
@@ -108,11 +122,28 @@ public sealed partial class HomeServiceRuntime
         return null;
     }
 
+    internal static bool LegacyStrongCoolingMatches(
+        SettingRequest? expected,
+        SettingRequest? observed,
+        bool hasStrongCoolingWrite,
+        bool? baselineFirmwareFlag,
+        bool? actualStrongCooling,
+        bool? actualFirmwareFlag)
+    {
+        if (ExitSame(expected, observed)) return true;
+        return !hasStrongCoolingWrite &&
+            baselineFirmwareFlag is null &&
+            actualStrongCooling == false &&
+            actualFirmwareFlag is bool liveFirmware &&
+            ExitSame(expected, SettingRequest.Set(liveFirmware));
+    }
+
     private static bool CanRestorePriorNativeFan(ClientControlSessionSnapshot session, ControlJournalSnapshot saved)
     {
         var scope = new FanEcRecoveryScope(session.ServiceSessionId, session.Handle.HardwareEpoch, session.Handle.SessionId, session.OwnerSid, session.Identity);
         return saved.Current!.Fields.Keys.Any(key => key.StartsWith("fan.")) &&
-            (saved.FanEcRecovery?.Scope == scope || ControlExecutionJournal.IsFanFirmwareOnlyRecovery(session, saved)) &&
+            (saved.FanEcRecovery?.Scope == scope || ControlExecutionJournal.IsFanFirmwareOnlyRecovery(session, saved) ||
+             ControlExecutionJournal.IsUnwrittenFailedFanRecovery(session, saved)) &&
             session.Baseline.StrongCooling is bool original && (saved.FanFirmwareRecovery?.Scope == scope
                 ? saved.FanFirmwareRecovery.OriginalBefore == (original ? 1 : 0) : !original);
     }

@@ -60,4 +60,24 @@ public sealed class FanCeilingTests
         Assert.IsFalse(ceiling.Update(1800, telemetry with { GpuTemperatureC = 87 }));
         Assert.IsFalse(ceiling.Update(1800, telemetry with { CpuFanRpm = null }));
     }
+
+    [TestMethod]
+    public void Shared_curve_drives_both_fans_synchronously_using_peak_temperature_while_independent_curves_stay_separate()
+    {
+        var method = typeof(WindowsHomeHardwareProvider).GetMethod("TryTargets", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var sharedCurve = new FanControlPlan([new(30, 20), new(50, 20), new(60, 100), new(100, 100)]);
+        var asymmetricTelemetry = new HardwareSnapshot(DateTimeOffset.UtcNow, "normal", 59, 46, null, null);
+
+        object?[] sharedArgs = [sharedCurve, asymmetricTelemetry, (byte)0, (byte)0];
+        Assert.IsTrue((bool)method.Invoke(null, sharedArgs)!);
+        byte expectedSharedEc = (byte)Math.Clamp((int)Math.Round((1800 + (92d * 40)) / 100), 18, 58);
+        Assert.AreEqual(expectedSharedEc, sharedArgs[2]);
+        Assert.AreEqual(expectedSharedEc, sharedArgs[3], "Shared fan curve (GpuPoints == null) must drive both CPU and GPU fans identically using max temperature.");
+
+        var independentCurve = sharedCurve with { GpuPoints = [new(30, 20), new(50, 20), new(60, 100), new(100, 100)] };
+        object?[] independentArgs = [independentCurve, asymmetricTelemetry, (byte)0, (byte)0];
+        Assert.IsTrue((bool)method.Invoke(null, independentArgs)!);
+        Assert.AreEqual(expectedSharedEc, independentArgs[2]);
+        Assert.AreEqual((byte)26, independentArgs[3], "Independent curves must still evaluate CPU and GPU sensors independently.");
+    }
 }

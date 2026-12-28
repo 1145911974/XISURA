@@ -14,7 +14,6 @@ public sealed partial class GpuWorkspaceV2
     private readonly MotionSettingsService monitorMotion = new();
     private TimeSpan lastDisplayRouteRead = TimeSpan.FromSeconds(-1);
     private bool monitorSubscribed;
-    private long lastMonitorFrameTimestamp;
     private bool reducedMotion;
     public bool ReducedMotion
     {
@@ -46,10 +45,9 @@ public sealed partial class GpuWorkspaceV2
             snapshot.GpuFrequencyMhz, snapshot.GpuMemoryUsedGb, snapshot.GpuMemoryTotalGb, snapshot.GpuFanRpm];
         for (int i = 0; i < values.Length; i++) monitorValues[i].SetTarget(values[i], monitorClock.Elapsed.TotalSeconds, seconds);
         RenderMonitorValues();
-        if (monitorValues.Any(value => value.IsActive) && !monitorSubscribed)
+        if (monitorValues.Any(value => value.IsActive) && !monitorSubscribed && DispatcherQueue is { } queue)
         {
-            lastMonitorFrameTimestamp = 0;
-            CompositionTarget.Rendering += OnMonitorFrame;
+            UiFrameTicker.GetForQueue(queue).SetSubscription(this, OnMonitorTick, UiFrameRate.High);
             monitorSubscribed = true;
         }
         else if (!monitorValues.Any(value => value.IsActive)) StopMonitorMotion();
@@ -65,7 +63,7 @@ public sealed partial class GpuWorkspaceV2
         ActiveDisplayRouteText.Text = WindowsDisplayRouteReader.ReadStatus(session?.State?.Controls.MuxMode);
     }
 
-    private void OnMonitorFrame(object? sender, object args)
+    private void OnMonitorTick()
     {
         if (!MonitorVisible())
         {
@@ -77,9 +75,6 @@ public sealed partial class GpuWorkspaceV2
         double elapsed = monitorClock.Elapsed.TotalSeconds;
         foreach (var value in monitorValues) value.Advance(elapsed);
         bool active = monitorValues.Any(value => value.IsActive);
-        long now = Stopwatch.GetTimestamp();
-        if (active && now - lastMonitorFrameTimestamp < Stopwatch.Frequency / 30) return;
-        lastMonitorFrameTimestamp = now;
         RenderMonitorValues();
         if (!active) StopMonitorMotion();
     }
@@ -106,7 +101,8 @@ public sealed partial class GpuWorkspaceV2
     private void StopMonitorMotion()
     {
         if (!monitorSubscribed) return;
-        CompositionTarget.Rendering -= OnMonitorFrame;
+        if (DispatcherQueue is { } queue)
+            UiFrameTicker.GetForQueue(queue).Unsubscribe(this);
         monitorSubscribed = false;
     }
 }

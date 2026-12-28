@@ -19,8 +19,7 @@ public sealed class NativeModeLightingFollowWorker(AdaptiveAutomationStateStore 
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
-        do
+        while (!stoppingToken.IsCancellationRequested)
         {
             try { await TickAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
@@ -28,8 +27,14 @@ public sealed class NativeModeLightingFollowWorker(AdaptiveAutomationStateStore 
             {
                 logger.LogWarning(error, "Native mode lighting follow could not evaluate the current target");
                 await Task.Delay(1000, stoppingToken);
+                continue;
             }
-        } while (await timer.WaitForNextTickAsync(stoppingToken));
+            var delay = configuredFollow && !runtime.IsSuspended && runtime.State.SupportState == DeviceSupportState.Ready
+                ? TimeSpan.FromMilliseconds(250)
+                : TimeSpan.FromMilliseconds(1500);
+            try { await Task.Delay(delay, stoppingToken); }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
+        }
     }
 
     private async Task TickAsync(CancellationToken token)

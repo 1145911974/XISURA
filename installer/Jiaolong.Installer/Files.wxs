@@ -5,11 +5,11 @@
       <Files Include="$(var.PayloadPublishDir)\**">
         <Exclude Files="$(var.PayloadPublishDir)\Jiaolong.Service.exe" />
         <Exclude Files="$(var.PayloadPublishDir)\Jiaolong.ControlCenter.exe" />
-        <!-- These optional SDK translations use LANGIDs rejected by Windows Installer ICE03.
+        <Exclude Files="$(var.PayloadPublishDir)\Microsoft.ui.xaml.dll" />
+        <Exclude Files="$(var.PayloadPublishDir)\Microsoft.UI.Xaml.Phone.dll" />
+        <!-- Optional SDK locale dirs rejected by Windows Installer ICE03 (File.Language > 20 chars)
+             are removed in ValidateOfflinePayload before WiX harvests this payload, avoiding WIX8601.
              Keep the application's zh-CN resources and English fallback; do not bypass MSI validation. -->
-        <Exclude Files="$(var.PayloadPublishDir)\mi-NZ\**" />
-        <Exclude Files="$(var.PayloadPublishDir)\ug-CN\**" />
-        <Exclude Files="$(var.PayloadPublishDir)\gd-gb\**" />
       </Files>
       <Component Id="ControlCenterComponent" Guid="12DF8357-7138-4771-AD64-CCBE517B00D9">
         <File Id="ControlCenterExecutable" Source="$(var.PayloadPublishDir)\Jiaolong.ControlCenter.exe" KeyPath="yes">
@@ -20,6 +20,12 @@
                     Description="XISURA" Advertise="yes" WorkingDirectory="INSTALLFOLDER"
                     Icon="JiaolongWaveApp.exe" IconIndex="0" />
         </File>
+      </Component>
+      <Component Id="WinUiXamlRuntimeComponent" Guid="*">
+        <File Id="WinUiXamlRuntimeDll" Source="$(var.PayloadPublishDir)\Microsoft.ui.xaml.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="WinUiXamlPhoneRuntimeComponent" Guid="*">
+        <File Id="WinUiXamlPhoneRuntimeDll" Source="$(var.PayloadPublishDir)\Microsoft.UI.Xaml.Phone.dll" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>

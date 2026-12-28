@@ -195,12 +195,9 @@ public sealed class PrototypeContractTests
         foreach (var host in new[] { "OfficeIconGlowHost", "GamingIconGlowHost", "TurboIconGlowHost", "CustomIconGlowHost" })
             StringAssert.Contains(xaml, $"x:Name=\"{host}\"");
         Assert.IsFalse(xaml.Contains("<RadialGradientBrush", StringComparison.Ordinal));
-        StringAssert.Contains(code, "icon.GetAlphaMask()");
-        StringAssert.Contains(code, "compositor.CreateDropShadow()");
-        StringAssert.Contains(code, "dropShadow.Mask");
-        StringAssert.Contains(code, "BlurRadius = 16f");
-        StringAssert.Contains(code, "Offset = Vector3.Zero");
-        StringAssert.Contains(code, "ElementCompositionPreview.SetElementChildVisual");
+        StringAssert.Contains(code, "new RadialGradientBrush");
+        StringAssert.Contains(code, "IsHitTestVisible = false");
+        StringAssert.Contains(code, "host.Children.Add(ellipse)");
     }
 
     [TestMethod]
@@ -239,7 +236,8 @@ public sealed class PrototypeContractTests
         var automation = ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", "NavAutomationFilled.svg");
 
         StringAssert.Contains(hero, "x:Name=\"AutomaticModeButton\"");
-        StringAssert.Contains(hero, "NavAutomationFilled.svg");
+        StringAssert.Contains(hero, "KineticIcon");
+        StringAssert.Contains(hero, "IconKind=\"NavAutomation\"");
         StringAssert.Contains(automation, "id=\"automation-trigger-cycle\"");
     }
 
@@ -722,7 +720,7 @@ public sealed class PrototypeContractTests
         StringAssert.Contains(curveCode, "Viewport.Clip = viewportClip");
         StringAssert.Contains(curveCode, "new Rect(0, 0, ActualWidth, ActualHeight)");
         StringAssert.Contains(curveCode, "CurveLine.Data = lineGeometry");
-        StringAssert.Contains(curveCode, "1d / 30d");
+        StringAssert.Contains(curveCode, "1d / 15d");
         StringAssert.Contains(curveCode, "new Rect(0, 0, ActualWidth, ActualHeight)");
 
         Assert.IsFalse(panel.Contains("ThermalVisualHost", StringComparison.Ordinal));
@@ -891,9 +889,9 @@ public sealed class PrototypeContractTests
         StringAssert.Contains(hero, "XISURA");
         Assert.IsFalse(hero.Contains("Series", StringComparison.Ordinal));
         StringAssert.Contains(hero, "branding:HeroLogoControl");
-        foreach (var icon in new[] { "HomeMonitorCpuFilled.svg", "HomeMonitorGpuFilled.svg", "HomeMonitorStorageFilled.svg", "HomeMonitorFanFilled.svg" })
+        foreach (var icon in new[] { "HomeMonitorCpuFilled.svg", "HomeMonitorGpuFilled.svg", "HomeMonitorMemoryFilled.svg", "HomeMonitorStorageFilled.svg", "HomeMonitorFanFilled.svg" })
             StringAssert.Contains(grid, icon);
-        foreach (var icon in new[] { "HomeModeOfficeOutline.svg", "HomeModeGamingOutline.svg", "HomeModeTurboOutline.svg", "HomeModeCustomOutline.svg" })
+        foreach (var icon in new[] { "IconKind=\"ModeOffice\"", "IconKind=\"ModeGaming\"", "IconKind=\"ModeTurbo\"", "IconKind=\"ModeCustom\"" })
             StringAssert.Contains(modeBar, icon);
         foreach (var card in new[] { "OfficeCard", "GamingCard", "TurboCard", "CustomCard" })
             StringAssert.Contains(modeBar, $"x:Name=\"{card}\"");
@@ -905,10 +903,91 @@ public sealed class PrototypeContractTests
         var sidebar = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "HomeSidebar.xaml");
 
         foreach (var name in new[] { "Home", "Performance", "Gpu", "Fan", "Lighting", "Automation", "Settings" })
-            StringAssert.Contains(sidebar, $"Nav{name}Filled.svg");
+        {
+            StringAssert.Contains(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", $"Nav{name}Outline.svg"), "<svg");
+            StringAssert.Contains(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", $"Nav{name}Filled.svg"), "<svg");
+            StringAssert.Contains(sidebar, $"Nav{name}");
+        }
 
+        StringAssert.Contains(sidebar, "Margin=\"44,0,0,0\"");
+        StringAssert.Contains(sidebar, "HorizontalAlignment=\"Center\"");
+        StringAssert.Contains(sidebar, "KineticIcon");
+        StringAssert.Contains(sidebar, "Width=\"28\" Height=\"28\"");
+        StringAssert.Contains(sidebar, "Width=\"292\"");
+        StringAssert.Contains(sidebar, "Height=\"74\"");
+        var sidebarCode = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "HomeSidebar.xaml.cs");
+        StringAssert.Contains(sidebarCode, "KineticIcon");
+        StringAssert.Contains(sidebarCode, "icon.SetActive(");
+        Assert.IsFalse(sidebarCode.Contains("TriggerNavFanSpin", StringComparison.Ordinal));
+        Assert.IsFalse(sidebarCode.Contains("strongCoolingSpinStoryboard", StringComparison.Ordinal));
+        Assert.IsFalse(sidebarCode.Contains("RepeatBehavior.Forever", StringComparison.Ordinal));
+        var modeBarXaml = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "HomeModeBar.xaml");
+        StringAssert.Contains(modeBarXaml, "KineticIcon");
+        var trayCode = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "TrayQuickConsoleWindow.xaml.cs");
+        StringAssert.Contains(trayCode, "KineticIcon");
+        var lightingCode = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "LightingWorkspaceV2.xaml.cs");
+        StringAssert.Contains(lightingCode, "LidLogoIcon.SetActive(");
+        var muxCode = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "GpuRouteDiagram.xaml.cs");
+        StringAssert.Contains(muxCode, "HybridIcon.SetActive(");
+        StringAssert.Contains(muxCode, "DiscreteIcon.SetActive(");
+        var autoXaml = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "AutomationWorkspaceV2.xaml");
+        StringAssert.Contains(autoXaml, "prototype:KineticIcon");
+        var allKinds = Jiaolong_ControlCenter.Prototype.Controls.KineticIconRegistry.GetDefinedKinds();
+        foreach (var kind in Enum.GetValues<Jiaolong_ControlCenter.Prototype.Controls.KineticIconKind>())
+        {
+            Assert.IsTrue(allKinds.Contains(kind), $"Missing KineticIcon definition for {kind}");
+            var def = Jiaolong_ControlCenter.Prototype.Controls.KineticIconRegistry.Get(kind);
+            Assert.IsTrue(def.Parts.Count > 0, $"KineticIcon {kind} must have at least one part");
+            foreach (var part in def.Parts)
+            {
+                Assert.IsTrue(double.IsFinite(part.PivotX) && double.IsFinite(part.PivotY));
+                Assert.IsTrue(part.InactiveLayers.Count + part.ActiveFillLayers.Count + part.ActiveStrokeLayers.Count + part.AccentOnlyLayers.Count > 0);
+            }
+            Assert.IsTrue(def.Parts.Any(p => p.InactivePose != p.ActivePose), $"KineticIcon {kind} must animate between distinct InactivePose and ActivePose");
+        }
+        var perfNeedle = Jiaolong_ControlCenter.Prototype.Controls.KineticIconRegistry.Get(Jiaolong_ControlCenter.Prototype.Controls.KineticIconKind.NavPerformance).Parts.Single(p => p.Name == "needle");
+        Assert.IsTrue(perfNeedle.InactivePose.Rotation < perfNeedle.ActivePose.Rotation, "Performance gauge needle must sweep continuously from left (inactive) to right (active)");
+        Assert.IsTrue(Jiaolong_ControlCenter.Prototype.Controls.KineticIconRegistry.Get(Jiaolong_ControlCenter.Prototype.Controls.KineticIconKind.NavFan).Parts.Single(p => p.Name == "rotor").Transition.ForwardCoastOnOff);
+        Assert.IsTrue(Jiaolong_ControlCenter.Prototype.Controls.KineticIconRegistry.Get(Jiaolong_ControlCenter.Prototype.Controls.KineticIconKind.QuickStrongCooling).Parts.Single(p => p.Name == "rotor").Transition.ForwardCoastOnOff);
+        var quickMappings = Jiaolong_ControlCenter.Prototype.QuickMenu.QuickMenuCatalog.CreateDefault()
+            .Select(item => Jiaolong_ControlCenter.Prototype.Controls.KineticIcon.FromQuickSetting(item.Kind))
+            .ToArray();
+        Assert.AreEqual(quickMappings.Length, quickMappings.Distinct().Count(), "Every quick menu item must map to a unique KineticIconKind");
+        var autoSig = string.Join("|", Jiaolong_ControlCenter.Prototype.Controls.KineticIconRegistry.Get(Jiaolong_ControlCenter.Prototype.Controls.KineticIconKind.NavAutomation).Parts.SelectMany(p => p.InactiveLayers.Select(l => l.Data)));
+        var rrSig = string.Join("|", Jiaolong_ControlCenter.Prototype.Controls.KineticIconRegistry.Get(Jiaolong_ControlCenter.Prototype.Controls.KineticIconKind.QuickRefreshRate).Parts.SelectMany(p => p.InactiveLayers.Select(l => l.Data)));
+        Assert.AreNotEqual(autoSig, rrSig, "NavAutomation and QuickRefreshRate must have distinct vector designs");
+        StringAssert.Contains(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", "LidLogoOutline.svg"), "<svg");
+        StringAssert.Contains(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", "MuxHybridFilled.svg"), "<svg");
+        StringAssert.Contains(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", "MuxDiscreteFilled.svg"), "<svg");
         var navigation = sidebar[..sidebar.IndexOf("Canvas.Left=\"36\" Canvas.Top=\"738\"", StringComparison.Ordinal)];
         Assert.IsFalse(navigation.Contains("<FontIcon", StringComparison.Ordinal));
+        Assert.IsFalse(navigation.Contains("Opacity=\"0.72\"", StringComparison.Ordinal));
+        StringAssert.Contains(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", "HomeMonitorMemoryFilled.svg"), "<svg");
+        StringAssert.Contains(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", "HomeModeOfficeFilled.svg"), "<svg");
+        StringAssert.Contains(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", "LidLogo.svg"), "<svg");
+        var lightingXaml = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "LightingWorkspaceV2.xaml");
+        StringAssert.Contains(lightingXaml, "IconKind=\"LidLogo\"");
+        var perfXaml = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "PerformanceWorkspaceV2.xaml");
+        foreach (var perfIcon in new[] { "PerfCurveOptimizer.svg", "PerfFrequencyLimit.svg", "PerfTemperatureWall.svg", "PerfSustainedPower.svg", "PerfBurstPower.svg" })
+        {
+            StringAssert.Contains(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", perfIcon), "<svg");
+            StringAssert.Contains(perfXaml, perfIcon);
+        }
+        StringAssert.Contains(perfXaml, "Width=\"34\" Height=\"34\"");
+        var kineticCode = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "KineticIcon.cs");
+        StringAssert.Contains(kineticCode, "updatingIsActiveProperty = true;");
+        StringAssert.Contains(kineticCode, "!icon.updatingIsActiveProperty");
+        Assert.IsFalse(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", "PerfFrequencyLimit.svg").Contains("y1=\"4.4\"", StringComparison.Ordinal));
+        var repoRoot = new DirectoryInfo(global::Jiaolong.ControlCenter.Tests.TestSourceRoot.Path);
+        while (repoRoot.Parent is not null && !File.Exists(Path.Combine(repoRoot.FullName, "Jiaolong.ControlCenter.slnx"))) repoRoot = repoRoot.Parent;
+        Assert.IsTrue(File.Exists(Path.Combine(repoRoot.FullName, "src", "Jiaolong.ControlCenter", "Assets", "QuickMenu", "QuickBackplateActive.png")));
+        Assert.IsTrue(File.Exists(Path.Combine(repoRoot.FullName, "src", "Jiaolong.ControlCenter", "Assets", "QuickMenu", "QuickStrongCoolingActive.png")));
+        Assert.IsTrue(File.Exists(Path.Combine(repoRoot.FullName, "src", "Jiaolong.ControlCenter", "Assets", "Automation", "StrategyQuietActive.png")));
+        Assert.IsTrue(File.Exists(Path.Combine(repoRoot.FullName, "src", "Jiaolong.ControlCenter", "Assets", "Automation", "DecisionPower.png")));
+        var v2Res = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PerformanceV2Resources.xaml");
+        var advStart = v2Res.IndexOf("x:Key=\"PerformanceV2AdvancedButtonStyle\"", StringComparison.Ordinal);
+        var advStyle = v2Res[advStart..];
+        Assert.IsFalse(advStyle.Contains("ControlButtonNeutralBrush", StringComparison.Ordinal));
         StringAssert.Contains(sidebar, "Width=\"292\"");
         StringAssert.Contains(sidebar, "Height=\"1045\"");
         StringAssert.Contains(sidebar, "Canvas.Top=\"738\"");
@@ -971,10 +1050,14 @@ public sealed class PrototypeContractTests
         StringAssert.Contains(editor, "<ColumnDefinition Width=\"250\" />");
         StringAssert.Contains(editor, "ColumnSpacing=\"20\"");
         StringAssert.Contains(editor, "HorizontalScrollBarVisibility=\"Disabled\"");
-        StringAssert.Contains(editor, "CanReorderItems=\"True\"");
-        StringAssert.Contains(editor, "ItemWidth=\"68\"");
-        StringAssert.Contains(editor, "TargetType=\"GridViewItem\"");
-        StringAssert.Contains(editor, "Loaded=\"OnPreviewGridLoaded\"");
+        StringAssert.Contains(editor, "x:Name=\"DragHitLayer\"");
+        StringAssert.Contains(editor, "x:Name=\"DragGhost\"");
+        StringAssert.Contains(editor, "x:Name=\"SlotGuidesCanvas\"");
+        StringAssert.Contains(editor, "x:Name=\"PreviewTilesCanvas\"");
+        StringAssert.Contains(editor, "x:Name=\"DropTargetIndicator\"");
+        StringAssert.Contains(editor, "PointerPressed=\"OnPreviewPointerPressed\"");
+        StringAssert.Contains(editor, "PointerMoved=\"OnPreviewPointerMoved\"");
+        StringAssert.Contains(editor, "PointerReleased=\"OnPreviewPointerReleased\"");
         Assert.IsFalse(sidebar.Contains("FlyoutPresenterStyle", StringComparison.Ordinal));
         StringAssert.Contains(sidebarCodeBehind, "quickMenuEditor");
         StringAssert.Contains(sidebarCodeBehind, "XamlRoot = XamlRoot");
@@ -995,7 +1078,8 @@ public sealed class PrototypeContractTests
         StringAssert.Contains(editor, "Loaded=\"OnOptionToggleLoaded\"");
         StringAssert.Contains(editor, "PrototypeQuickMenuCheckToggleStyle");
         StringAssert.Contains(editorCodeBehind, "RefreshSelectionAvailability");
-        StringAssert.Contains(editorCodeBehind, "panel.MaximumRowsOrColumns = 3");
+        StringAssert.Contains(editorCodeBehind, "MotionSpringHelper.AnimateTranslation");
+        StringAssert.Contains(editorCodeBehind, "SlotOrigin");
         StringAssert.Contains(editorCodeBehind, "Tag: QuickSettingKind kind");
         StringAssert.Contains(editorCodeBehind, "var enabled = toggle.IsChecked == true;");
         StringAssert.Contains(editorCodeBehind, "SynchronizeOptionToggle(toggle, useTransitions: true)");
@@ -1022,7 +1106,7 @@ public sealed class PrototypeContractTests
         Assert.IsFalse(editorCodeBehind.Contains("Options.Clear()", StringComparison.Ordinal));
         Assert.IsFalse(editorCodeBehind.Contains("PreviewItems.Clear()", StringComparison.Ordinal));
         StringAssert.Contains(editorCodeBehind, "OptionsRepeater.ItemsSource = Options");
-        StringAssert.Contains(editorCodeBehind, "PreviewGrid.ItemsSource = PreviewItems");
+        StringAssert.Contains(editorCodeBehind, "SlotGuidesCanvas");
     }
 
     [TestMethod]
@@ -1118,7 +1202,8 @@ public sealed class PrototypeContractTests
         var hero = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "HomeHero.xaml");
         Assert.IsFalse(hero.Contains("Assets/StrongCooling/Frames", StringComparison.Ordinal));
         StringAssert.Contains(hero, "x:Name=\"AutoModeHaloLayer\"");
-        StringAssert.Contains(hero, "Assets/Icons/NavAutomationFilled.svg");
+        StringAssert.Contains(hero, "IconKind=\"NavAutomation\"");
+        StringAssert.Contains(ReadSource("src", "Jiaolong.ControlCenter", "Assets", "Icons", "NavAutomationFilled.svg"), "<svg");
     }
 
     [TestMethod]
@@ -1201,6 +1286,47 @@ public sealed class PrototypeContractTests
         Assert.IsFalse(tray.Contains("TelemetryStatusText", StringComparison.Ordinal));
         StringAssert.Contains(windowCode, "TimeSpan.FromSeconds(1)");
         StringAssert.Contains(windowCode, "homeSession.Status != HomeSessionStatus.Connected");
+    }
+
+    [TestMethod]
+    public void Desktop_osd_accent_colors_horizontal_collapse_and_tray_telemetry_wake_contracts_hold()
+    {
+        Assert.AreEqual(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x8A, 0x1F),
+            PrototypeWindow.ResolveOsdAccentColor(Jiaolong.Contracts.Models.ControlModeId.Gaming));
+        Assert.AreEqual(Windows.UI.Color.FromArgb(0xFF, 0x16, 0x77, 0xFF),
+            PrototypeWindow.ResolveOsdAccentColor(Jiaolong.Contracts.Models.ControlModeId.Office));
+        Assert.AreEqual(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x31, 0x41),
+            PrototypeWindow.ResolveOsdAccentColor(Jiaolong.Contracts.Models.ControlModeId.Turbo));
+        Assert.AreEqual(Windows.UI.Color.FromArgb(0xFF, 0x9A, 0x5C, 0xFF),
+            PrototypeWindow.ResolveOsdAccentColor(Jiaolong.Contracts.Models.ControlModeId.Custom1));
+
+        var collapsed = OsdOverlayWindow.ComputeHorizontalPillFrame(0, closing: true, 40, 220, 1.5, 330, 60);
+        Assert.AreEqual(40d, collapsed.WidthDip, 1e-6);
+        Assert.AreEqual(0d, collapsed.ContentOpacity, 1e-6);
+        Assert.AreEqual(0d, collapsed.WindowOpacity, 1e-6);
+        Assert.AreEqual(60, collapsed.RegionWidthPx);
+        Assert.AreEqual(135, collapsed.RegionLeftPx);
+
+        var midClosing = OsdOverlayWindow.ComputeHorizontalPillFrame(0.4, closing: true, 40, 220, 1.5, 330, 60);
+        Assert.IsTrue(midClosing.WidthDip > 40d && midClosing.WidthDip < 220d);
+        Assert.AreEqual(0d, midClosing.ContentOpacity, 1e-6, "Closing collapse must fade text out before narrowing hides it.");
+        Assert.AreEqual(1d, midClosing.WindowOpacity, 1e-6);
+
+        var full = OsdOverlayWindow.ComputeHorizontalPillFrame(1, closing: false, 40, 220, 1.5, 330, 60);
+        Assert.AreEqual(220d, full.WidthDip, 1e-6);
+        Assert.AreEqual(1d, full.ContentOpacity, 1e-6);
+        Assert.AreEqual(1d, full.WindowOpacity, 1e-6);
+        Assert.AreEqual(0, full.RegionLeftPx);
+        Assert.AreEqual(330, full.RegionWidthPx);
+
+        Assert.IsFalse(PrototypeWindow.ComputeEffectiveForegroundVisibility(false, false));
+        Assert.IsTrue(PrototypeWindow.ComputeEffectiveForegroundVisibility(true, false));
+        Assert.IsTrue(PrototypeWindow.ComputeEffectiveForegroundVisibility(false, true));
+
+        var osdCode = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "OsdOverlayWindow.xaml.cs");
+        Assert.IsFalse(osdCode.Contains("dockPosition.Y - offsetY", StringComparison.Ordinal));
+        var trayCode = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "TrayQuickConsoleWindow.xaml.cs");
+        StringAssert.Contains(trayCode, "ConsoleVisibilityChanged?.Invoke");
     }
 
     private static string ReadSource(params string[] segments)

@@ -16,6 +16,9 @@ public sealed partial class FanWorkspaceV2
     private PresetKey? appliedFanKey;
     private FanCurveState? appliedFanPreset;
     private long appliedFanRevision = -1;
+    private FanCurveState? rememberedLiveDraft;
+    private bool rememberedAutoCeilingEnabled;
+    private int rememberedAutoCeilingRpm = 5800;
 
     public async Task PausePresetFollowingAsync(CancellationToken token)
     {
@@ -38,13 +41,16 @@ public sealed partial class FanWorkspaceV2
 
     public async void SetFollowPresetTarget(PresetKey key)
     {
-        await Task.CompletedTask;
-        followFanTarget = key;
-        if (session?.State?.Controls.ExecutionState?.Pages.FirstOrDefault(p => p.Page == ControlPageId.Fan) is { } page)
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            if (page.State == Jiaolong.Contracts.Models.ApplyState.Confirmed) PresetToolbar.SetCurrentPreset(page.Key);
-            else if (page.Key is { } submitted) PresetToolbar.SetSubmittedPreset(submitted);
-        }
+            await Task.CompletedTask;
+            followFanTarget = key;
+            if (session?.State?.Controls.ExecutionState?.Pages.FirstOrDefault(p => p.Page == ControlPageId.Fan) is { } page)
+            {
+                if (page.State == Jiaolong.Contracts.Models.ApplyState.Confirmed) PresetToolbar.SetCurrentPreset(page.Key);
+                else if (page.Key is { } submitted) PresetToolbar.SetSubmittedPreset(submitted);
+            }
+        }, "FanWorkspaceV2.SetFollowPresetTarget", null);
     }
 
     private async void UpdateFanActiveBadge(HomeStateSnapshot state)
@@ -93,8 +99,70 @@ public sealed partial class FanWorkspaceV2
         awaitingFixedTarget = false;
         awaitingCurveTarget = false;
         int profile = editingKey.Mode == ControlModeId.Office ? 0 : editingKey.Mode == ControlModeId.Turbo ? 2 : 1;
-        RestoreDraft(CreateReadbackDraft(state.Controls.ActiveFanControlPlan, profile));
+        var livePlan = state.Controls.ActiveFanControlPlan;
+        var merged = MergeLiveReadbackDraft(livePlan, profile, rememberedLiveDraft);
+        if (livePlan is { Strategy: "Auto" })
+        {
+            rememberedAutoCeilingEnabled = livePlan.MaximumRpm.HasValue;
+            if (livePlan.MaximumRpm is int ceiling) rememberedAutoCeilingRpm = ceiling;
+        }
+        else if (livePlan is null)
+        {
+            rememberedAutoCeilingEnabled = false;
+        }
+        rememberedLiveDraft = merged;
+        RestoreDraft(
+            merged,
+            preserveAutoCeilingToggle: merged.Strategy == "Auto" ? merged.MaximumRpm.HasValue : rememberedAutoCeilingEnabled,
+            fallbackCeilingRpm: rememberedAutoCeilingRpm);
         UpdateLiveFanPresentation();
+    }
+
+    internal static FanCurveState MergeLiveReadbackDraft(
+        FanControlPlan? plan,
+        int profile,
+        FanCurveState? previousLiveDraft)
+    {
+        var readback = CreateReadbackDraft(plan, profile);
+        if (previousLiveDraft is null) return readback;
+
+        string strategy = plan?.Strategy ?? "Auto";
+        int fixedRpm = strategy == "Fixed" && plan?.FixedRpm is int liveFixed
+            ? liveFixed
+            : previousLiveDraft.FixedRpm;
+
+        bool isShared;
+        CurvePoint[] cpu;
+        CurvePoint[] gpu;
+        CurvePoint[] shared;
+        if (strategy == "Curve" && plan is not null)
+        {
+            isShared = plan.GpuPoints is null;
+            if (isShared)
+            {
+                cpu = previousLiveDraft.Cpu;
+                gpu = previousLiveDraft.Gpu;
+                shared = readback.Shared;
+            }
+            else
+            {
+                cpu = readback.Cpu;
+                gpu = readback.Gpu;
+                shared = previousLiveDraft.Shared;
+            }
+        }
+        else
+        {
+            isShared = previousLiveDraft.IsShared;
+            cpu = previousLiveDraft.Cpu;
+            gpu = previousLiveDraft.Gpu;
+            shared = previousLiveDraft.Shared;
+        }
+
+        return new FanCurveState(profile, isShared, cpu, gpu, shared, strategy, fixedRpm)
+        {
+            MaximumRpm = strategy == "Auto" ? plan?.MaximumRpm : null
+        };
     }
 
     private static FanCurveState CreateReadbackDraft(FanControlPlan? plan, int profile)
@@ -114,7 +182,7 @@ public sealed partial class FanWorkspaceV2
         bool curve = CurveStrategy.IsChecked == true;
         bool fixedSpeed = FixedStrategy.IsChecked == true;
         if (FixedTargetStatusText is not null)
-            FixedTargetStatusText.Text = session?.State?.Controls.ActiveFanControlPlan?.Strategy == "Fixed" ? "当前固定目标" : "设定目标（非实测）";
+            FixedTargetStatusText.Text = session?.State?.Controls.ActiveFanControlPlan?.Strategy == "Fixed" ? "当前固定目标" : "目标转速";
         FanCurveWorkspace.SetPresetCaption(!curve
             ? fixedSpeed ? "固定转速控制 · 曲线未运行" : "EC 自动控制 · 参考曲线未运行"
             : session?.State?.Controls.ActiveFanControlPlan?.Strategy == "Curve"

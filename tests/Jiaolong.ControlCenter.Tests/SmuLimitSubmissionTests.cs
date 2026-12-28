@@ -12,7 +12,7 @@ public sealed class SmuLimitSubmissionTests
     {
         foreach (var (key, value, field, raw) in new[] {
             ("stapmWatts", 45.001, CpuSmuLimitField.StapmMilliwatts, 45001),
-            ("fastPptWatts", 75d, CpuSmuLimitField.FastPptMilliwatts, 75000),
+            ("fastPptWatts", 120d, CpuSmuLimitField.FastPptMilliwatts, 120000),
             ("slowPptWatts", 55d, CpuSmuLimitField.SlowPptMilliwatts, 55000),
             ("vrmCurrentMilliamps", 90000d, CpuSmuLimitField.VrmMilliamps, 90000),
             ("rsmuTemperatureC", 85d, CpuSmuLimitField.RsmuTemperatureC, 85) })
@@ -23,7 +23,7 @@ public sealed class SmuLimitSubmissionTests
             Assert.AreEqual(raw, command.Value);
             Assert.IsTrue(command.RiskConfirmed);
         }
-        foreach (double? value in new double?[] { null, double.NaN, double.PositiveInfinity, 44.999, 75.001, 55.0001 })
+        foreach (double? value in new double?[] { null, double.NaN, double.PositiveInfinity, 44.999, 120.001, 55.0001 })
             Assert.IsNull(SmuLimitSubmission.Create("stapmWatts", value));
         Assert.IsNull(SmuLimitSubmission.Create("pptWatts", 55));
         Assert.IsNull(SmuLimitSubmission.Create("vrmCurrentMilliamps", 90000.5));
@@ -76,7 +76,7 @@ public sealed class SmuLimitSubmissionTests
         var caps = new CapabilitySnapshot([]) { IsOnAcPower = true, Fields = [clock] };
         string? reason = SmuLimitSubmission.OcClockUnavailableReason(caps);
         Assert.IsNotNull(reason);
-        StringAssert.Contains(reason, "频率协议语义待确认");
+        StringAssert.Contains(reason, "当前平台暂未开放全核定频写入");
         StringAssert.Contains(reason, "当前不发送");
         Assert.IsFalse(SmuLimitSubmission.CanSubmit(caps, "ocClockMhz"));
         Assert.IsNull(SmuLimitSubmission.OcClockUnavailableReason(null));

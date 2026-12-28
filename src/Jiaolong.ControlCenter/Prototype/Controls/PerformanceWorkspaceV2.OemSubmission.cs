@@ -149,7 +149,7 @@ public sealed partial class PerformanceWorkspaceV2
             {
                 XamlRoot = XamlRoot,
                 Title = $"提交{label} {command.Value} {(command.Field == CpuOemLimitField.TemperatureLimitC ? "°C" : "W")}？",
-                Content = "仅提交这一项。实际生效无法验证；此项不能自动恢复。取消不会提交。",
+                Content = "确认将此项调整为目标值并下发至处理器？取消不会做任何修改。",
                 PrimaryButtonText = "确认提交",
                 CloseButtonText = "取消",
                 DefaultButton = ContentDialogButton.Close

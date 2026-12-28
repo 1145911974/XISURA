@@ -18,15 +18,19 @@ public sealed partial class HomeServiceRuntime
         if (plan is not null) await VerifyCpuOcExitEvidenceAsync(session, plan, token);
         bool idleFanRelease = plan is not null && ValidExitPlan(plan) && plan.SessionId == session.Handle.SessionId &&
             await VerifyIdleFanReleaseAsync(session, plan.OperationId, null, token, saved);
+        bool shutdownDeferredFanRelease = plan is not null && ValidExitPlan(plan) && plan.SessionId == session.Handle.SessionId &&
+            plan.Steps.Any(step => step.Key == "fan") &&
+            ControlExecutionJournal.IsActiveShutdownDeferredFanRelease(session, saved);
         if (!ValidExitPlan(plan) || plan!.SessionId != session.Handle.SessionId ||
             (plan.WindowsScopeSessionId is not null) != (windows is not null) || !PriorExitTargetsMatch(session, plan) ||
             plan.Steps.Any(step => step.Key == "fan" && step.FanFirmwareOnly != ControlExecutionJournal.IsFanFirmwareOnlyRecovery(session, saved)) ||
             (saved.RecoveryScope?.FanOwnerClientSessionId is not null || saved.Current!.Fields.Keys.Any(key => key.StartsWith("fan."))) &&
                 !CanRestorePriorNativeFan(session, saved) &&
                 !idleFanRelease ||
-            !idleFanRelease && saved.Unresolved.Any(item => item.OperationId != plan.OperationId || item.OwnerSid != session.OwnerSid ||
-                item.CommandKind != "EndClientControlSession") ||
-            saved.Unresolved.Any(item => item.NativeModeAttempt is not null) && PriorExitModeAttempt(session, plan, saved) is null ||
+            !idleFanRelease && saved.Unresolved.Any(item =>
+                !(item.OperationId == plan.OperationId && item.OwnerSid == session.OwnerSid && item.CommandKind == "EndClientControlSession") &&
+                !(shutdownDeferredFanRelease && item.CommandKind == nameof(ReleaseFanControlCommand) && item.OwnerSid == "service")) ||
+            saved.Unresolved.Any(item => item.NativeModeAttempt is not null) && PriorExitModeAttempt(session, plan, idleFanRelease ? saved with { Unresolved = saved.Unresolved.Where(item => item.OperationId == plan.OperationId).ToArray() } : saved) is null ||
             saved.Unresolved.Any(item => item.GpuRecovery is not null || item.GpuAttempt is not null) && PriorExitGpuAttempt(session, plan, saved) is null)
             throw new InvalidDataException("priorExitPlanNotVerified");
         var required = new HashSet<string>(StringComparer.Ordinal);
@@ -95,6 +99,24 @@ public sealed partial class HomeServiceRuntime
     private async Task<string?> VerifyPriorExitLiveStateAsync(ClientControlSessionSnapshot session, ExitPlan plan,
         WindowsScopeSession? windows, CancellationToken token, ControlJournalSnapshot? nativeJournal = null)
     {
+        bool allNonFanVerified = nativeJournal is not null && !HasOcRetention(plan) && plan.GpuRecoveryReady &&
+            plan.Steps.Any(step => step.Key == "fan") &&
+            plan.Steps.All(step => step.Key == "fan" || step.Status == "Verified");
+        if (allNonFanVerified)
+        {
+            bool settledAcrossObservations = true;
+            for (int observation = 0; observation < 2; observation++)
+            {
+                var controls = await provider.ReadControlBaselineAsync(token, includeCpuAdvanced: true);
+                if (!await VerifyIdleFanReleaseAsync(session, plan.OperationId, controls, token, nativeJournal) ||
+                    !await PriorWindowsLiveStateMatchesAsync(windows, token))
+                {
+                    settledAcrossObservations = false;
+                    break;
+                }
+            }
+            if (settledAcrossObservations) return null;
+        }
         var modeStep = plan.Steps.FirstOrDefault(step => step.Key == "mode");
         var started = DateTimeOffset.UtcNow;
         var interruptedGpu = nativeJournal is null ? null : PriorExitGpuAttempt(session, plan, nativeJournal);
@@ -115,6 +137,8 @@ public sealed partial class HomeServiceRuntime
                 await VerifyIdleFanReleaseAsync(session, plan.OperationId, controls, token, nativeJournal);
             foreach (var step in plan.Steps)
             {
+                if (!controls.KeyboardLightingPreviewActive && IsUntouchedLightingStep(step, nativeJournal?.Current?.Fields.Keys))
+                    continue;
                 var observed = step.Key.StartsWith("gpu.") ? gpuBefore : controls;
                 if (!ExitMatches(step, observed, true, fanIdleNoMutation) &&
                     (step.Status == "Verified" || !ExitMatches(step, observed, false) && !ExitCpuPartialMatches(step, observed)))

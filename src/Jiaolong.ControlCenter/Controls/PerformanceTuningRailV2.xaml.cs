@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
@@ -47,7 +47,7 @@ public sealed partial class PerformanceTuningRailV2 : UserControl
             ? actual
             : null;
         synchronizing = true;
-        InputSlider.IsEnabled = currentValue.HasValue;
+        InputSlider.IsEnabled = true;
         if (currentValue is double next)
             InputSlider.Value = Math.Clamp(next, Minimum, Maximum);
         synchronizing = false;
@@ -136,7 +136,7 @@ public sealed partial class PerformanceTuningRailV2 : UserControl
 
     private void OnRailPointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (!IsEnabled || !InputSlider.IsEnabled || draggingPointerId is not null ||
+        if (!IsEnabled || draggingPointerId is not null ||
             e.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !e.GetCurrentPoint(PointerSurface).Properties.IsLeftButtonPressed)
             return;
         if (!PointerSurface.CapturePointer(e.Pointer)) return;
@@ -219,14 +219,26 @@ public sealed partial class PerformanceTuningRailV2 : UserControl
         double labelCanvasWidth = TopLabels.ActualWidth > 0d ? TopLabels.ActualWidth : width + 32d;
 
         bool available = currentValue.HasValue;
-        CurrentThumb.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+        bool showThumb = available || hasRecommendation;
+        CurrentThumb.Visibility = showThumb ? Visibility.Visible : Visibility.Collapsed;
         CurrentCore.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+        CurrentThumb.Fill = available
+            ? (Brush)Application.Current.Resources["ModeAccentBrush"]
+            : new SolidColorBrush(Windows.UI.Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
+        CurrentThumb.Opacity = available ? 1d : 0.9d;
+        CurrentCore.Opacity = available ? 1d : 0.85d;
         CurrentText.Visibility = ShowCurrentLabel ? Visibility.Visible : Visibility.Collapsed;
         CurrentText.Text = available ? Format(currentValue!.Value) : string.Empty;
         if (!available)
         {
             Canvas.SetLeft(CurrentText, 16d);
             ActiveFill.Width = 0d;
+            if (hasRecommendation)
+            {
+                double recX = Project(RecommendedValue, width);
+                Canvas.SetLeft(CurrentThumb, recX - ThumbDiameter / 2d);
+                Canvas.SetLeft(CurrentCore, recX - 2d);
+            }
             return;
         }
 

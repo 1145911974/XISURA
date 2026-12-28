@@ -31,11 +31,10 @@ public sealed class PrototypeRoughPageContractTests
     public void Prototype_shell_routes_every_non_home_page_through_the_rough_workspace()
     {
         var recovery = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindow.Recovery.cs");
-        StringAssert.Contains(recovery, "GetRecoveryOfferAsync");
+        StringAssert.Contains(recovery, "DiagnoseAndRepairConnectionAsync");
         StringAssert.Contains(recovery, "HomeSessionStatus.RepairRequired");
         StringAssert.Contains(recovery, "HomeSessionStatus.ReadOnly");
-        StringAssert.Contains(recovery, "动态控制是否停止尚未确认");
-        StringAssert.Contains(recovery, "尚未附着或继续恢复");
+        StringAssert.Contains(recovery, "一键修复");
         Assert.IsFalse(recovery.Contains("AttachRecoverySessionAsync", StringComparison.Ordinal));
         Assert.IsFalse(recovery.Contains("ContinueRecoverySessionAsync", StringComparison.Ordinal));
         var shell = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindow.xaml");
@@ -362,7 +361,8 @@ public sealed class PrototypeRoughPageContractTests
         StringAssert.Contains(sidebar, "CompositeTransform");
         StringAssert.Contains(code, "ReducedMotion");
         StringAssert.Contains(code, "TranslateY");
-        StringAssert.Contains(code, "(UIElement.RenderTransform).(CompositeTransform.TranslateY)");
+        StringAssert.Contains(code, "MotionSpringHelper.AnimateTranslation");
+        StringAssert.Contains(code, "MotionSpringHelper.SnapTranslation");
         Assert.IsFalse(code.Contains("SetTarget(animation, transform)", StringComparison.Ordinal));
     }
 
@@ -378,7 +378,7 @@ public sealed class PrototypeRoughPageContractTests
         StringAssert.Contains(code, "AnimateIcon");
         StringAssert.Contains(code, "ScaleX");
         StringAssert.Contains(code, "ScaleY");
-        StringAssert.Contains(code, "CreateIcon(item)");
+        StringAssert.Contains(code, "CreateIconHost(item, active: false)");
         StringAssert.Contains(code, "ReducedMotion");
     }
 
@@ -703,11 +703,15 @@ public sealed class PrototypeRoughPageContractTests
     {
         var code = ReadPerformanceV2Code();
         var toolbarCode = ReadSource("src", "Jiaolong.ControlCenter", "Controls", "PagePresetToolbar.xaml.cs");
+        var islandCode = ReadSource("src", "Jiaolong.ControlCenter", "Controls", "DynamicIslandToast.xaml.cs");
+        var hubCode = ReadSource("src", "Jiaolong.ControlCenter", "Services", "StatusIslandHub.cs");
         var workspace = ReadPerformanceV2Markup();
         StringAssert.Contains(code, "_ = PresetToolbar.ShowSavedStatusAsync()");
         StringAssert.Contains(code, "await ShowOperationFailureAsync(\"保存失败，原预设未更改。请重试。\")");
         StringAssert.Contains(toolbarCode, "ShowStatusAsync(\"已保存，但未使用\", autoHide: true)");
-        StringAssert.Contains(toolbarCode, "TimeSpan.FromSeconds(3)");
+        StringAssert.Contains(toolbarCode, "StatusIslandHub.Show(text, autoHide)");
+        StringAssert.Contains(hubCode, "TimeSpan.FromSeconds(3.2)");
+        StringAssert.Contains(islandCode, "AutoHideAfterDelayAsync");
         StringAssert.Contains(workspace, "SaveRequested=\"OnSavePresetClick\"");
         StringAssert.Contains(workspace, "UseRequested=\"OnUsePresetClick\"");
     }

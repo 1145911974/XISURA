@@ -144,6 +144,72 @@ public sealed class NamedPipeServiceHostTests
         }
     }
 
+    [TestMethod]
+    public async Task Get_telemetry_history_returns_buffered_samples_and_mode_events_notify_on_change()
+    {
+        var pipeName = $"Jiaolong.Test.{Guid.NewGuid():N}";
+        var buffer = new TelemetryRingBuffer(120);
+        var modeProvider = new MutableModeTelemetryProvider();
+        var runtime = new HomeServiceRuntime(modeProvider);
+        var dispatcher = new RequestDispatcher(homeRuntime: runtime, telemetryRingBuffer: buffer);
+        var host = new NamedPipeServiceHost(
+            pipeName,
+            dispatcher: dispatcher,
+            homeRuntime: runtime,
+            identityVerifier: new AllowLocalClientVerifier(),
+            telemetryRingBuffer: buffer);
+        using var cancellation = new CancellationTokenSource();
+        var hostTask = host.RunAsync(cancellation.Token);
+
+        try
+        {
+            await Task.Delay(300, cancellation.Token);
+            await using var client = await ConnectAndHelloAsync(host);
+            var codec = new FrameCodec();
+
+            var historyReq = new RequestEnvelope(
+                new ProtocolVersion(1, 1),
+                Guid.NewGuid(),
+                DateTimeOffset.UtcNow,
+                Guid.NewGuid(),
+                "getTelemetryHistory",
+                DateTimeOffset.UtcNow.AddSeconds(5),
+                JsonSerializer.SerializeToElement(new { seconds = 60 }));
+            await codec.WriteAsync(client, historyReq, cancellation.Token);
+            var historyResp = (ResponseEnvelope)await codec.ReadAsync(client, cancellation.Token);
+            Assert.AreEqual(ResponseStatus.Success, historyResp.Status);
+            var snapshots = historyResp.Payload!.Value.Deserialize(ProtocolJsonContext.Default.HardwareSnapshotArray);
+            Assert.IsNotNull(snapshots);
+            Assert.IsTrue(snapshots.Length >= 1);
+
+            var subMode = new RequestEnvelope(
+                new ProtocolVersion(1, 1),
+                Guid.NewGuid(),
+                DateTimeOffset.UtcNow,
+                Guid.NewGuid(),
+                "subscribeModeEvents",
+                DateTimeOffset.UtcNow.AddSeconds(5),
+                JsonSerializer.SerializeToElement(new { }));
+            await codec.WriteAsync(client, subMode, cancellation.Token);
+            var subResp = (ResponseEnvelope)await codec.ReadAsync(client, cancellation.Token);
+            Assert.AreEqual(ResponseStatus.Success, subResp.Status);
+
+            await Task.Delay(350, cancellation.Token);
+            modeProvider.CurrentMode = PerformanceMode.Turbo;
+
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var evt = (EventEnvelope)await codec.ReadAsync(client, deadline.Token);
+            Assert.AreEqual("mode.changed", evt.EventName);
+            Assert.AreEqual(PerformanceMode.Turbo, evt.Payload.Deserialize(ProtocolJsonContext.Default.PerformanceMode));
+        }
+        finally
+        {
+            cancellation.Cancel();
+            await host.DisposeAsync();
+            try { await hostTask; } catch (OperationCanceledException) { }
+        }
+    }
+
     private sealed class FrameWarningLogger : ILogger<NamedPipeServiceHost>
     {
         public List<string> Messages { get; } = [];
@@ -199,6 +265,20 @@ public sealed class NamedPipeServiceHostTests
         public Task<HardwareSnapshot> ReadTelemetryAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new HardwareSnapshot(DateTimeOffset.UtcNow, "normal", 40, 50, 20, 50));
 
+        public Task<HomeHardwareState> DiagnoseAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HomeHardwareState> ReinitializeAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HomeControlState> ReadControlsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<CommandResult> ExecuteAsync(HardwareCommand command, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class MutableModeTelemetryProvider : IHomeHardwareProvider
+    {
+        public PerformanceMode CurrentMode { get; set; } = PerformanceMode.Quiet;
+        public Task<HardwareSnapshot> ReadTelemetryAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new HardwareSnapshot(DateTimeOffset.UtcNow, "normal", 40, 50, 20, 50));
+        public Task<PerformanceModeEvidence?> ReadModeEvidenceAsync(CancellationToken token) =>
+            Task.FromResult<PerformanceModeEvidence?>(new PerformanceModeEvidence(
+                DateTimeOffset.UtcNow, "test", (int)CurrentMode, "EffectiveStateConfirmed", (byte)CurrentMode, CurrentMode, CurrentMode, "test"));
         public Task<HomeHardwareState> DiagnoseAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HomeHardwareState> ReinitializeAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HomeControlState> ReadControlsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

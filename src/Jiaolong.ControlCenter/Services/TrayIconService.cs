@@ -33,8 +33,9 @@ public sealed class TrayIconService : IDisposable
     private const uint WmDestroy = 0x0002;
     private const uint WsExToolWindow = 0x00000080;
     private const uint WsExNoActivate = 0x08000000;
-    private const int HwndMessage = -3;
+    private const uint WsPopup = 0x80000000;
     private const int GwlWndProc = -4;
+    private static readonly uint WmTaskbarCreated = RegisterWindowMessage("TaskbarCreated");
     private static readonly object CallbackWindowGate = new();
     private static readonly Dictionary<nint, TrayIconService> CallbackWindows = new();
     private static readonly WindowProcedure TrayWindowProcedureDelegate = TrayWindowProcedure;
@@ -46,6 +47,7 @@ public sealed class TrayIconService : IDisposable
     private nint loadedIcon;
     private bool contextMenuShowing;
     private long lastContextMenuTick;
+    private CancellationTokenSource? addRetryCts;
 
     public event Action<PointInt32>? ContextMenuRequested;
     public event Action<PointInt32>? QuickConsoleRequested;
@@ -84,15 +86,48 @@ public sealed class TrayIconService : IDisposable
 
         if (!Shell_NotifyIcon(NimAdd, data))
         {
-            data = null;
-            DisposeIcon();
-            DestroyCallbackWindow();
-            ownerWindowHandle = 0;
+            // During cold boot Explorer's taskbar may not exist yet; keep the hidden tool window alive and retry.
+            StartAddRetryLoop();
             return false;
         }
 
         data.uTimeoutOrVersion = NotifyIconVersion;
         Shell_NotifyIcon(NimSetVersion, data);
+        return true;
+    }
+
+    private void StartAddRetryLoop()
+    {
+        addRetryCts?.Cancel();
+        addRetryCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        addRetryCts = cts;
+        _ = Task.Run(async () =>
+        {
+            for (int i = 0; i < 15 && !cts.IsCancellationRequested; i++)
+            {
+                try { await Task.Delay(TimeSpan.FromSeconds(2), cts.Token); }
+                catch (OperationCanceledException) { return; }
+                bool added = false;
+                dispatchOnOwner(() => { added = ReAddTrayIcon(); });
+                if (added) return;
+            }
+        });
+    }
+
+    private bool ReAddTrayIcon()
+    {
+        if (data is null) return false;
+        var prevFlags = data.uFlags;
+        data.uFlags = NifMessage | NifIcon | NifTip;
+        if (!Shell_NotifyIcon(NimAdd, data))
+        {
+            data.uFlags = prevFlags;
+            return false;
+        }
+        data.uTimeoutOrVersion = NotifyIconVersion;
+        Shell_NotifyIcon(NimSetVersion, data);
+        data.uFlags = prevFlags;
         return true;
     }
 
@@ -181,6 +216,9 @@ public sealed class TrayIconService : IDisposable
     public void Dispose()
     {
         contextMenuShowing = false;
+        addRetryCts?.Cancel();
+        addRetryCts?.Dispose();
+        addRetryCts = null;
         if (data is not null)
             Shell_NotifyIcon(NimDelete, data);
         data = null;
@@ -204,12 +242,12 @@ public sealed class TrayIconService : IDisposable
             WsExToolWindow | WsExNoActivate,
             "Static",
             "蛟龙控制中心托盘回调",
+            WsPopup,
             0,
             0,
             0,
             0,
-            0,
-            new nint(HwndMessage),
+            nint.Zero,
             nint.Zero,
             nint.Zero,
             nint.Zero);
@@ -248,6 +286,11 @@ public sealed class TrayIconService : IDisposable
         lock (CallbackWindowGate)
             CallbackWindows.TryGetValue(hwnd, out service);
 
+        if (service is not null && WmTaskbarCreated != 0 && message == WmTaskbarCreated)
+        {
+            service.ReAddTrayIcon();
+            return nint.Zero;
+        }
         if (service is not null && service.HandleWindowMessage(message, lParam, wParam))
             return nint.Zero;
         if (message == WmDestroy)
@@ -323,6 +366,9 @@ public sealed class TrayIconService : IDisposable
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern nint SetWindowLongPtr(nint windowHandle, int index, nint value);
+
+    [DllImport("user32.dll", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessage(string lpString);
 
     [DllImport("user32.dll")]
     private static extern nint DefWindowProc(nint hwnd, uint message, nint wParam, nint lParam);

@@ -99,6 +99,40 @@ public sealed class ModePresetPickerTests
         StringAssert.Contains(help, "<DesktopAcrylicBackdrop");
     }
 
+    [TestMethod]
+    public void Preset_toolbar_tightly_right_aligns_and_shares_smoked_glass_material()
+    {
+        var toolbar = ReadSource("src", "Jiaolong.ControlCenter", "Controls", "PagePresetToolbar.xaml");
+        var picker = ReadSource("src", "Jiaolong.ControlCenter", "Controls", "ModePresetPicker.xaml");
+        var theme = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeThemeResources.xaml");
+
+        StringAssert.Contains(toolbar, "MaxWidth=\"260\"");
+        Assert.IsFalse(toolbar.Contains(" Width=\"260\"", StringComparison.Ordinal), "Preset picker wrapper must shrink to content so '使用预设' stays close to the overflow button.");
+        StringAssert.Contains(toolbar, "<local:ModePresetPicker x:Name=\"PresetPicker\" Height=\"52\" HorizontalAlignment=\"Right\"");
+        StringAssert.Contains(picker, "HorizontalAlignment=\"Stretch\" HorizontalContentAlignment=\"Stretch\" Style=\"{StaticResource ControlPresetPickerButtonStyle}\"");
+
+        var styleStart = theme.IndexOf("x:Key=\"ControlPresetPickerButtonStyle\"", StringComparison.Ordinal);
+        Assert.IsGreaterThanOrEqualTo(0, styleStart);
+        var styleEnd = theme.IndexOf("</Style>", styleStart, StringComparison.Ordinal);
+        var presetStyle = theme[styleStart..styleEnd];
+        StringAssert.Contains(presetStyle, "BasedOn=\"{StaticResource ControlGlassButtonStyle}\"");
+        StringAssert.Contains(presetStyle, "Property=\"CornerRadius\" Value=\"12\"");
+        Assert.IsFalse(presetStyle.Contains("PrototypeControlAcrylicBrush", StringComparison.Ordinal));
+        Assert.IsFalse(presetStyle.Contains("PrototypeStrokeBrush", StringComparison.Ordinal));
+
+        StringAssert.Contains(theme, "x:Key=\"PrototypeControlAcrylicBrush\"");
+        var controlAcrylicStart = theme.IndexOf("x:Key=\"PrototypeControlAcrylicBrush\"", StringComparison.Ordinal);
+        var controlAcrylicEnd = theme.IndexOf("/>", controlAcrylicStart, StringComparison.Ordinal);
+        var controlAcrylic = theme[controlAcrylicStart..controlAcrylicEnd];
+        StringAssert.Contains(controlAcrylic, "TintColor=\"#121620\"");
+        StringAssert.Contains(controlAcrylic, "TintOpacity=\"0.76\"");
+        StringAssert.Contains(controlAcrylic, "TintLuminosityOpacity=\"0.34\"");
+
+        StringAssert.Contains(theme, "x:Key=\"PrototypeStrokeBrush\" MappingMode=\"Absolute\" StartPoint=\"0,0\" EndPoint=\"0,6\"");
+        StringAssert.Contains(theme, "Color=\"#44FFFFFF\" Offset=\"0\"");
+        StringAssert.Contains(theme, "Color=\"#26FFFFFF\" Offset=\"1\"");
+    }
+
     private static string ReadSource(params string[] parts)
     {
         var root = FindRepositoryRoot();

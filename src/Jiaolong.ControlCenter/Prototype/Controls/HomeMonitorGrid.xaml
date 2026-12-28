@@ -14,12 +14,12 @@
             <controls:MonitorPanel x:Name="CpuMonitorCard" DeviceKind="Cpu" Title="处理器 CPU" IconSource="ms-appx:///Assets/Icons/HomeMonitorCpuFilled.svg" Detail1Label="频率（平滑）" Detail1Value="--" Detail2Label="功耗" Detail2Value="--" />
             <controls:MonitorPanel x:Name="GpuMonitorCard" Grid.Column="1" DeviceKind="Gpu" Title="显卡 GPU" IconSource="ms-appx:///Assets/Icons/HomeMonitorGpuFilled.svg" Detail1Label="显存" Detail1Value="--" Detail2Label="功耗" Detail2Value="--" />
         </Grid>
-        <Border Grid.Row="1" Background="{StaticResource PrototypeControlAcrylicBrush}" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="16" Padding="18">
+        <Border Grid.Row="1" Background="{StaticResource PrototypeControlAcrylicBrush}" BorderBrush="{StaticResource PrototypeStrokeBrush}" BorderThickness="1" CornerRadius="16" Padding="18">
             <Grid ColumnSpacing="18">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="0.8*" /><ColumnDefinition Width="1.45*" /><ColumnDefinition Width="1.05*" /></Grid.ColumnDefinitions>
                 <Grid x:Name="MemoryDetail">
                     <Grid.RowDefinitions><RowDefinition Height="38" /><RowDefinition /></Grid.RowDefinitions>
-                    <StackPanel Orientation="Horizontal" Spacing="10"><Image Source="ms-appx:///Assets/Icons/HomeMonitorStorageFilled.svg" Width="22" Height="22" /><TextBlock Text="内存" Foreground="White" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" /></StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="10"><Image Source="ms-appx:///Assets/Icons/HomeMonitorMemoryFilled.svg" Width="22" Height="22" /><TextBlock Text="内存" Foreground="White" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" /></StackPanel>
                     <StackPanel Grid.Row="1" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock x:Name="MemoryValue" Typography.NumeralAlignment="Tabular" Text="--/-- GB" Foreground="White" FontSize="22" FontWeight="SemiBold" Width="145" HorizontalAlignment="Center" TextAlignment="Center" />
                         <Grid x:Name="MemorySegments" Width="145" Height="62" HorizontalAlignment="Center">

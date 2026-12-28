@@ -5,14 +5,14 @@
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives">
 
     <LinearGradientBrush x:Key="ControlButtonNeutralBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#18FFFFFF" Offset="0"/><GradientStop Color="#08080C14" Offset="0.5"/><GradientStop Color="#22000000" Offset="1"/>
+        <GradientStop Color="#1CFFFFFF" Offset="0"/><GradientStop Color="#0A101624" Offset="0.5"/><GradientStop Color="#24000000" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="ControlButtonAccentBrush" StartPoint="0,0" EndPoint="1,1" Opacity="0.62">
         <GradientStop Color="{Binding Color, Source={StaticResource ModeAccentBrush}}" Offset="0"/>
         <GradientStop Color="{Binding Color, Source={StaticResource ModeSelectionAccentBrush}}" Offset="0.55"/>
         <GradientStop Color="{Binding Color, Source={StaticResource ModeAccentBrush}}" Offset="1"/>
     </LinearGradientBrush>
-    <AcrylicBrush x:Key="ControlButtonAcrylicBrush" TintColor="#10131B" TintOpacity="0.72" TintLuminosityOpacity="0.30" FallbackColor="#E610131B"/>
+    <AcrylicBrush x:Key="ControlButtonAcrylicBrush" TintColor="#121620" TintOpacity="0.76" TintLuminosityOpacity="0.34" FallbackColor="#EC121620"/>
     <ControlTemplate x:Key="ControlGlassButtonTemplate" TargetType="primitives:ButtonBase">
         <Grid x:Name="GlassRoot" Background="Transparent">
             <Border Background="{StaticResource ControlButtonAcrylicBrush}" CornerRadius="{TemplateBinding CornerRadius}"/>
@@ -20,6 +20,7 @@
             <Border x:Name="CheckedTint" Background="{StaticResource ControlButtonAccentBrush}" BorderBrush="{StaticResource ModeAccentBrush}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0"/>
             <!-- A low-alpha highlight lifts the existing hue instead of replacing it. -->
             <Border x:Name="InteractionLight" Background="#14FFFFFF" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0"/>
+            <Border x:Name="HoverRim" BorderBrush="#48FFFFFF" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" IsHitTestVisible="False"/>
             <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
                 <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
             </Border>
@@ -31,12 +32,12 @@
                         </VisualTransition>
                     </VisualStateGroup.Transitions>
                     <VisualState x:Name="Normal"/>
-                    <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="InteractionLight.Opacity" Value="0.6"/></VisualState.Setters></VisualState>
-                    <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="InteractionLight.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                    <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="InteractionLight.Opacity" Value="0.6"/><Setter Target="HoverRim.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                    <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="InteractionLight.Opacity" Value="1"/><Setter Target="HoverRim.Opacity" Value="0.55"/></VisualState.Setters></VisualState>
                     <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="GlassRoot.Opacity" Value="1"/></VisualState.Setters></VisualState>
                     <VisualState x:Name="Checked"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/></VisualState.Setters></VisualState>
-                    <VisualState x:Name="CheckedPointerOver"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/><Setter Target="InteractionLight.Opacity" Value="0.6"/></VisualState.Setters></VisualState>
-                    <VisualState x:Name="CheckedPressed"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/><Setter Target="InteractionLight.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                    <VisualState x:Name="CheckedPointerOver"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/><Setter Target="InteractionLight.Opacity" Value="0.6"/><Setter Target="HoverRim.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                    <VisualState x:Name="CheckedPressed"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/><Setter Target="InteractionLight.Opacity" Value="1"/><Setter Target="HoverRim.Opacity" Value="0.55"/></VisualState.Setters></VisualState>
                     <VisualState x:Name="CheckedDisabled"><VisualState.Setters><Setter Target="CheckedTint.Opacity" Value="1"/><Setter Target="GlassRoot.Opacity" Value="1"/></VisualState.Setters></VisualState>
                     <VisualState x:Name="Indeterminate"/>
                 </VisualStateGroup>
@@ -46,6 +47,8 @@
     <Style x:Key="ControlGlassButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
         <Setter Property="Template" Value="{StaticResource ControlGlassButtonTemplate}"/>
         <Setter Property="Background" Value="{StaticResource ControlButtonNeutralBrush}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource PrototypeStrokeBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="UseSystemFocusVisuals" Value="True"/>
     </Style>
     <Style TargetType="Button" BasedOn="{StaticResource ControlGlassButtonStyle}"/>
@@ -93,6 +96,7 @@
                         <!-- Keep the original acrylic brush present in every interaction state. -->
                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"/>
                         <Border x:Name="AdvancedHighlight" Background="#0CFFFFFF" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" IsHitTestVisible="False"/>
+                        <Border x:Name="AdvancedHoverRim" BorderBrush="#48FFFFFF" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" IsHitTestVisible="False"/>
                         <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
@@ -102,8 +106,8 @@
                                     </VisualTransition>
                                 </VisualStateGroup.Transitions>
                                 <VisualState x:Name="Normal"/>
-                                <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="AdvancedHighlight.Opacity" Value="1"/></VisualState.Setters></VisualState>
-                                <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="AdvancedHighlight.Opacity" Value="0.6"/></VisualState.Setters></VisualState>
+                                <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="AdvancedHighlight.Opacity" Value="1"/><Setter Target="AdvancedHoverRim.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="AdvancedHighlight.Opacity" Value="0.6"/><Setter Target="AdvancedHoverRim.Opacity" Value="0.55"/></VisualState.Setters></VisualState>
                                 <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="AdvancedRoot.Opacity" Value="1"/></VisualState.Setters></VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>

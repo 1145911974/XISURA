@@ -22,12 +22,13 @@ public sealed partial class AutomationWorkspaceV2
 
     private void RenderAppearances()
     {
-        void Render(AdaptiveStrategyId strategy, TextBlock name, TextBlock note, Image icon)
+        void Render(AdaptiveStrategyId strategy, TextBlock name, TextBlock note, KineticIcon icon)
         {
             var appearance = strategy == selection.Editing ? draftAppearance : LoadAppearance(strategy);
             name.Text = appearance.Name;
             note.Text = appearance.Note;
-            icon.Source = new BitmapImage(new Uri($"ms-appx:///Assets/Automation/{appearance.Icon}.png"));
+            var nextKind = KineticIcon.FromAutomationIconKey(appearance.Icon);
+            if (icon.IconKind != nextKind) icon.IconKind = nextKind;
             ToolTipService.SetToolTip(name, appearance.Name);
             ToolTipService.SetToolTip(note, appearance.Note);
         }
@@ -44,7 +45,7 @@ public sealed partial class AutomationWorkspaceV2
         var name = new TextBox { Header = "策略昵称", Text = draftAppearance.Name, MaxLength = 12 };
         var note = new TextBox { Header = "自定义备注", Text = draftAppearance.Note, MaxLength = 60, TextWrapping = TextWrapping.Wrap };
         var iconList = new ComboBox { Header = "同风格图标", HorizontalAlignment = HorizontalAlignment.Stretch };
-        string[] labels = ["叶片", "天平", "闪电", "公文包", "手柄", "仪表", "处理器", "显卡", "温度", "规则"];
+        string[] labels = ["静谧", "均衡", "疾速", "公文包", "手柄", "仪表", "处理器", "显卡", "温度", "规则"];
         for (var index = 0; index < AdaptiveStrategyAppearance.Icons.Length; index++)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };

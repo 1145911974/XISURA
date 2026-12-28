@@ -133,4 +133,134 @@ public sealed partial class ClientSessionExitRecoveryTests
             }
         }
     }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task Closing_session_with_failed_fan_step_and_shutdown_release_recovers_to_completed(bool endHasSubmittedUnverifiedFanPage)
+    {
+        using var fixture = new Fixture(readBootTime: ReadRestartBoot, readPowerContinuity: ReadRestartPower);
+        var handle = await fixture.Begin(null);
+        Assert.AreEqual(CommandState.Applied, (await fixture.Write(new SetStrongCoolingCommand(Guid.NewGuid(), true), handle)).State);
+        var scope = new FanEcRecoveryScope(fixture.Runtime.SessionId, handle.HardwareEpoch, handle.SessionId,
+            fixture.Owner.UserSid, fixture.Provider.Identity);
+        await fixture.Journal.RecordFanEcCheckpointAsync(scope, RuntimeMappingCheckpoint(started: true), CancellationToken.None);
+        await fixture.Journal.RecordFanFirmwareAsync(scope, 0, 1, null, false, CancellationToken.None);
+        await fixture.Journal.RecordFanFirmwareAsync(scope, 0, 1, 1, false, CancellationToken.None);
+        Assert.AreEqual(CommandState.Applied, (await fixture.Write(new SetStrongCoolingCommand(Guid.NewGuid(), false), handle)).State);
+        await fixture.Journal.RecordFanEcCheckpointAsync(scope, RuntimeMappingCheckpoint(started: true, restored: true), CancellationToken.None);
+        await fixture.Journal.RecordFanFirmwareAsync(scope, 1, 0, null, true, CancellationToken.None);
+        await fixture.Journal.RecordFanFirmwareAsync(scope, 1, 0, 0, true, CancellationToken.None);
+
+        // Stale mapping timestamp causes the Closing ExitPlan fan step to record Failed while non-fan steps verify.
+        string fault = "stale";
+        fixture.Provider.ControlStateTransform = controls => RuntimeMappingObservation(controls, restored: true, started: true, fault: fault);
+        var endResult = await fixture.End(handle);
+        Assert.AreEqual(CommandState.RecoveryRequired, endResult.State);
+
+        var sessionAfterEnd = await new ClientControlSessionStore(fixture.Root).ReadAsync(CancellationToken.None);
+        Assert.AreEqual(ClientControlSessionPhase.Closing, sessionAfterEnd!.Phase);
+
+        // Simulate service shutdown recording a deferred service ReleaseFanControlCommand(epoch + 1) marker over the Closing journal.
+        string journalPath = Path.Combine(fixture.Root, "control-execution.json");
+        var journalJson = JsonNode.Parse(await File.ReadAllTextAsync(journalPath))!.AsObject();
+        var current = journalJson["current"]!.AsObject();
+        var deferredState = current.DeepClone().AsObject();
+        deferredState["hardwareEpoch"] = handle.HardwareEpoch + 1;
+        deferredState["pages"] = new JsonArray(new JsonObject
+        {
+            ["page"] = "fan",
+            ["state"] = "unknown",
+            ["errorCode"] = "RollbackFailed"
+        });
+        journalJson["current"] = deferredState.DeepClone();
+        var unresolved = journalJson["unresolved"]!.AsArray();
+        if (endHasSubmittedUnverifiedFanPage)
+        {
+            var endEntry = unresolved[0]!.AsObject();
+            endEntry["state"]!.AsObject()["pages"] = new JsonArray(new JsonObject
+            {
+                ["page"] = "fan",
+                ["state"] = "submittedUnverified",
+                ["errorCode"] = null
+            });
+        }
+        unresolved.Add(new JsonObject
+        {
+            ["operationId"] = Guid.NewGuid(),
+            ["recordedAtUtc"] = DateTimeOffset.UtcNow,
+            ["identity"] = JsonSerializer.SerializeToNode(fixture.Provider.Identity, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+            ["state"] = deferredState,
+            ["ownerSid"] = "service",
+            ["commandKind"] = nameof(ReleaseFanControlCommand)
+        });
+        await File.WriteAllTextAsync(journalPath, journalJson.ToJsonString());
+
+        fault = "none";
+        int writesBeforeRecover = fixture.Provider.WriteCount;
+        var restarted = new HomeServiceRuntime(fixture.Provider, journal: new ControlExecutionJournal(fixture.Root), requireClientSessions: true,
+            readBootTime: ReadRestartBoot, readPowerContinuity: ReadRestartPower);
+        var recoveryCalls = 0;
+        fixture.Provider.FanRecovery = (id, admittedScope, _) =>
+        {
+            recoveryCalls++;
+            Assert.AreEqual(scope, admittedScope);
+            return Task.FromResult(new CommandResult(id, CommandState.Applied, null, RequiredUserAction.None, null, false)
+                { Mutation = HardwareMutation.NoMutation });
+        };
+
+        var recovered = await restarted.RestorePriorClientSessionAsync(
+            new ProcessProbe(fixture.Owner) { State = ClientProcessState.Exited }, CancellationToken.None);
+        Assert.IsNotNull(recovered);
+        Assert.AreEqual(CommandState.Applied, recovered.State, recovered.Error?.Details.GetValueOrDefault("clientSessionRecovery"));
+        Assert.AreEqual(HardwareMutation.NoMutation, recovered.Mutation);
+        Assert.AreEqual(1, recoveryCalls);
+        Assert.AreEqual(writesBeforeRecover, fixture.Provider.WriteCount);
+
+        var finalJournal = await new ControlExecutionJournal(fixture.Root).ReadAsync(CancellationToken.None);
+        Assert.AreEqual(0, finalJournal.Unresolved.Length);
+        var finalSession = await new ClientControlSessionStore(fixture.Root).ReadAsync(CancellationToken.None);
+        Assert.AreEqual(ClientControlSessionPhase.Completed, finalSession!.Phase);
+        var finalPlan = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(fixture.Root, "client-session-recovery.json")))!;
+        var fanStep = finalPlan["steps"]!.AsArray().Single(s => s!["key"]!.GetValue<string>() == "fan")!;
+        Assert.AreEqual("Verified", fanStep["status"]!.GetValue<string>());
+    }
+
+    [TestMethod]
+    public async Task KeepChanges_exit_while_ec_strong_cooling_is_active_releases_ec_and_retains_session()
+    {
+        using var fixture = new Fixture();
+        var handle = await fixture.Begin(null);
+        await fixture.Write(new SetLidLogoCommand(Guid.NewGuid(), false), handle);
+        Assert.AreEqual(CommandState.Applied, (await fixture.Write(new SetStrongCoolingCommand(Guid.NewGuid(), true), handle)).State);
+        var scope = new FanEcRecoveryScope(fixture.Runtime.SessionId, handle.HardwareEpoch, handle.SessionId,
+            fixture.Owner.UserSid, fixture.Provider.Identity);
+        var lease = RuntimeMappingCheckpoint(started: true);
+        await fixture.Journal.RecordFanEcCheckpointAsync(scope, lease, CancellationToken.None);
+
+        bool restored = false;
+        bool sawSessionEndRelease = false;
+        fixture.Provider.ControlStateTransform = controls => RuntimeMappingObservation(controls, restored, started: true);
+        fixture.Provider.BeforeWrite = async command =>
+        {
+            if (command is not ReleaseFanControlCommand release) return;
+            sawSessionEndRelease = release.Reason == ReleaseReason.SessionEnded;
+            restored = sawSessionEndRelease;
+            lease = RuntimeMappingCheckpoint(started: true, restored: restored);
+            await fixture.Journal.RecordFanEcCheckpointAsync(scope, lease, CancellationToken.None);
+        };
+
+        var ended = await fixture.Runtime.EndClientControlSessionAsync(Guid.NewGuid(), handle.SessionId,
+            fixture.Owner, CancellationToken.None, keepChanges: true);
+        Assert.AreEqual(CommandState.Applied, ended.State, JsonSerializer.Serialize(ended.Error));
+        Assert.IsTrue(sawSessionEndRelease, "KeepChanges exit must release active V39 EC Strong Cooling first.");
+        Assert.IsTrue(restored);
+        Assert.IsFalse(fixture.Provider.Light.LogoEnabled, "Non-fan changes must remain retained on KeepChanges exit.");
+
+        var completed = await fixture.Journal.ReadAsync(CancellationToken.None);
+        Assert.IsNull(completed.FanEcRecovery);
+        Assert.AreEqual(0, completed.Unresolved.Length);
+        Assert.AreEqual(ClientControlSessionPhase.Completed,
+            (await new ClientControlSessionStore(fixture.Root).ReadAsync(CancellationToken.None))!.Phase);
+    }
 }

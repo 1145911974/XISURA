@@ -203,7 +203,7 @@ public sealed class TrayInteractionTests
         StringAssert.Contains(code, "SetLayeredWindowAttributes");
         StringAssert.Contains(code, "HideAnimated()");
         StringAssert.Contains(code, "warmupFrames = 2");
-        StringAssert.Contains(code, "isClosing ? 340 : 420");
+        StringAssert.Contains(code, "isClosing ? 150 : 210");
     }
 
     [TestMethod]
@@ -270,7 +270,9 @@ public sealed class TrayInteractionTests
         var source = ReadSource("src", "Jiaolong.ControlCenter", "Services", "TrayIconService.cs");
 
         StringAssert.Contains(source, "callbackWindowHandle");
-        StringAssert.Contains(source, "HwndMessage");
+        StringAssert.Contains(source, "WsPopup");
+        StringAssert.Contains(source, "WsExToolWindow");
+        StringAssert.Contains(source, "TaskbarCreated");
         StringAssert.Contains(source, "CreateWindowEx");
         StringAssert.Contains(source, "TrayWindowProcedure");
     }
@@ -468,6 +470,22 @@ public sealed class TrayInteractionTests
         StringAssert.Contains(quickWindow, "public void ApplyQuickSettingState");
         StringAssert.Contains(shell, "trayQuickConsole?.ApplyQuickSettingState(setting, enabled)");
         StringAssert.Contains(shell, "ApplySharedQuickSettingState(setting, status?.Enabled, available)");
+    }
+
+    [TestMethod]
+    public void Power_mode_pill_and_tray_theme_stay_synced_between_settings_and_tray()
+    {
+        var trayXaml = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "TrayQuickConsoleWindow.xaml");
+        var settingsXaml = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "PrototypePageWorkspace.xaml");
+        var shell = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindow.xaml.cs");
+        var branding = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindow.Branding.cs");
+
+        StringAssert.Contains(trayXaml, "x:Name=\"TrayPowerModeButton\"");
+        StringAssert.Contains(settingsXaml, "x:Name=\"SettingsTrayThemeSelector\"");
+        StringAssert.Contains(shell, "window.PowerModeChanged +=");
+        StringAssert.Contains(shell, "PageWorkspace.PowerModeChanged +=");
+        StringAssert.Contains(shell, "PageWorkspace.TrayThemeChanged += OnSettingsTrayThemeChanged");
+        StringAssert.Contains(branding, "PageWorkspace.SyncTrayTheme(userPreferences.TrayTheme)");
     }
 
     private static string FindRepositoryRoot()

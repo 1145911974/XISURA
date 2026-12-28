@@ -66,7 +66,7 @@ public static class InteractionGate
         null or "" => null,
         "clientSessionRecoveryRequired" => "存在待恢复确认的旧控制会话",
         "ocClockFieldSemanticsUncertain" => "全核频率协议语义待确认，暂不发送该寄存器指令",
-        "bldingFanMappingNotConfirmed" => "当前 BIOS (V35) EC 风扇映射位未确认",
+        "bldingFanMappingNotConfirmed" => "当前 BIOS EC 风扇映射位未确认",
         "gpuVoltageLockUnverified" => "GPU 电压锁协议在当前设备上尚未完成实机验证",
         "acPowerRequired" => "需要连接交流电源（AC）",
         _ => reason

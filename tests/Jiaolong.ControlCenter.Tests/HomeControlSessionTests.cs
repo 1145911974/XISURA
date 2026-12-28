@@ -804,8 +804,14 @@ public sealed partial class HomeControlSessionTests
                 {
                     var request = (RequestEnvelope)await ReadAsync();
                     if (request.Operation == "subscribeTelemetry") continue;
-                    if (request.Operation != "getDeviceState") HardwareCommands++;
-                    var payload = JsonSerializer.SerializeToElement(StateFactory?.Invoke() ?? State, ProtocolJsonContext.Default.HomeStateSnapshot);
+                    if (request.Operation is not ("getDeviceState" or "getTelemetryHistory" or "subscribeModeEvents" or "unsubscribeTelemetry"))
+                        HardwareCommands++;
+                    var payload = request.Operation switch
+                    {
+                        "subscribeModeEvents" or "unsubscribeTelemetry" => JsonSerializer.SerializeToElement(true),
+                        "getTelemetryHistory" => JsonSerializer.SerializeToElement(Array.Empty<HardwareSnapshot>(), ProtocolJsonContext.Default.HardwareSnapshotArray),
+                        _ => JsonSerializer.SerializeToElement(StateFactory?.Invoke() ?? State, ProtocolJsonContext.Default.HomeStateSnapshot)
+                    };
                     if (request.Operation is "beginClientSession" or "configureClientSession" or "endClientSession")
                     {
                         SessionOperations.Add(request.Operation);

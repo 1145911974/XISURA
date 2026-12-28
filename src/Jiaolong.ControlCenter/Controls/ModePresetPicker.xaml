@@ -25,7 +25,7 @@
             <Setter Property="FontSize" Value="14" />
         </Style>
     </UserControl.Resources>
-    <Button x:Name="PickerButton" Height="52" HorizontalContentAlignment="Stretch" Style="{StaticResource ControlPresetPickerButtonStyle}" ToolTipService.ToolTip="选择模式与预设" AutomationProperties.AutomationId="PerformancePresetPicker" AutomationProperties.Name="选择模式与预设">
+    <Button x:Name="PickerButton" Height="52" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Style="{StaticResource ControlPresetPickerButtonStyle}" ToolTipService.ToolTip="选择模式与预设" AutomationProperties.AutomationId="PerformancePresetPicker" AutomationProperties.Name="选择模式与预设">
         <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <FontIcon x:Name="SelectionIcon" Glyph="&#xE7F4;" FontSize="19" />
@@ -43,7 +43,7 @@
                         <Setter Property="BorderThickness" Value="0" />
                     </Style>
                 </Flyout.FlyoutPresenterStyle>
-                <Border x:Name="PresetSurface" Width="600" Height="390" Padding="22,18" BorderBrush="#38FFFFFF" BorderThickness="0.7" CornerRadius="14">
+                <Border x:Name="PresetSurface" Width="600" Height="390" Padding="22,18" BorderBrush="{StaticResource PrototypeStrokeBrush}" BorderThickness="0.7" CornerRadius="14">
                     <Border.Background><AcrylicBrush TintColor="#18181B" TintOpacity="0.72" TintLuminosityOpacity="0.30" FallbackColor="#F018181B" /></Border.Background>
                     <Grid RowSpacing="12">
                         <Grid.RowDefinitions><RowDefinition Height="54" /><RowDefinition Height="*" /></Grid.RowDefinitions>

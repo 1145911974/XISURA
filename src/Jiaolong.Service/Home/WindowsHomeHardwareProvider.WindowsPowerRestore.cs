@@ -30,6 +30,7 @@ public sealed partial class WindowsHomeHardwareProvider
                 return Rejected(id, ErrorCode.CapabilityUnavailable) with { Mutation = HardwareMutation.NoMutation };
             try
             {
+                InvalidateControlsReadCache();
                 bool changed = powerSettings.RestoreSettingAsync(scheme, setting, expected, target, token).GetAwaiter().GetResult();
                 return new CommandResult(id, CommandState.Applied, null, RequiredUserAction.None, null, false)
                     { Mutation = changed ? HardwareMutation.Changed : HardwareMutation.NoMutation };
@@ -46,6 +47,10 @@ public sealed partial class WindowsHomeHardwareProvider
                 return Rejected(id, code) with
                 { State = attempted ? CommandState.RecoveryRequired : CommandState.Rejected,
                   Mutation = attempted ? HardwareMutation.Unknown : HardwareMutation.NoMutation };
+            }
+            finally
+            {
+                InvalidateControlsReadCache();
             }
         }
     }, token);

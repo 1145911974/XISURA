@@ -1,3 +1,4 @@
+using Jiaolong.Contracts.Commands;
 using Jiaolong.Contracts.Models;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -21,10 +22,156 @@ public sealed record FanEcRecoverySnapshot(FanEcRecoveryScope Scope, FanEcRecove
 
 public sealed partial class ControlExecutionJournal
 {
+    internal static bool SameHardwarePlatform(HardwareIdentity? left, HardwareIdentity? right) =>
+        left is not null && right is not null &&
+        !string.IsNullOrWhiteSpace(left.BoardProduct) && !string.IsNullOrWhiteSpace(left.CpuModel) && !string.IsNullOrWhiteSpace(left.GpuName) &&
+        string.Equals(left.BoardProduct.Trim(), right.BoardProduct.Trim(), StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(left.CpuModel.Trim(), right.CpuModel.Trim(), StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(left.GpuName.Trim(), right.GpuName.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsUnwrittenFailedFanRecovery(ClientControlSessionSnapshot capture, ControlJournalSnapshot saved)
+    {
+        if (capture.Baseline.ActiveFanControlPlan is not null || capture.Baseline.StrongCooling != false ||
+            saved.RecoveryScope?.FanOwnerClientSessionId is not null ||
+            saved.FanEcRecovery is { } ec && (ec.Scope.ClientSessionId == capture.Handle.SessionId ||
+                !SameHardwarePlatform(ec.Scope.Identity, capture.Identity) || !FanCheckpointComplete(ec.Checkpoint)) ||
+            saved.FanFirmwareRecovery is { } firmware && (firmware.Scope.ClientSessionId == capture.Handle.SessionId ||
+                !SameHardwarePlatform(firmware.Scope.Identity, capture.Identity) || !FanFirmwareComplete(firmware)))
+            return false;
+
+        bool MatchesSetFan(UnresolvedControlOperation item) =>
+            item.CommandKind == nameof(SetFanControlCommand) &&
+            item.OwnerSid == capture.OwnerSid &&
+            item.Identity == capture.Identity &&
+            item.State.HardwareEpoch == capture.Handle.HardwareEpoch &&
+            item.State.Pages is [{ Page: ControlPageId.Fan, State: ApplyState.Failed, ErrorCode: "HardwareWriteFailed" }];
+
+        if (saved.Unresolved is [var single])
+            return MatchesSetFan(single);
+
+        if (saved.Unresolved is not [var first, var second] || capture.Handle.HardwareEpoch >= long.MaxValue)
+            return false;
+
+        UnresolvedControlOperation? setFan = MatchesSetFan(first) ? first : MatchesSetFan(second) ? second : null;
+        if (setFan is null)
+            return false;
+
+        var shutdownRelease = ReferenceEquals(setFan, first) ? second : first;
+        var setFanFields = JsonSerializer.SerializeToElement(setFan.State.Fields);
+        return shutdownRelease.CommandKind == nameof(ReleaseFanControlCommand) &&
+            shutdownRelease.OwnerSid == "service" &&
+            shutdownRelease.Identity == capture.Identity &&
+            shutdownRelease.State.HardwareEpoch == capture.Handle.HardwareEpoch + 1 &&
+            shutdownRelease.State.Pages is [{ Page: ControlPageId.Fan, State: ApplyState.Unknown, ErrorCode: "RollbackFailed" }] &&
+            shutdownRelease.GpuRecovery is null &&
+            shutdownRelease.GpuAttempt is null &&
+            shutdownRelease.GpuVoltageBoost is null &&
+            shutdownRelease.GpuVoltageLock is null &&
+            shutdownRelease.NativeModeAttempt is null &&
+            shutdownRelease.State.PendingStep is null &&
+            shutdownRelease.State.CpuWriteBatch is null &&
+            shutdownRelease.State.WindowsWriteProofHash is null &&
+            shutdownRelease.State.NativeModeOwnerClientSessionId is null &&
+            shutdownRelease.State.WindowsScopeSessionId is null &&
+            shutdownRelease.State.NativeModeApplyState == ApplyState.Confirmed &&
+            JsonElement.DeepEquals(JsonSerializer.SerializeToElement(shutdownRelease.State.Fields), setFanFields) &&
+            saved.Current is not null &&
+            saved.Current.HardwareEpoch == capture.Handle.HardwareEpoch + 1 &&
+            JsonElement.DeepEquals(JsonSerializer.SerializeToElement(saved.Current.Fields), setFanFields);
+    }
+
+    internal static ControlJournalSnapshot NormalizeUnwrittenFailedFanJournal(ClientControlSessionSnapshot session, ControlJournalSnapshot saved) =>
+        saved with
+        {
+            Current = saved.Current is null ? null : saved.Current with { HardwareEpoch = session.Handle.HardwareEpoch },
+            Unresolved = saved.Unresolved.Select(item => item.CommandKind == nameof(ReleaseFanControlCommand) && item.OwnerSid == "service"
+                ? item with { OwnerSid = session.OwnerSid, State = item.State with { HardwareEpoch = session.Handle.HardwareEpoch } }
+                : item).ToArray()
+        };
+
+    internal static bool IsActiveShutdownDeferredFanRelease(ClientControlSessionSnapshot capture, ControlJournalSnapshot saved)
+    {
+        if (capture.Phase is not (ClientControlSessionPhase.Active or ClientControlSessionPhase.Closing) ||
+            capture.Handle.HardwareEpoch >= long.MaxValue || saved.Identity != capture.Identity ||
+            saved.Current is not { } current || current.HardwareEpoch != capture.Handle.HardwareEpoch + 1 ||
+            current.Pages is not [{ Page: ControlPageId.Fan, State: ApplyState.Unknown, ErrorCode: "RollbackFailed" }] ||
+            current.PendingStep is not null || current.CpuWriteBatch is not null || current.WindowsWriteProofHash is not null ||
+            current.Fields is not { Count: > 0 } ||
+            !current.Fields.Keys.Any(k => k.StartsWith("fan.", StringComparison.OrdinalIgnoreCase)) ||
+            current.Fields.Values.Any(f => f is null || f.ClientSessionId != capture.Handle.SessionId) ||
+            current.NativeModeOwnerClientSessionId is not null && current.NativeModeOwnerClientSessionId != capture.Handle.SessionId ||
+            current.WindowsScopeSessionId is not null && current.WindowsScopeSessionId != capture.Handle.SessionId ||
+            !IsShutdownDeferredFanUnresolved(capture, current, saved.Unresolved) ||
+            saved.RecoveryScope is not { } recoveryScope ||
+            recoveryScope.ServiceSessionId != capture.ServiceSessionId ||
+            recoveryScope.Fields.Count != current.Fields.Count ||
+            recoveryScope.Fields.Any(pair => !current.Fields.ContainsKey(pair.Key) ||
+                !(pair.Value.OwnerSid == capture.OwnerSid || pair.Value.OwnerSid == HomeServiceRuntime.AutomaticCatalogOwner(capture.OwnerSid)) ||
+                pair.Value.HardwareEpoch != capture.Handle.HardwareEpoch) ||
+            current.NativeModeOwnerClientSessionId is not null && recoveryScope.NativeModeEpoch != capture.Handle.HardwareEpoch ||
+            recoveryScope.FanOwnerClientSessionId is not null && recoveryScope.FanOwnerClientSessionId != capture.Handle.SessionId)
+            return false;
+
+        var fanScope = new FanEcRecoveryScope(capture.ServiceSessionId, capture.Handle.HardwareEpoch,
+            capture.Handle.SessionId, capture.OwnerSid, capture.Identity);
+        return saved.FanEcRecovery?.Scope == fanScope || IsFanFirmwareOnlyRecovery(capture, saved);
+    }
+
+    private static bool IsShutdownDeferredFanUnresolved(
+        ClientControlSessionSnapshot capture,
+        ControlExecutionState current,
+        UnresolvedControlOperation[] unresolved)
+    {
+        bool IsShutdownRelease(UnresolvedControlOperation item) =>
+            item.CommandKind == nameof(ReleaseFanControlCommand) &&
+            item.OwnerSid == "service" &&
+            item.Identity == capture.Identity &&
+            item.GpuRecovery is null && item.GpuAttempt is null &&
+            item.GpuVoltageBoost is null && item.GpuVoltageLock is null && item.NativeModeAttempt is null &&
+            JsonElement.DeepEquals(JsonSerializer.SerializeToElement(item.State), JsonSerializer.SerializeToElement(current));
+
+        if (unresolved is [var single])
+            return IsShutdownRelease(single);
+
+        if (unresolved is not [var first, var second])
+            return false;
+
+        UnresolvedControlOperation? release = IsShutdownRelease(first) ? first : IsShutdownRelease(second) ? second : null;
+        if (release is null) return false;
+        var priorFan = ReferenceEquals(release, first) ? second : first;
+        bool validPriorFan =
+            (priorFan.CommandKind is nameof(SetFanControlCommand) or nameof(SetStrongCoolingCommand) &&
+             priorFan.State.Pages is [{ Page: ControlPageId.Fan, State: ApplyState.Unknown or ApplyState.Failed, ErrorCode: "RollbackFailed" or "HardwareWriteFailed" }]) ||
+            (capture.Phase == ClientControlSessionPhase.Closing &&
+             priorFan.CommandKind == "EndClientControlSession" &&
+             priorFan.State.Pages is [] or [{ Page: ControlPageId.Fan, State: ApplyState.SubmittedUnverified, ErrorCode: null }]);
+        return validPriorFan &&
+            priorFan.OwnerSid == capture.OwnerSid &&
+            priorFan.Identity == capture.Identity &&
+            priorFan.GpuRecovery is null && priorFan.GpuAttempt is null &&
+            priorFan.GpuVoltageBoost is null && priorFan.GpuVoltageLock is null && priorFan.NativeModeAttempt is null &&
+            priorFan.State.HardwareEpoch == capture.Handle.HardwareEpoch &&
+            priorFan.State.PendingStep is null && priorFan.State.CpuWriteBatch is null && priorFan.State.WindowsWriteProofHash is null &&
+            priorFan.State.WindowsScopeSessionId is null &&
+            priorFan.State.Fields is not null &&
+            priorFan.State.Fields.Values.All(field => field is not null && field.ClientSessionId == capture.Handle.SessionId);
+    }
+
+    private static bool IsActiveShutdownDeferredFanReleaseForScope(ControlJournalSnapshot saved, FanEcRecoveryScope scope) =>
+        scope.HardwareEpoch < long.MaxValue &&
+        saved.Current?.HardwareEpoch == scope.HardwareEpoch + 1 &&
+        saved.Unresolved is [var pending] &&
+        pending.CommandKind == nameof(ReleaseFanControlCommand) &&
+        pending.OwnerSid == "service" &&
+        pending.Identity == scope.Identity &&
+        pending.State.HardwareEpoch == scope.HardwareEpoch + 1 &&
+        pending.State.Pages is [{ Page: ControlPageId.Fan, State: ApplyState.Unknown, ErrorCode: "RollbackFailed" }] &&
+        saved.FanEcRecovery?.Scope == scope;
+
     internal static bool IsFanFirmwareOnlyRecovery(ClientControlSessionSnapshot capture, ControlJournalSnapshot saved) =>
-        capture.Baseline.StrongCooling is bool original && (saved.FanEcRecovery is null ||
+        (capture.Baseline.StrongCoolingFirmwareFlag ?? capture.Baseline.StrongCooling) is bool original && (saved.FanEcRecovery is null ||
             saved.FanEcRecovery.Scope.ClientSessionId != capture.Handle.SessionId &&
-            saved.FanEcRecovery.Scope.Identity == capture.Identity && FanCheckpointComplete(saved.FanEcRecovery.Checkpoint)) &&
+            SameHardwarePlatform(saved.FanEcRecovery.Scope.Identity, capture.Identity) && FanCheckpointComplete(saved.FanEcRecovery.Checkpoint)) &&
         saved.FanFirmwareRecovery is { } firmware && firmware.OriginalBefore == (original ? 1 : 0) && firmware.Scope ==
             new FanEcRecoveryScope(capture.ServiceSessionId, capture.Handle.HardwareEpoch, capture.Handle.SessionId, capture.OwnerSid, capture.Identity);
 
@@ -40,7 +187,8 @@ public sealed partial class ControlExecutionJournal
             if (!JsonElement.DeepEquals(JsonSerializer.SerializeToElement(saved), JsonSerializer.SerializeToElement(fresh)))
                 throw new InvalidDataException("fanEcJournalChangedOrMissing");
             var fields = saved.Current?.Fields.Where(pair => pair.Key.StartsWith("fan.", StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (saved.Identity != scope.Identity || saved.Current?.HardwareEpoch != scope.HardwareEpoch ||
+            if (saved.Identity != scope.Identity ||
+                saved.Current?.HardwareEpoch != scope.HardwareEpoch && !IsActiveShutdownDeferredFanReleaseForScope(saved, scope) ||
                 saved.RecoveryScope?.ServiceSessionId != scope.ServiceSessionId || fields is not { Length: > 0 } ||
                 fields.Any(pair => pair.Value.ClientSessionId != scope.ClientSessionId ||
                     !saved.RecoveryScope.Fields.TryGetValue(pair.Key, out var owner) || owner.OwnerSid != scope.OwnerSid ||
@@ -50,10 +198,11 @@ public sealed partial class ControlExecutionJournal
             {
                 if (prior.Scope != scope)
                 {
-                    if (prior.Scope.Identity != scope.Identity) throw new InvalidDataException("fanEcDeviceChanged");
+                    if (!SameHardwarePlatform(prior.Scope.Identity, scope.Identity)) throw new InvalidDataException("fanEcDeviceChanged");
                     await VerifyArchivedFanEcAsync(prior, token);
                 }
-                else if (!SameFanCheckpointBaseline(prior.Checkpoint, checkpoint))
+                else if (!SameFanCheckpointBaseline(prior.Checkpoint, checkpoint) &&
+                         !CanStartFreshMappingReacquisition(prior.Checkpoint, checkpoint))
                     throw new InvalidDataException("fanEcBaselineChanged");
             }
             var next = Clone(saved with { FanEcRecovery = record });
@@ -132,6 +281,15 @@ public sealed partial class ControlExecutionJournal
         else if (next.MappingLease is not null) return false;
         return JsonElement.DeepEquals(JsonSerializer.SerializeToElement(prior.Baseline), JsonSerializer.SerializeToElement(next.Baseline));
     }
+
+    internal static bool CanStartFreshMappingReacquisition(FanEcRecoveryCheckpoint prior, FanEcRecoveryCheckpoint next) =>
+        FanCheckpointComplete(prior) &&
+        prior.MappingLease is { Restored: true } before &&
+        next.MappingLease is { TargetsCaptured: false, TargetWritesStarted: false, Restored: false, Pending.Length: 0 } after &&
+        (after.Original & 0x80) == (before.Original & 0x80) &&
+        after.Expected == after.Original &&
+        !next.Released && !next.Unchanged &&
+        next.Baseline.Count == 0 && next.Expected.Count == 0 && next.Pending.Count == 0;
 
     private static int FanOwnedMask(ushort address) => address == 0x1060 ? 0x80 : address == 0x0B20 ? 0x0A : 0xFF;
     private static bool FanTargetsReleased(Dictionary<ushort, byte> values) =>

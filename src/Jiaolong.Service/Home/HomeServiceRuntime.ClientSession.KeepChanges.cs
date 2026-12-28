@@ -55,6 +55,16 @@ public sealed partial class HomeServiceRuntime
             await VerifyArchivedPriorExitPlanAsync(session, previous, token);
         }
         var saved = await journal.ReadAsync(token);
+        if (ControlExecutionJournal.IsUnwrittenFailedFanRecovery(session, saved))
+        {
+            await journal.VerifyUnwrittenFailedFanHistoryAsync(session, saved, token);
+            var diagnosed = await provider.DiagnoseAsync(token);
+            if (diagnosed.SupportState != DeviceSupportState.Ready || diagnosed.Identity != session.Identity)
+                throw new InvalidDataException("exitRetentionDeviceChanged");
+            var liveFan = await provider.ReadControlBaselineAsync(token, includeCpuAdvanced: false);
+            if (!IdleFanReleaseLive(liveFan))
+                throw new InvalidDataException("exitRetentionFanNotIdle");
+        }
         await VerifyRetainedBoostTargetAsync(session, saved.AppliedGpuVoltageBoost, token);
         await VerifyRetainedVoltageLockTargetAsync(session, saved.AppliedGpuVoltageLock, token);
         var windows = await ReadWindowsScopesAsync(session,
@@ -80,17 +90,23 @@ public sealed partial class HomeServiceRuntime
         await store.WriteAsync(plan, token);
     }
 
-    private static bool ValidRetainedExitPlan(ExitPlan plan) => plan.ClosingFanRestart is not null
-        ? ValidClosingFanRestartPlan(plan) : plan.IdleFanRestart is not null
-        ? ValidIdleFanRestartPlan(plan) : plan is
+    private static bool ValidRetainedExitPlan(ExitPlan plan)
+    {
+        if (plan.ClosingFanRestart is not null) return ValidClosingFanRestartPlan(plan);
+        if (plan.IdleFanRestart is not null) return ValidIdleFanRestartPlan(plan);
+        bool unwrittenFailedFan = plan.RetainedSession is not null && plan.RetainedJournal is not null &&
+            ControlExecutionJournal.IsUnwrittenFailedFanRecovery(plan.RetainedSession, plan.RetainedJournal);
+        return plan is
         { SchemaVersion: 1 or 2, KeepChanges: true, LegacyEmptyProof: null, WindowsScopeSessionId: null, GpuRecoveryReady: true,
           RetainedSession: { Phase: ClientControlSessionPhase.Closing, Handle: not null, Identity: not null, Baseline: not null },
-          RetainedJournal: { SchemaVersion: 1, Unresolved.Length: 0, RecoveryScope.Fields: not null,
+          RetainedJournal: { SchemaVersion: 1, RecoveryScope.Fields: not null,
               Current: { PendingStep: null, Fields: not null, Pages: not null } } } &&
+        (plan.RetainedJournal.Unresolved.Length == 0 || unwrittenFailedFan) &&
         plan.OperationId != Guid.Empty && plan.SessionId != Guid.Empty &&
         plan.SessionId == plan.RetainedSession.Handle.SessionId &&
         plan.Steps is [{ Key: "retainedChanges", Status: "Verified", Expected: null, Target: null }] &&
-        plan.RetainedJournal.Current.Fields.Values.All(field => field is { WriteState: ApplyState.Confirmed }) &&
+        plan.RetainedJournal.Current.Fields.All(pair => pair.Value is { WriteState: ApplyState.Confirmed } ||
+            unwrittenFailedFan && pair.Key.StartsWith("fan.", StringComparison.OrdinalIgnoreCase)) &&
         plan.RetainedJournal.RecoveryScope.Fields.Values.All(field => field is not null) &&
         (plan.RetainedJournal.Current.NativeModeOwnerClientSessionId is null ||
             plan.RetainedJournal.Current.NativeModeApplyState == ApplyState.Confirmed) &&
@@ -111,7 +127,10 @@ public sealed partial class HomeServiceRuntime
             voltageLock.ClientSessionId == plan.SessionId && voltageLock.SessionId == plan.RetainedSession.ServiceSessionId &&
             voltageLock.OwnerSid == plan.RetainedSession.OwnerSid && voltageLock.HardwareEpoch == plan.RetainedSession.Handle.HardwareEpoch &&
             voltageLock.Identity == plan.RetainedSession.Identity) &&
-        PriorScopeMatches(plan.RetainedSession, plan.RetainedJournal);
+        PriorScopeMatches(plan.RetainedSession, unwrittenFailedFan
+            ? ControlExecutionJournal.NormalizeUnwrittenFailedFanJournal(plan.RetainedSession, plan.RetainedJournal)
+            : plan.RetainedJournal);
+    }
 
     private static FanEcRecoveryScope RetainedFanScope(ExitPlan plan) => new(plan.RetainedSession!.ServiceSessionId,
         plan.RetainedSession.Handle.HardwareEpoch, plan.SessionId, plan.RetainedSession.OwnerSid, plan.RetainedSession.Identity);
@@ -129,8 +148,9 @@ public sealed partial class HomeServiceRuntime
         { Fields = [], Pages = [], NativeModeOwnerClientSessionId = null, WindowsScopeSessionId = null,
             PendingStep = null, CpuWriteBatch = null, WindowsWriteProofHash = null };
         // Retained checkpoints remain in the durable decision; they were not restored.
+        bool unwrittenFailedFan = plan.RetainedSession is not null && ControlExecutionJournal.IsUnwrittenFailedFanRecovery(plan.RetainedSession, original);
         return original with { Current = state, RecoveryScope = new(plan.RetainedSession!.ServiceSessionId, new(), null, 0, null),
-            Unresolved = plan.IdleFanRestart is null && plan.ClosingFanRestart is null ? original.Unresolved : [],
+            Unresolved = plan.IdleFanRestart is null && plan.ClosingFanRestart is null && !unwrittenFailedFan ? original.Unresolved : [],
             FanEcRecovery = null, FanFirmwareRecovery = null, AppliedGpuVoltageBoost = null, AppliedGpuVoltageLock = null };
     }
 

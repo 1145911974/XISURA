@@ -33,9 +33,9 @@ public sealed class CpuUnverifiedPresetTests
             (CpuUnverifiedSubmissionField.OemTemperatureLimitC, 40, 100),
             (CpuUnverifiedSubmissionField.OemSplWatts, 45, 75),
             (CpuUnverifiedSubmissionField.OemSpptWatts, 45, 75),
-            (CpuUnverifiedSubmissionField.SmuStapmMilliwatts, 45_000, 75_000),
-            (CpuUnverifiedSubmissionField.SmuFastPptMilliwatts, 45_000, 75_000),
-            (CpuUnverifiedSubmissionField.SmuSlowPptMilliwatts, 45_000, 75_000),
+            (CpuUnverifiedSubmissionField.SmuStapmMilliwatts, 45_000, 120_000),
+            (CpuUnverifiedSubmissionField.SmuFastPptMilliwatts, 45_000, 120_000),
+            (CpuUnverifiedSubmissionField.SmuSlowPptMilliwatts, 45_000, 120_000),
             (CpuUnverifiedSubmissionField.SmuVrmMilliamps, 1_000, 200_000),
             (CpuUnverifiedSubmissionField.SmuRsmuTemperatureC, 40, 100)
         })

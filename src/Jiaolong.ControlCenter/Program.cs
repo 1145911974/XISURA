@@ -60,10 +60,15 @@ internal static class Program
             }
             finally { completed.Set(); }
         });
-        int result = CoWaitForMultipleObjects(0, uint.MaxValue, 1,
+        int result = CoWaitForMultipleObjects(0, 4000, 1,
             [completed.SafeWaitHandle.DangerousGetHandle()], out _);
+        if (result == 0x00000102) // WAIT_TIMEOUT — never hang forever waiting for a frozen instance
+        {
+            Services.AppRuntimeLog.Write($"[{DateTimeOffset.Now:O}] RedirectActivation timed out for PID={instance.ProcessId}.\n");
+            return;
+        }
         if (result < 0) Marshal.ThrowExceptionForHR(result);
-        redirect.GetAwaiter().GetResult();
+        if (redirect.IsCompleted) redirect.GetAwaiter().GetResult();
     }
 
     [DllImport("ole32.dll")]

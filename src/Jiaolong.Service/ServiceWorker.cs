@@ -23,7 +23,7 @@ public sealed class ServiceWorker(
             var pipeTask = pipeHost.RunAsync(stoppingToken);
             try
             {
-                power = new SystemPowerNotifications((resume, version, token) => homeRuntime.HandleLifecycleAsync(resume, token, version),
+                power = new SystemPowerNotifications((resume, version, token) => homeRuntime.HandlePowerNotificationWithRetryAsync(resume, version, token),
                     logger, stoppingToken, prepare: homeRuntime.PreparePowerTransition);
             }
             catch (Exception error) { logger.LogWarning(error, "Service suspend/resume notification registration failed."); }
@@ -39,6 +39,7 @@ public sealed class ServiceWorker(
 
             await Task.WhenAll(
                 lifetimeCoordinator.RunAsync(stoppingToken),
+                MaintainHardwareReadinessAsync(stoppingToken),
                 pipeTask);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -53,6 +54,54 @@ public sealed class ServiceWorker(
             catch (Exception error) { TryLogShutdown(() => logger.LogWarning(error, "Service fan release failed; pending state retained."), $"Service fan release failed; pending state retained: {error}"); }
             await pipeHost.DisposeAsync();
             TryLogShutdown(() => logger.LogInformation("Jiaolong control service stopping."), "Jiaolong control service stopping.");
+        }
+    }
+
+    private async Task MaintainHardwareReadinessAsync(CancellationToken stoppingToken)
+    {
+        var startedAt = DateTimeOffset.UtcNow;
+        DateTimeOffset? pausedObservedAt = null;
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            var delay = !homeRuntime.IsSuspended &&
+                        homeRuntime.State.SupportState != Jiaolong.Contracts.Models.DeviceSupportState.Ready &&
+                        (DateTimeOffset.UtcNow - startedAt) < TimeSpan.FromSeconds(60)
+                ? TimeSpan.FromSeconds(3)
+                : TimeSpan.FromSeconds(15);
+            try { await Task.Delay(delay, stoppingToken); }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+
+            if (homeRuntime.IsSuspended)
+            {
+                pausedObservedAt ??= DateTimeOffset.UtcNow;
+                if (DateTimeOffset.UtcNow - pausedObservedAt.Value >= TimeSpan.FromSeconds(35))
+                {
+                    pausedObservedAt = DateTimeOffset.UtcNow;
+                    try
+                    {
+                        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                        deadline.CancelAfter(TimeSpan.FromSeconds(25));
+                        await homeRuntime.TryRecoverFromStuckSuspendAsync(deadline.Token);
+                    }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+                    catch (Exception error) { logger.LogDebug(error, "Deferred suspend recovery probe failed."); }
+                }
+                continue;
+            }
+
+            pausedObservedAt = null;
+            if (homeRuntime.State.SupportState == Jiaolong.Contracts.Models.DeviceSupportState.Ready) continue;
+
+            try
+            {
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                deadline.CancelAfter(TimeSpan.FromSeconds(20));
+                var refreshed = await homeRuntime.ReinitializeAsync(deadline.Token);
+                if (refreshed.SupportState == Jiaolong.Contracts.Models.DeviceSupportState.Ready)
+                    logger.LogInformation("Hardware readiness recovered automatically.");
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+            catch (Exception error) { logger.LogDebug(error, "Background hardware readiness retry failed."); }
         }
     }
 

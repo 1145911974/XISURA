@@ -19,32 +19,69 @@ public sealed partial class HeroLogoControl
     private CanvasBitmap[] blendBitmaps = [];
     private bool blendSubscribed;
 
+    private long visibilityCallbackToken;
+    private bool visibilityCallbackRegistered;
+
     private void InitializeColorBlend()
     {
         Loaded += (_, _) =>
         {
-            if (blendCanvas is not null) return;
-            blendCanvas = new CanvasControl { ClearColor = Colors.Transparent, IsHitTestVisible = false };
-            blendCanvas.CreateResources += CreateBlendResources;
-            blendCanvas.Draw += DrawBlend;
-            ColorBlendHost.Children.Add(blendCanvas);
+            if (!visibilityCallbackRegistered)
+            {
+                visibilityCallbackToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => SyncBlendCanvasVisibility());
+                visibilityCallbackRegistered = true;
+            }
+            SyncBlendCanvasVisibility();
             ApplyVisualState();
         };
         Unloaded += (_, _) =>
         {
-            StopBlendFrames();
-            adaptiveStoryboard?.Stop();
-            if (blendCanvas is { } canvas)
+            if (visibilityCallbackRegistered)
             {
-                blendCanvas = null;
-                canvas.CreateResources -= CreateBlendResources;
-                canvas.Draw -= DrawBlend;
-                ColorBlendHost.Children.Clear();
-                canvas.RemoveFromVisualTree();
+                UnregisterPropertyChangedCallback(VisibilityProperty, visibilityCallbackToken);
+                visibilityCallbackRegistered = false;
             }
-            foreach (var bitmap in blendBitmaps) bitmap.Dispose();
-            blendBitmaps = [];
+            TeardownBlendCanvas();
+            adaptiveStoryboard?.Stop();
         };
+    }
+
+    private bool IsActuallyVisibleForBlend()
+    {
+        if (!IsLoaded || AdaptiveCorePreview || Visibility != Visibility.Visible) return false;
+        for (DependencyObject? parent = this; parent is not null; parent = VisualTreeHelper.GetParent(parent))
+            if (parent is UIElement { Visibility: Visibility.Collapsed }) return false;
+        return true;
+    }
+
+    private void EnsureBlendCanvasCreated()
+    {
+        if (blendCanvas is not null || !IsLoaded || AdaptiveCorePreview) return;
+        blendCanvas = new CanvasControl { ClearColor = Colors.Transparent, IsHitTestVisible = false };
+        blendCanvas.CreateResources += CreateBlendResources;
+        blendCanvas.Draw += DrawBlend;
+        ColorBlendHost.Children.Add(blendCanvas);
+    }
+
+    private void TeardownBlendCanvas()
+    {
+        StopBlendFrames();
+        if (blendCanvas is { } canvas)
+        {
+            blendCanvas = null;
+            canvas.CreateResources -= CreateBlendResources;
+            canvas.Draw -= DrawBlend;
+            ColorBlendHost.Children.Clear();
+            canvas.RemoveFromVisualTree();
+        }
+        foreach (var bitmap in blendBitmaps) bitmap.Dispose();
+        blendBitmaps = [];
+    }
+
+    private void SyncBlendCanvasVisibility()
+    {
+        if (IsActuallyVisibleForBlend()) EnsureBlendCanvasCreated();
+        else TeardownBlendCanvas();
     }
 
     private void CreateBlendResources(CanvasControl sender, CanvasCreateResourcesEventArgs args) =>
@@ -72,6 +109,7 @@ public sealed partial class HeroLogoControl
 
     private void ApplyColorBlend()
     {
+        if (IsActuallyVisibleForBlend()) EnsureBlendCanvasCreated();
         motionSettings.Refresh();
         double seconds = ReducedMotion || motionSettings.IsReducedMotionEnabled || !IsLoaded
             ? 0 : Math.Max(0, TransitionDuration.TotalSeconds);

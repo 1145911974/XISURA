@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Width="114"
     Height="42">
-    <Border Background="#B20D1118" BorderBrush="#38FFFFFF" BorderThickness="1" CornerRadius="10">
+    <Border Background="#D8121620" BorderBrush="{StaticResource PrototypeStrokeBrush}" BorderThickness="1" CornerRadius="10">
         <TextBox x:Name="InputBox" Background="Transparent" BorderThickness="0" CornerRadius="10" FontSize="18" FontWeight="SemiBold" Padding="0,4,0,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" TextAlignment="Center" BeforeTextChanging="OnBeforeTextChanging" LostFocus="OnInputLostFocus" PointerWheelChanged="OnPointerWheelChanged"/>
     </Border>
 </UserControl>

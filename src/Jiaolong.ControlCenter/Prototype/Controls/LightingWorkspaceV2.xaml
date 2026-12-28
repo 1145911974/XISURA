@@ -51,7 +51,7 @@
  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="1"/><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
  <TextBlock Grid.ColumnSpan="2" Text="标志与恢复" FontSize="22" FontWeight="SemiBold"/>
  <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
- <FontIcon Glyph="&#xE7F8;" FontSize="28" VerticalAlignment="Center"/>
+ <Grid Width="26" Height="26" VerticalAlignment="Center"><local:KineticIcon x:Name="LidLogoIcon" IconKind="LidLogo" Width="26" Height="26" /></Grid>
  <StackPanel Spacing="5"><TextBlock Text="A 面标志" FontSize="16" FontWeight="SemiBold"/><TextBlock x:Name="LogoStatusText" Text="仅支持开关" FontSize="12" Foreground="{StaticResource PrototypeSecondaryTextBrush}"/></StackPanel></StackPanel>
  <ToggleSwitch Grid.Row="1" Grid.Column="1" x:Name="LogoToggle" IsOn="True" Toggled="OnLogoChanged" OnContent="" OffContent="" MinWidth="0" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource PrototypeModeToggleSwitchStyle}" AutomationProperties.Name="A 面标志"/>
  <Rectangle Grid.Row="2" Grid.ColumnSpan="2" Height="1" Fill="{StaticResource PrototypeDividerBrush}"/>

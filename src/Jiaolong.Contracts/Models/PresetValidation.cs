@@ -30,7 +30,7 @@ public static class PresetValidation
                 {
                     CpuUnverifiedSubmissionField.OemTemperatureLimitC or CpuUnverifiedSubmissionField.SmuRsmuTemperatureC => submission.Value is >= 40 and <= 100,
                     CpuUnverifiedSubmissionField.OemSplWatts or CpuUnverifiedSubmissionField.OemSpptWatts => submission.Value is >= 45 and <= 75,
-                    CpuUnverifiedSubmissionField.SmuStapmMilliwatts or CpuUnverifiedSubmissionField.SmuFastPptMilliwatts or CpuUnverifiedSubmissionField.SmuSlowPptMilliwatts => submission.Value is >= 45_000 and <= 75_000,
+                    CpuUnverifiedSubmissionField.SmuStapmMilliwatts or CpuUnverifiedSubmissionField.SmuFastPptMilliwatts or CpuUnverifiedSubmissionField.SmuSlowPptMilliwatts => submission.Value is >= 45_000 and <= 120_000,
                     CpuUnverifiedSubmissionField.SmuVrmMilliamps => submission.Value is >= 1_000 and <= 200_000,
                     _ => false
                 };
@@ -220,7 +220,7 @@ public static class PresetValidation
                         bool official = OfficialCpu();
                         var outer = values;
                         values = advanced.EnumerateObject().ToDictionary(p => p.Name, p => p.Value, StringComparer.OrdinalIgnoreCase);
-                        foreach (var field in new[] { "stapmWatts", "fastPptWatts", "slowPptWatts" }) Number(field, official ? 1 : 45, official ? 250 : 75, true);
+                        foreach (var field in new[] { "stapmWatts", "fastPptWatts", "slowPptWatts" }) Number(field, official ? 1 : 45, official ? 250 : 120, true);
                         Number("pptWatts", official ? 1 : 45, official ? 250 : 120, true, step: 0.001);
                         foreach (var field in new[] { "vrmCurrentMilliamps", "tdcCurrentMilliamps", "edcCurrentMilliamps" }) Number(field, 1000, 200000, true, 1);
                         Number("mp1TemperatureC", 40, 100, true, integer: true); Number("rsmuTemperatureC", 40, 100, true, integer: true);

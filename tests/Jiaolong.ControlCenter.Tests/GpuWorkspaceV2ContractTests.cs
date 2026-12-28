@@ -590,25 +590,24 @@ public sealed class GpuWorkspaceV2ContractTests
         var performance = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "Controls", "PerformanceWorkspaceV2.xaml");
         var toolbar = ReadSource("src", "Jiaolong.ControlCenter", "Controls", "PagePresetToolbar.xaml");
         var toolbarCode = ReadSource("src", "Jiaolong.ControlCenter", "Controls", "PagePresetToolbar.xaml.cs");
+        var windowXaml = ReadSource("src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindow.xaml");
+        var islandXaml = ReadSource("src", "Jiaolong.ControlCenter", "Controls", "DynamicIslandToast.xaml");
 
         Assert.AreEqual(1, gpu.Split("shared:PagePresetToolbar").Length - 1);
         Assert.AreEqual(1, performance.Split("shared:PagePresetToolbar").Length - 1);
         Assert.IsFalse(gpu.Contains("有未应用的更改", StringComparison.Ordinal));
         Assert.IsFalse(performance.Contains("PresetStatusHost", StringComparison.Ordinal));
-        StringAssert.Contains(toolbar, "x:Name=\"PresetStatusHost\"");
+        Assert.IsFalse(toolbar.Contains("PresetStatusHost", StringComparison.Ordinal));
+        Assert.IsFalse(toolbar.Contains("PresetPickerTranslation", StringComparison.Ordinal));
+        StringAssert.Contains(windowXaml, "shared:DynamicIslandToast x:Name=\"StatusIsland\"");
+        StringAssert.Contains(islandXaml, "x:Name=\"IslandPill\"");
         StringAssert.Contains(toolbarCode, "ShowSavedStatusAsync");
-        StringAssert.Contains(toolbarCode, "TimeSpan.FromSeconds(3)");
-        StringAssert.Contains(toolbarCode, "TransitionAsync(1, 0)");
+        StringAssert.Contains(toolbarCode, "StatusIslandHub.Show");
+        StringAssert.Contains(toolbarCode, "StatusIslandHub.Dismiss");
         Assert.IsFalse(toolbarCode.Contains("PresetPicker.IsEnabled = followPreset;", StringComparison.Ordinal));
         StringAssert.Contains(toolbarCode, "public bool IsEditingPreset");
-        StringAssert.Contains(toolbarCode, "AddAnimation(storyboard, PresetPickerTranslation, \"X\"");
-        StringAssert.Contains(toolbarCode, "Duration = TimeSpan.FromMilliseconds(240)");
-        StringAssert.Contains(toolbarCode, "CubicEase { EasingMode = EasingMode.EaseOut }");
-        StringAssert.Contains(toolbar, "x:Name=\"PresetStatusTranslation\"");
-        StringAssert.Contains(toolbar, "x:Name=\"PresetPickerTranslation\" X=\"162\" />");
+        Assert.IsFalse(toolbarCode.Contains("summary.Length > 9", StringComparison.Ordinal));
         StringAssert.Contains(toolbar, "AutomationProperties.Name=\"随模式自动应用本页预设\"");
-        StringAssert.Contains(toolbarCode, "StopTransition();");
-        StringAssert.Contains(toolbarCode, "AddAnimation(storyboard, PresetPickerTranslation, \"X\"");
         Assert.IsFalse(toolbarCode.Contains("AnimateWidthAsync", StringComparison.Ordinal));
         Assert.IsFalse(toolbarCode.Contains("PresetStatusHost.Width", StringComparison.Ordinal));
     }

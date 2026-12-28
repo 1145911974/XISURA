@@ -77,13 +77,17 @@
     <SolidColorBrush x:Key="PrototypeTextBrush" Color="#FFF8FBFF" />
     <SolidColorBrush x:Key="PrototypeSecondaryTextBrush" Color="#B8E5E9F0" />
     <SolidColorBrush x:Key="PrototypeTrackBrush" Color="#18FFFFFF" />
-    <SolidColorBrush x:Key="PrototypeStrokeBrush" Color="#4AFFFFFF" />
-    <SolidColorBrush x:Key="PrototypeDividerBrush" Color="#28FFFFFF" />
+    <LinearGradientBrush x:Key="PrototypeStrokeBrush" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,6">
+        <GradientStop Color="#44FFFFFF" Offset="0" />
+        <GradientStop Color="#2CFFFFFF" Offset="0.45" />
+        <GradientStop Color="#26FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PrototypeDividerBrush" Color="#22FFFFFF" />
     <AcrylicBrush x:Key="PrototypeInsetCardBrush"
-                  TintColor="#090C12"
-                  TintOpacity="0.76"
-                  TintLuminosityOpacity="0.26"
-                  FallbackColor="#D00A0D13" />
+                  TintColor="#0B0E16"
+                  TintOpacity="0.82"
+                  TintLuminosityOpacity="0.22"
+                  FallbackColor="#F00B0E16" />
     <SolidColorBrush x:Key="PrototypeTransparentBrush" Color="Transparent" />
     <!-- Performance controls keep the track stable on hover; only the thumb's
          built-in visual state is allowed to grow and glow. -->
@@ -121,7 +125,6 @@
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="CornerRadius" Value="12" />
-        <Setter Property="Background" Value="{StaticResource PrototypeTrackBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource PrototypeStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Foreground" Value="{StaticResource PrototypeSecondaryTextBrush}" />
@@ -133,6 +136,7 @@
         <Setter Property="Foreground" Value="{StaticResource PrototypeTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource PrototypeStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="9" />
         <Setter Property="MinHeight" Value="42" />
         <Setter Property="Padding" Value="14,0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -141,9 +145,7 @@
     <Style x:Key="ControlPresetPickerButtonStyle" TargetType="Button" BasedOn="{StaticResource ControlGlassButtonStyle}">
         <Setter Property="MinHeight" Value="44" />
         <Setter Property="Padding" Value="14,0" />
-        <Setter Property="CornerRadius" Value="14" />
-        <Setter Property="Background" Value="{StaticResource PrototypeControlAcrylicBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource PrototypeStrokeBrush}" />
+        <Setter Property="CornerRadius" Value="12" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Foreground" Value="{StaticResource PrototypeTextBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -163,6 +165,9 @@
         <Setter Property="UseSystemFocusVisuals" Value="True" />
     </Style>
     <CornerRadius x:Key="HomeLargeControlCornerRadius">16</CornerRadius>
+    <Style TargetType="InfoBar">
+        <Setter Property="CornerRadius" Value="16" />
+    </Style>
 
     <!-- Stable semantic type roles; interaction states never change weight. -->
     <Style x:Key="PrototypeHeroToggleTextStyle" TargetType="TextBlock"><Setter Property="FontSize" Value="16" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
@@ -179,16 +184,16 @@
 
     <AcrylicBrush
         x:Key="PrototypeSidebarAcrylicBrush"
-        TintColor="#05070B"
-        TintOpacity="0.68"
-        TintLuminosityOpacity="0.46"
-        FallbackColor="#E6080A0F" />
+        TintColor="#0D111A"
+        TintOpacity="0.82"
+        TintLuminosityOpacity="0.34"
+        FallbackColor="#F00D111A" />
     <AcrylicBrush
         x:Key="PrototypeControlAcrylicBrush"
-        TintColor="#090C12"
-        TintOpacity="0.58"
+        TintColor="#121620"
+        TintOpacity="0.76"
         TintLuminosityOpacity="0.34"
-        FallbackColor="#C60A0D13" />
+        FallbackColor="#EC121620" />
     <AcrylicBrush
         x:Key="PrototypeEnabledAcrylicBrush"
         TintColor="#F7F9FC"
@@ -226,13 +231,13 @@
     <Style x:Key="PrototypeNavButtonStyle" TargetType="Button">
         <Setter Property="Height" Value="74" />
         <Setter Property="Width" Value="292" />
-        <Setter Property="Padding" Value="30,0" />
+        <Setter Property="Padding" Value="0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="0" />
         <Setter Property="Foreground" Value="{StaticResource PrototypeTextBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontSize" Value="19" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="UseSystemFocusVisuals" Value="False" />
         <Setter Property="Template">
@@ -240,7 +245,7 @@
                 <ControlTemplate TargetType="Button">
                     <Grid Background="Transparent">
                         <Border x:Name="NavSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
-                        <Border x:Name="NavSelectedHoverOverlay" Background="#0FFFFFFF" Opacity="0" />
+                        <Border x:Name="NavSelectedHoverOverlay" Background="#0DFFFFFF" Opacity="0" />
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
@@ -630,7 +635,7 @@
         <Setter Property="IsThreeState" Value="False" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Background" Value="{StaticResource PrototypeControlAcrylicBrush}" />
-        <Setter Property="BorderBrush" Value="#42FFFFFF" />
+        <Setter Property="BorderBrush" Value="{StaticResource PrototypeStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Foreground" Value="White" />
@@ -665,7 +670,7 @@
                                 <VisualState x:Name="Unchecked">
                                     <VisualState.Setters>
                                         <Setter Target="QuickRoot.Background" Value="{StaticResource PrototypeControlAcrylicBrush}" />
-                                        <Setter Target="QuickRoot.BorderBrush" Value="#42FFFFFF" />
+                                        <Setter Target="QuickRoot.BorderBrush" Value="{StaticResource PrototypeStrokeBrush}" />
                                         <Setter Target="QuickContent.Foreground" Value="{StaticResource PrototypeSecondaryTextBrush}" />
                                         <Setter Target="QuickTint.Opacity" Value="0" />
                                         <Setter Target="QuickGlow.Opacity" Value="0" />
@@ -749,7 +754,7 @@
         <Setter Property="Height" Value="61" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Background" Value="{StaticResource PrototypeControlAcrylicBrush}" />
-        <Setter Property="BorderBrush" Value="#42FFFFFF" />
+        <Setter Property="BorderBrush" Value="{StaticResource PrototypeStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Foreground" Value="White" />

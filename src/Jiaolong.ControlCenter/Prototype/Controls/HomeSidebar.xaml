@@ -6,7 +6,7 @@
     xmlns:controls="using:Jiaolong_ControlCenter.Prototype.Controls"
     Width="292"
     Height="1045">
-    <Border Background="{StaticResource PrototypeSidebarAcrylicBrush}">
+    <Border Background="{StaticResource PrototypeSidebarAcrylicBrush}" BorderBrush="#24FFFFFF" BorderThickness="0,0,1,0">
         <Canvas>
             <Grid Canvas.Left="30" Canvas.Top="18" Width="232" Height="74"
                   AutomationProperties.Name="Have you tried turning it off and on again?">
@@ -21,36 +21,102 @@
                 Canvas.ZIndex="0"
                 Width="292"
                 Height="74"
-                Background="{StaticResource ModeNavSelectionBrush}"
+                Background="Transparent"
                 IsHitTestVisible="False"
                 RenderTransformOrigin="0.5,0.5">
                 <Border.RenderTransform>
                     <CompositeTransform />
                 </Border.RenderTransform>
-                <Border Width="4" HorizontalAlignment="Left" Background="{StaticResource ModeAccentBrush}" />
+                <Grid>
+                    <Border Background="{StaticResource ModeNavSelectionBrush}" Opacity="0.90" />
+                    <Border>
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                <GradientStop Color="#000D111A" Offset="0" />
+                                <GradientStop Color="#440D111A" Offset="0.62" />
+                                <GradientStop Color="#960D111A" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <Border Height="1" VerticalAlignment="Top">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                <GradientStop Color="#36FFFFFF" Offset="0" />
+                                <GradientStop Color="#12FFFFFF" Offset="0.65" />
+                                <GradientStop Color="#00FFFFFF" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <Border Height="1" VerticalAlignment="Bottom">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                <GradientStop Color="#2CFFFFFF" Offset="0" />
+                                <GradientStop Color="#0EFFFFFF" Offset="0.65" />
+                                <GradientStop Color="#00FFFFFF" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <Border Width="4" HorizontalAlignment="Left" Background="{StaticResource ModeAccentBrush}" />
+                    <Path Data="M 1,1 L 5,5 L 1,9" Stroke="{StaticResource ModeAccentBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,26,0" Opacity="0.88" />
+                </Grid>
             </Border>
 
             <StackPanel Canvas.Left="0" Canvas.Top="106" Width="292" Canvas.ZIndex="1">
                 <controls:PrototypeButton x:Name="NavHome" Tag="Home" Click="OnNavigationClick" Style="{StaticResource PrototypeNavButtonStyle}" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" AutomationProperties.AutomationId="Nav.Home">
-                    <StackPanel Orientation="Horizontal" Spacing="22"><Viewbox Width="26" Height="26"><Image x:Name="NavHomeIcon" Source="ms-appx:///Assets/Icons/NavHomeFilled.svg" Width="26" Height="26" Opacity="1" /></Viewbox><TextBlock Text="主页" VerticalAlignment="Center" Style="{StaticResource PrototypeNavigationTextStyle}" /></StackPanel>
+                    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" Height="32">
+                        <Grid x:Name="NavHomeMotionHost" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="44,0,0,0">
+                            <controls:KineticIcon x:Name="NavHomeIcon" IconKind="NavHome" Width="28" Height="28" />
+                        </Grid>
+                        <TextBlock x:Name="NavHomeText" Text="主页" HorizontalAlignment="Center" VerticalAlignment="Center" LineStackingStrategy="BlockLineHeight" LineHeight="26" Margin="0,1,0,0" Style="{StaticResource PrototypeNavigationTextStyle}" Foreground="#FFFFFFFF" FontWeight="SemiBold" />
+                    </Grid>
                 </controls:PrototypeButton>
                 <controls:PrototypeButton x:Name="NavPerformance" Tag="Performance" Click="OnNavigationClick" Style="{StaticResource PrototypeNavButtonStyle}" AutomationProperties.AutomationId="Nav.Performance">
-                    <StackPanel Orientation="Horizontal" Spacing="22"><Viewbox Width="26" Height="26"><Image x:Name="NavPerformanceIcon" Source="ms-appx:///Assets/Icons/NavPerformanceFilled.svg" Width="25" Height="25" Opacity="0.72" /></Viewbox><TextBlock Text="性能" VerticalAlignment="Center" Style="{StaticResource PrototypeNavigationTextStyle}" /></StackPanel>
+                    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" Height="32">
+                        <Grid x:Name="NavPerformanceMotionHost" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="44,0,0,0">
+                            <controls:KineticIcon x:Name="NavPerformanceIcon" IconKind="NavPerformance" Width="28" Height="28" />
+                        </Grid>
+                        <TextBlock x:Name="NavPerformanceText" Text="性能" HorizontalAlignment="Center" VerticalAlignment="Center" LineStackingStrategy="BlockLineHeight" LineHeight="26" Margin="0,1,0,0" Style="{StaticResource PrototypeNavigationTextStyle}" Foreground="#B8FFFFFF" FontWeight="Medium" />
+                    </Grid>
                 </controls:PrototypeButton>
                 <controls:PrototypeButton x:Name="NavGpu" Tag="Gpu" Click="OnNavigationClick" Style="{StaticResource PrototypeNavButtonStyle}" AutomationProperties.AutomationId="Nav.Gpu">
-                    <StackPanel Orientation="Horizontal" Spacing="22"><Viewbox Width="26" Height="26"><Image x:Name="NavGpuIcon" Source="ms-appx:///Assets/Icons/NavGpuFilled.svg" Width="24" Height="24" Opacity="0.72" /></Viewbox><TextBlock Text="显卡" VerticalAlignment="Center" Style="{StaticResource PrototypeNavigationTextStyle}" /></StackPanel>
+                    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" Height="32">
+                        <Grid x:Name="NavGpuMotionHost" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="44,0,0,0">
+                            <controls:KineticIcon x:Name="NavGpuIcon" IconKind="NavGpu" Width="28" Height="28" />
+                        </Grid>
+                        <TextBlock x:Name="NavGpuText" Text="显卡" HorizontalAlignment="Center" VerticalAlignment="Center" LineStackingStrategy="BlockLineHeight" LineHeight="26" Margin="0,1,0,0" Style="{StaticResource PrototypeNavigationTextStyle}" Foreground="#B8FFFFFF" FontWeight="Medium" />
+                    </Grid>
                 </controls:PrototypeButton>
                 <controls:PrototypeButton x:Name="NavFan" Tag="Fan" Click="OnNavigationClick" Style="{StaticResource PrototypeNavButtonStyle}" AutomationProperties.AutomationId="Nav.Fan">
-                    <StackPanel Orientation="Horizontal" Spacing="22"><Viewbox Width="26" Height="26"><Image x:Name="NavFanIcon" Source="ms-appx:///Assets/Icons/NavFanFilled.svg" Width="25" Height="25" Opacity="0.72" /></Viewbox><TextBlock Text="风扇" VerticalAlignment="Center" Style="{StaticResource PrototypeNavigationTextStyle}" /></StackPanel>
+                    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" Height="32">
+                        <Grid x:Name="NavFanMotionHost" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="44,0,0,0">
+                            <controls:KineticIcon x:Name="NavFanIcon" IconKind="NavFan" Width="28" Height="28" />
+                        </Grid>
+                        <TextBlock x:Name="NavFanText" Text="风扇" HorizontalAlignment="Center" VerticalAlignment="Center" LineStackingStrategy="BlockLineHeight" LineHeight="26" Margin="0,1,0,0" Style="{StaticResource PrototypeNavigationTextStyle}" Foreground="#B8FFFFFF" FontWeight="Medium" />
+                    </Grid>
                 </controls:PrototypeButton>
                 <controls:PrototypeButton x:Name="NavLighting" Tag="Lighting" Click="OnNavigationClick" Style="{StaticResource PrototypeNavButtonStyle}" AutomationProperties.AutomationId="Nav.Lighting">
-                    <StackPanel Orientation="Horizontal" Spacing="22"><Viewbox Width="26" Height="26"><Image x:Name="NavLightingIcon" Source="ms-appx:///Assets/Icons/NavLightingFilled.svg" Width="26" Height="26" Opacity="0.72" /></Viewbox><TextBlock Text="灯光" VerticalAlignment="Center" Style="{StaticResource PrototypeNavigationTextStyle}" /></StackPanel>
+                    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" Height="32">
+                        <Grid x:Name="NavLightingMotionHost" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="44,0,0,0">
+                            <controls:KineticIcon x:Name="NavLightingIcon" IconKind="NavLighting" Width="28" Height="28" />
+                        </Grid>
+                        <TextBlock x:Name="NavLightingText" Text="灯光" HorizontalAlignment="Center" VerticalAlignment="Center" LineStackingStrategy="BlockLineHeight" LineHeight="26" Margin="0,1,0,0" Style="{StaticResource PrototypeNavigationTextStyle}" Foreground="#B8FFFFFF" FontWeight="Medium" />
+                    </Grid>
                 </controls:PrototypeButton>
                 <controls:PrototypeButton x:Name="NavAutomation" Tag="Automation" Click="OnNavigationClick" Style="{StaticResource PrototypeNavButtonStyle}" AutomationProperties.AutomationId="Nav.Automation">
-                    <StackPanel Orientation="Horizontal" Spacing="22"><Viewbox Width="26" Height="26"><Image x:Name="NavAutomationIcon" Source="ms-appx:///Assets/Icons/NavAutomationFilled.svg" Width="25" Height="25" Opacity="0.72" /></Viewbox><TextBlock Text="自动" VerticalAlignment="Center" Style="{StaticResource PrototypeNavigationTextStyle}" /></StackPanel>
+                    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" Height="32">
+                        <Grid x:Name="NavAutomationMotionHost" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="44,0,0,0">
+                            <controls:KineticIcon x:Name="NavAutomationIcon" IconKind="NavAutomation" Width="28" Height="28" />
+                        </Grid>
+                        <TextBlock x:Name="NavAutomationText" Text="自动" HorizontalAlignment="Center" VerticalAlignment="Center" LineStackingStrategy="BlockLineHeight" LineHeight="26" Margin="0,1,0,0" Style="{StaticResource PrototypeNavigationTextStyle}" Foreground="#B8FFFFFF" FontWeight="Medium" />
+                    </Grid>
                 </controls:PrototypeButton>
                 <controls:PrototypeButton x:Name="NavSettings" Tag="Settings" Click="OnNavigationClick" Style="{StaticResource PrototypeNavButtonStyle}" AutomationProperties.AutomationId="Nav.Settings">
-                    <StackPanel Orientation="Horizontal" Spacing="22"><Viewbox Width="26" Height="26"><Image x:Name="NavSettingsIcon" Source="ms-appx:///Assets/Icons/NavSettingsFilled.svg" Width="25" Height="25" Opacity="0.72" /></Viewbox><TextBlock Text="设置" VerticalAlignment="Center" Style="{StaticResource PrototypeNavigationTextStyle}" /></StackPanel>
+                    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" Height="32">
+                        <Grid x:Name="NavSettingsMotionHost" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="44,0,0,0">
+                            <controls:KineticIcon x:Name="NavSettingsIcon" IconKind="NavSettings" Width="28" Height="28" />
+                        </Grid>
+                        <TextBlock x:Name="NavSettingsText" Text="设置" HorizontalAlignment="Center" VerticalAlignment="Center" LineStackingStrategy="BlockLineHeight" LineHeight="26" Margin="0,1,0,0" Style="{StaticResource PrototypeNavigationTextStyle}" Foreground="#B8FFFFFF" FontWeight="Medium" />
+                    </Grid>
                 </controls:PrototypeButton>
             </StackPanel>
 

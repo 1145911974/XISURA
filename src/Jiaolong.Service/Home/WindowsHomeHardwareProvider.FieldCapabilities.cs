@@ -45,8 +45,8 @@ public sealed partial class WindowsHomeHardwareProvider
             cpuTuningTransport?.HasSmuLimitTransport == true && SupportsSmuSubmission(identity);
         foreach (var (key, minimum, maximum, step, unit) in new[]
         {
-            ("stapmWattsSubmission", 45d, 75d, 0.001d, "W"), ("fastPptWattsSubmission", 45d, 75d, 0.001d, "W"),
-            ("slowPptWattsSubmission", 45d, 75d, 0.001d, "W"), ("vrmCurrentMilliampsSubmission", 1000d, 200000d, 1d, "mA"),
+            ("stapmWattsSubmission", 45d, 120d, 0.001d, "W"), ("fastPptWattsSubmission", 45d, 120d, 0.001d, "W"),
+            ("slowPptWattsSubmission", 45d, 120d, 0.001d, "W"), ("vrmCurrentMilliampsSubmission", 1000d, 200000d, 1d, "mA"),
             ("rsmuTemperatureCSubmission", 40d, 100d, 1d, "°C")
         })
             result.Add(new(key, smuSubmission ? CapabilityState.Available : CapabilityState.Unavailable,

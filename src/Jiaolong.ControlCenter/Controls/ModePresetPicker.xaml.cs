@@ -298,7 +298,7 @@ public sealed partial class ModePresetPicker : UserControl
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(new ContentDialog { XamlRoot = root, Title = "保存失败", Content = "预设名称未更改，请重试。", CloseButtonText = "关闭" });
+                Jiaolong_ControlCenter.Services.StatusIslandHub.Show("保存失败：预设名称未更改，请重试。", Jiaolong_ControlCenter.Services.StatusIslandTone.Error, autoHide: true);
             }
         }
         finally { renameInProgress = false; }
@@ -364,18 +364,28 @@ public sealed partial class ModePresetPicker : UserControl
     private Task AnimatePresetExitAsync()
     {
         var completion = new TaskCompletionSource();
-        var transform = new TranslateTransform();
+        PresetSurface.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0);
+        var transform = PresetSurface.RenderTransform as CompositeTransform ?? new CompositeTransform();
         PresetSurface.RenderTransform = transform;
         var easing = new CubicEase { EasingMode = EasingMode.EaseIn };
         var storyboard = new Storyboard();
-        var opacity = new DoubleAnimation { From = 1d, To = 0d, Duration = TimeSpan.FromMilliseconds(120), EasingFunction = easing };
-        var translate = new DoubleAnimation { From = 0d, To = -4d, Duration = TimeSpan.FromMilliseconds(120), EasingFunction = easing };
+        var duration = TimeSpan.FromMilliseconds(110);
+        var opacity = new DoubleAnimation { From = 1d, To = 0d, Duration = duration, EasingFunction = easing };
+        var translate = new DoubleAnimation { From = transform.TranslateY, To = -4d, Duration = duration, EasingFunction = easing };
+        var scaleX = new DoubleAnimation { From = transform.ScaleX, To = 0.98d, Duration = duration, EasingFunction = easing };
+        var scaleY = new DoubleAnimation { From = transform.ScaleY, To = 0.98d, Duration = duration, EasingFunction = easing };
         Storyboard.SetTarget(opacity, PresetSurface);
         Storyboard.SetTargetProperty(opacity, "Opacity");
         Storyboard.SetTarget(translate, transform);
-        Storyboard.SetTargetProperty(translate, "Y");
+        Storyboard.SetTargetProperty(translate, "TranslateY");
+        Storyboard.SetTarget(scaleX, transform);
+        Storyboard.SetTargetProperty(scaleX, "ScaleX");
+        Storyboard.SetTarget(scaleY, transform);
+        Storyboard.SetTargetProperty(scaleY, "ScaleY");
         storyboard.Children.Add(opacity);
         storyboard.Children.Add(translate);
+        storyboard.Children.Add(scaleX);
+        storyboard.Children.Add(scaleY);
         storyboard.Completed += (_, _) => completion.SetResult();
         storyboard.Begin();
         return completion.Task;
@@ -384,18 +394,28 @@ public sealed partial class ModePresetPicker : UserControl
     private Task AnimatePresetEnterAsync()
     {
         var completion = new TaskCompletionSource();
-        var transform = PresetSurface.RenderTransform as TranslateTransform ?? new TranslateTransform { Y = 8d };
+        PresetSurface.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0);
+        var transform = PresetSurface.RenderTransform as CompositeTransform ?? new CompositeTransform { TranslateY = 6d, ScaleX = 0.97d, ScaleY = 0.97d };
         PresetSurface.RenderTransform = transform;
         var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
         var storyboard = new Storyboard();
-        var opacity = new DoubleAnimation { From = 0d, To = 1d, Duration = TimeSpan.FromMilliseconds(160), EasingFunction = easing };
-        var translate = new DoubleAnimation { From = 8d, To = 0d, Duration = TimeSpan.FromMilliseconds(160), EasingFunction = easing };
+        var duration = TimeSpan.FromMilliseconds(150);
+        var opacity = new DoubleAnimation { From = 0d, To = 1d, Duration = duration, EasingFunction = easing };
+        var translate = new DoubleAnimation { From = 6d, To = 0d, Duration = duration, EasingFunction = easing };
+        var scaleX = new DoubleAnimation { From = 0.97d, To = 1d, Duration = duration, EasingFunction = easing };
+        var scaleY = new DoubleAnimation { From = 0.97d, To = 1d, Duration = duration, EasingFunction = easing };
         Storyboard.SetTarget(opacity, PresetSurface);
         Storyboard.SetTargetProperty(opacity, "Opacity");
         Storyboard.SetTarget(translate, transform);
-        Storyboard.SetTargetProperty(translate, "Y");
+        Storyboard.SetTargetProperty(translate, "TranslateY");
+        Storyboard.SetTarget(scaleX, transform);
+        Storyboard.SetTargetProperty(scaleX, "ScaleX");
+        Storyboard.SetTarget(scaleY, transform);
+        Storyboard.SetTargetProperty(scaleY, "ScaleY");
         storyboard.Children.Add(opacity);
         storyboard.Children.Add(translate);
+        storyboard.Children.Add(scaleX);
+        storyboard.Children.Add(scaleY);
         storyboard.Completed += (_, _) => completion.SetResult();
         storyboard.Begin();
         return completion.Task;
@@ -425,7 +445,8 @@ public sealed partial class ModePresetPicker : UserControl
         if (new UISettings().AnimationsEnabled)
         {
             PresetSurface.Opacity = 0d;
-            PresetSurface.RenderTransform = new TranslateTransform { Y = 8d };
+            PresetSurface.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0);
+            PresetSurface.RenderTransform = new CompositeTransform { TranslateY = 6d, ScaleX = 0.97d, ScaleY = 0.97d };
         }
     }
 }

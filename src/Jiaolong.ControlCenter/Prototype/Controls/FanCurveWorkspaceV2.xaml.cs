@@ -140,7 +140,7 @@ public sealed partial class FanCurveWorkspaceV2 : UserControl
 
     private static void SetSelected(Button button, bool selected)
     {
-        button.Background = (Brush)Application.Current.Resources[selected ? "ModeSelectionBrush" : "PrototypeControlAcrylicBrush"];
+        button.Background = (Brush)Application.Current.Resources[selected ? "ModeSelectionBrush" : "ControlButtonNeutralBrush"];
         button.BorderBrush = (Brush)Application.Current.Resources[selected ? "ModeAccentBrush" : "PrototypeStrokeBrush"];
     }
 
@@ -180,8 +180,8 @@ public sealed partial class FanCurveWorkspaceV2 : UserControl
     {
         bool cpu = CurvePlot.Draft.IsShared || CurvePlot.ActiveSeries == FanCurveSeries.Cpu;
         bool gpu = CurvePlot.Draft.IsShared || CurvePlot.ActiveSeries == FanCurveSeries.Gpu;
-        CpuSeriesButton.Background = cpu ? (Brush)Resources["CpuSeriesActiveBrush"] : (Brush)Application.Current.Resources["PrototypeControlAcrylicBrush"];
-        GpuSeriesButton.Background = gpu ? (Brush)Resources["GpuSeriesActiveBrush"] : (Brush)Application.Current.Resources["PrototypeControlAcrylicBrush"];
+        CpuSeriesButton.Background = cpu ? (Brush)Resources["CpuSeriesActiveBrush"] : (Brush)Application.Current.Resources["ControlButtonNeutralBrush"];
+        GpuSeriesButton.Background = gpu ? (Brush)Resources["GpuSeriesActiveBrush"] : (Brush)Application.Current.Resources["ControlButtonNeutralBrush"];
         CpuSeriesButton.BorderBrush = cpu ? (Brush)Resources["CpuSeriesStroke"] : (Brush)Application.Current.Resources["PrototypeStrokeBrush"];
         GpuSeriesButton.BorderBrush = gpu ? (Brush)Resources["GpuSeriesStroke"] : (Brush)Application.Current.Resources["PrototypeStrokeBrush"];
     }

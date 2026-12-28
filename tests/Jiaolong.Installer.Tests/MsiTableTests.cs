@@ -105,6 +105,37 @@ public sealed class MsiTableTests
         Assert.AreEqual("InstallInitialize", (string?)capture.Attribute("Before"));
         Assert.AreEqual("[XISURA_SERVICE_ARGUMENTS]", (string?)service.Descendants(wix + "ServiceInstall").Single().Attribute("Arguments"));
     }
+
+    [TestMethod]
+    public void Msi_file_languages_fit_within_msi_column_limit()
+    {
+        using var msi = MsiFixture.OpenCandidate();
+        var rows = msi.QuerySql("SELECT File, FileName, Language FROM File");
+        var overflows = rows.Where(r => r.Count >= 3 && r[2].Length > 20)
+            .Select(r => $"{r[0]} ({r[1]}): [{r[2]}] ({r[2].Length} chars)")
+            .ToArray();
+        Assert.AreEqual(0, overflows.Length, "File.Language exceeds MSI 20-char column limit:\n" + string.Join("\n", overflows));
+
+        foreach (var key in new[] { "WinUiXamlRuntimeDll", "WinUiXamlPhoneRuntimeDll" })
+        {
+            var row = rows.Single(r => r[0] == key);
+            var langs = row[2].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var bad in new[] { "3179", "1111", "1124" })
+                CollectionAssert.DoesNotContain(langs, bad, $"{key} should not advertise pruned locale {bad}: [{row[2]}]");
+            Assert.IsTrue(langs.Contains("1033") || langs.Contains("2052"), $"{key} should retain en-US/zh-CN: [{row[2]}]");
+        }
+    }
+
+    [TestMethod]
+    public void Msi_excludes_unsupported_sdk_locales_while_retaining_zh_cn_and_en_us()
+    {
+        using var msi = MsiFixture.OpenCandidate();
+        var dirs = msi.QuerySql("SELECT DefaultDir FROM Directory").Select(r => r[0]).ToArray();
+        Assert.IsTrue(dirs.Any(d => d.Contains("zh-CN", StringComparison.OrdinalIgnoreCase)), "zh-CN directory missing from MSI.");
+        Assert.IsTrue(dirs.Any(d => d.Contains("en-us", StringComparison.OrdinalIgnoreCase)), "en-us directory missing from MSI.");
+        foreach (var excluded in new[] { "mi-NZ", "ug-CN", "gd-gb", "fil-PH", "kok-IN", "quz-PE" })
+            Assert.IsFalse(dirs.Any(d => d.Contains(excluded, StringComparison.OrdinalIgnoreCase)), $"Unsupported locale directory leaked into MSI: {excluded}");
+    }
 }
 
 internal sealed record MsiServiceInfo(
@@ -188,6 +219,26 @@ internal sealed class MsiFixture : IDisposable
         fileName.EndsWith(".ocx", StringComparison.OrdinalIgnoreCase);
 
     public void Dispose() => Marshal.FinalReleaseComObject(database);
+
+    public IReadOnlyList<IReadOnlyList<string>> QuerySql(string sql)
+    {
+        dynamic view = database.OpenView(sql);
+        view.Execute();
+        var rows = new List<IReadOnlyList<string>>();
+        while (true)
+        {
+            dynamic? record = view.Fetch();
+            if (record is null) break;
+            var count = (int)record.FieldCount;
+            var values = new List<string>(count);
+            for (var index = 1; index <= count; index++)
+                values.Add(Convert.ToString(record.StringData(index), System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty);
+            rows.Add(values);
+            Marshal.FinalReleaseComObject(record);
+        }
+        Marshal.FinalReleaseComObject(view);
+        return rows;
+    }
 
     private IReadOnlyList<IReadOnlyList<string>> QueryTable(string table)
     {

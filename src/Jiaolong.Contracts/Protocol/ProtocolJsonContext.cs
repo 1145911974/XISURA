@@ -94,6 +94,8 @@ namespace Jiaolong.Contracts.Protocol;
 [JsonSerializable(typeof(HomeControlState))]
 [JsonSerializable(typeof(HomeStateSnapshot))]
 [JsonSerializable(typeof(HardwareSnapshot))]
+[JsonSerializable(typeof(HardwareSnapshot[]))]
+[JsonSerializable(typeof(PerformanceMode))]
 [JsonSerializable(typeof(CpuTuningState))]
 [JsonSerializable(typeof(GpuVfState))]
 [JsonSerializable(typeof(GpuVfNode))]

@@ -64,6 +64,38 @@ public sealed class FanReadbackDraftTests
         Assert.IsFalse(Project(new FanControlPlan([new(40, 50)]) { Strategy = "Fixed", FixedRpm = 3200 }, 1).IsValid());
     }
 
+    [TestMethod]
+    public void Live_readback_merge_preserves_user_fixed_rpm_and_custom_curves_across_strategy_switches()
+    {
+        var merge = typeof(FanWorkspaceV2).GetMethod("MergeLiveReadbackDraft", BindingFlags.Static | BindingFlags.NonPublic)!;
+        FanCurveState Merge(FanControlPlan? plan, int profile, FanCurveState? previous) =>
+            (FanCurveState)merge.Invoke(null, [plan, profile, previous])!;
+
+        var customCpu = new[] { new CurvePoint(30, 25), new CurvePoint(60, 100), new CurvePoint(100, 100) };
+        var customGpu = new[] { new CurvePoint(30, 30), new CurvePoint(65, 90), new CurvePoint(100, 100) };
+        var customShared = new[] { new CurvePoint(30, 20), new CurvePoint(60, 95), new CurvePoint(100, 100) };
+        var previous = new FanCurveState(1, true, customCpu, customGpu, customShared, "Fixed", 4500) { MaximumRpm = 4200 };
+
+        // Returning to EC Auto (null plan) must NOT reset FixedRpm back to 3000 or wipe custom curves.
+        var afterAuto = Merge(null, 1, previous);
+        Assert.AreEqual("Auto", afterAuto.Strategy);
+        Assert.AreEqual(4500, afterAuto.FixedRpm);
+        Assert.IsTrue(afterAuto.IsShared);
+        CollectionAssert.AreEqual(customCpu, afterAuto.Cpu);
+        CollectionAssert.AreEqual(customGpu, afterAuto.Gpu);
+        CollectionAssert.AreEqual(customShared, afterAuto.Shared);
+
+        // Switching into shared Curve must preserve independent Cpu/Gpu drafts.
+        var sharedCurvePlan = new FanControlPlan([new(35, 30), new(60, 100), new(100, 100)]) { Strategy = "Curve" };
+        var afterCurve = Merge(sharedCurvePlan, 1, afterAuto);
+        Assert.AreEqual("Curve", afterCurve.Strategy);
+        Assert.AreEqual(4500, afterCurve.FixedRpm);
+        Assert.IsTrue(afterCurve.IsShared);
+        CollectionAssert.AreEqual(customCpu, afterCurve.Cpu);
+        CollectionAssert.AreEqual(customGpu, afterCurve.Gpu);
+        Assert.AreEqual(35, afterCurve.Shared[0].Temperature);
+    }
+
     private static FanCurveState Project(FanControlPlan plan, int profile)
     {
         var method = typeof(FanWorkspaceV2).GetMethod("CreateReadbackDraft", BindingFlags.Static | BindingFlags.NonPublic);

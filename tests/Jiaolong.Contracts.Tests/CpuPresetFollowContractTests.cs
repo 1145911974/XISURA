@@ -48,7 +48,7 @@ public sealed class CpuPresetFollowContractTests
                 CpuUnverifiedSubmissionField.OemTemperatureLimitC or CpuUnverifiedSubmissionField.SmuRsmuTemperatureC => (40, 100),
                 CpuUnverifiedSubmissionField.OemSplWatts or CpuUnverifiedSubmissionField.OemSpptWatts => (45, 75),
                 CpuUnverifiedSubmissionField.SmuVrmMilliamps => (1_000, 200_000),
-                _ => (45_000, 75_000)
+                _ => (45_000, 120_000)
             };
             foreach (var value in new[] { minimum - 1, minimum, maximum, maximum + 1 })
             {

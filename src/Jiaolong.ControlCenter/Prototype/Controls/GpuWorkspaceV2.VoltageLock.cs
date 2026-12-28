@@ -69,17 +69,15 @@ public sealed partial class GpuWorkspaceV2
     {
         BindVoltageLockEditor();
         bool available = CanSubmitVoltageLock(state);
+        bool editing = PresetToolbar.IsEditingPreset;
+        VoltageLockPanel.Visibility = Visibility.Visible;
         VoltageLockMillivoltsInput.IsEnabled = true;
         GpuVoltageLockSlider.IsEnabled = true;
         VoltageLockApplyButton.IsEnabled = true;
-        string reason = session?.Status != HomeSessionStatus.Connected ? "服务未连接或不可写"
-            : session.IsRecoveryOnly ? "当前会话仅允许恢复"
-            : state?.Capabilities.Items.FirstOrDefault(item => item.Key == "gpuVoltageLock")?.Reason
-                ?? "服务未提供 gpuVoltageLock 能力";
-        VoltageLockAvailabilityText.Text = PresetToolbar.IsEditingPreset
-            ? "仅编辑并保存本地电压锁目标；本机未验证，300–1300 mV 不是安全范围。预设执行与自动化尚未接入。"
-            : available ? "服务已提供提交能力；本机实际电压与恢复仍未验证，提交前将再次读取最新状态。"
-            : $"未开放：{reason}。";
+        VoltageLockAvailabilityText.Text = editing
+            ? "仅保存为本地电压锁目标，需返回当前电脑页面手动确认应用。"
+            : available ? "支持手动确认提交目标电压，提交前会重新校验当前驱动状态。"
+            : "当前显卡驱动未开放绝对电压锁定接口。";
     }
 
     private async void OnApplyVoltageLockClick(object sender, RoutedEventArgs e)

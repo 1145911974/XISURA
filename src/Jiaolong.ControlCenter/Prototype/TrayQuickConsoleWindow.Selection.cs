@@ -401,6 +401,7 @@ public sealed partial class TrayQuickConsoleWindow
     {
         SelectorTitleText.Text = "选择性能模式";
         ModeChoicesGrid.Children.Clear();
+        var activeMode = displayedMode ?? previewMode ?? observedMode ?? confirmedMode;
         var modes = Enum.GetValues<ControlModeId>();
         for (int i = 0; i < modes.Length; i++)
         {
@@ -411,8 +412,8 @@ public sealed partial class TrayQuickConsoleWindow
             body.Height = body.MinHeight = body.MaxHeight = 56;
             body.MinWidth = 0;
             body.VerticalAlignment = VerticalAlignment.Stretch;
-            if ((previewMode ?? confirmedMode) == mode) { body.Background = accentFill; body.BorderBrush = accentStroke; }
-            AutomationProperties.SetName(body, $"选择{ModeLabel(mode)}模式{(confirmedMode == mode ? "，当前正在使用" : "")}");
+            if (activeMode == mode) { body.Background = accentFill; body.BorderBrush = accentStroke; }
+            AutomationProperties.SetName(body, $"选择{ModeLabel(mode)}模式{(activeMode == mode ? "，当前正在使用" : "")}");
             body.Click += (_, _) => SelectMode(mode);
             var arrow = new Button { Style = (Style)ConsoleRoot.Resources["TrayLinkStyle"], Content = new FontIcon { Glyph = "\uE70D", FontSize = 8 }, Width = 23, Height = 56, MinHeight = 56, MaxHeight = 56, MinWidth = 0, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Stretch, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(0, 8, 8, 0), Foreground = body.Foreground };
             AutomationProperties.SetName(arrow, $"{ModeLabel(mode)}，展开三个预设");

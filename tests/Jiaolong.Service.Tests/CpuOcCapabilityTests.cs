@@ -18,7 +18,8 @@ public sealed class CpuOcCapabilityTests
     {
         Assert.AreEqual(CapabilityState.Unavailable, WindowsHomeHardwareProvider.OcSubmissionCapability(Writable, Device, true).State);
         Assert.AreEqual(CapabilityState.Available, WindowsHomeHardwareProvider.OcSubmissionCapability(Writable, Device, true, manualUnverifiedCandidateEnabled: true).State);
-        foreach (var device in new[] { Device with { BoardProduct = "other" }, Device with { BiosVersion = "MRID6_23_P_V39" }, Device with { CpuModel = "other" } })
+        Assert.AreEqual(CapabilityState.Available, WindowsHomeHardwareProvider.OcSubmissionCapability(Writable, Device with { BiosVersion = "MRID6_23_P_V39" }, true, manualUnverifiedCandidateEnabled: true).State);
+        foreach (var device in new[] { Device with { BoardProduct = "other" }, Device with { BiosVersion = "MRID6_23_P_V99" }, Device with { CpuModel = "other" } })
             Assert.AreEqual(CapabilityState.Unavailable, WindowsHomeHardwareProvider.OcSubmissionCapability(Writable, device, true, manualUnverifiedCandidateEnabled: true).State);
         Assert.AreEqual(CapabilityState.Unavailable, WindowsHomeHardwareProvider.OcSubmissionCapability(Writable, Device, false, manualUnverifiedCandidateEnabled: true).State);
         Assert.AreEqual(CapabilityState.Unavailable, WindowsHomeHardwareProvider.OcSubmissionCapability(Writable with { Mode = CompatibilityMode.ReadOnlySafeMode }, Device, true, manualUnverifiedCandidateEnabled: true).State);

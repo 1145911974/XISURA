@@ -9,14 +9,17 @@ public sealed partial class HomeServiceRuntime
     private static UnresolvedControlOperation? PriorPendingFan(ClientControlSessionSnapshot session, ControlJournalSnapshot saved)
     {
         var step = CompoundPageStep(saved, ControlPageId.Fan);
+        bool activeShutdownDeferred = step is null && ControlExecutionJournal.IsActiveShutdownDeferredFanRelease(session, saved);
         if (saved.Unresolved is not [var pending] || (step?.Command.GetType().Name ?? pending.CommandKind) is not
                 (nameof(SetStrongCoolingCommand) or nameof(SetFanControlCommand) or nameof(ReleaseFanControlCommand)) ||
-            pending.OwnerSid != session.OwnerSid || pending.Identity != session.Identity ||
+            pending.OwnerSid != (activeShutdownDeferred ? "service" : session.OwnerSid) || pending.Identity != session.Identity ||
             !CompletedCompoundGpu(session, saved) || !CompletedCompoundMode(session, saved) ||
             saved.Current is null || !CanRestorePriorNativeFan(session, saved) ||
             !JsonElement.DeepEquals(JsonSerializer.SerializeToElement(pending.State), JsonSerializer.SerializeToElement(saved.Current)) ||
             step is null && pending.State.Pages.Any(page => page.Page != ControlPageId.Fan) ||
-            !pending.State.Fields.Any(pair => pair.Key.StartsWith("fan.") && pair.Value.OwnerOperationId == pending.OperationId) ||
+            !(activeShutdownDeferred
+                ? pending.State.Fields.Any(pair => pair.Key.StartsWith("fan."))
+                : pending.State.Fields.Any(pair => pair.Key.StartsWith("fan.") && pair.Value.OwnerOperationId == pending.OperationId)) ||
             step is null && pending.State.Fields.Any(pair => (pair.Value.OwnerOperationId == pending.OperationId ||
                 pair.Value.WriteState is not (ApplyState.Confirmed or ApplyState.SubmittedUnverified)) && !pair.Key.StartsWith("fan.")))
             return null;
@@ -41,7 +44,8 @@ public sealed partial class HomeServiceRuntime
             var step = new ExitStep("fan", null, SettingRequest.Set("Auto"))
             {
                 FanStrongCoolingTarget = session.Baseline.StrongCooling,
-                FanFirmwareOnly = ControlExecutionJournal.IsFanFirmwareOnlyRecovery(session, saved),
+                FanFirmwareOnly = ControlExecutionJournal.IsFanFirmwareOnlyRecovery(session, saved) ||
+                    ControlExecutionJournal.IsUnwrittenFailedFanRecovery(session, saved),
                 FanMappingOriginalInitialization = fanMapping?.Original,
                 FanMappingTargetWritesStarted = fanMapping?.TargetWritesStarted,
                 FanMappingObservedAfterUtc = fanMapping is null ? null : mappingObservedAfter
@@ -62,7 +66,7 @@ public sealed partial class HomeServiceRuntime
                 foreach (var pair in priorFields)
                     ownedFields[pair.Key] = pair.Value with { State = ApplyState.Confirmed,
                         LastWritten = observed.GetValueOrDefault(pair.Key[4..]) };
-                Volatile.Write(ref controlExecutionState, controlExecutionState! with { Fields = SnapshotFields(), Pages = [],
+                Volatile.Write(ref controlExecutionState, controlExecutionState! with { HardwareEpoch = JournalHardwareEpoch, Fields = SnapshotFields(), Pages = [],
                     NativeMode = controls.PerformanceMode ?? controlExecutionState!.NativeMode, NativeModeApplyState = ApplyState.Confirmed, PendingStep = null });
                 // Resolve the original command only after native restoration; never relabel it as End.
                 await PersistExecutionAsync(pending.OperationId, false, token, commandKind: pending.CommandKind);

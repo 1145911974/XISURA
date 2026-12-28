@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.Collections.ObjectModel;
+using System.Numerics;
 using Windows.UI;
 
 namespace Jiaolong_ControlCenter.Prototype.Controls;
@@ -19,12 +20,15 @@ public sealed partial class HomeSidebar : UserControl
     private readonly UserPreferencesStore preferenceStore = new();
     private readonly Dictionary<QuickSettingKind, PrototypeToggleButton> quickToggles = [];
     private readonly Dictionary<QuickSettingKind, FrameworkElement> quickElements = [];
+    private readonly Dictionary<QuickSettingKind, KineticIcon> quickIcons = [];
     private readonly Dictionary<QuickSettingKind, bool> availability = [];
     private readonly Dictionary<QuickSettingKind, bool?> observedQuickStates = [];
     private readonly SemaphoreSlim preferenceSaveGate = new(1, 1);
     private readonly QuickMenuEditor quickMenuEditor = new();
     private Storyboard? navIndicatorStoryboard;
     private readonly Dictionary<ScaleTransform, Storyboard> iconMotionStoryboards = [];
+    private static readonly SolidColorBrush NavTextActiveBrush = new(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+    private static readonly SolidColorBrush NavTextInactiveBrush = new(Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF));
     private QuickMenuLayout layout = QuickMenuLayout.Default;
     private string selectedNavigation = "Home";
     private bool suppressQuickSettingChanged;
@@ -42,17 +46,19 @@ public sealed partial class HomeSidebar : UserControl
     public HomeSidebar()
     {
         InitializeComponent();
-        AttachIconMotion(NavHome, NavHomeIcon);
-        AttachIconMotion(NavPerformance, NavPerformanceIcon);
-        AttachIconMotion(NavGpu, NavGpuIcon);
-        AttachIconMotion(NavFan, NavFanIcon);
-        AttachIconMotion(NavLighting, NavLightingIcon);
-        AttachIconMotion(NavAutomation, NavAutomationIcon);
-        AttachIconMotion(NavSettings, NavSettingsIcon);
+        AttachIconMotion(NavHome, NavHomeMotionHost);
+        AttachIconMotion(NavPerformance, NavPerformanceMotionHost);
+        AttachIconMotion(NavGpu, NavGpuMotionHost);
+        AttachIconMotion(NavFan, NavFanMotionHost);
+        AttachIconMotion(NavLighting, NavLightingMotionHost);
+        AttachIconMotion(NavAutomation, NavAutomationMotionHost);
+        AttachIconMotion(NavSettings, NavSettingsMotionHost);
         if (EditQuickMenuButton.Content is FrameworkElement editIcon)
             AttachIconMotion(EditQuickMenuButton, editIcon);
+        Unloaded += OnSidebarUnloaded;
         availability[QuickSettingKind.WinKey] = true;
         quickMenuEditor.LayoutChanged += OnQuickMenuLayoutChanged;
+        ApplyNavigationVisualState(selectedNavigation, animate: false);
         ApplyQuickMenuLayout(layout);
     }
 
@@ -80,36 +86,59 @@ public sealed partial class HomeSidebar : UserControl
         }
 
         AnimateNavigationIndicator(selectedIndex, animate: true);
+        ApplyNavigationVisualState(destination, animate: true);
+    }
+
+    private (string Key, KineticIcon Icon, FrameworkElement Host, TextBlock Label)[] NavigationEntries() =>
+    [
+        ("Home", NavHomeIcon, NavHomeMotionHost, NavHomeText),
+        ("Performance", NavPerformanceIcon, NavPerformanceMotionHost, NavPerformanceText),
+        ("Gpu", NavGpuIcon, NavGpuMotionHost, NavGpuText),
+        ("Fan", NavFanIcon, NavFanMotionHost, NavFanText),
+        ("Lighting", NavLightingIcon, NavLightingMotionHost, NavLightingText),
+        ("Automation", NavAutomationIcon, NavAutomationMotionHost, NavAutomationText),
+        ("Settings", NavSettingsIcon, NavSettingsMotionHost, NavSettingsText),
+    ];
+
+    private void ApplyNavigationVisualState(string destination, bool animate)
+    {
+        foreach (var (key, icon, host, label) in NavigationEntries())
+        {
+            bool active = string.Equals(key, destination, StringComparison.Ordinal);
+            icon.SetActive(active, animate, ReducedMotion);
+            label.Foreground = active ? NavTextActiveBrush : NavTextInactiveBrush;
+            label.FontWeight = active ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Medium;
+            if (host.RenderTransform is ScaleTransform scale)
+            {
+                if (animate) AnimateIcon(scale, active ? 1.06 : 1.0);
+                else
+                {
+                    scale.ScaleX = active ? 1.06 : 1.0;
+                    scale.ScaleY = active ? 1.06 : 1.0;
+                }
+            }
+        }
+    }
+
+    private void OnSidebarUnloaded(object sender, RoutedEventArgs e)
+    {
     }
 
 
     private void AnimateNavigationIndicator(int selectedIndex, bool animate)
     {
         var transform = (CompositeTransform)NavSelectionIndicator.RenderTransform;
-        var target = selectedIndex * 74d;
+        transform.TranslateY = 0;
+        var target = new Vector3(0f, (float)(selectedIndex * 74d), 0f);
         navIndicatorStoryboard?.Stop();
+        navIndicatorStoryboard = null;
         if (ReducedMotion || !animate)
         {
-            transform.TranslateY = target;
+            MotionSpringHelper.SnapTranslation(NavSelectionIndicator, target);
             return;
         }
 
-        var storyboard = new Storyboard();
-        var animation = new DoubleAnimation
-        {
-            To = target,
-            Duration = NavigationDuration,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        Storyboard.SetTarget(animation, NavSelectionIndicator);
-        Storyboard.SetTargetProperty(animation, "(UIElement.RenderTransform).(CompositeTransform.TranslateY)");
-        storyboard.Children.Add(animation);
-        navIndicatorStoryboard = storyboard;
-        storyboard.Completed += (_, _) =>
-        {
-            if (ReferenceEquals(navIndicatorStoryboard, storyboard)) navIndicatorStoryboard = null;
-        };
-        storyboard.Begin();
+        MotionSpringHelper.AnimateTranslation(NavSelectionIndicator, target, MotionSpringPreset.Snappy, ReducedMotion);
     }
 
     public void ApplyQuickSettingState(QuickSettingKind setting, bool? enabled, bool available)
@@ -178,6 +207,9 @@ public sealed partial class HomeSidebar : UserControl
         foreach (var obsolete in quickElements.Values.Where(element => !nextElements.Values.Contains(element)).ToArray())
             QuickSettingsGrid.Children.Remove(obsolete);
 
+        foreach (var obsoleteKind in quickIcons.Keys.Where(k => !nextElements.ContainsKey(k)).ToArray())
+            quickIcons.Remove(obsoleteKind);
+
         quickElements.Clear();
         foreach (var pair in nextElements) quickElements[pair.Key] = pair.Value;
         quickToggles.Clear();
@@ -190,7 +222,7 @@ public sealed partial class HomeSidebar : UserControl
 
     private PrototypeButton CreateAction(QuickMenuItem item)
     {
-        var icon = CreateIcon(item);
+        var (host, icon) = CreateIconHost(item, active: false);
         var action = new PrototypeButton
         {
             Width = 61,
@@ -198,17 +230,18 @@ public sealed partial class HomeSidebar : UserControl
             Padding = new Thickness(0),
             Tag = item.Kind,
             IsEnabled = true,
-            Content = icon,
+            Content = host,
             Style = FindStyle("PrototypeQuickActionStyle")
         };
-        AttachIconMotion(action, icon);
+        quickIcons[item.Kind] = icon;
+        AttachIconMotion(action, host);
         action.Click += OnQuickActionClick;
         return action;
     }
 
     private PrototypeToggleButton CreateToggle(QuickMenuItem item)
     {
-        var icon = CreateIcon(item);
+        var (host, icon) = CreateIconHost(item, active: false);
         var toggle = new PrototypeToggleButton
         {
             Width = 61,
@@ -219,23 +252,28 @@ public sealed partial class HomeSidebar : UserControl
             IsChecked = false,
             IsHitTestVisible = true,
             IsTabStop = true,
-            Content = icon,
+            Content = host,
             Style = FindStyle("PrototypeQuickToggleStyle")
         };
-        AttachIconMotion(toggle, icon);
+        quickIcons[item.Kind] = icon;
+        AttachIconMotion(toggle, host);
         toggle.Checked += OnQuickSettingChanged;
         toggle.Unchecked += OnQuickSettingChanged;
         return toggle;
     }
 
-    private static Image CreateIcon(QuickMenuItem item) =>
-        new()
+    private (Grid Host, KineticIcon Icon) CreateIconHost(QuickMenuItem item, bool active)
+    {
+        var icon = new KineticIcon
         {
-            Source = new BitmapImage(new Uri(item.IconSource)),
-            Width = 28,
-            Height = 28,
-            Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform
+            IconKind = KineticIcon.FromQuickSetting(item.Kind),
+            Width = 24,
+            Height = 24
         };
+        icon.SetActive(active, animate: false, reducedMotion: true);
+        var host = new Grid { Width = 24, Height = 24, Children = { icon } };
+        return (host, icon);
+    }
 
     private void AttachIconMotion(UIElement host, FrameworkElement icon)
     {
@@ -306,6 +344,7 @@ public sealed partial class HomeSidebar : UserControl
         }
 
         if (XamlRoot is null) return;
+        quickMenuEditor.ReducedMotion = ReducedMotion;
         quickMenuEditor.ApplyLayout(layout, availability);
         quickMenuEditorPopup = new Popup
         {
@@ -315,8 +354,32 @@ public sealed partial class HomeSidebar : UserControl
             Child = quickMenuEditor
         };
         quickMenuEditorPopup.Closed += OnQuickMenuEditorPopupClosed;
-        quickMenuEditorPopup.IsOpen = true;
         PositionQuickMenuEditor();
+        AnimateQuickMenuEditorOpen(quickMenuEditor, ReducedMotion);
+        quickMenuEditorPopup.IsOpen = true;
+    }
+
+    internal static void AnimateQuickMenuEditorOpen(FrameworkElement editor, bool reducedMotion)
+    {
+        if (MotionSpringHelper.ShouldReduceMotion(reducedMotion))
+        {
+            editor.Opacity = 1;
+            MotionSpringHelper.SnapTranslation(editor, Vector3.Zero);
+            MotionSpringHelper.AnimateScale(editor, Vector3.One, MotionSpringPreset.Snappy, reducedMotion: true);
+            return;
+        }
+        editor.Opacity = 1;
+        MotionSpringHelper.SnapTranslation(editor, new Vector3(-12f, 0f, 0f));
+        try
+        {
+            var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(editor);
+            visual.CenterPoint = new Vector3(300f, 190f, 0f);
+            visual.Scale = new Vector3(0.94f, 0.94f, 1f);
+        }
+        catch { }
+        MotionSpringHelper.AnimateTranslation(editor, Vector3.Zero, MotionSpringPreset.Bouncy, reducedMotion);
+        MotionSpringHelper.AnimateScale(editor, Vector3.One, MotionSpringPreset.Bouncy, reducedMotion);
+        MotionSpringHelper.AnimateOpacity(editor, 1f, 180, reducedMotion, fromOpacity: 0f);
     }
 
     public void OpenQuickMenuEditor() => OnEditQuickMenuClick(this, new RoutedEventArgs());
@@ -348,7 +411,11 @@ public sealed partial class HomeSidebar : UserControl
     private void OnQuickActionClick(object sender, RoutedEventArgs e)
     {
         if (sender is PrototypeButton { Tag: QuickSettingKind setting })
+        {
+            if (quickIcons.TryGetValue(setting, out var icon))
+                icon.TriggerPulse(ReducedMotion);
             QuickActionRequested?.Invoke(setting);
+        }
     }
 
     private void Synchronize(ToggleButton toggle, bool useTransitions)
@@ -356,7 +423,10 @@ public sealed partial class HomeSidebar : UserControl
         var checkedState = toggle.IsChecked == true;
         VisualStateManager.GoToState(toggle, checkedState ? "Checked" : "Unchecked", useTransitions);
         var setting = toggle.Tag is QuickSettingKind kind ? kind : default;
-        var label = QuickMenuCatalog.CreateDefault().FirstOrDefault(item => item.Kind == setting)?.Label ?? setting.ToString();
+        var item = QuickMenuCatalog.CreateDefault().FirstOrDefault(candidate => candidate.Kind == setting);
+        if (item is not null && quickIcons.TryGetValue(setting, out var icon))
+            icon.SetActive(checkedState, animate: useTransitions, reducedMotion: ReducedMotion);
+        var label = item?.Label ?? setting.ToString();
         AutomationProperties.SetName(toggle, $"{label}已{(checkedState ? "开启" : "关闭")}");
     }
 

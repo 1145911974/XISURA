@@ -10,6 +10,8 @@ public sealed record UserPreferences(bool MinimizeToTrayOnClose, string Theme, b
     public string LogoStyle { get; init; } = "explore";
     public bool RememberWindowSize { get; init; }
     public bool KeepChangesOnExit { get; init; }
+    public bool AutoSwitchRefreshRateOnPowerChange { get; init; }
+    public bool ShowOsdNotifications { get; init; } = true;
     public int WindowWidthDip { get; init; }
     public int WindowHeightDip { get; init; }
     public string[] QuickMenuEnabled { get; init; } = [];

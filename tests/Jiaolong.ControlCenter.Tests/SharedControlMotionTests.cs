@@ -33,7 +33,8 @@ public sealed class SharedControlMotionTests
         StringAssert.Contains(inputCode, "ValueBox.IsEnabled = true;");
         StringAssert.Contains(inputCode, "ValueBox.Opacity = 1d;");
         var toolbar = File.ReadAllText(Path.Combine(root.FullName, "src/Jiaolong.ControlCenter/Controls/PagePresetToolbar.xaml.cs"));
-        StringAssert.Contains(toolbar, "await TransitionAsync(.25, PresetPickerTranslation.X)");
-        StringAssert.Contains(toolbar, "if (version != statusVersion) return;");
+        var island = File.ReadAllText(Path.Combine(root.FullName, "src/Jiaolong.ControlCenter/Controls/DynamicIslandToast.xaml.cs"));
+        StringAssert.Contains(toolbar, "StatusIslandHub.Show");
+        StringAssert.Contains(island, "if (version != displayVersion) return;");
     }
 }

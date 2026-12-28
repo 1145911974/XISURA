@@ -365,6 +365,96 @@ public sealed partial class BldingLifecycleTests
         }
     }
 
+    [TestMethod]
+    public void Write_only_mapping_ec_with_verified_it5570e_chip_latches_writes_and_recovers_cleanly()
+    {
+        var bus = new PortBus
+        {
+            WriteOnlyMapping = true,
+            ConsumeFanRequests = true,
+            MappingGatesTargets = true,
+            ThrowOnUnmappedTargetRead = true
+        };
+        bus.Registers[0x2000] = 0x55;
+        bus.Registers[0x2001] = 0x70;
+        bus.Registers[0x2002] = 0x02;
+        bus.Registers[0x1060] = 0x00;
+        var checkpoints = new List<FanEcRecoveryCheckpoint>();
+        var transport = bus.Create(checkpoints.Add, allowWriteOnlyMapping: true);
+
+        transport.SetTargets(38, 40);
+        Assert.AreEqual((byte)38, bus.Registers[0xC83C]);
+        Assert.AreEqual((byte)40, bus.Registers[0xC83D]);
+        Assert.AreEqual((byte)0x80, bus.LatchedMapping);
+        Assert.IsTrue(transport.HasWritten);
+
+        // V39 IT5570E firmware periodically unmaps DLM (0x1060 bit 7 -> 0, unmapped 0x0B20 reads 0x0C)
+        // and flips volatile handshake/status bits in mapped 0x0B20 (0x08 -> 0x26 -> 0x08/0x09) between ticks
+        // while keeping 0xC83C/0xC83D steady.
+        bus.LatchedMapping = 0x00;
+        bus.Registers[0x0B20] = 0x08;
+        transport.SetTargets(42, 44);
+        Assert.AreEqual((byte)42, bus.Registers[0xC83C]);
+        Assert.AreEqual((byte)44, bus.Registers[0xC83D]);
+        Assert.AreEqual((byte)0x80, bus.LatchedMapping);
+
+        bus.LatchedMapping = 0x00;
+        bus.Registers[0x0B20] = 0x09;
+        var state = transport.ReadControlState();
+        Assert.AreEqual((byte)42, state.CpuTarget);
+        Assert.AreEqual((byte)44, state.GpuTarget);
+        Assert.AreEqual(0, bus.UnmappedTargetReads);
+
+        // External tampering with target register 0xC83C must still be rejected.
+        var tamperedBus = new PortBus { WriteOnlyMapping = true, ConsumeFanRequests = true, MappingGatesTargets = true };
+        tamperedBus.Registers[0x2000] = 0x55; tamperedBus.Registers[0x2001] = 0x70; tamperedBus.Registers[0x2002] = 0x02; tamperedBus.Registers[0x1060] = 0x00;
+        var tamperedTransport = tamperedBus.Create(_ => { }, allowWriteOnlyMapping: true);
+        tamperedTransport.SetTargets(38, 40);
+        tamperedBus.Registers[0xC83C] = 25;
+        Assert.AreEqual("bldingFanOwnershipChanged", Assert.ThrowsExactly<IOException>(() => tamperedTransport.SetTargets(40, 42)).Message);
+
+        // Simulate service restart while manual targets are latched and DLM has been unmapped by EC firmware.
+        bus.LatchedMapping = 0x00;
+        bus.Registers[0x0B20] = 0x08;
+        var recovered = bus.Create(checkpoints.Add, allowWriteOnlyMapping: true);
+        recovered.OpenForRecovery(checkpoints[^1]);
+        Assert.IsTrue(recovered.HasWritten);
+        bus.LatchedMapping = 0x00;
+        recovered.Clear();
+        Assert.IsFalse(recovered.HasWritten);
+        Assert.AreEqual((byte)0, bus.Registers[0xC83C]);
+        Assert.AreEqual((byte)0, bus.Registers[0xC83D]);
+        Assert.AreEqual((byte)0x80, bus.LatchedMapping);
+        recovered.FinishLease();
+        Assert.AreEqual((byte)0x00, bus.LatchedMapping);
+        Assert.IsTrue(checkpoints[^1].Released);
+        Assert.IsTrue(recovered.LeaseCompleted);
+        recovered.Dispose();
+    }
+
+    [TestMethod]
+    public void Write_only_mapping_rejects_unverified_chip_id()
+    {
+        var bus = new PortBus
+        {
+            WriteOnlyMapping = true,
+            ConsumeFanRequests = true,
+            MappingGatesTargets = true
+        };
+        bus.Registers[0x2000] = 0x55;
+        bus.Registers[0x2001] = 0x70;
+        bus.Registers[0x2002] = 0x01;
+        bus.Registers[0x1060] = 0x00;
+        var checkpoints = new List<FanEcRecoveryCheckpoint>();
+        var transport = bus.Create(checkpoints.Add, allowWriteOnlyMapping: true);
+
+        var ex = Assert.ThrowsExactly<IOException>(() => transport.SetTargets(38, 40));
+        Assert.AreEqual("bldingFanMappingNotConfirmed", ex.Message);
+        Assert.IsFalse(transport.HasWritten);
+        Assert.AreEqual((byte)0, bus.Registers[0xC83C]);
+        Assert.AreEqual((byte)0, bus.Registers[0xC83D]);
+    }
+
     internal sealed class PortBus
     {
         public bool AccessAllowed = true, ReadAllowed = true;
@@ -375,6 +465,8 @@ public sealed partial class BldingLifecycleTests
         public Func<ushort, byte, bool>? IgnoreValueWrite;
         public bool ConsumeFanRequests;
         public bool MappingGatesTargets, ThrowOnUnmappedTargetRead;
+        public bool WriteOnlyMapping;
+        public byte LatchedMapping;
         public int UnmappedTargetReads;
         public readonly Dictionary<ushort, byte> Registers = new()
         {
@@ -383,20 +475,29 @@ public sealed partial class BldingLifecycleTests
         private byte index, selector, high, low;
         private ushort Address => (ushort)((high << 8) | low);
 
-        public BldingFanEcTransport Create(Action<FanEcRecoveryCheckpoint>? checkpoint = null, Func<bool>? allowed = null, Func<bool>? readAllowed = null) =>
+        public BldingFanEcTransport Create(Action<FanEcRecoveryCheckpoint>? checkpoint = null, Func<bool>? allowed = null, Func<bool>? readAllowed = null, bool allowWriteOnlyMapping = false) =>
             new(Read, Write, () => { Shutdowns++; OnShutdown?.Invoke(); },
-                () => AccessAllowed && (allowed?.Invoke() ?? true), () => ReadAllowed && (readAllowed?.Invoke() ?? true), checkpoint);
+                () => AccessAllowed && (allowed?.Invoke() ?? true), () => ReadAllowed && (readAllowed?.Invoke() ?? true), checkpoint, allowWriteOnlyMapping);
 
         private byte Read(ushort port)
         {
             Assert.AreEqual((ushort)0x4F, port);
             ValueReads++;
             byte value;
-            if (MappingGatesTargets && (Registers[0x1060] & 0x80) == 0 && Address is 0xC83C or 0xC83D)
+            byte effectiveMapping = WriteOnlyMapping ? LatchedMapping : Registers[0x1060];
+            if (MappingGatesTargets && (effectiveMapping & 0x80) == 0 && Address is 0xC83C or 0xC83D)
             {
                 UnmappedTargetReads++;
                 if (ThrowOnUnmappedTargetRead) throw new IOException("fakeUnmappedTarget");
                 value = 0;
+            }
+            else if (MappingGatesTargets && WriteOnlyMapping && (effectiveMapping & 0x80) == 0 && Address == 0x0B20)
+            {
+                value = 0x0C;
+            }
+            else if (WriteOnlyMapping && Address == 0x1060)
+            {
+                value = (byte)(Registers[0x1060] & 0x7F);
             }
             else value = Registers[Address];
             Transfer();
@@ -412,7 +513,15 @@ public sealed partial class BldingLifecycleTests
             else
             {
                 if (IgnoreValueWrite?.Invoke(Address, value) != true)
-                    Registers[Address] = ConsumeFanRequests && Address == 0x0B20 ? (byte)(value & ~0x0A) : value;
+                {
+                    if (WriteOnlyMapping && Address == 0x1060)
+                    {
+                        LatchedMapping = value;
+                        Registers[0x1060] = (byte)(value & 0x7F);
+                    }
+                    else
+                        Registers[Address] = ConsumeFanRequests && Address == 0x0B20 ? (byte)(value & ~0x0A) : value;
+                }
                 ValueWrites++;
             }
             Transfer();

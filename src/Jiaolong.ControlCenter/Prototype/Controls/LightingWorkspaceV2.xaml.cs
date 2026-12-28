@@ -56,6 +56,7 @@ public sealed partial class LightingWorkspaceV2 : UserControl
         bool previous = syncing; syncing = true;
         LogoToggle.IsOn = enabled ?? false;
         LogoToggle.IsEnabled = true;
+        LidLogoIcon.SetActive(LogoToggle.IsOn, animate: IsLoaded, reducedMotion: reduceMotion);
         if (LogoStatusText is not null)
             LogoStatusText.Text = enabled.HasValue ? "仅支持开关" : "仅支持开关 · 状态未读回";
         syncing = previous;
@@ -109,13 +110,16 @@ public sealed partial class LightingWorkspaceV2 : UserControl
 
     private async void OnUsePreset(object? sender, EventArgs e)
     {
-        if (applying || saving || loading || !lightingAvailable || session is null) return;
-        if (PresetToolbar.IsEditingPreset)
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            CommitHex();
-            if (!await SaveDraftAsync(editing, draft)) return;
-        }
-        await UsePresetAsync(editing);
+            if (applying || saving || loading || !lightingAvailable || session is null) return;
+            if (PresetToolbar.IsEditingPreset)
+            {
+                CommitHex();
+                if (!await SaveDraftAsync(editing, draft)) return;
+            }
+            await UsePresetAsync(editing);
+        }, "LightingWorkspaceV2.OnUsePreset", "应用灯效预设失败，请重试。");
     }
 
     private async Task UsePresetAsync(PresetKey key)
@@ -164,22 +168,25 @@ public sealed partial class LightingWorkspaceV2 : UserControl
 
     private async void OnEditingModeChanged(object? sender, bool managing)
     {
-        await (Catalog?.FlushAsync() ?? Task.CompletedTask);
-        if (managing)
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            await RestoreHardwarePreviewAsync();
-            independentDraft = LightingDraft.FromPlan(appliedLightingPlan) ?? independentDraft;
-            await SelectPresetAsync(editing, false);
-        }
-        else
-        {
-            ++loadVersion; loading = false;
-            drafts[editing] = draft;
-            if (independentDraft is { } current) { draft = current; Render(); }
-            UpdateActionAvailability();
-            await PresetToolbar.SetDirtyStatusAsync(false);
-            _ = FollowCurrentPresetAsync();
-        }
+            await (Catalog?.FlushAsync() ?? Task.CompletedTask);
+            if (managing)
+            {
+                await RestoreHardwarePreviewAsync();
+                independentDraft = LightingDraft.FromPlan(appliedLightingPlan) ?? independentDraft;
+                await SelectPresetAsync(editing, false);
+            }
+            else
+            {
+                ++loadVersion; loading = false;
+                drafts[editing] = draft;
+                if (independentDraft is { } current) { draft = current; Render(); }
+                UpdateActionAvailability();
+                await PresetToolbar.SetDirtyStatusAsync(false);
+                _ = FollowCurrentPresetAsync();
+            }
+        }, "LightingWorkspaceV2.OnEditingModeChanged", "切换灯效预设编辑状态失败，请重试。");
     }
     public void SetPageActive(bool active)
     {
@@ -430,6 +437,7 @@ public sealed partial class LightingWorkspaceV2 : UserControl
     private void OnLogoChanged(object sender, RoutedEventArgs e)
     {
         if (syncing) return;
+        LidLogoIcon.SetActive(LogoToggle.IsOn, animate: IsLoaded, reducedMotion: reduceMotion);
         LidLogoRequested?.Invoke(LogoToggle.IsOn);
     }
     private void OnRgbChanged(object? sender, double value)
@@ -447,13 +455,16 @@ public sealed partial class LightingWorkspaceV2 : UserControl
     private void OnHexKeyDown(object sender, KeyRoutedEventArgs e) { if (e.Key == VirtualKey.Enter) { CommitHex(); e.Handled = true; } }
     private async void OnResetClick(object sender, RoutedEventArgs e)
     {
-        if (!PresetToolbar.IsEditingPreset) PresetToolbar.EnterPresetManagement();
-        await (Catalog?.FlushAsync() ?? Task.CompletedTask);
-        var reset = await presets.ResetAsync(ControlPageId.Lighting, editing, CancellationToken.None);
-        draft = reset.Payload.Deserialize<LightingDraft>() ?? LightingDraft.Default;
-        drafts[editing] = draft; dirty.Remove(editing); saved.Add(editing);
-        Render(); PresetToolbar.SetEditingState(editing, false, true);
-        if (Catalog is not null && session?.IsServiceConnected == true) await Catalog.PublishAsync(Catalog.CurrentLogicalMode(), CancellationToken.None);
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            if (!PresetToolbar.IsEditingPreset) PresetToolbar.EnterPresetManagement();
+            await (Catalog?.FlushAsync() ?? Task.CompletedTask);
+            var reset = await presets.ResetAsync(ControlPageId.Lighting, editing, CancellationToken.None);
+            draft = reset.Payload.Deserialize<LightingDraft>() ?? LightingDraft.Default;
+            drafts[editing] = draft; dirty.Remove(editing); saved.Add(editing);
+            Render(); PresetToolbar.SetEditingState(editing, false, true);
+            if (Catalog is not null && session?.IsServiceConnected == true) await Catalog.PublishAsync(Catalog.CurrentLogicalMode(), CancellationToken.None);
+        }, "LightingWorkspaceV2.OnResetClick", "恢复灯效预设失败，请重试。");
     }
     private async Task SelectPresetAsync(PresetKey key, bool preserve = true)
     {
@@ -489,22 +500,25 @@ public sealed partial class LightingWorkspaceV2 : UserControl
     }
     private async void OnSave(object? sender, EventArgs e)
     {
-        if (loading || saving || applying) return;
-        if (PresetToolbar.IsEditingPreset)
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            CommitHex();
-            await SaveDraftAsync(editing, draft);
-        }
-        else if (PresetToolbar.CurrentSourceKey is { } source)
-        {
-            CommitHex();
-            await RestoreHardwarePreviewAsync();
-            if (independentDraft is { } current && await SaveDraftAsync(source, current))
+            if (loading || saving || applying) return;
+            if (PresetToolbar.IsEditingPreset)
             {
-                lastFollowedTarget = source; lastFollowedPlan = current.ToPlan() with { LogoEnabled = null };
-                PresetToolbar.SetCurrentPreset(source);
+                CommitHex();
+                await SaveDraftAsync(editing, draft);
             }
-        }
+            else if (PresetToolbar.CurrentSourceKey is { } source)
+            {
+                CommitHex();
+                await RestoreHardwarePreviewAsync();
+                if (independentDraft is { } current && await SaveDraftAsync(source, current))
+                {
+                    lastFollowedTarget = source; lastFollowedPlan = current.ToPlan() with { LogoEnabled = null };
+                    PresetToolbar.SetCurrentPreset(source);
+                }
+            }
+        }, "LightingWorkspaceV2.OnSave", "保存灯效预设失败，请重试。");
     }
 
     private async Task<bool> SaveDraftAsync(PresetKey key, LightingDraft snapshot)

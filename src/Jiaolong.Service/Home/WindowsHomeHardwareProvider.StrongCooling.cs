@@ -7,9 +7,15 @@ namespace Jiaolong.Service.Home;
 
 public sealed partial class WindowsHomeHardwareProvider
 {
+    private const byte StrongCoolingEcTarget = 68;
     private long fanFirmwareWriteAttempts;
     private byte? fanExpectedStrongCooling;
     private byte? fanPendingStrongCoolingBefore;
+
+    private bool ShouldUseEcStrongCoolingLocked() =>
+        AllowWriteOnlyFanMapping() &&
+        HasFanEcProtocol() &&
+        (customFanTransportFactory is not null || PawnIoLpcEcPorts.HasTrustedDependency());
     public Task RetainClientNativeCoolingAsync(CancellationToken token)
     {
         lock (commandGate) lock (gate)
@@ -25,10 +31,27 @@ public sealed partial class WindowsHomeHardwareProvider
                 throw new IOException("strongCoolingRetainedOwnershipChanged");
             strongCoolingActive = false;
             fanPreviousStrongCooling = fanExpectedStrongCooling = fanPendingStrongCoolingBefore = null;
+            InvalidateControlsReadCache();
             return Task.CompletedTask;
         }
     }
-    private bool? ReadStrongCoolingStateLocked(bool? firmwareEnabled) => firmwareEnabled;
+    private bool? ReadStrongCoolingStateLocked(bool? firmwareEnabled)
+    {
+        if (ShouldUseEcStrongCoolingLocked())
+        {
+            if (!strongCoolingActive || fanTransport is null) return false;
+            var ec = ReadFanEcControlLocked();
+            return ec is null ? null : IsStrongCoolingEcConfirmed(ec);
+        }
+        if (!strongCoolingActive || fanTransport is null) return firmwareEnabled;
+        var ecState = ReadFanEcControlLocked();
+        return ecState is null ? null : IsStrongCoolingEcConfirmed(ecState);
+    }
+
+    private static bool IsStrongCoolingEcConfirmed(FanEcControlState ec) =>
+        ec.CpuTarget == StrongCoolingEcTarget && ec.GpuTarget == StrongCoolingEcTarget &&
+        DateTimeOffset.UtcNow - ec.CapturedAtUtc is var age &&
+        age >= TimeSpan.FromSeconds(-1) && age <= TimeSpan.FromSeconds(3);
 
     private VerifiedWmiBinding StrongCoolingBinding()
     {
@@ -45,9 +68,11 @@ public sealed partial class WindowsHomeHardwareProvider
         fanPendingStrongCoolingBefore = before;
         var binding = StrongCoolingBinding();
         EnsureFanRecoveryAccess();
+        InvalidateControlsReadCache();
         MiReadResult write;
         try { write = miInterface.WriteOnceAsync(binding, new byte[] { value }, token).GetAwaiter().GetResult(); }
-        catch (Exception error) { if (error.Data["miWriteAttempted"] is true) fanFirmwareWriteAttempts++; throw; }
+        catch (Exception error) { if (error.Data["miWriteAttempted"] is true) fanFirmwareWriteAttempts++; InvalidateControlsReadCache(); throw; }
+        InvalidateControlsReadCache();
         if (write.Reason != "writeTransportUnavailable") fanFirmwareWriteAttempts++;
         EnsureFanRecoveryAccess();
         if (write.Quality != DataQuality.Good || !TryReadControlByte(binding, out var after, token) || after != value)
@@ -100,6 +125,7 @@ public sealed partial class WindowsHomeHardwareProvider
         fanPreviousStrongCooling = null;
         fanExpectedStrongCooling = null;
         fanPendingStrongCoolingBefore = null;
+        InvalidateControlsReadCache();
     }
 
     private CommandResult ExecuteStrongCoolingLocked(SetStrongCoolingCommand command, CancellationToken token)
@@ -127,15 +153,50 @@ public sealed partial class WindowsHomeHardwareProvider
         }
         try
         {
-            // Release an owned curve before handing control to the firmware's mode-dependent boost.
+            bool ecStrongCooling = command.Enabled && ShouldUseEcStrongCoolingLocked();
             DiscardCompletedFanTransport();
-            if (activeFanPlan is not null || fanTouched || fanTransport is not null) FinishFanLocked();
+            if (command.Enabled && strongCoolingActive && activeFanPlan is null)
+            {
+                if (!TryReadControlByte(StrongCoolingBinding(), out byte activeCurrent, token) || activeCurrent > 1)
+                    throw new IOException("strongCoolingReadFailed");
+                if (fanExpectedStrongCooling is byte activeExpected && activeCurrent != activeExpected)
+                    throw new IOException("strongCoolingOwnershipChanged");
+                if (ecStrongCooling
+                    ? fanTransport is not null && activeCurrent == 0 &&
+                      ReadFanEcControlLocked() is { } activeEc && IsStrongCoolingEcConfirmed(activeEc)
+                    : activeCurrent == 1)
+                    return FanSubmitted(command.OperationId) with { Mutation = HardwareMutation.NoMutation };
+            }
+            // Release any prior curve/fixed/EC boost lease before changing strong cooling state.
+            bool hadActiveFanControl = activeFanPlan is not null || fanTouched || strongCoolingActive;
+            if (hadActiveFanControl) ReleaseFanCoreLocked(finalize: false, restoreStrongCooling: command.Enabled);
+            if (ecStrongCooling)
+            {
+                // V39 firmware flag 20 clamps/overrides EC targets; keep WMI 20 at 0 and drive both EC targets to max speed.
+                PrepareFanStrongCoolingLocked(token, captureUnchanged: false);
+                fanTransport = RetainOrCreateFanTransport();
+                fanTransport.Open();
+                fanTransport.SetTargets(StrongCoolingEcTarget, StrongCoolingEcTarget);
+                fanTouched |= fanTransport.HasWritten;
+                strongCoolingActive = true;
+                fanLastEcState = fanTransport.ReadControlState();
+                fanTimer ??= new Timer(_ => FanTick(), null, Timeout.Infinite, Timeout.Infinite);
+                fanTimer.Change(1000, 1000);
+                return FanSubmitted(command.OperationId);
+            }
             if (!TryReadControlByte(StrongCoolingBinding(), out byte current, token) || current > 1)
                 throw new IOException("strongCoolingReadFailed");
             if (fanExpectedStrongCooling is byte expected && current != expected)
                 throw new IOException("strongCoolingOwnershipChanged");
             byte target = command.Enabled ? (byte)1 : (byte)0;
-            if (current == target) return FanSubmitted(command.OperationId) with { Mutation = HardwareMutation.NoMutation };
+            if (current == target)
+            {
+                strongCoolingActive = command.Enabled;
+                fanTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+                return hadActiveFanControl
+                    ? FanSubmitted(command.OperationId)
+                    : FanSubmitted(command.OperationId) with { Mutation = HardwareMutation.NoMutation };
+            }
             fanPreviousStrongCooling ??= current;
             bool restoringToBaseline = fanPreviousStrongCooling == target;
             WriteStrongCoolingLocked(target, token, current, restoring: restoringToBaseline);
@@ -150,9 +211,12 @@ public sealed partial class WindowsHomeHardwareProvider
         }
         catch (Exception ex)
         {
-            logger?.LogError(ex, "Firmware strong cooling failed; restoring prior state");
+            logger?.LogError(ex, "Strong cooling failed; restoring prior state");
             fanTouched |= fanTransport?.HasWritten == true;
-            try { ReleaseFanLocked(); }
+            try
+            {
+                ReleaseFanLocked();
+            }
             catch { return FanRecoveryRequired(command.OperationId); }
             return Rejected(command.OperationId, ErrorCode.HardwareWriteFailed);
         }

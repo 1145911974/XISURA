@@ -81,6 +81,11 @@ public sealed partial class HomeServiceRuntime
         if (record.Scope != new FanEcRecoveryScope(session.ServiceSessionId, session.Handle.HardwareEpoch,
             session.Handle.SessionId, session.OwnerSid, session.Identity))
             throw new InvalidDataException("exitFanMappingScopeChanged");
+        if (record.Checkpoint is { Released: false, Unchanged: true } &&
+            mapping is { TargetsCaptured: false, Restored: true, TargetWritesStarted: false } &&
+            saved.RecoveryScope?.FanOwnerClientSessionId != session.Handle.SessionId &&
+            !(saved.Current?.Fields.Keys.Any(key => key.StartsWith("fan.", StringComparison.OrdinalIgnoreCase)) ?? false))
+            return null;
         return mapping;
     }
 
@@ -592,10 +597,16 @@ public sealed partial class HomeServiceRuntime
         if (!await ReconcileExitGpuAsync() && CheckedPriorRestore() is not null)
             return SessionRefused(requestId, ErrorCode.RollbackFailed, true) with
             { Mutation = hardwareDispatched.Value?.Started == true ? HardwareMutation.Unknown : HardwareMutation.NoMutation };
+        bool idleFanCompletedRelease = CheckedPriorRestore() is not null && !HasOcRetention(plan) && plan.GpuRecoveryReady &&
+            plan.Steps.Any(step => step.Key == "fan") &&
+            plan.Steps.All(step => step.Key == "fan" || step.Status == "Verified") &&
+            (windows is null || windows.Schemes.Values.All(scheme => scheme.Writes.Values.All(field => field.Restored))) &&
+            await VerifyIdleFanReleaseAsync(session, plan.OperationId, controls, token);
         for (int stepIndex = 0; stepIndex < plan.Steps.Length; stepIndex++)
         {
             var step = plan.Steps[stepIndex];
             if (step.OcBlockedOwnerOperationId is not null) continue;
+            if (idleFanCompletedRelease && step.Key != "fan") continue;
             HomeControlState? observedForStep = null;
             TraceExitStep(plan, step, "readStarted", null);
             try
@@ -632,7 +643,7 @@ public sealed partial class HomeServiceRuntime
                 if (step.Key == "gpu.vfOffsetsKhz" && plan.Steps.FirstOrDefault(item => item.Key == "gpu.coreOffsetKhz") is { } coreStep &&
                     (coreStep.Status != "Verified" || !ExitMatches(coreStep, controls, true)))
                 { step.Status = "Deferred"; await store.WriteAsync(plan, token); continue; }
-                if (ExitMatches(step, controls, true))
+                if (ExitMatches(step, controls, true) || (!controls.KeyboardLightingPreviewActive && IsUntouchedLightingStep(step, ownedFields.Keys)))
                 {
                     if (step.Key == "gpu.coreOffsetKhz" && step.Status != "Verified" && step.IntermediateVf is { } intermediate)
                     {
@@ -655,7 +666,7 @@ public sealed partial class HomeServiceRuntime
                 if (step.Key == "gpu.coreOffsetKhz" && plan.Steps.FirstOrDefault(item => item.Key == "gpu.vfOffsetsKhz") is { } vf &&
                     !ExitMatches(vf, controls, false))
                 { step.Status = "Conflict"; await store.WriteAsync(plan, token); continue; }
-                if (step.Key == "mode" && (plan.Steps.Where(item => item.Key.StartsWith("performance.") || item.Key == "lighting")
+                if (step.Key == "mode" && (plan.Steps.Where(item => item.Key.StartsWith("performance.") || item.Key == "lighting" && !IsUntouchedLightingStep(item, ownedFields.Keys))
                     .Any(item => !ExitMatches(item, controls, true) && !ExitMatches(item, controls, false)) ||
                     !await WindowsScopesMatchAsync(windows, false, token)))
                 { step.Status = "Conflict"; await store.WriteAsync(plan, token); continue; }
@@ -741,13 +752,18 @@ public sealed partial class HomeServiceRuntime
         TraceExitStep(plan, null, "preGpuReconcileObserved", controls);
         bool gpuReady = await ReconcileExitGpuAsync();
         bool fanIdleNoMutation = await VerifyIdleFanReleaseAsync(session, plan.OperationId, controls, token);
-        bool complete = gpuReady && windowsComplete && plan.Steps.All(step => step.Status == "Verified" && ExitMatches(step, controls, true, fanIdleNoMutation));
+        bool preVerifiedNonFanAllowed = idleFanCompletedRelease && fanIdleNoMutation;
+        bool StepSettled(ExitStep step) => step.Status == "Verified" &&
+            (preVerifiedNonFanAllowed && step.Key != "fan" ||
+             ExitMatches(step, controls, true, fanIdleNoMutation) ||
+             !controls.KeyboardLightingPreviewActive && IsUntouchedLightingStep(step, ownedFields.Keys));
+        bool complete = gpuReady && windowsComplete && plan.Steps.All(StepSettled);
         foreach (var key in ownedFields.Where(pair => pair.Value.ClientSessionId == session.Handle.SessionId).Select(pair => pair.Key).ToArray())
         {
             if (windows is not null && key.StartsWith("performance.") && IsWindowsIndexField(key[12..]))
             { if (!windowsComplete) complete = false; continue; }
             var step = plan.Steps.FirstOrDefault(item => item.Key == key || key.StartsWith("lighting.") && item.Key == "lighting" || key.StartsWith("fan.") && item.Key == "fan");
-            if (step is not { Status: "Verified" } || !ExitMatches(step, controls, true, fanIdleNoMutation)) complete = false;
+            if (step is null || !StepSettled(step)) complete = false;
         }
         var fanJournal = await journal!.ReadAsync(token);
         if (fanIdleNoMutation && !await VerifyIdleFanReleaseAsync(session, plan.OperationId, controls, token, fanJournal)) complete = false;
@@ -770,8 +786,16 @@ public sealed partial class HomeServiceRuntime
             fanOwnerClientSessionId = null;
             windowsScopeSessionId = null;
         }
-        Volatile.Write(ref controlExecutionState, controlExecutionState with { Fields = SnapshotFields(), Pages = [],
-            NativeMode = controls.PerformanceMode ?? controlExecutionState.NativeMode, NativeModeApplyState = ApplyState.Confirmed });
+        var updatedExecutionState = controlExecutionState with
+        {
+            Fields = SnapshotFields(),
+            Pages = [],
+            NativeMode = controls.PerformanceMode ?? controlExecutionState.NativeMode,
+            NativeModeApplyState = ApplyState.Confirmed
+        };
+        if (complete)
+            updatedExecutionState = updatedExecutionState with { PendingStep = null, CpuWriteBatch = null, WindowsWriteProofHash = null };
+        Volatile.Write(ref controlExecutionState, updatedExecutionState);
         Volatile.Write(ref state, State with { Controls = controls });
         await PersistExecutionAsync(plan.OperationId, !complete, token);
         if (!complete)
@@ -843,7 +867,9 @@ public sealed partial class HomeServiceRuntime
             !controls.KeyboardLightingPreviewActive && controls.ActiveFanControlPlan is null &&
             !controls.FanAutomaticCeilingActive && controls.StrongCooling == false &&
             plan.Steps.All(step => step.OcBlockedOwnerOperationId is not null
-                ? step.Status == "Blocked" : step.Status == "Verified" && ExitMatches(step, controls, true, fanIdleNoMutation)) &&
+                ? step.Status == "Blocked"
+                : step.Status == "Verified" && (ExitMatches(step, controls, true, fanIdleNoMutation) ||
+                    !controls.KeyboardLightingPreviewActive && IsUntouchedLightingStep(step, ownedFields.Keys))) &&
             ownedFields.Where(pair => pair.Value.ClientSessionId == session.Handle.SessionId).All(pair =>
                 windows is not null && pair.Key.StartsWith("performance.") && IsWindowsIndexField(pair.Key[12..]) ||
                 plan.Steps.Any(step => step.Key == pair.Key || pair.Key.StartsWith("lighting.") && step.Key == "lighting" ||
@@ -889,6 +915,15 @@ public sealed partial class HomeServiceRuntime
         await VerifyCaptureAsync();
         return Fresh();
     }
+
+    private static bool IsUntouchedLightingStep(ExitStep step, IEnumerable<string>? ownedKeys) =>
+        step.Key == "lighting" &&
+        (ownedKeys is null || !ownedKeys.Any(k => k.StartsWith("lighting.", StringComparison.OrdinalIgnoreCase))) &&
+        step.Expected is { Intent: SettingIntent.Set, Value: { ValueKind: JsonValueKind.Object } expectedVal } &&
+        step.Target is { Intent: SettingIntent.Set, Value: { ValueKind: JsonValueKind.Object } targetVal } &&
+        expectedVal.Deserialize<KeyboardLightingPlan>(ControlPlanCompiler.Json) is { } expectedLight && expectedLight.IsValid() &&
+        targetVal.Deserialize<KeyboardLightingPlan>(ControlPlanCompiler.Json) is { } targetLight && targetLight.IsValid() &&
+        ControlPlanCompiler.CanonicalLighting(expectedLight) == ControlPlanCompiler.CanonicalLighting(targetLight);
 
     private static bool ExitMatches(ExitStep step, HomeControlState controls, bool target, bool fanIdleNoMutation = false)
     {

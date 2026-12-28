@@ -74,6 +74,61 @@ public sealed class NvidiaSmiReaderTests
     }
 
     [TestMethod]
+    public void Real_eight_reason_identity_output_parses_pstate_reasons_and_power_limits()
+    {
+        const string output = "NVIDIA GeForce RTX 4070 Laptop GPU, GPU-603acbd9-0000-0000-0000-000000000000, 44, 39, 11.84, P4, Active, Not Active, Not Active, Not Active, Not Active, Not Active, Not Active, Not Active, 118.06, 140.00";
+        Assert.IsTrue(NvidiaSmiParser.TryParse(output, out var reading, "NVIDIA GeForce RTX 4070 Laptop GPU"));
+        Assert.AreEqual("GPU-603acbd9-0000-0000-0000-000000000000", reading.AdapterUuid);
+        Assert.AreEqual(44.0, reading.TemperatureC);
+        Assert.AreEqual(39, reading.UtilizationPercent);
+        Assert.AreEqual(12, reading.PowerWatts);
+        Assert.AreEqual(11.84, reading.RawPowerWatts);
+        Assert.AreEqual("P4", reading.PerformanceState);
+        Assert.AreEqual("GPU 空闲", reading.PerformanceLimitReason);
+        Assert.AreEqual(118.06, reading.EnforcedPowerLimitWatts);
+        Assert.AreEqual(140.00, reading.MaximumPowerLimitWatts);
+    }
+
+    [TestMethod]
+    public void Real_eight_reason_basic_output_parses_without_power_limits()
+    {
+        const string withIdentity = "NVIDIA GeForce RTX 4070 Laptop GPU, GPU-id, 65, 92, 105.4, P0, Not Active, Not Active, Active, Not Active, Not Active, Not Active, Not Active, Not Active";
+        Assert.IsTrue(NvidiaSmiParser.TryParse(withIdentity, out var reading, "NVIDIA GeForce RTX 4070 Laptop GPU"));
+        Assert.AreEqual("P0", reading.PerformanceState);
+        Assert.AreEqual("功耗限制", reading.PerformanceLimitReason);
+        Assert.IsNull(reading.EnforcedPowerLimitWatts);
+        Assert.IsNull(reading.MaximumPowerLimitWatts);
+
+        const string noIdentity = "78, 85, 112.1, P2, Not Active, Not Active, Not Active, Not Active, Active, Not Active, Not Active, Not Active";
+        Assert.IsTrue(NvidiaSmiParser.TryParse(noIdentity, out var noIdReading));
+        Assert.AreEqual("P2", noIdReading.PerformanceState);
+        Assert.AreEqual("硬件过热", noIdReading.PerformanceLimitReason);
+        Assert.IsNull(noIdReading.EnforcedPowerLimitWatts);
+        Assert.IsNull(noIdReading.MaximumPowerLimitWatts);
+    }
+
+    [TestMethod]
+    public async Task Reader_queries_do_not_request_unsupported_board_limit_or_reliability_fields()
+    {
+        var queries = new List<string>();
+        var reader = new NvidiaSmiReader(outputProvider: (query, _) =>
+        {
+            queries.Add(query);
+            return Task.FromResult<string?>(null);
+        });
+
+        var reading = await reader.ReadAsync(CancellationToken.None);
+
+        Assert.AreEqual(DataQuality.Unknown, reading.Quality);
+        Assert.AreEqual(2, queries.Count);
+        foreach (var query in queries)
+        {
+            Assert.IsFalse(query.Contains("board_limit", StringComparison.OrdinalIgnoreCase), query);
+            Assert.IsFalse(query.Contains("reliability", StringComparison.OrdinalIgnoreCase), query);
+        }
+    }
+
+    [TestMethod]
     public void Malformed_nvidia_output_is_unknown()
     {
         Assert.IsFalse(NvidiaSmiParser.TryParse("N/A, [malformed]", out var value));

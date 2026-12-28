@@ -176,7 +176,7 @@ public sealed partial class MiProviderLifecycleTests
     {
         foreach (byte original in new byte[] { 0, 1 })
         {
-            using var provider = new WindowsHomeHardwareProvider();
+            using var provider = new WindowsHomeHardwareProvider(() => false);
             var bus = new FakeBus(_ => { }) { Value = original };
             var type = typeof(WindowsHomeHardwareProvider);
             type.GetField("identity", Private)!.SetValue(provider, new HardwareIdentity("MRID6-23", "MRID6_23_P_V35", "cpu", "gpu"));
@@ -215,6 +215,53 @@ public sealed partial class MiProviderLifecycleTests
                 saved.SetValue(provider, null);
                 (type.GetField("fanTimer", Private)!.GetValue(provider) as Timer)?.Change(Timeout.Infinite, Timeout.Infinite);
             }
+        }
+    }
+
+    [TestMethod]
+    public async Task System_osd_quick_setting_reports_capability_and_executes_toggle()
+    {
+        var osd = new FakeSystemOsdController { IsAvailable = true, Enabled = false };
+        using var provider = new WindowsHomeHardwareProvider(systemOsdController: osd);
+        var state = await provider.DiagnoseAsync(CancellationToken.None);
+        var cap = state.Capabilities.Items.FirstOrDefault(item => item.Key == "quickSetting:osd");
+        Assert.IsNotNull(cap);
+        Assert.AreEqual(CapabilityState.Available, cap.State);
+        Assert.AreEqual(false, state.Controls.QuickSettings.First(item => item.Setting == QuickSettingKind.Osd).Enabled);
+
+        var enableResult = await provider.ExecuteAsync(new SetQuickSettingCommand(Guid.NewGuid(), QuickSettingKind.Osd, true), CancellationToken.None);
+        Assert.AreEqual(CommandState.Applied, enableResult.State);
+        Assert.AreEqual(HardwareMutation.Changed, enableResult.Mutation);
+        Assert.AreEqual(1, osd.WriteCount);
+        Assert.AreEqual(true, osd.Enabled);
+
+        var noopResult = await provider.ExecuteAsync(new SetQuickSettingCommand(Guid.NewGuid(), QuickSettingKind.Osd, true), CancellationToken.None);
+        Assert.AreEqual(CommandState.Applied, noopResult.State);
+        Assert.AreEqual(HardwareMutation.NoMutation, noopResult.Mutation);
+        Assert.AreEqual(1, osd.WriteCount);
+
+        var unavailableOsd = new FakeSystemOsdController { IsAvailable = false, Enabled = null };
+        using var unavailableProvider = new WindowsHomeHardwareProvider(systemOsdController: unavailableOsd);
+        var unavailableState = await unavailableProvider.DiagnoseAsync(CancellationToken.None);
+        Assert.AreEqual("systemOsdServiceNotInstalled",
+            unavailableState.Capabilities.Items.First(item => item.Key == "quickSetting:osd").Reason);
+        var refused = await unavailableProvider.ExecuteAsync(new SetQuickSettingCommand(Guid.NewGuid(), QuickSettingKind.Osd, true), CancellationToken.None);
+        Assert.AreEqual(CommandState.Rejected, refused.State);
+        Assert.AreEqual(ErrorCode.CapabilityUnavailable, refused.Error?.Code);
+    }
+
+    private sealed class FakeSystemOsdController : ISystemOsdController
+    {
+        public bool IsAvailable { get; set; }
+        public bool? Enabled { get; set; }
+        public int WriteCount { get; private set; }
+        public bool? ReadEnabled(bool forceRefresh = false) => Enabled;
+        public bool TrySetEnabled(bool enabled, out string? error)
+        {
+            WriteCount++;
+            Enabled = enabled;
+            error = null;
+            return true;
         }
     }
 
@@ -348,16 +395,19 @@ public sealed partial class MiProviderLifecycleTests
     {
         public string Root { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "XisuraFirmwareCheckpointTests", Guid.NewGuid().ToString("N"));
         public string Path => System.IO.Path.Combine(Root, "control-execution.json");
-        public FanEcRecoveryScope Scope { get; } = new(Guid.NewGuid(), 17, Guid.NewGuid(), "user-a", new("MRID6-23", "MRID6_23_P_V35", "cpu", "gpu"));
+        public FanEcRecoveryScope Scope { get; private set; } = new(Guid.NewGuid(), 17, Guid.NewGuid(), "user-a", new("MRID6-23", "MRID6_23_P_V35", "cpu", "gpu"));
         public ControlExecutionJournal Journal { get; private set; } = null!;
         public WindowsHomeHardwareProvider Provider { get; private set; } = null!;
         public FakeBus Bus { get; private set; } = null!;
         private bool injectedFanTransport;
         public static async Task<FirmwareFixture> Create(byte original,
             Func<Func<bool>, Func<bool>, Action<FanEcRecoveryCheckpoint>?, BldingFanEcTransport>? fanFactory = null,
-            Func<FirmwareFixture, Task>? seed = null)
+            Func<FirmwareFixture, Task>? seed = null,
+            string biosVersion = "MRID6_23_P_V35")
         {
             var fixture = new FirmwareFixture();
+            if (!string.Equals(biosVersion, "MRID6_23_P_V35", StringComparison.Ordinal))
+                fixture.Scope = fixture.Scope with { Identity = fixture.Scope.Identity with { BiosVersion = biosVersion } };
             fixture.Journal = new(fixture.Root);
             var operation = Guid.NewGuid();
             await fixture.Journal.SaveAsync(new(1, 17, 0, ControlModeId.Office, PerformanceMode.Quiet, [],

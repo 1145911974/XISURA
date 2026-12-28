@@ -56,8 +56,12 @@ public sealed partial class ClientSessionExitRecoveryTests
             { CpuTuning = controls.CpuTuning! with { PerCoreCurveOptimizer = controls.CpuTuning.PerCoreCurveOptimizer!
                 .ToDictionary(pair => pair.Key, pair => pair.Key == 0 ? -6 : pair.Value) } };
             if (field == "gpu") fixture.Provider.SetExternalVfOffset(17, 12345);
-            if (field == "lighting") fixture.Provider.ReadBaselineOverride = controls => controls with
+            if (field == "lighting")
+            {
+                await fixture.Write(new SetKeyboardLightingCommand(Guid.NewGuid(), fixture.Provider.Light with { Red = 11 }), handle);
+                fixture.Provider.ReadBaselineOverride = controls => controls with
                 { KeyboardLighting = controls.KeyboardLighting! with { Red = 12 } };
+            }
             var original = OriginalRecords(fixture);
             int writes = fixture.Provider.WriteCount;
             string reason = field switch { "cpu" => "LiveStateConflict:performance.negativeCurveOptimizer",
@@ -115,6 +119,7 @@ public sealed partial class ClientSessionExitRecoveryTests
         using var fixture = new Fixture(readBootTime: ReadRestartBoot, readPowerContinuity: ReadRestartPower);
         var handle = await fixture.Begin(null);
         await fixture.Write(new SetGpuMemoryOffsetCommand(Guid.NewGuid(), 0, 1000, true), handle);
+        await fixture.Write(new SetKeyboardLightingCommand(Guid.NewGuid(), fixture.Provider.Light with { Red = 11 }), handle);
         int reads = 0, writes = fixture.Provider.WriteCount;
         fixture.Provider.ReadBaselineOverride = controls => ++reads == 1 ? controls : controls with
             { KeyboardLighting = controls.KeyboardLighting! with { Red = 12 } };
@@ -169,6 +174,54 @@ public sealed partial class ClientSessionExitRecoveryTests
             Assert.AreEqual(handle.SessionId, plan.RootElement.GetProperty("sessionId").GetGuid());
             Assert.AreEqual(originalDocument!.RootElement.GetProperty("operationId").GetGuid(), plan.RootElement.GetProperty("operationId").GetGuid());
             Assert.AreEqual(1000, fixture.Provider.Gpu.MemoryOffsetKhz);
+        }
+    }
+
+    [TestMethod]
+    public async Task Untouched_external_lighting_change_does_not_block_exit_or_recovery_and_preserves_user_lighting()
+    {
+        var userExternalLight = Fixture.OriginalLight with { Effect = "Fixed", Brightness = 100, Red = 255, Green = 0, Blue = 153, BrightnessLevel = 3, LogoEnabled = true, Speed = 1 };
+
+        // 1. Normal exit after user changed hardware lighting via Fn key without modifying lighting in app.
+        using (var fixture = new Fixture())
+        {
+            var handle = await fixture.Begin(null);
+            await fixture.Write(new SetGpuMemoryOffsetCommand(Guid.NewGuid(), 0, 1000, true), handle);
+            await fixture.Provider.ExecuteAsync(new SetKeyboardLightingCommand(Guid.NewGuid(), userExternalLight), CancellationToken.None);
+            int lightingWrites = 0;
+            fixture.Provider.BeforeWrite = command =>
+            {
+                if (command is SetKeyboardLightingCommand) Interlocked.Increment(ref lightingWrites);
+                return Task.CompletedTask;
+            };
+            Assert.AreEqual(CommandState.Applied, (await fixture.End(handle)).State);
+            Assert.AreEqual(0, lightingWrites, "Untouched external lighting must not be overwritten on session exit.");
+            Assert.AreEqual(userExternalLight, fixture.Provider.Light);
+            Assert.AreEqual(0, fixture.Provider.Gpu.MemoryOffsetKhz);
+        }
+
+        // 2. Restart recovery after ungraceful process termination with external lighting change.
+        using (var fixture = new Fixture(readBootTime: ReadRestartBoot, readPowerContinuity: ReadRestartPower))
+        {
+            var handle = await fixture.Begin(null);
+            await fixture.Write(new SetGpuMemoryOffsetCommand(Guid.NewGuid(), 0, 1000, true), handle);
+            await fixture.Provider.ExecuteAsync(new SetKeyboardLightingCommand(Guid.NewGuid(), userExternalLight), CancellationToken.None);
+            int lightingWrites = 0;
+            fixture.Provider.BeforeWrite = command =>
+            {
+                if (command is SetKeyboardLightingCommand) Interlocked.Increment(ref lightingWrites);
+                return Task.CompletedTask;
+            };
+            var result = await Restarted(fixture).RecoverExitedClientSessionAsync(new ProcessProbe(fixture.Owner)
+                { State = ClientProcessState.Exited }, CancellationToken.None);
+            Assert.IsNotNull(result);
+            Assert.AreEqual(CommandState.Applied, result.State, result.Error?.Details.GetValueOrDefault("clientSessionRecovery"));
+            Assert.AreEqual(0, lightingWrites, "Recovery must not overwrite untouched external keyboard lighting.");
+            Assert.AreEqual(userExternalLight, fixture.Provider.Light);
+            Assert.AreEqual(0, fixture.Provider.Gpu.MemoryOffsetKhz);
+            var journal = await new ControlExecutionJournal(fixture.Root).ReadAsync(CancellationToken.None);
+            Assert.AreEqual(0, journal.Unresolved.Length);
+            Assert.AreEqual("Completed", ReadCapturedSession(fixture).GetProperty("phase").GetString());
         }
     }
 }

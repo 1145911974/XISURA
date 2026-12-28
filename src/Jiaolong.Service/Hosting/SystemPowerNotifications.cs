@@ -40,7 +40,7 @@ internal sealed class SystemPowerNotifications : IAsyncDisposable
                 bool? resume = type switch { 4 => false, 7 or 18 => true, _ => null };
                 if (resume is not bool value || previous == (value, version)) continue;
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stopping);
-                deadline.CancelAfter(TimeSpan.FromSeconds(10));
+                deadline.CancelAfter(TimeSpan.FromSeconds(30));
                 try { await handle(value, version, deadline.Token); previous = (value, version); }
                 catch (Exception error)
                 {

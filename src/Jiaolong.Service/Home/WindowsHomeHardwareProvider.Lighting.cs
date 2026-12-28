@@ -106,10 +106,13 @@ public sealed partial class WindowsHomeHardwareProvider
 
             // Stop before publishing: a lost persistence acknowledgement must never resume writes.
             lightingTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+        InvalidateControlsReadCache();
             lightingClock.Stop();
             appliedLighting = null;
+            InvalidateControlsReadCache();
             detachedLightingEffect = expectedEffect;
             detachedLightingFrame = observed;
+            InvalidateControlsReadCache();
             if (retainedFrame is not null) return Task.FromResult(observed);
             lightingDetachPublishing = true;
         }
@@ -145,8 +148,10 @@ public sealed partial class WindowsHomeHardwareProvider
             lock (gate)
             {
                 lightingTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+        InvalidateControlsReadCache();
                 lightingClock.Stop();
                 appliedLighting = null;
+            InvalidateControlsReadCache();
                 lightingDetachPublishing = false;
             }
         }
@@ -189,6 +194,7 @@ public sealed partial class WindowsHomeHardwareProvider
             ThrowIfDisposed();
             if (lightingPreview.Original is not null) throw new IOException("lightingPreviewRecoveryRequired");
             lightingTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+        InvalidateControlsReadCache();
             lightingClock.Stop();
             if (appliedLighting is not { } effect) return Task.CompletedTask;
             if (lightingOwnershipLost) throw new IOException("lightingRetainedOwnershipLost");
@@ -200,6 +206,7 @@ public sealed partial class WindowsHomeHardwareProvider
                 throw new IOException("lightingRetainedFrameChanged");
             // Retain the physical frame, not the software Gradient or its timer.
             appliedLighting = null;
+            InvalidateControlsReadCache();
             return Task.CompletedTask;
         }
     }
@@ -223,13 +230,15 @@ public sealed partial class WindowsHomeHardwareProvider
             {
                 lightingPreview.Begin(lightingPreview.Original ?? ReadLightingLocked(token), DateTimeOffset.UtcNow);
                 if (lastPreviewPlan == command.Plan)
-                    return new(command.OperationId, CommandState.Applied, null, RequiredUserAction.None, null, false);
+                    return new(command.OperationId, CommandState.Applied, null, RequiredUserAction.None, null, false)
+                        { Mutation = HardwareMutation.NoMutation };
             }
             var controller = new MiKeyboardLightingController(miInterface, compatibilityDecision);
             var plan = command.Preview ? command.Plan with { LogoEnabled = null } : command.Plan;
             var resolved = controller.ApplyAsync(plan, token).GetAwaiter().GetResult();
             // The provider gate serializes preset application with effect frames.
             lightingTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+        InvalidateControlsReadCache();
             lightingController = controller;
             detachedLightingFrame = null;
             detachedLightingEffect = null;
@@ -251,7 +260,8 @@ public sealed partial class WindowsHomeHardwareProvider
                 lightingTimer ??= new Timer(OnLightingFrame, null, Timeout.Infinite, Timeout.Infinite);
                 lightingTimer.Change(100, 100);
             }
-            return new(command.OperationId, CommandState.Applied, null, RequiredUserAction.None, null, false);
+            return new(command.OperationId, CommandState.Applied, null, RequiredUserAction.None, null, false)
+                { Mutation = HardwareMutation.Changed };
         }
         catch (OperationCanceledException error) when (token.IsCancellationRequested &&
             error.Data["keyboardLightingWriteAttempted"] is not false)
@@ -295,6 +305,7 @@ public sealed partial class WindowsHomeHardwareProvider
             if (lightingPreview.Expired(DateTimeOffset.UtcNow))
             {
                 RestoreLightingPreviewLocked(Guid.NewGuid(), CancellationToken.None);
+                InvalidateControlsReadCache();
                 return;
             }
             if (appliedLighting is null || lightingController is null) return;
@@ -312,6 +323,7 @@ public sealed partial class WindowsHomeHardwareProvider
             if (color == lastLightingColor) return;
             if (ReadLightingLocked(CancellationToken.None) is null || appliedLighting is null) return;
             lightingController.WriteColorAsync(color, CancellationToken.None).GetAwaiter().GetResult();
+            InvalidateControlsReadCache();
             lastLightingColor = color;
             lightingFailures = 0;
         }
@@ -327,7 +339,8 @@ public sealed partial class WindowsHomeHardwareProvider
     private CommandResult RestoreLightingPreviewLocked(Guid operationId, CancellationToken token)
     {
         if (lightingPreview.Original is not { } original)
-            return new(operationId, CommandState.Applied, null, RequiredUserAction.None, null, false);
+            return new(operationId, CommandState.Applied, null, RequiredUserAction.None, null, false)
+                { Mutation = HardwareMutation.NoMutation };
         if (appliedLighting is not null) ReadLightingLocked(token);
         if (lightingOwnershipLost)
             return new(operationId, CommandState.RecoveryRequired, null, RequiredUserAction.None,
@@ -350,6 +363,7 @@ public sealed partial class WindowsHomeHardwareProvider
         appliedLighting = null;
         // Retain preview recovery evidence, but expiry/Dispose must not overwrite the external state.
         lightingTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+        InvalidateControlsReadCache();
     }
 
     private void KeepPreviewRecoveryTimer()

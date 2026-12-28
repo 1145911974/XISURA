@@ -47,7 +47,16 @@ public enum QuickSettingKind
     WinKey,
     LidLogo,
     StrongCooling,
-    DisplayOff
+    DisplayOff,
+    RefreshRate,
+    AdaptiveMode,
+    KeyboardBacklight,
+    SystemMute,
+    MicrophoneMute,
+    KeepAwake,
+    AlwaysOnTop,
+    Screenshot,
+    LockScreen
 }
 
 public sealed record FanPoint(int TemperatureC, int Percent);

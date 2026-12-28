@@ -10,6 +10,7 @@ public sealed partial class PrototypeWindow
 {
     private ControlModeId? confirmedControlMode;
     private ControlModeId? requestedDisplayMode;
+    private (ControlModeId Mode, DateTimeOffset ExpiresUtc)? confirmedModeHold;
     private PresetKey? confirmedPerformancePreset;
     private DateTimeOffset? confirmedAutomaticApply;
     private string? confirmedCpuSignature;
@@ -26,14 +27,29 @@ public sealed partial class PrototypeWindow
 
     private void OnTrayThemeChanged(string theme)
     {
-        try { userPreferences = preferences.Update(current => current with { TrayTheme = theme }); }
+        try
+        {
+            userPreferences = preferences.Update(current => current with { TrayTheme = theme });
+            PageWorkspace.SyncTrayTheme(userPreferences.TrayTheme);
+        }
         catch (Exception error)
         {
             Services.AppRuntimeLog.Write($"[{DateTimeOffset.Now:O}] Tray theme save: {error}\n");
             userPreferences = preferences.Load();
             trayQuickConsole?.ApplyTheme(userPreferences.TrayTheme, animate: true);
+            PageWorkspace.SyncTrayTheme(userPreferences.TrayTheme);
             trayQuickConsole?.ShowStatus("主题未保存，已恢复原样式");
         }
+    }
+
+    private void OnSettingsTrayThemeChanged(string theme)
+    {
+        userPreferences = preferences.Load();
+        trayQuickConsole?.ApplyTheme(userPreferences.TrayTheme, animate: true);
+        StatusIslandHub.Show(
+            $"快捷控制台主题 · {(userPreferences.TrayTheme == "light" ? "浅色" : "深色")}",
+            StatusIslandTone.Info,
+            autoHide: true);
     }
 
     private void ApplyLogoStyle(string style)
@@ -49,6 +65,7 @@ public sealed partial class PrototypeWindow
         bool targetChanged = confirmedControlMode != mode || preset is not null && confirmedPerformancePreset != preset;
         confirmedControlMode = mode;
         confirmedPerformancePreset = preset;
+        confirmedModeHold = mode is { } confirmed ? (confirmed, DateTimeOffset.UtcNow.AddSeconds(2.0)) : null;
         PerformanceWorkspaceV2Preview.SetConfirmedActivePreset(preset);
         trayQuickConsole?.SetConfirmedSelection(mode, preset, animate);
         RefreshReadbackBranding(animate);
@@ -93,8 +110,18 @@ public sealed partial class PrototypeWindow
     {
         var controls = homeSession.State?.Controls;
         bool connected = homeSession.Status is HomeSessionStatus.Connected or HomeSessionStatus.ReadOnly or HomeSessionStatus.RepairRequired;
-        var mode = TrayIconAssetCatalog.DisplayMode(controls, connected, DateTimeOffset.UtcNow,
-            displayedBranding?.Mode ?? confirmedControlMode, requestedDisplayMode);
+        var nowUtc = DateTimeOffset.UtcNow;
+        if (confirmedModeHold is { } hold)
+        {
+            if (nowUtc >= hold.ExpiresUtc ||
+                (controls?.ModeEvidence?.ParsedMode == AdaptiveTargetMap.HardwareModeFor(PresetKey.Create(hold.Mode, 2)) &&
+                 (controls.ExecutionState is not { NativeModeApplyState: Jiaolong.Contracts.Models.ApplyState.Confirmed } exec || exec.LogicalMode == hold.Mode)))
+            {
+                confirmedModeHold = null;
+            }
+        }
+        var mode = TrayIconAssetCatalog.DisplayMode(controls, connected, nowUtc,
+            displayedBranding?.Mode ?? confirmedControlMode, requestedDisplayMode ?? confirmedModeHold?.Mode);
         var target = (userPreferences.LogoStyle, mode);
         HomeModeBar.SetModeSelectionKnown(mode is not null);
         if (mode is { } readback)
@@ -102,6 +129,8 @@ public sealed partial class PrototypeWindow
             var visualMode = PrototypeModeCommandCoordinator.Map(AdaptiveTargetMap.PerformanceModeFor(PresetKey.Create(readback, 2)));
             var profile = readback is ControlModeId.Custom1 or ControlModeId.Custom2 or ControlModeId.Custom3
                 ? $"Profile{(int)readback - (int)ControlModeId.Custom1 + 1}" : customProfile;
+            if (readback is ControlModeId.Custom1 or ControlModeId.Custom2 or ControlModeId.Custom3)
+                HomeModeBar.SetConfirmedCustomProfile(profile);
             if (activeScene?.Mode != visualMode || visualMode == PrototypePerformanceMode.Custom && activeScene?.CustomProfile != profile)
                 RequestModeVisuals(visualMode, animate, profile);
         }
@@ -116,7 +145,7 @@ public sealed partial class PrototypeWindow
     private void ReconcileConfirmedBranding(HomeStateSnapshot snapshot, bool animate)
     {
         RefreshReadbackBranding(animate);
-        if (snapshot.Controls.ExecutionState?.NativeModeApplyState != Jiaolong.Contracts.Models.ApplyState.Confirmed &&
+        if (snapshot.Controls.ExecutionState?.NativeModeApplyState is not (Jiaolong.Contracts.Models.ApplyState.Confirmed or Jiaolong.Contracts.Models.ApplyState.SubmittedUnverified) &&
             snapshot.Controls.ModeEvidence?.VerificationLevel != "EffectiveStateConfirmed") return;
         if (snapshot.Controls.PerformanceMode is not { } hardwareMode || customActivationPending || isModeCommandPending ||
             queuedModeRequest is not null || modeReconciliation.Current is not null) return;
@@ -131,7 +160,8 @@ public sealed partial class PrototypeWindow
                 return;
             }
         }
-        if (snapshot.Controls.ExecutionState is { NativeModeApplyState: Jiaolong.Contracts.Models.ApplyState.Confirmed } execution)
+        if (snapshot.Controls.ExecutionState is { NativeModeApplyState: Jiaolong.Contracts.Models.ApplyState.Confirmed or Jiaolong.Contracts.Models.ApplyState.SubmittedUnverified } execution &&
+            (snapshot.Controls.ModeEvidence?.ParsedMode is null || snapshot.Controls.ModeEvidence.ParsedMode == execution.NativeMode))
         {
             var cpu = execution.Pages.FirstOrDefault(page => page.Page == ControlPageId.Performance);
             var preset = cpu?.State == Jiaolong.Contracts.Models.ApplyState.Confirmed ? cpu.Key : null;
@@ -180,7 +210,8 @@ public sealed partial class PrototypeWindow
     private PresetKey? RememberedPerformancePreset(ControlModeId mode)
     {
         var saved = preferences.Load();
-        if (saved.PerformancePresetSlots?.TryGetValue(mode.ToString(), out int slot) != true || slot is < 1 or > 3) slot = 2;
+        if (saved.PerformancePresetSlots?.TryGetValue(mode.ToString(), out int slot) != true || slot is < 1 or > 3)
+            slot = PresetCatalogController.DefaultSlotForMode(mode);
         var key = PresetKey.Create(mode, slot);
         return TrayPresetInfo(key).Available ? key : null;
     }
@@ -288,10 +319,12 @@ public sealed partial class PrototypeWindow
             trayQuickConsole?.HideImmediately();
             trayContextMenu?.HideImmediately();
             ShowPage(page.ToLowerInvariant() switch { "cpu" => "Performance", "gpu" => "Gpu", "fan" => "Fan", "settings" => "Settings", _ => page });
+            // Attach/show the XAML host before moving or resizing a previously hidden WinUI 3 window (avoids 0x80070578).
+            AppWindow.Show();
             RestoreMainWindowIfMinimized();
             if (page == "Home") CenterCurrentWindowOnPrimary();
-            AppWindow.Show();
             Activate();
+            UpdateForegroundVisibility(true);
         });
     }
 

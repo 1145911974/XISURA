@@ -468,18 +468,9 @@ public sealed class ModeVisualSystemTests
             "src", "Jiaolong.ControlCenter", "Prototype", "Controls", "HomeModeBar.xaml"));
         var hero = XDocument.Load(SourcePath(
             "src", "Jiaolong.ControlCenter", "Prototype", "Controls", "HomeHero.xaml"));
-        var sources = bar.Descendants().Attributes("Source").Select(value => value.Value).ToArray();
-
-        CollectionAssert.IsSubsetOf(
-            new[]
-            {
-                "ms-appx:///Assets/Icons/HomeModeOfficeOutline.svg",
-                "ms-appx:///Assets/Icons/HomeModeGamingOutline.svg",
-                "ms-appx:///Assets/Icons/HomeModeTurboOutline.svg",
-                "ms-appx:///Assets/Icons/HomeModeCustomOutline.svg",
-            },
-            sources);
         var barText = bar.ToString();
+        foreach (var kind in new[] { "ModeOffice", "ModeGaming", "ModeTurbo", "ModeCustom" })
+            StringAssert.Contains(barText, $"IconKind=\"{kind}\"");
         Assert.IsFalse(barText.Contains("RadialGradientBrush", StringComparison.Ordinal));
         var barCode = File.ReadAllText(SourcePath(
             "src", "Jiaolong.ControlCenter", "Prototype", "Controls", "HomeModeBar.xaml.cs"));
@@ -489,9 +480,9 @@ public sealed class ModeVisualSystemTests
                      "0xFF, 0x31, 0x41", "0x9A, 0x5C, 0xFF",
                  })
             StringAssert.Contains(barCode, accent);
-        StringAssert.Contains(barCode, "icon.GetAlphaMask()");
+        StringAssert.Contains(barCode, "RadialGradientBrush");
         StringAssert.Contains(barCode, "AnimateModeIcon(button, 1, 0.7, 120)");
-        StringAssert.Contains(hero.ToString(), "NavAutomationFilled.svg");
+        StringAssert.Contains(hero.ToString(), "IconKind=\"NavAutomation\"");
     }
 
     [TestMethod]
@@ -502,6 +493,29 @@ public sealed class ModeVisualSystemTests
 
         StringAssert.Contains(source, "accessibilitySettings.HighContrast");
         Assert.IsFalse(source.Contains("HighContrastChanged +=", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void Ambient_backdrop_never_clears_active_plate_on_tray_trim_and_evicts_failed_plates()
+    {
+        var code = File.ReadAllText(SourcePath(
+            "src", "Jiaolong.ControlCenter", "Prototype", "Controls", "ModeAmbientBackdrop.xaml.cs"));
+        var shell = File.ReadAllText(SourcePath(
+            "src", "Jiaolong.ControlCenter", "Prototype", "PrototypeWindow.xaml.cs"));
+
+        int releaseStart = code.IndexOf("public void ReleaseOffscreenSurfaces()", StringComparison.Ordinal);
+        int restoreStart = code.IndexOf("public void RestoreOffscreenSurfaces()", StringComparison.Ordinal);
+        Assert.IsTrue(releaseStart >= 0 && restoreStart > releaseStart);
+        var releaseBody = code[releaseStart..restoreStart];
+        Assert.IsFalse(releaseBody.Contains("CurrentPlate.Source = null", StringComparison.Ordinal),
+            "Tray trim must keep CurrentPlate.Source intact so window restore cannot flash black.");
+
+        int failedStart = code.IndexOf("private void OnPlateFailed(", StringComparison.Ordinal);
+        Assert.IsTrue(failedStart >= 0);
+        var failedBody = code[failedStart..];
+        StringAssert.Contains(failedBody, "DetachAndRemovePlate");
+        StringAssert.Contains(failedBody, "SchedulePlateRetry");
+        StringAssert.Contains(shell, "if (!isDeactivated) ModeAmbientBackdrop.RestoreOffscreenSurfaces();");
     }
 
     private static string SourcePath(params string[] segments)

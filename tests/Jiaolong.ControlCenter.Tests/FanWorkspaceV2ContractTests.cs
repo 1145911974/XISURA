@@ -9,14 +9,14 @@ using System.Reflection;
 public sealed class FanWorkspaceV2ContractTests
 {
     [TestMethod]
-    public void Live_fan_strategy_selection_defers_only_fixed_and_curve()
+    public void Live_fan_strategy_selection_applies_immediately_without_requiring_slider_drag()
     {
         var method = typeof(FanWorkspaceV2).GetMethod("ShouldDeferLiveFanStrategy", BindingFlags.Static | BindingFlags.NonPublic);
         Assert.IsNotNull(method);
         bool Defer(bool editing, bool importing, bool fixedMode, bool curveMode) =>
             (bool)method.Invoke(null, [editing, importing, fixedMode, curveMode])!;
-        Assert.IsTrue(Defer(false, false, true, false));
-        Assert.IsTrue(Defer(false, false, false, true));
+        Assert.IsFalse(Defer(false, false, true, false));
+        Assert.IsFalse(Defer(false, false, false, true));
         Assert.IsFalse(Defer(false, false, false, false));
         Assert.IsFalse(Defer(true, false, false, true));
         Assert.IsFalse(Defer(false, true, false, true));
@@ -116,8 +116,8 @@ public sealed class FanWorkspaceV2ContractTests
         StringAssert.Contains(code, "FanCurveWorkspace.Opacity = 1;");
         StringAssert.Contains(code, "FanCurveWorkspace.SetRecommendationVisible(curveSelected);");
         StringAssert.Contains(curve, "CurvePlot.ShowRecommendation = visible;");
-        StringAssert.Contains(code, "awaitingFixedTarget = FixedStrategy.IsChecked == true;");
-        StringAssert.Contains(code, "awaitingCurveTarget = CurveStrategy.IsChecked == true;");
+        StringAssert.Contains(xaml, "x:Name=\"MaximumRpmSlider\"");
+        StringAssert.Contains(code, "OnMaximumRpmSliderChanged");
         StringAssert.Contains(xaml, "Click=\"OnApplyCurveClick\"");
         string modeChange = code[code.IndexOf("private async void OnFanEditingModeChanged", StringComparison.Ordinal)..
             code.IndexOf("private async void OnFanSaveAsRequested", StringComparison.Ordinal)];

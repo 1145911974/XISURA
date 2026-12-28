@@ -67,4 +67,38 @@ public sealed class TelemetryCurveSeriesTests
         series.UpdateSample(70, 5.6, false, capturedAt.AddSeconds(4));
         Assert.IsTrue(series.GetFrame(5.6, false).Samples.Any(sample => sample.Seconds == 5.6 && sample.StartsSegment));
     }
+
+    [TestMethod]
+    public void Hydrate_history_joins_2s_background_samples_continuously_and_supports_hover_lookup()
+    {
+        var series = new TelemetryCurveSeries(60);
+        var nowUtc = DateTimeOffset.UtcNow;
+        var history = new List<(DateTimeOffset CapturedAtUtc, double? Value)>();
+        for (int s = 58; s >= 2; s -= 2)
+            history.Add((nowUtc.AddSeconds(-s), 30 + (60 - s) * 0.5));
+        history.Add((nowUtc.AddSeconds(-1), 65));
+
+        series.HydrateHistory(history, now: 100.0, nowUtc: nowUtc);
+        var frame = series.GetFrame(100.0, animate: true);
+
+        Assert.IsTrue(frame.Samples.Count >= 28);
+        Assert.AreEqual(1, frame.Samples.Count(sample => sample.StartsSegment));
+        Assert.IsTrue(frame.HeadOpacity > 0.9);
+        Assert.AreEqual(65d, frame.HeadValue);
+
+        double? hoveredMid = series.SampleAtNormalizedPosition(0.5, 100.0);
+        Assert.IsNotNull(hoveredMid);
+        Assert.IsTrue(hoveredMid.Value >= 40 && hoveredMid.Value <= 50);
+
+        // A true gap > 5s during hydration should start a fresh segment
+        var gapHistory = new[]
+        {
+            (nowUtc.AddSeconds(-20), (double?)40),
+            (nowUtc.AddSeconds(-18), (double?)75),
+            (nowUtc.AddSeconds(-1), (double?)80)
+        };
+        series.HydrateHistory(gapHistory, now: 100.0, nowUtc: nowUtc);
+        var gapFrame = series.GetFrame(100.0, animate: false);
+        Assert.AreEqual(2, gapFrame.Samples.Count(sample => sample.StartsSegment));
+    }
 }

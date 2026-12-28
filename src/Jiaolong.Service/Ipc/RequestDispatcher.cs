@@ -32,7 +32,7 @@ public sealed class RequestDispatcher : IRequestDispatcher
         IDiagnosticEventReader? diagnosticEventReader = null)
     {
         this.allowedOperations = new HashSet<string>(
-            allowedOperations ?? ["getSnapshot", "getCapabilities", "getDeviceState", "getDiagnostics", "exportDiagnostics", "deleteDiagnosticExport", "executeCommand", "subscribeTelemetry", "beginClientSession", "configureClientSession", "endClientSession", "getClientSessionRecoveryOffer", "attachClientSessionRecovery", "continueClientSessionRecovery"],
+            allowedOperations ?? ["getSnapshot", "getCapabilities", "getDeviceState", "getTelemetryHistory", "getDiagnostics", "exportDiagnostics", "deleteDiagnosticExport", "executeCommand", "subscribeTelemetry", "unsubscribeTelemetry", "subscribeModeEvents", "beginClientSession", "configureClientSession", "endClientSession", "resetClientSession", "getClientSessionRecoveryOffer", "attachClientSessionRecovery", "continueClientSessionRecovery"],
             StringComparer.Ordinal);
         this.commandOrchestrator = commandOrchestrator;
         this.homeRuntime = homeRuntime;
@@ -83,6 +83,11 @@ public sealed class RequestDispatcher : IRequestDispatcher
                 task => (object)task.Result, cancellationToken));
         }
 
+        if (string.Equals(request.Operation, "getTelemetryHistory", StringComparison.Ordinal) && homeRuntime is not null)
+        {
+            return GetTelemetryHistoryAsync(request, cancellationToken);
+        }
+
         if (string.Equals(request.Operation, "exportDiagnostics", StringComparison.Ordinal) &&
             homeRuntime is not null && diagnosticBundleBuilder is not null)
         {
@@ -100,6 +105,8 @@ public sealed class RequestDispatcher : IRequestDispatcher
             return ConfigureClientSessionAsync(request, client, cancellationToken);
         if (string.Equals(request.Operation, "endClientSession", StringComparison.Ordinal) && homeRuntime is not null)
             return EndClientSessionAsync(request, client, cancellationToken);
+        if (string.Equals(request.Operation, "resetClientSession", StringComparison.Ordinal) && homeRuntime is not null)
+            return ResetClientSessionAsync(request, client, cancellationToken);
         if (request.Operation is "attachClientSessionRecovery" or "continueClientSessionRecovery" && homeRuntime is not null)
             return RecoveryAttachmentAsync(request, client, cancellationToken);
         if (request.Operation == "getClientSessionRecoveryOffer" && homeRuntime is not null)
@@ -154,6 +161,15 @@ public sealed class RequestDispatcher : IRequestDispatcher
         if (request.ProtocolVersion.Minor < 1 || request.Payload.ValueKind != JsonValueKind.Object ||
             request.Payload.EnumerateObject().Any()) return Error(request, ErrorCode.InvalidFrame);
         var result = await homeRuntime!.BeginClientControlSessionAsync(request.OperationId, client, token);
+        return Success(request, JsonSerializer.SerializeToElement(result, ProtocolJsonContext.Default.CommandResult));
+    }
+
+    private async Task<ResponseEnvelope> ResetClientSessionAsync(RequestEnvelope request, ClientIdentity client, CancellationToken token)
+    {
+        // Process authority comes only from the pipe verifier, never from a JSON payload.
+        if (request.ProtocolVersion.Minor < 1 || request.Payload.ValueKind != JsonValueKind.Object ||
+            request.Payload.EnumerateObject().Any()) return Error(request, ErrorCode.InvalidFrame);
+        var result = await homeRuntime!.ResetClientSessionForSelfHealAsync(request.OperationId, client, token);
         return Success(request, JsonSerializer.SerializeToElement(result, ProtocolJsonContext.Default.CommandResult));
     }
 
@@ -273,6 +289,34 @@ public sealed class RequestDispatcher : IRequestDispatcher
         }
     }
 
+    private async Task<ResponseEnvelope> GetTelemetryHistoryAsync(RequestEnvelope request, CancellationToken cancellationToken)
+    {
+        int seconds = 60;
+        if (request.Payload.ValueKind == JsonValueKind.Object &&
+            request.Payload.TryGetProperty("seconds", out var property) &&
+            property.TryGetInt32(out var requested))
+        {
+            seconds = Math.Clamp(requested, 5, 120);
+        }
+
+        var cutoff = DateTimeOffset.UtcNow.AddSeconds(-(seconds + 2));
+        var history = telemetryRingBuffer?.Snapshot()
+            .Where(snapshot => snapshot.CapturedAtUtc >= cutoff)
+            .OrderBy(snapshot => snapshot.CapturedAtUtc)
+            .ToArray() ?? [];
+        if (history.Length == 0 || (DateTimeOffset.UtcNow - history[^1].CapturedAtUtc) > TimeSpan.FromSeconds(1.2))
+        {
+            try
+            {
+                var latest = await homeRuntime!.ReadTelemetryAsync(cancellationToken);
+                history = history.Length == 0 ? [latest] : [.. history, latest];
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch { }
+        }
+        return Success(request, history);
+    }
+
     private async Task<ResponseEnvelope> DeleteDiagnosticExportAsync(RequestEnvelope request, CancellationToken cancellationToken)
     {
         if (!TryReadGuid(request.Payload, "exportId", out var exportId) ||
@@ -320,6 +364,7 @@ public sealed class RequestDispatcher : IRequestDispatcher
             {
                 CapabilitySnapshot capabilities => JsonSerializer.SerializeToElement(capabilities, ProtocolJsonContext.Default.CapabilitySnapshot),
                 HardwareSnapshot snapshot => JsonSerializer.SerializeToElement(snapshot, ProtocolJsonContext.Default.HardwareSnapshot),
+                HardwareSnapshot[] history => JsonSerializer.SerializeToElement(history, ProtocolJsonContext.Default.HardwareSnapshotArray),
                 HomeStateSnapshot state => JsonSerializer.SerializeToElement(state, ProtocolJsonContext.Default.HomeStateSnapshot),
                 JsonElement element => element,
                 _ => JsonSerializer.SerializeToElement(payload)

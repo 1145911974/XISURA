@@ -202,7 +202,8 @@ public sealed partial class HomeServiceRuntime
                 client.ProcessId, client.ProcessCreationFileTimeUtc, current.Identity,
                 new(baseline.PerformanceMode, baseline.CpuTuning, baseline.GpuVf, baseline.KeyboardLighting,
                     baseline.StrongCooling, baseline.ActiveFanControlPlan)
-                    { QuickSettings = baseline.QuickSettings, OemCpuConfiguration = oemConfiguration })
+                    { QuickSettings = baseline.QuickSettings, OemCpuConfiguration = oemConfiguration,
+                      StrongCoolingFirmwareFlag = baseline.StrongCoolingFirmwareFlag })
                 { Phase = requireClientSessions ? ClientControlSessionPhase.Preparing : ClientControlSessionPhase.Active,
                     BootStartedAtUtc = boot, PowerContinuity = power, PreviousCompletedArchiveSha256 = completedArchiveSha256,
                     PreviousRestorationStatus = previousRestorationStatus };

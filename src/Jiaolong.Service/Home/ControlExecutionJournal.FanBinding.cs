@@ -69,7 +69,8 @@ public sealed partial class ControlExecutionJournal
         var capture = await new ClientControlSessionStore(RootDirectory).ReadAsync(token);
         var fields = saved.Current?.Fields.Where(pair => pair.Key.StartsWith("fan.", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (capture is null || capture.Phase is not (ClientControlSessionPhase.Active or ClientControlSessionPhase.Closing) ||
-            capture.Identity != identity || saved.Identity != identity || saved.Current?.HardwareEpoch != capture.Handle.HardwareEpoch ||
+            capture.Identity != identity || saved.Identity != identity ||
+            saved.Current?.HardwareEpoch != capture.Handle.HardwareEpoch && !IsActiveShutdownDeferredFanRelease(capture, saved) ||
             saved.RecoveryScope?.ServiceSessionId != capture.ServiceSessionId || fields is not { Length: > 0 } ||
             fields.Any(pair => pair.Value.ClientSessionId != capture.Handle.SessionId ||
                 !saved.RecoveryScope.Fields.TryGetValue(pair.Key, out var owner) || owner.OwnerSid != capture.OwnerSid ||
@@ -109,7 +110,8 @@ public sealed partial class ControlExecutionJournal
             {
                 if (prior.Checkpoint.MappingLease is not null || checkpoint.MappingLease is not null)
                 {
-                    if (first && (!SameFanCheckpointBaseline(prior.Checkpoint, checkpoint, allowPromotion: false) ||
+                    if (first && !CanStartFreshMappingReacquisition(prior.Checkpoint, checkpoint) &&
+                        (!SameFanCheckpointBaseline(prior.Checkpoint, checkpoint, allowPromotion: false) ||
                         !FanRecoveryObservationMatches(prior.Checkpoint, checkpoint)))
                         throw new InvalidDataException("fanReacquisitionOwnershipChanged");
                 }
@@ -142,14 +144,21 @@ public sealed partial class ControlExecutionJournal
             await VerifyArchivedFanEcAsync(prior, token);
     }
 
+    internal async Task VerifyUnwrittenFailedFanHistoryAsync(ClientControlSessionSnapshot capture, ControlJournalSnapshot saved, CancellationToken token)
+    {
+        if (!IsUnwrittenFailedFanRecovery(capture, saved)) return;
+        if (saved.FanEcRecovery is { } ec) await VerifyArchivedFanEcAsync(ec, token);
+        if (saved.FanFirmwareRecovery is { } firmware) await VerifyArchivedFanFirmwareAsync(firmware, token);
+    }
+
     internal async Task VerifyIdleFanReleaseHistoryAsync(ClientControlSessionSnapshot capture, ControlJournalSnapshot saved, CancellationToken token)
     {
         var current = await new ClientControlSessionStore(RootDirectory).ReadAsync(token);
         if (current?.Phase != ClientControlSessionPhase.Closing || !ClientControlSessionStore.SameCapture(capture, current) ||
             saved.FanEcRecovery?.Scope.ClientSessionId == capture.Handle.SessionId ||
             saved.FanFirmwareRecovery?.Scope.ClientSessionId == capture.Handle.SessionId ||
-            saved.FanEcRecovery is { } otherEc && otherEc.Scope.Identity != capture.Identity ||
-            saved.FanFirmwareRecovery is { } otherFirmware && otherFirmware.Scope.Identity != capture.Identity)
+            saved.FanEcRecovery is { } otherEc && !SameHardwarePlatform(otherEc.Scope.Identity, capture.Identity) ||
+            saved.FanFirmwareRecovery is { } otherFirmware && !SameHardwarePlatform(otherFirmware.Scope.Identity, capture.Identity))
             throw new InvalidDataException("idleFanReleaseHasWriteAuthority");
         if (saved.FanEcRecovery is { } ec) await VerifyArchivedFanEcAsync(ec, token);
         if (saved.FanFirmwareRecovery is { } firmware) await VerifyArchivedFanFirmwareAsync(firmware, token);
@@ -184,7 +193,10 @@ public sealed partial class ControlExecutionJournal
         if (saved?.Session is not { SchemaVersion: 1, Phase: ClientControlSessionPhase.Completed, Handle: not null, Identity: not null } session ||
             session.Handle.SessionId != scope.ClientSessionId || session.ServiceSessionId != scope.ServiceSessionId ||
             session.Handle.HardwareEpoch != scope.HardwareEpoch || session.OwnerSid != scope.OwnerSid || session.Identity != scope.Identity ||
-            current is null || session.Handle.DeviceKey != current.Handle.DeviceKey ||
+            current is null || !(session.Handle.DeviceKey == current.Handle.DeviceKey ||
+                (SameHardwarePlatform(session.Identity, current.Identity) &&
+                 !string.Equals(session.Identity.BiosVersion.Trim(), current.Identity.BiosVersion.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                 DeviceRecoveryKey.IsValid(session.Handle.DeviceKey))) ||
             saved.Recovery.ValueKind != JsonValueKind.Object ||
             !saved.Recovery.TryGetProperty("sessionId", out var id) || id.ValueKind != JsonValueKind.String || !id.TryGetGuid(out var value) || value != scope.ClientSessionId ||
             !saved.Recovery.TryGetProperty("gpuRecoveryReady", out var gpu) || gpu.ValueKind != JsonValueKind.True ||

@@ -21,7 +21,7 @@
                             <RadioButton Content="混合输出" Tag="Hybrid" />
                             <RadioButton Content="独显直连" Tag="Discrete" />
                         </RadioButtons>
-                        <InfoBar x:Name="RestartBar" IsOpen="False" Severity="Informational" Title="需要重启" Message="切换将在下一次用户主动重启后生效。" />
+                        <InfoBar x:Name="RestartBar" IsOpen="False" Severity="Informational" CornerRadius="16" Title="需要重启" Message="切换将在下一次用户主动重启后生效。" />
                         <Button Content="切换并稍后重启" Click="OnMuxApplyClick" Style="{StaticResource QuietButtonStyle}" />
                         <Button Content="取消" Click="OnMuxCancelClick" Style="{StaticResource QuietButtonStyle}" />
                         <Button Content="立即打开 Windows 重启选项" Click="OnOpenRestartOptionsClick" Style="{StaticResource QuietButtonStyle}" />

@@ -8,7 +8,7 @@
     Width="609"
     Height="835">
     <Canvas>
-        <Border Canvas.Left="205.5" Canvas.Top="9" Width="198" Height="48" Background="{StaticResource PrototypeControlAcrylicBrush}" BorderBrush="#50FFFFFF" BorderThickness="1" CornerRadius="10">
+        <Border Canvas.Left="205.5" Canvas.Top="9" Width="198" Height="48" Background="{StaticResource PrototypeControlAcrylicBrush}" BorderBrush="{StaticResource PrototypeStrokeBrush}" BorderThickness="1" CornerRadius="10">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <Border x:Name="HeroSelectionPlate" Grid.ColumnSpan="2" Width="97" Height="44" HorizontalAlignment="Left" Background="{StaticResource ModeSelectionBrush}" BorderBrush="{StaticResource ModeAccentBrush}" BorderThickness="1" CornerRadius="9"><Border.RenderTransform><TranslateTransform x:Name="HeroSelectionTransform" /></Border.RenderTransform></Border>
@@ -139,9 +139,9 @@
                 </Ellipse>
             </Canvas>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
-                    <Viewbox Width="34" Height="34">
-                        <Image Source="ms-appx:///Assets/Icons/NavAutomationFilled.svg" Stretch="Uniform" />
-                    </Viewbox>
+                    <Grid Width="34" Height="34">
+                        <controls:KineticIcon x:Name="AdaptiveModeIcon" IconKind="NavAutomation" Width="34" Height="34" />
+                    </Grid>
                     <TextBlock x:Name="AdaptiveModeTitleText" Text="自适应模式" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
                 </StackPanel>
               </Grid>

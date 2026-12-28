@@ -76,10 +76,10 @@ public sealed partial class GpuWorkspaceV2
             voltageBoostInitialized = true;
         }
         VoltageBoostAvailabilityText.Text = PresetToolbar.IsEditingPreset
-            ? "编辑仅保存本地百分比目标；使用需服务可写能力和真实读回，手动使用须确认；自动跟随按已发布的预设目标执行。"
+            ? "编辑并保存本地 Voltage Boost 百分比目标，应用预设时按当前驱动支持情况生效。"
             : allowed
-            ? "0–100% 驱动提升比例，非 mV 电压；可保存到预设，手动使用须确认；自动跟随需要活动会话与已发布预设。退出可恢复首次原值或保留经读回核验的目标；失败未决时须先恢复。"
-            : "当前只读：服务未提供可写能力或有效驱动读回。百分比不是 mV 电压。";
+            ? "0–100% 驱动电压提升比例，调节后点击右侧「应用」确认生效。"
+            : "当前显卡驱动仅支持只读监测，未开放 Voltage Boost 写入。";
     }
 
     private async void OnApplyVoltageBoostClick(object sender, RoutedEventArgs e)

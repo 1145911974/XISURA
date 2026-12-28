@@ -93,8 +93,11 @@ public sealed partial class WaveLogoControl : UserControl
 
     public void SetState(ControlModeId? mode, bool animate = true)
     {
+        ControlModeId? next = mode is { } value && Enum.IsDefined(value) ? value : null;
+        if (next == confirmedMode && hasPresented && document is not null && documentUsesModeMaterial == (next is not null))
+            return;
         bool hadConfirmedMode = confirmedMode is not null;
-        confirmedMode = mode is { } value && Enum.IsDefined(value) ? value : null;
+        confirmedMode = next;
         // Fixed fallback and C runtime materials have different gradient directions and glow positions.
         if (document is not null && canvas is not null && documentUsesModeMaterial != (confirmedMode is not null))
         {

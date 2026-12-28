@@ -7,6 +7,8 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using System.Diagnostics;
@@ -28,10 +30,14 @@ public sealed partial class PrototypeWindow : Window
     private readonly ModeBackgroundSelector backgrounds = new();
     private readonly WindowChromeSubscription chromeSubscription = new();
     private readonly AccessibilitySettings accessibilitySettings = new();
-    private readonly HomeControlSession homeSession = new(manageClientSession: true);
+    private readonly HomeControlSession homeSession = new(manageClientSession: true, autoSelfHeal: true);
     private bool sessionRecoveryCompleted;
     private readonly KeyboardIndicatorService keyboardIndicators = new();
     private readonly WindowsKeyLockController windowsKeyLock = new();
+    private readonly WindowsAudioMuteController audioMute = new();
+    private readonly WindowsKeepAwakeController keepAwake = new();
+    private KeyboardLightingPlan? rememberedNonZeroLighting;
+    private int localShortcutPollCounter;
     private readonly IDisplayPowerController displayPowerController = new WindowsDisplayPowerController();
     private readonly PrototypeAppliedModeState appliedMode = new();
     private readonly PrototypeModeReconciliation modeReconciliation = new();
@@ -67,6 +73,8 @@ public sealed partial class PrototypeWindow : Window
     private readonly WorkAreaFitSizingSession fitSizingSession = new();
     private string activePage = "Home";
     private HardwareSnapshot? latestTelemetry;
+    private IReadOnlyList<HardwareSnapshot> latestTelemetryHistory = [];
+    private DateTimeOffset lastHistoryRequestUtc = DateTimeOffset.MinValue;
     private Storyboard? pageTransitionStoryboard;
     private WindowSizePreference restoredClientSize;
     private PointInt32 restoredPosition;
@@ -77,12 +85,17 @@ public sealed partial class PrototypeWindow : Window
     private Task? strongCoolingCommandTask;
     private DispatcherQueueTimer? keyboardStateTimer;
     private DispatcherQueueTimer? connectionAvailabilityTimer;
-    private DispatcherQueueTimer? restoreWarningTimer;
+    private DispatcherQueueTimer? trayMemoryTrimTimer;
     private TrayQuickConsoleWindow? trayQuickConsole;
     private TrayContextMenuWindow? trayContextMenu;
+    private OsdOverlayWindow? osdOverlay;
+    private bool isMainWindowVisible = true;
+    private bool isTrayConsoleVisible;
+    private readonly Dictionary<QuickSettingKind, bool?> lastPolledLocalStates = new();
     private bool allowClose;
     private bool exitPending;
     private Task? shutdownTask;
+    private bool? lastRefreshRateAcState;
 
     public PrototypeWindow(string? acceptancePage = null, bool acceptanceSecondaryDisplay = false)
     {
@@ -134,6 +147,8 @@ public sealed partial class PrototypeWindow : Window
         PerformanceWorkspaceV2Preview.SetConfirmedActivePreset(null);
 
         PageWorkspace.LogoStyleChanged += ApplyLogoStyle;
+        PageWorkspace.TrayThemeChanged += OnSettingsTrayThemeChanged;
+        PageWorkspace.PowerModeChanged += _ => trayQuickConsole?.RefreshPowerModeLabel();
         PageWorkspace.SetAutomaticPresetReader(presetCatalog.ReadAutomaticServicePresetsAsync);
         PageWorkspace.StrongCoolingRequested += OnStrongCoolingChanged;
         PageWorkspace.LidLogoRequested += enabled => OnQuickSettingChanged(QuickSettingKind.LidLogo, enabled);
@@ -142,6 +157,9 @@ public sealed partial class PrototypeWindow : Window
         PerformanceWorkspaceV2Preview.ReducedMotion = reduceMotion;
         GpuWorkspaceV2.ReducedMotion = reduceMotion;
         PageWorkspace.SetReducedMotion(reduceMotion);
+        StatusIsland.ReducedMotion = reduceMotion;
+        StatusIslandHub.MessagePublished += OnStatusIslandMessage;
+        StatusIslandHub.DismissRequested += OnStatusIslandDismissRequested;
         HomeModeBar.SetHardwareAvailability(false);
         Hero.ApplyAdaptiveModeState(false, available: false);
         PageWorkspace.SetAutomationEnabled(userPreferences.AdaptiveModeEnabled);
@@ -157,6 +175,7 @@ public sealed partial class PrototypeWindow : Window
         homeSession.StateChanged += OnHomeStateChanged;
         homeSession.ModeReadbackObserved += OnModeReadback;
         homeSession.TelemetryUpdated += OnHomeTelemetryUpdated;
+        homeSession.TelemetryHistoryHydrated += OnTelemetryHistoryHydrated;
         homeSession.RestoreWarning += OnRestoreWarning;
         homeSession.PreviousRestorationWarning += OnPreviousRestorationWarning;
         homeSession.NotificationRequested += OnHardwareOperationNotification;
@@ -170,6 +189,7 @@ public sealed partial class PrototypeWindow : Window
     public void StartInTray()
     {
         AppWindow.Hide();
+        UpdateForegroundVisibility(false);
         InitializeBackgroundSession();
     }
 
@@ -183,7 +203,8 @@ public sealed partial class PrototypeWindow : Window
             TrayIconAssetCatalog.ResolveAbsolute(AppContext.BaseDirectory, userPreferences.LogoStyle, confirmedControlMode));
         if (!trayRegistered) Debug.WriteLine("托盘图标注册失败");
         PublishSystemIcons();
-        StartKeyboardStatePolling();
+        if (AppWindow.IsVisible)
+            StartKeyboardStatePolling();
         homeSessionTask = StartHomeSessionAsync();
     }
 
@@ -193,6 +214,8 @@ public sealed partial class PrototypeWindow : Window
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         if (hwnd != IntPtr.Zero) ShowWindow(hwnd, SwShownormal);
         Activate();
+        UpdateForegroundVisibility(true);
+        ModeAmbientBackdrop.RestoreOffscreenSurfaces();
     }
 
     private void ConfigureWindow()
@@ -229,6 +252,8 @@ public sealed partial class PrototypeWindow : Window
         Activated += OnWindowActivated;
         WindowSurface.Loaded += OnWindowSurfaceLoaded;
         AppWindow.Closing += OnAppWindowClosing;
+        AppWindow.Changed += OnAppWindowChanged;
+        WindowRootGrid.PreviewKeyDown += OnWindowPreviewKeyDown;
         InstallSizingHook();
         PowerManager.EnergySaverStatusChanged += OnEnergySaverStatusChanged;
         Closed += OnWindowClosed;
@@ -242,6 +267,8 @@ public sealed partial class PrototypeWindow : Window
         WindowSurface.Loaded -= OnWindowSurfaceLoaded;
         PageWorkspace.RememberWindowSizeChanged -= OnRememberWindowSizeChanged;
         AppWindow.Closing -= OnAppWindowClosing;
+        AppWindow.Changed -= OnAppWindowChanged;
+        WindowRootGrid.PreviewKeyDown -= OnWindowPreviewKeyDown;
         PowerManager.EnergySaverStatusChanged -= OnEnergySaverStatusChanged;
         RemoveSizingHook();
         Closed -= OnWindowClosed;
@@ -278,6 +305,7 @@ public sealed partial class PrototypeWindow : Window
             if (allowClose) return;
             ReapplyWindowChrome();
             RefreshBackdropActivity();
+            if (!isDeactivated) ModeAmbientBackdrop.RestoreOffscreenSurfaces();
         });
     }
 
@@ -302,6 +330,22 @@ public sealed partial class PrototypeWindow : Window
         if (message == 0x0082) // WM_NCDESTROY: remove only our callback, preserving WinUI's chain.
             RemoveSizingHook();
         if (allowClose) return DefSubclassProc(hwnd, message, wParam, lParam);
+        if (message == 0x0011) // WM_QUERYENDSESSION: never block Windows shutdown/reboot
+            return new IntPtr(1);
+        if (message == 0x0016 && wParam != IntPtr.Zero) // WM_ENDSESSION: best-effort fast clean close
+        {
+            try
+            {
+                _ = Task.Run(async () =>
+                {
+                    try { await presetCatalog.FlushAsync(); } catch { }
+                    using var deadline = new CancellationTokenSource(TimeSpan.FromMilliseconds(2200));
+                    try { await homeSession.EndControlSessionAsync(deadline.Token, keepChanges: true); } catch { }
+                }).Wait(TimeSpan.FromMilliseconds(2500));
+            }
+            catch { }
+            return IntPtr.Zero;
+        }
         if (message == 0x0218) // WM_POWERBROADCAST: queue work, never block the native callback.
             homeSession.HandlePowerEvent(wParam.ToInt32());
         // Tray callbacks belong to its message-only window; WM_APP here is owned by WinUI.
@@ -598,7 +642,10 @@ public sealed partial class PrototypeWindow : Window
 
     private async void OnWindowClosed(object sender, WindowEventArgs args)
     {
-        await ShutdownSessionAsync();
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            await ShutdownSessionAsync();
+        }, "PrototypeWindow.OnWindowClosed", null);
     }
 
     private Task ShutdownSessionAsync() => shutdownTask ??= CompleteShutdownAsync();
@@ -614,6 +661,7 @@ public sealed partial class PrototypeWindow : Window
         homeSession.StateChanged -= OnHomeStateChanged;
         homeSession.ModeReadbackObserved -= OnModeReadback;
         homeSession.TelemetryUpdated -= OnHomeTelemetryUpdated;
+        homeSession.TelemetryHistoryHydrated -= OnTelemetryHistoryHydrated;
         try
         {
             AppRuntimeLog.Write($"[{DateTime.Now:O}] Shutdown started; process={Environment.ProcessId}\n");
@@ -622,16 +670,18 @@ public sealed partial class PrototypeWindow : Window
         DetachChromeHandlers();
         tray.Dispose();
         runtimeWindowIcon.Dispose();
+        keepAwake.Release();
         StopModeColorTransition();
         keyboardStateTimer?.Stop();
         connectionAvailabilityTimer?.Stop();
+        trayMemoryTrimTimer?.Stop();
         connectionAvailabilityTimer = null;
-        restoreWarningTimer?.Stop();
-        restoreWarningTimer = null;
         lifetimeCancellation.Cancel();
         homeSession.RestoreWarning -= OnRestoreWarning;
         homeSession.PreviousRestorationWarning -= OnPreviousRestorationWarning;
         homeSession.NotificationRequested -= OnHardwareOperationNotification;
+        StatusIslandHub.MessagePublished -= OnStatusIslandMessage;
+        StatusIslandHub.DismissRequested -= OnStatusIslandDismissRequested;
         PageWorkspace.StopAutomationClient();
         var pendingTasks = new[] { modeCommandTask, customActivationTask, homeSessionTask, strongCoolingCommandTask }
             .Where(task => task is not null)
@@ -645,6 +695,22 @@ public sealed partial class PrototypeWindow : Window
         AppRuntimeLog.Write($"[{DateTime.Now:O}] Shutdown session disposed; process={Environment.ProcessId}\n");
         windowsKeyLock.Dispose();
         lifetimeCancellation.Dispose();
+    }
+
+    private void OnStatusIslandMessage(StatusIslandMessage message)
+    {
+        if (DispatcherQueue.HasThreadAccess)
+            StatusIsland.Show(message.Text, message.Tone, message.AutoHide, message.Duration, message.ActionLabel, message.Action);
+        else
+            DispatcherQueue.TryEnqueue(() => StatusIsland.Show(message.Text, message.Tone, message.AutoHide, message.Duration, message.ActionLabel, message.Action));
+    }
+
+    private void OnStatusIslandDismissRequested()
+    {
+        if (DispatcherQueue.HasThreadAccess)
+            StatusIsland.Hide();
+        else
+            DispatcherQueue.TryEnqueue(() => StatusIsland.Hide());
     }
 
     private void OnEnergySaverStatusChanged(object? sender, object args) => QueueBackdropActivityRefresh();
@@ -665,7 +731,91 @@ public sealed partial class PrototypeWindow : Window
             SaveWindowSizeIfEnabled();
             _ = PageWorkspace.RestoreLightingPreviewAsync();
             AppWindow.Hide();
+            UpdateForegroundVisibility(false);
         });
+    }
+
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (allowClose) return;
+        if (args.DidPresenterChange || args.DidVisibilityChange)
+        {
+            bool visible = sender.IsVisible &&
+                sender.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+            UpdateForegroundVisibility(visible);
+            QueueBackdropActivityRefresh();
+        }
+    }
+
+    private void UpdateForegroundVisibility(bool visible)
+    {
+        isMainWindowVisible = visible;
+        SyncEffectiveForegroundVisibility();
+    }
+
+    internal static bool ComputeEffectiveForegroundVisibility(bool mainWindowVisible, bool trayConsoleVisible) =>
+        mainWindowVisible || trayConsoleVisible;
+
+    private void SyncEffectiveForegroundVisibility()
+    {
+        bool effectiveVisible = ComputeEffectiveForegroundVisibility(isMainWindowVisible, isTrayConsoleVisible);
+        homeSession.SetForegroundVisible(effectiveVisible);
+        if (effectiveVisible)
+        {
+            trayMemoryTrimTimer?.Stop();
+            ModeAmbientBackdrop.RestoreOffscreenSurfaces();
+            if (keyboardStateTimer is null && serviceConnectionStarted)
+                StartKeyboardStatePolling();
+            else
+                keyboardStateTimer?.Start();
+            connectionAvailabilityTimer?.Start();
+            ApplyKeyboardIndicatorStates(forceNotify: true);
+            if (isMainWindowVisible) RequestTelemetryHistoryIfNeeded();
+        }
+        else
+        {
+            keyboardStateTimer?.Stop();
+            connectionAvailabilityTimer?.Stop();
+            ScheduleTrayMemoryTrim();
+        }
+        RefreshLocalShortcutStates();
+    }
+
+    private void ScheduleTrayMemoryTrim()
+    {
+        if (allowClose || exitPending) return;
+        if (trayMemoryTrimTimer is null)
+        {
+            trayMemoryTrimTimer = DispatcherQueue.CreateTimer();
+            trayMemoryTrimTimer.Interval = TimeSpan.FromSeconds(4);
+            trayMemoryTrimTimer.IsRepeating = false;
+            trayMemoryTrimTimer.Tick += (_, _) =>
+            {
+                if (allowClose || exitPending || isMainWindowVisible || isTrayConsoleVisible) return;
+                ModeAmbientBackdrop.ReleaseOffscreenSurfaces();
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                        GC.Collect(2, GCCollectionMode.Optimized, blocking: false, compacting: true);
+                        const nint trimWorkingSet = -1;
+                        SetProcessWorkingSetSizeEx(GetCurrentProcess(), trimWorkingSet, trimWorkingSet, 0);
+                    }
+                    catch { }
+                });
+            };
+        }
+        trayMemoryTrimTimer.Stop();
+        trayMemoryTrimTimer.Start();
+    }
+
+    private void RequestTelemetryHistoryIfNeeded()
+    {
+        if (allowClose || !serviceConnectionStarted) return;
+        if (DateTimeOffset.UtcNow - lastHistoryRequestUtc < TimeSpan.FromSeconds(1.5)) return;
+        lastHistoryRequestUtc = DateTimeOffset.UtcNow;
+        _ = homeSession.HydrateTelemetryHistoryAsync(60, lifetimeCancellation.Token);
     }
 
     private void HandleTrayCommand(TrayCommand command)
@@ -694,6 +844,9 @@ public sealed partial class PrototypeWindow : Window
         RestoreMainWindowIfMinimized();
         AppWindow.Show();
         Activate();
+        UpdateForegroundVisibility(true);
+        ModeAmbientBackdrop.RestoreOffscreenSurfaces();
+        homeSession.RequestImmediateRefresh();
     }
 
     private void CenterCurrentWindowOnPrimary()
@@ -733,6 +886,7 @@ public sealed partial class PrototypeWindow : Window
             _ = RefreshTrayPresetCatalogAsync();
             if (homeSession.State is { } snapshot) trayQuickConsole.ApplyState(snapshot);
             RefreshTrayFanState(homeSession.State);
+            RefreshLocalShortcutStates();
             trayQuickConsole.ShowDocked(anchor);
         }
         catch (Exception error)
@@ -753,7 +907,8 @@ public sealed partial class PrototypeWindow : Window
             () => OnStrongCoolingChanged(!state.StrongCooling),
             () => displayPowerController.TryTurnOff(),
             ShowMainWindow,
-            (setting, enabled) => OnQuickSettingChanged(setting, enabled));
+            (setting, enabled) => OnQuickSettingChanged(setting, enabled),
+            OnQuickActionRequested);
         window.ReducedMotion = motion.Translation <= 0;
         window.ConfigureSelection(
             key => { if (!allowClose) customActivationTask = ApplyPerformancePresetAsync(key); },
@@ -761,6 +916,17 @@ public sealed partial class PrototypeWindow : Window
         window.ApplyTheme(userPreferences.TrayTheme);
         window.ApplyQuickMenuLayout(userPreferences.ResolveTrayQuickMenuLayout());
         window.ThemeChanged += OnTrayThemeChanged;
+        window.RefreshRateChanged += hz =>
+        {
+            PageWorkspace.RefreshDisplayRefreshRateSettings();
+            RefreshRefreshRateShortcutState();
+            ShowOsd($"刷新率 · {hz} Hz", "屏幕刷新率已切换");
+        };
+        window.PowerModeChanged += mode =>
+        {
+            PageWorkspace.RefreshPowerModeSettings();
+            ShowOsd($"Windows 电源模式 · {WindowsPowerModeService.DisplayName(mode)}", "电源模式已切换");
+        };
         window.ConfigureFanActions(
             ceiling => _ = ApplyTrayFanAsync(ceiling),
             rpm => _ = ApplyTrayFanAsync(null, rpm),
@@ -778,6 +944,19 @@ public sealed partial class PrototypeWindow : Window
         window.ApplyQuickSettingState(QuickSettingKind.NumLock, keyboardIndicators.Read(QuickSettingKind.NumLock));
         window.ApplyQuickSettingState(QuickSettingKind.CapsLock, keyboardIndicators.Read(QuickSettingKind.CapsLock));
         window.ApplyQuickSettingState(QuickSettingKind.WinKey, windowsKeyLock.IsEnabled);
+        window.ApplyQuickSettingState(QuickSettingKind.AdaptiveMode, adaptiveModeEnabled);
+        window.ApplyQuickSettingState(QuickSettingKind.SystemMute, audioMute.ReadMute(false));
+        window.ApplyQuickSettingState(QuickSettingKind.MicrophoneMute, audioMute.ReadMute(true));
+        window.ApplyQuickSettingState(QuickSettingKind.KeepAwake, keepAwake.IsEnabled);
+        window.ApplyQuickSettingState(QuickSettingKind.AlwaysOnTop, (AppWindow.Presenter as OverlappedPresenter)?.IsAlwaysOnTop ?? false);
+        var refreshRates = DisplayRefreshRateService.ReadSupportedRefreshRates();
+        if (refreshRates.Count >= 2 && DisplayRefreshRateService.ReadCurrentRefreshRate() is int currentHz)
+            window.ApplyQuickSettingState(QuickSettingKind.RefreshRate, currentHz > refreshRates.Min());
+        window.ConsoleVisibilityChanged += visible =>
+        {
+            isTrayConsoleVisible = visible;
+            SyncEffectiveForegroundVisibility();
+        };
         window.Closed += OnTrayQuickConsoleClosed;
         return window;
     }
@@ -786,7 +965,12 @@ public sealed partial class PrototypeWindow : Window
     {
         if (sender is not TrayQuickConsoleWindow window) return;
         window.Closed -= OnTrayQuickConsoleClosed;
-        if (ReferenceEquals(trayQuickConsole, window)) trayQuickConsole = null;
+        if (ReferenceEquals(trayQuickConsole, window))
+        {
+            trayQuickConsole = null;
+            isTrayConsoleVisible = false;
+            SyncEffectiveForegroundVisibility();
+        }
     }
 
     private async Task<bool> ConfirmRestrictedOcExitAsync(RestrictedOcExitPreview preview)
@@ -854,21 +1038,31 @@ public sealed partial class PrototypeWindow : Window
         try
         {
             PageWorkspace.StopAutomationClient();
+            using var exitDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(4));
             var restored = await ClientSessionExitRecovery.RunAsync(
-                !keepChanges && turboBranch is not null ? () => turboBranch.ReleaseAsync(CancellationToken.None) : null,
-                () => homeSession.EndControlSessionAsync(CancellationToken.None, keepChanges),
+                !keepChanges && turboBranch is not null ? () => turboBranch.ReleaseAsync(exitDeadline.Token) : null,
+                () => homeSession.EndControlSessionAsync(exitDeadline.Token, keepChanges),
                 error => AppRuntimeLog.Write($"Turbo branch exit release unconfirmed; continuing session recovery: {error}"));
+            if (!ClientSessionExitRecovery.CanCloseGui(restored) && !keepChanges)
+            {
+                using var keepDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                try
+                {
+                    restored = await homeSession.EndControlSessionAsync(keepDeadline.Token, keepChanges: true);
+                }
+                catch (Exception keepError)
+                {
+                    AppRuntimeLog.Write($"Exit keepChanges fallback failed: {keepError.Message}\n");
+                }
+            }
             if (!ClientSessionExitRecovery.CanCloseGui(restored))
-                throw new InvalidOperationException("退出收尾尚未完成，请检查后重试退出。");
+                AppRuntimeLog.Write($"Exit closing GUI despite unconfirmed session end: state={restored?.State}, error={restored?.Error?.Code}\n");
             sessionRecoveryCompleted = true;
         }
         catch (Exception error)
         {
-            exitPending = false;
-            AppRuntimeLog.Write($"Session exit recovery: {error}");
-            RestoreExistingWindow();
-            homeSession.ReportOperationFailure("退出收尾未完成，已保留记录；请重试退出。");
-            return;
+            AppRuntimeLog.Write($"Session exit recovery failed; allowing GUI to close cleanly: {error}\n");
+            sessionRecoveryCompleted = true;
         }
         // Normalize while every island is alive; a minimized window cannot safely
         // regain focus when WinUI later destroys its retained popup windows.
@@ -883,9 +1077,10 @@ public sealed partial class PrototypeWindow : Window
         homeSession.StateChanged -= OnHomeStateChanged;
         homeSession.ModeReadbackObserved -= OnModeReadback;
         homeSession.TelemetryUpdated -= OnHomeTelemetryUpdated;
+        homeSession.TelemetryHistoryHydrated -= OnTelemetryHistoryHydrated;
         keyboardStateTimer?.Stop();
         connectionAvailabilityTimer?.Stop();
-        restoreWarningTimer?.Stop();
+        trayMemoryTrimTimer?.Stop();
         StopModeColorTransition();
         // End already restores the captured lighting plan and cancels its preview.
         await ShutdownSessionAsync();
@@ -901,6 +1096,8 @@ public sealed partial class PrototypeWindow : Window
             trayContextMenu?.CloseForExit();
             AppRuntimeLog.Write($"[{DateTime.Now:O}] Shutdown menu end\n");
             trayContextMenu = null;
+            osdOverlay?.CloseForExit();
+            osdOverlay = null;
             AppRuntimeLog.Write($"[{DateTime.Now:O}] Shutdown main begin; hwnd={AppWindow.Id.Value}\n");
             // Close the final XAML window so its island unloads before the dispatcher exits.
             Close();
@@ -913,10 +1110,28 @@ public sealed partial class PrototypeWindow : Window
     {
         if (keyboardStateTimer is not null) return;
         keyboardStateTimer = DispatcherQueue.CreateTimer();
-        keyboardStateTimer.Interval = TimeSpan.FromMilliseconds(100);
-        keyboardStateTimer.Tick += (_, _) => ApplyKeyboardIndicatorStates();
+        keyboardStateTimer.Interval = TimeSpan.FromMilliseconds(500);
+        keyboardStateTimer.Tick += (_, _) =>
+        {
+            ApplyKeyboardIndicatorStates(forceNotify: false);
+            if (++localShortcutPollCounter >= 6)
+            {
+                localShortcutPollCounter = 0;
+                PollAudioMuteState(QuickSettingKind.SystemMute, capture: false);
+                PollAudioMuteState(QuickSettingKind.MicrophoneMute, capture: true);
+            }
+        };
         keyboardStateTimer.Start();
-        ApplyKeyboardIndicatorStates();
+        ApplyKeyboardIndicatorStates(forceNotify: true);
+    }
+
+    private void PollAudioMuteState(QuickSettingKind setting, bool capture)
+    {
+        bool? current = audioMute.ReadMute(capture);
+        if (lastPolledLocalStates.TryGetValue(setting, out var previous) && previous == current)
+            return;
+        lastPolledLocalStates[setting] = current;
+        ApplyLocalQuickSettingState(setting, current);
     }
 
     private void StartConnectionAvailabilityTimer()
@@ -938,18 +1153,21 @@ public sealed partial class PrototypeWindow : Window
         }
     }
 
-    private void ApplyKeyboardIndicatorStates()
+    private void ApplyKeyboardIndicatorStates(bool forceNotify = false)
     {
-        ApplyKeyboardIndicatorState(QuickSettingKind.NumLock);
-        ApplyKeyboardIndicatorState(QuickSettingKind.CapsLock);
+        ApplyKeyboardIndicatorState(QuickSettingKind.NumLock, forceNotify);
+        ApplyKeyboardIndicatorState(QuickSettingKind.CapsLock, forceNotify);
     }
 
-    private void ApplyKeyboardIndicatorState(QuickSettingKind setting)
+    private void ApplyKeyboardIndicatorState(QuickSettingKind setting, bool forceNotify = false)
     {
         var enabled = keyboardIndicators.Read(setting);
         if (pendingQuickSettings.ShouldPreserve(setting, enabled)) return;
         pendingQuickSettings.TryConfirm(setting, enabled);
         trayQuickConsole?.SetQuickSettingBusy(setting, false);
+        if (!forceNotify && lastPolledLocalStates.TryGetValue(setting, out var previous) && previous == enabled)
+            return;
+        lastPolledLocalStates[setting] = enabled;
         Sidebar.ApplyQuickSettingState(setting, enabled, enabled.HasValue);
         trayQuickConsole?.ApplyQuickSettingState(setting, enabled);
     }
@@ -979,6 +1197,32 @@ public sealed partial class PrototypeWindow : Window
             catch (Exception error) { AppRuntimeLog.Write($"Preset mode follow observation: {error}"); }
         });
 
+    private void ApplyPowerRefreshRatePolicyIfNeeded(bool? acPower)
+    {
+        if (acPower is not bool onAc || lastRefreshRateAcState == onAc)
+            return;
+
+        lastRefreshRateAcState = onAc;
+        if (!preferences.Load().AutoSwitchRefreshRateOnPowerChange)
+            return;
+
+        _ = Task.Run(() =>
+        {
+            var rates = DisplayRefreshRateService.ReadSupportedRefreshRates();
+            if (DisplayRefreshRateService.SelectPowerRefreshRate(rates, onAc) is int target &&
+                DisplayRefreshRateService.TrySetRefreshRate(target, out _))
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    PageWorkspace.RefreshDisplayRefreshRateSettings();
+                    trayQuickConsole?.RefreshDisplayRefreshRateLabel();
+                    RefreshRefreshRateShortcutState();
+                    ShowOsd($"刷新率 · {target} Hz", onAc ? "电源已接入 · 已切换高刷" : "电池供电 · 已切换节能刷新率");
+                });
+            }
+        });
+    }
+
     private void OnHomeStateChanged(HomeStateSnapshot snapshot) =>
         DispatcherQueue.TryEnqueue(() =>
         {
@@ -997,6 +1241,35 @@ public sealed partial class PrototypeWindow : Window
             }
         });
 
+    private void OnTelemetryHistoryHydrated(IReadOnlyList<HardwareSnapshot> history) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (allowClose || history.Count == 0) return;
+            latestTelemetryHistory = history;
+            ApplyPageTelemetryHistory(history, activePage);
+        });
+
+    private void ApplyPageTelemetryHistory(IReadOnlyList<HardwareSnapshot> history, string page)
+    {
+        if (history.Count == 0) return;
+        switch (page)
+        {
+            case "Home":
+                HomeMonitorGrid.HydrateTelemetryHistory(history);
+                break;
+            case "Performance":
+            case "PerformanceV2":
+            case "PerformanceV2Preset":
+            case "PerformanceV2Advanced":
+                PerformanceWorkspaceV2Preview.HydrateTelemetryHistory(history);
+                break;
+            case "Gpu":
+            case "GpuAdvanced":
+                GpuWorkspaceV2.HydrateTelemetryHistory(history);
+                break;
+        }
+    }
+
     private void OnHomeTelemetryUpdated(HardwareSnapshot snapshot) =>
         DispatcherQueue.TryEnqueue(() =>
         {
@@ -1004,6 +1277,7 @@ public sealed partial class PrototypeWindow : Window
             {
                 if (allowClose) return;
                 latestTelemetry = snapshot;
+                ApplyPowerRefreshRatePolicyIfNeeded(snapshot.AcPowerConnected);
                 if (Content?.XamlRoot?.IsHostVisible == true) ApplyPageTelemetry(snapshot, activePage);
                 PageWorkspace.ApplyTelemetry(snapshot);
                 trayQuickConsole?.ApplyModeReadback(homeSession.State?.Controls);
@@ -1036,6 +1310,10 @@ public sealed partial class PrototypeWindow : Window
             case "GpuAdvanced":
                 GpuWorkspaceV2.ApplyTelemetry(snapshot);
                 break;
+            case "Fan":
+            case "Automation":
+                PageWorkspace.ApplyTelemetry(snapshot);
+                break;
         }
     }
 
@@ -1046,6 +1324,7 @@ public sealed partial class PrototypeWindow : Window
         var identity = snapshot.Capabilities.Identity ?? new HardwareIdentity("未知", "未知", "未知", "未知");
         Hero.ApplyHardwareIdentity(identity);
         var telemetry = snapshot.Telemetry;
+        ApplyPowerRefreshRatePolicyIfNeeded(telemetry?.AcPowerConnected ?? snapshot.Capabilities.IsOnAcPower);
         if (telemetry is not null)
         {
             latestTelemetry = telemetry;
@@ -1093,6 +1372,14 @@ public sealed partial class PrototypeWindow : Window
             bool available = homeSession.Status == HomeSessionStatus.Connected;
             Hero.ApplyAdaptiveModeState(adaptiveModeEnabled, available);
             trayQuickConsole?.ApplyAdaptiveState(adaptiveModeEnabled, available);
+            ApplySharedQuickSettingState(QuickSettingKind.AdaptiveMode, adaptiveModeEnabled, available);
+        }
+        if (snapshot.Controls.KeyboardLighting is { } currentLighting)
+        {
+            if (currentLighting.BrightnessLevel > 0)
+                rememberedNonZeroLighting = currentLighting;
+            if (ShouldApplyQuickSettingState(QuickSettingKind.KeyboardBacklight, currentLighting.BrightnessLevel > 0))
+                ApplySharedQuickSettingState(QuickSettingKind.KeyboardBacklight, currentLighting.BrightnessLevel > 0, HasCapability(snapshot, "keyboardLighting"));
         }
         trayQuickConsole?.ApplyAvailability(homeSession.Status == HomeSessionStatus.Connected,
             Enum.GetValues<QuickSettingKind>().Where(setting => HasCapability(snapshot, CapabilityKey(setting))).ToHashSet(),
@@ -1134,10 +1421,13 @@ public sealed partial class PrototypeWindow : Window
             PageWorkspace.ApplyLidLogoState(enabled, available);
     }
 
-    private static string CapabilityKey(QuickSettingKind setting) =>
-        setting == QuickSettingKind.StrongCooling
-            ? "strongCooling"
-            : $"quickSetting:{ToLowerCamel(setting.ToString())}";
+    private static string CapabilityKey(QuickSettingKind setting) => setting switch
+    {
+        QuickSettingKind.StrongCooling => "strongCooling",
+        QuickSettingKind.AdaptiveMode => "performanceMode",
+        QuickSettingKind.KeyboardBacklight => "keyboardLighting",
+        _ => $"quickSetting:{ToLowerCamel(setting.ToString())}"
+    };
 
     private static string ToLowerCamel(string value) => value.Length == 0 ? value : char.ToLowerInvariant(value[0]) + value[1..];
 
@@ -1159,11 +1449,55 @@ public sealed partial class PrototypeWindow : Window
         Hero.SetHighContrast(highContrast);
     }
 
+    private void OnWindowPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (allowClose || WindowRootGrid.XamlRoot is not { } root) return;
+        if (IsTextInputFocused(root)) return;
+
+        bool ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        bool alt = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Menu).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        bool shift = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+        if (PrototypeKeyboardShortcuts.ResolveNavigationPage(e.Key, ctrl, alt, shift) is { } targetPage)
+        {
+            OnNavigationRequested(this, targetPage);
+            e.Handled = true;
+            return;
+        }
+
+        if (PrototypeKeyboardShortcuts.IsRefreshShortcut(e.Key, ctrl, alt, shift))
+        {
+            homeSession.RequestImmediateRefresh();
+            RefreshLocalShortcutStates();
+            if (activePage == "Settings")
+            {
+                PageWorkspace.RefreshDisplayRefreshRateSettings();
+                _ = PageWorkspace.RefreshBatteryHealthAsync(force: true);
+            }
+            StatusIslandHub.Show("已刷新实时硬件状态", StatusIslandTone.Info, autoHide: true);
+            e.Handled = true;
+        }
+    }
+
+    private static bool IsTextInputFocused(XamlRoot root)
+    {
+        var focused = FocusManager.GetFocusedElement(root);
+        if (focused is TextBox or PasswordBox or RichEditBox or NumberBox) return true;
+        for (var node = focused as DependencyObject; node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is TextBox or PasswordBox or RichEditBox or NumberBox) return true;
+        }
+        return false;
+    }
+
     private async void OnNavigationRequested(object? sender, string destination)
     {
-        try { await presetCatalog.FlushAsync(lifetimeCancellation.Token); }
-        catch (Exception error)
-        { AppRuntimeLog.Write($"Preset flush: {error}"); homeSession.ReportOperationFailure("预设未能保存，请重试"); return; }
+        if (presetCatalog.HasPendingSaves)
+        {
+            try { await presetCatalog.FlushAsync(lifetimeCancellation.Token); }
+            catch (Exception error)
+            { AppRuntimeLog.Write($"Preset flush: {error}"); homeSession.ReportOperationFailure("预设未能保存，请重试"); return; }
+        }
         if (destination == "Home")
         {
             ShowPage("Home");
@@ -1201,8 +1535,15 @@ public sealed partial class PrototypeWindow : Window
             ShowPageContent(destination);
             SetPageLayer(outgoing, visible: false, hitTestVisible: false);
             SetPageLayer(incoming, visible: true, hitTestVisible: true);
+            foreach (var element in incoming)
+            {
+                MotionSpringHelper.SnapTranslation(element, Vector3.Zero);
+                MotionSpringHelper.SnapScale(element, Vector3.One);
+            }
             activePage = destination;
+            if (latestTelemetryHistory.Count > 0) ApplyPageTelemetryHistory(latestTelemetryHistory, destination);
             if (latestTelemetry is { } telemetry) ApplyPageTelemetry(telemetry, destination);
+            RequestTelemetryHistoryIfNeeded();
             return;
         }
 
@@ -1219,21 +1560,46 @@ public sealed partial class PrototypeWindow : Window
             if (popup.Child is ToolTip tooltip) tooltip.IsOpen = false;
     }
 
+    private static int PageOrderIndex(string page) => page switch
+    {
+        "Home" => 0,
+        "Performance" or "PerformanceV2" or "PerformanceV2Preset" or "PerformanceV2Advanced" => 1,
+        "Gpu" or "GpuAdvanced" => 2,
+        "Fan" => 3,
+        "Lighting" => 4,
+        "Automation" => 5,
+        _ => 6
+    };
+
     private void BeginPageExitTransition(
         IReadOnlyList<FrameworkElement> outgoing,
         IReadOnlyList<FrameworkElement> incoming,
         string destination,
         PrototypePageTransitionPlan plan)
     {
+        int dir = Math.Sign(PageOrderIndex(destination) - PageOrderIndex(activePage));
+        var exitDuration = TimeSpan.FromMilliseconds(Math.Min(55, plan.ExitDuration.TotalMilliseconds));
         var storyboard = new Storyboard();
         foreach (var element in outgoing)
-            AddPageAnimation(storyboard, element, opacity: 0, duration: plan.ExitDuration);
+        {
+            AddPageAnimation(storyboard, element, opacity: 0, duration: exitDuration);
+            if (dir != 0)
+            {
+                MotionSpringHelper.AnimateTranslation(element, new Vector3(0f, -dir * 12f, 0f), MotionSpringPreset.Snappy, reducedMotion: false);
+                MotionSpringHelper.AnimateScale(element, new Vector3(0.992f, 0.992f, 1f), MotionSpringPreset.Snappy, reducedMotion: false);
+            }
+        }
 
         pageTransitionStoryboard = storyboard;
         storyboard.Completed += (_, _) =>
         {
             if (!ReferenceEquals(pageTransitionStoryboard, storyboard)) return;
-            BeginPageEnterTransition(outgoing, incoming, destination, plan);
+            foreach (var element in outgoing)
+            {
+                MotionSpringHelper.SnapTranslation(element, Vector3.Zero);
+                MotionSpringHelper.SnapScale(element, Vector3.One);
+            }
+            BeginPageEnterTransition(outgoing, incoming, destination, plan, dir);
         };
         storyboard.Begin();
     }
@@ -1242,21 +1608,38 @@ public sealed partial class PrototypeWindow : Window
         IReadOnlyList<FrameworkElement> outgoing,
         IReadOnlyList<FrameworkElement> incoming,
         string destination,
-        PrototypePageTransitionPlan plan)
+        PrototypePageTransitionPlan plan,
+        int dir = 0)
     {
         ShowPageContent(destination);
         SetPageLayer(outgoing, visible: false, hitTestVisible: false);
         SetPageLayer(incoming, visible: true, opacity: 0, hitTestVisible: false);
+        if (latestTelemetryHistory.Count > 0) ApplyPageTelemetryHistory(latestTelemetryHistory, destination);
+        if (latestTelemetry is { } preTelemetry) ApplyPageTelemetry(preTelemetry, destination);
+        RequestTelemetryHistoryIfNeeded();
 
         var storyboard = new Storyboard();
         foreach (var element in incoming)
-            AddPageAnimation(storyboard, element, opacity: 1, duration: plan.EnterDuration);
+        {
+            if (dir != 0)
+            {
+                MotionSpringHelper.SnapTranslation(element, new Vector3(0f, dir * 18f, 0f));
+                MotionSpringHelper.AnimateTranslation(element, Vector3.Zero, MotionSpringPreset.Smooth, reducedMotion: false);
+                MotionSpringHelper.AnimateScaleFrom(element, new Vector3(0.988f, 0.988f, 1f), Vector3.One, MotionSpringPreset.Smooth, reducedMotion: false);
+            }
+            AddPageAnimation(storyboard, element, opacity: 1, duration: TimeSpan.FromMilliseconds(Math.Min(155, plan.EnterDuration.TotalMilliseconds)));
+        }
 
         pageTransitionStoryboard = storyboard;
         storyboard.Completed += (_, _) =>
         {
             if (!ReferenceEquals(pageTransitionStoryboard, storyboard)) return;
             SetPageLayer(incoming, visible: true, opacity: 1, hitTestVisible: true);
+            foreach (var element in incoming)
+            {
+                MotionSpringHelper.SnapTranslation(element, Vector3.Zero);
+                MotionSpringHelper.SnapScale(element, Vector3.One);
+            }
             activePage = destination;
             if (latestTelemetry is { } telemetry) ApplyPageTelemetry(telemetry, destination);
             pageTransitionStoryboard = null;
@@ -1291,6 +1674,8 @@ public sealed partial class PrototypeWindow : Window
             element.Visibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
             element.Opacity = isCurrent ? 1 : 0;
             element.IsHitTestVisible = isCurrent;
+            MotionSpringHelper.SnapTranslation(element, Vector3.Zero);
+            MotionSpringHelper.SnapScale(element, Vector3.One);
         }
     }
 
@@ -1338,21 +1723,38 @@ public sealed partial class PrototypeWindow : Window
 
     private async void OnModeRequested(PrototypePerformanceMode mode)
     {
-        if (allowClose) return;
-        var logical = mode switch
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            PrototypePerformanceMode.Office => ControlModeId.Office,
-            PrototypePerformanceMode.Turbo => ControlModeId.Turbo,
-            PrototypePerformanceMode.Custom => customProfile switch
-            { "Profile2" => ControlModeId.Custom2, "Profile3" => ControlModeId.Custom3, _ => ControlModeId.Custom1 },
-            _ => ControlModeId.Gaming
-        };
-        int revision = ++manualModeRevision;
-        PreviewModeVisuals(logical);
-        HomeModeBar.IsCommandPending = true;
-        trayQuickConsole?.SetModeBusy(true);
-        modeCommandTask = ApplyCatalogModeAsync(logical, revision);
-        await modeCommandTask;
+            if (allowClose) return;
+            var logical = mode switch
+            {
+                PrototypePerformanceMode.Office => ControlModeId.Office,
+                PrototypePerformanceMode.Turbo => ControlModeId.Turbo,
+                PrototypePerformanceMode.Custom => customProfile switch
+                { "Profile2" => ControlModeId.Custom2, "Profile3" => ControlModeId.Custom3, _ => ControlModeId.Custom1 },
+                _ => ControlModeId.Gaming
+            };
+            int revision = ++manualModeRevision;
+            bool appliedStarted = false;
+            try
+            {
+                PreviewModeVisuals(logical);
+                HomeModeBar.IsCommandPending = true;
+                trayQuickConsole?.SetModeBusy(true);
+                modeCommandTask = ApplyCatalogModeAsync(logical, revision);
+                appliedStarted = true;
+                await modeCommandTask;
+            }
+            finally
+            {
+                if ((!appliedStarted || !isModeCommandPending) && revision == manualModeRevision)
+                {
+                    HomeModeBar.IsCommandPending = false;
+                    trayQuickConsole?.SetModeBusy(false);
+                    RestoreConfirmedModeVisuals();
+                }
+            }
+        }, "PrototypeWindow.OnModeRequested", "切换性能模式时发生异常，请重试或查看诊断日志。");
     }
 
     private void ResumeQueuedModeRequest()
@@ -1389,20 +1791,30 @@ public sealed partial class PrototypeWindow : Window
                 explicitPreset is null ? null : ControlPageId.Performance, explicitPreset,
                 token == default ? lifetimeCancellation.Token : token, () => revision == manualModeRevision);
             if (revision != manualModeRevision || result is null) return false;
-            if (result.ExecutionState is { NativeModeApplyState: Jiaolong.Contracts.Models.ApplyState.Confirmed } execution &&
-                result.VerifiedPerformanceMode == native)
+            bool confirmed = result.ExecutionState is { NativeModeApplyState: Jiaolong.Contracts.Models.ApplyState.Confirmed } &&
+                result.VerifiedPerformanceMode == native;
+            if (confirmed || IsNativeModeAcknowledged(result, native))
             {
+                var execution = result.ExecutionState;
                 state.Mode = PrototypeModeCommandCoordinator.Map(AdaptiveTargetMap.PerformanceModeFor(PresetKey.Create(logical, 2)));
                 appliedMode.Confirm(state.Mode);
-                var cpu = execution.Pages.FirstOrDefault(p => p.Page == ControlPageId.Performance);
+                if (logical is ControlModeId.Custom1 or ControlModeId.Custom2 or ControlModeId.Custom3)
+                {
+                    customProfile = $"Profile{(int)logical - (int)ControlModeId.Custom1 + 1}";
+                    HomeModeBar.SetConfirmedCustomProfile(customProfile);
+                }
+                var cpu = execution?.Pages.FirstOrDefault(p => p.Page == ControlPageId.Performance);
                 PublishConfirmedMode(logical, cpu?.State == Jiaolong.Contracts.Models.ApplyState.Confirmed ? cpu.Key : null, true);
                 if (explicitPreset is { } pendingPreset && cpu?.State != Jiaolong.Contracts.Models.ApplyState.Confirmed)
                     PerformanceWorkspaceV2Preview.SetSubmittedPreset(pendingPreset);
-                RequestModeVisuals(state.Mode, true);
-                trayQuickConsole?.ShowStatus(FormatModePageFollowStatus(execution) ?? "");
+                RequestModeVisuals(state.Mode, true, logical is ControlModeId.Custom1 or ControlModeId.Custom2 or ControlModeId.Custom3 ? customProfile : null);
+                var followNote = FormatModePageFollowStatus(execution);
+                trayQuickConsole?.ShowStatus(followNote ?? "");
+                ShowOsd($"性能模式 · {OsdModeLabel(logical)}", followNote ?? "已切换并生效", logical, suppressInAppIsland: true);
             }
             else
             {
+                confirmedModeHold = null;
                 if (explicitPreset is { } submitted) PerformanceWorkspaceV2Preview.SetSubmittedPreset(submitted);
                 trayQuickConsole?.ShowStatus(result.Error is null ? "已提交，实际生效未确认" : "模式切换未完成，已保留确认状态");
             }
@@ -1411,6 +1823,7 @@ public sealed partial class PrototypeWindow : Window
         catch (OperationCanceledException) { return false; }
         catch (Exception error)
         {
+            confirmedModeHold = null;
             if (revision == manualModeRevision) homeSession.ReportOperationFailure("模式切换未完成，请重试");
             AppRuntimeLog.Write($"Catalog mode request: {error}");
             return false;
@@ -1505,6 +1918,8 @@ public sealed partial class PrototypeWindow : Window
     private void ApplyModeTransitionPlan(ModeTransitionPlan plan)
     {
         ModeAmbientBackdrop.ApplyTransition(plan);
+        if (plan.Target.Mode == PrototypePerformanceMode.Custom && plan.Target.CustomProfile is { } targetProfile)
+            HomeModeBar.SetConfirmedCustomProfile(targetProfile);
         HomeModeBar.ApplyMode(plan.Target.Theme, plan.ShouldAnimateVisuals, motion, motionProfile.CardDuration);
         ModeAmbientBackdrop.SetTurboTier(
             plan.Target.Mode == PrototypePerformanceMode.Turbo,
@@ -1515,9 +1930,12 @@ public sealed partial class PrototypeWindow : Window
         StartModeColorTransition(plan);
     }
 
+    private double lastModeColorSampleMs = -1000;
+
     private void StartModeColorTransition(ModeTransitionPlan plan)
     {
         StopModeColorTransition();
+        lastModeColorSampleMs = -1000;
         var targets = plan.BrushTargets
             .Select(target => (target.Key, Color: WithAlpha(ParseHex(target.Hex), target.Alpha)))
             .ToArray();
@@ -1541,7 +1959,10 @@ public sealed partial class PrototypeWindow : Window
     private void OnModeColorRendering(object? sender, object args)
     {
         if (!modeColorRenderingSubscribed || modeColorDuration <= TimeSpan.Zero) return;
-        var progress = Math.Clamp(modeColorClock.Elapsed.TotalMilliseconds / modeColorDuration.TotalMilliseconds, 0, 1);
+        double elapsedMs = modeColorClock.Elapsed.TotalMilliseconds;
+        var progress = Math.Clamp(elapsedMs / modeColorDuration.TotalMilliseconds, 0, 1);
+        if (progress < 1 && (elapsedMs - lastModeColorSampleMs) < 33.0) return;
+        lastModeColorSampleMs = elapsedMs;
         var eased = 1 - Math.Pow(1 - progress, 3);
         ApplyModeColors(modeColorTransition.Sample(eased));
         if (progress >= 1)
@@ -1572,9 +1993,15 @@ public sealed partial class PrototypeWindow : Window
         if (allowClose) return;
         ControlModeId? mode = profile switch { "Profile1" => ControlModeId.Custom1, "Profile2" => ControlModeId.Custom2, "Profile3" => ControlModeId.Custom3, _ => null };
         if (mode is null) return;
+        customProfile = profile;
+        HomeModeBar.SetConfirmedCustomProfile(profile);
         var key = RememberedPerformancePreset(mode.Value);
-        if (key is null) { ManagePerformancePresets(mode.Value); return; }
-        customActivationTask = ApplyPerformancePresetAsync(key.Value);
+        PresetKey? readyPreset = key is { } k && (k.Slot != 2 || homeSession.SchedulingBaseline is not null) ? k : null;
+        int revision = ++manualModeRevision;
+        PreviewModeVisuals(mode.Value);
+        HomeModeBar.IsCommandPending = true;
+        trayQuickConsole?.SetModeBusy(true);
+        customActivationTask = ApplyCatalogModeAsync(mode.Value, revision, readyPreset);
     }
 
     private async Task<bool> ApplyPerformancePresetAsync(PresetKey key, Func<bool>? isCurrentRequest = null,
@@ -1704,64 +2131,49 @@ public sealed partial class PrototypeWindow : Window
         }
     }
 
-    private bool hardwareDialogOpen;
-
     private void OnHardwareOperationNotification(string message)
     {
         var notificationRevision = manualModeRevision;
-        DispatcherQueue.TryEnqueue(async () =>
+        DispatcherQueue.TryEnqueue(() =>
         {
-        if (allowClose || hardwareDialogOpen || string.IsNullOrWhiteSpace(message) || notificationRevision != manualModeRevision) return;
-        var root = Content is FrameworkElement { XamlRoot.IsHostVisible: true } main ? main.XamlRoot :
-            trayQuickConsole?.Content is FrameworkElement { XamlRoot.IsHostVisible: true } popup ? popup.XamlRoot : null;
-        if (root is null) return;
-        hardwareDialogOpen = true;
-        try
-        {
-            await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(
-                new ContentDialog { XamlRoot = root, Title = "操作未完成", Content = message, CloseButtonText = "知道了" },
-                lifetimeCancellation.Token, isCurrent: () => notificationRevision == manualModeRevision && !allowClose);
-        }
-        catch (Exception error) { AppRuntimeLog.Write($"Hardware operation dialog: {error.Message}\n"); }
-        finally { hardwareDialogOpen = false; }
+            if (allowClose || string.IsNullOrWhiteSpace(message) || notificationRevision != manualModeRevision) return;
+            StatusIslandHub.Show(message, StatusIslandTone.Error, autoHide: true);
+            if (trayQuickConsole is { } popup && popup.AppWindow.IsVisible)
+                popup.ShowStatus(message);
         });
     }
 
     private void OnRestoreWarning(string message) => DispatcherQueue.TryEnqueue(() =>
     {
         if (allowClose || lifetimeCancellation.IsCancellationRequested || string.IsNullOrWhiteSpace(message)) return;
-        restoreWarningTimer ??= DispatcherQueue.CreateTimer();
-        restoreWarningTimer.IsRepeating = false;
-        restoreWarningTimer.Interval = TimeSpan.FromSeconds(8);
-        restoreWarningTimer.Tick -= DismissRestoreWarning;
-        restoreWarningTimer.Tick += DismissRestoreWarning;
-        restoreWarningTimer.Stop();
-        RestoreInfo.Message = message;
-        RestoreInfo.IsOpen = true;
-        restoreWarningTimer.Start();
+        StatusIslandHub.Show(message, StatusIslandTone.Warning, autoHide: true);
     });
-
-    private void DismissRestoreWarning(DispatcherQueueTimer sender, object args) => RestoreInfo.IsOpen = false;
 
     private void OnPreviousRestorationWarning(string message) => DispatcherQueue.TryEnqueue(() =>
     {
-        if (allowClose || lifetimeCancellation.IsCancellationRequested) return;
-        PreviousRestorationInfo.Message = message;
-        PreviousRestorationInfo.IsOpen = true;
+        if (allowClose || lifetimeCancellation.IsCancellationRequested || string.IsNullOrWhiteSpace(message)) return;
+        StatusIslandHub.Show(message, StatusIslandTone.Warning, autoHide: true);
     });
+
+    private void ShowQuickActionFeedback(string message, StatusIslandTone tone = StatusIslandTone.Warning)
+    {
+        trayQuickConsole?.ShowStatus(message);
+        if (!allowClose && !exitPending && isMainWindowVisible && !string.IsNullOrWhiteSpace(message))
+            StatusIslandHub.Show(message, tone, autoHide: true);
+    }
 
     private void OnStrongCoolingChanged(bool enabled)
     {
         if (trayFanCommandPending)
         {
-            trayQuickConsole?.ShowStatus("正在调整风扇，请稍后切换强冷");
+            ShowQuickActionFeedback("正在调整风扇，请稍后切换强冷");
             if (homeSession.State is { } state) ApplyHomeState(state);
             return;
         }
         var requestVersion = pendingQuickSettings.Set(QuickSettingKind.StrongCooling, enabled);
         trayQuickConsole?.SetQuickSettingBusy(QuickSettingKind.StrongCooling, true);
         strongCoolingCommandTask = strongCoolingCommands.RequestAsync(enabled, lifetimeCancellation.Token);
-        _ = ObserveStrongCoolingCommandAsync(strongCoolingCommandTask, requestVersion);
+        _ = ObserveStrongCoolingCommandAsync(strongCoolingCommandTask, requestVersion, enabled);
     }
 
     private void OnQuickSettingChanged(QuickSettingKind setting, bool enabled)
@@ -1778,7 +2190,15 @@ public sealed partial class PrototypeWindow : Window
             }
             trayQuickConsole?.ApplyQuickSettingState(setting, windowsKeyLock.IsEnabled);
             trayQuickConsole?.SetQuickSettingBusy(setting, false);
-            trayQuickConsole?.ShowStatus(windowsKeyLock.IsEnabled == enabled ? "" : "Win 键未应用，已保留原状态");
+            if (windowsKeyLock.IsEnabled == enabled)
+            {
+                trayQuickConsole?.ShowStatus("");
+                ShowOsd(enabled ? "Win 键锁 · 已开启" : "Win 键锁 · 已关闭", "游戏防误触已更新");
+            }
+            else
+            {
+                ShowQuickActionFeedback("Win 键未应用，已保留原状态");
+            }
             return;
         }
 
@@ -1801,21 +2221,226 @@ public sealed partial class PrototypeWindow : Window
             return;
         }
 
+        if (setting == QuickSettingKind.RefreshRate)
+        {
+            var rates = DisplayRefreshRateService.ReadSupportedRefreshRates();
+            if (rates.Count < 2)
+            {
+                ApplyLocalQuickSettingState(QuickSettingKind.RefreshRate, false, available: false);
+                ShowQuickActionFeedback("当前显示器仅支持单一刷新率");
+                return;
+            }
+            int target = enabled ? rates.Max() : rates.Min();
+            if (DisplayRefreshRateService.TrySetRefreshRate(target, out string? error))
+            {
+                PageWorkspace.RefreshDisplayRefreshRateSettings();
+                trayQuickConsole?.RefreshDisplayRefreshRateLabel();
+                ApplyLocalQuickSettingState(QuickSettingKind.RefreshRate, target > rates.Min());
+                ShowOsd($"刷新率 · {target} Hz", "屏幕刷新率已切换");
+            }
+            else
+            {
+                RefreshRefreshRateShortcutState();
+                ShowQuickActionFeedback(error ?? "刷新率切换失败");
+            }
+            return;
+        }
+
+        if (setting == QuickSettingKind.AdaptiveMode)
+        {
+            OnAdaptiveModeChanged(enabled);
+            return;
+        }
+
+        if (setting == QuickSettingKind.KeyboardBacklight)
+        {
+            if (pendingQuickSettings.ShouldPreserve(setting, null)) return;
+            var requestVersion = pendingQuickSettings.Set(setting, enabled);
+            trayQuickConsole?.SetQuickSettingBusy(setting, true);
+            _ = ApplyKeyboardBacklightToggleAsync(enabled, requestVersion);
+            return;
+        }
+
+        if (setting is QuickSettingKind.SystemMute or QuickSettingKind.MicrophoneMute)
+        {
+            bool capture = setting == QuickSettingKind.MicrophoneMute;
+            if (!audioMute.TrySetMute(capture, enabled))
+            {
+                ApplyLocalQuickSettingState(setting, audioMute.ReadMute(capture), available: false);
+                ShowQuickActionFeedback(capture ? "未找到默认麦克风设备" : "未找到默认扬声器设备");
+                return;
+            }
+            bool actual = audioMute.ReadMute(capture) ?? enabled;
+            ApplyLocalQuickSettingState(setting, actual);
+            ShowOsd(capture ? (actual ? "麦克风 · 已闭麦" : "麦克风 · 已开启") : (actual ? "扬声器 · 已静音" : "扬声器 · 已取消静音"), "系统音频状态已更新");
+            return;
+        }
+
+        if (setting == QuickSettingKind.KeepAwake)
+        {
+            if (!keepAwake.TrySetEnabled(enabled))
+            {
+                ApplyLocalQuickSettingState(setting, keepAwake.IsEnabled, available: false);
+                ShowQuickActionFeedback("防休眠设置未成功");
+                return;
+            }
+            ApplyLocalQuickSettingState(setting, keepAwake.IsEnabled);
+            ShowOsd(keepAwake.IsEnabled ? "防休眠常亮 · 已开启" : "防休眠常亮 · 已关闭", keepAwake.IsEnabled ? "保持屏幕与系统唤醒中" : "已恢复系统默认电源休眠");
+            return;
+        }
+
+        if (setting == QuickSettingKind.AlwaysOnTop)
+        {
+            if (AppWindow.Presenter is OverlappedPresenter presenter)
+                presenter.IsAlwaysOnTop = enabled;
+            bool actual = (AppWindow.Presenter as OverlappedPresenter)?.IsAlwaysOnTop ?? false;
+            ApplyLocalQuickSettingState(setting, actual);
+            ShowOsd(actual ? "窗口置顶 · 已开启" : "窗口置顶 · 已关闭", actual ? "主窗口将保持最前显示" : "已取消主窗口置顶");
+            return;
+        }
+
         if (pendingQuickSettings.ShouldPreserve(setting, null)) return;
-        var requestVersion = pendingQuickSettings.Set(setting, enabled);
+        var version = pendingQuickSettings.Set(setting, enabled);
         trayQuickConsole?.SetQuickSettingBusy(setting, true);
         if (setting == QuickSettingKind.LidLogo)
             ApplySharedQuickSettingState(setting, enabled, available: false);
-        _ = ApplyQuickSettingAsync(setting, enabled, requestVersion);
+        _ = ApplyQuickSettingAsync(setting, enabled, version);
     }
 
     private void OnQuickActionRequested(QuickSettingKind setting)
     {
-        if (setting != QuickSettingKind.DisplayOff) return;
-        displayPowerController.TryTurnOff();
+        switch (setting)
+        {
+            case QuickSettingKind.DisplayOff:
+                displayPowerController.TryTurnOff();
+                break;
+            case QuickSettingKind.Screenshot:
+                if (!WindowsSystemActions.TryOpenScreenshot())
+                    StatusIslandHub.Show("无法启动系统截图工具", autoHide: true);
+                break;
+            case QuickSettingKind.LockScreen:
+                _ = WindowsSystemActions.TryLockWorkStation();
+                break;
+        }
     }
 
-    private async Task ObserveStrongCoolingCommandAsync(Task commandTask, long requestVersion)
+    private void ApplyLocalQuickSettingState(QuickSettingKind setting, bool? enabled, bool available = true)
+    {
+        Sidebar.ApplyQuickSettingState(setting, enabled, available);
+        trayQuickConsole?.ApplyQuickSettingState(setting, enabled);
+    }
+
+    private void RefreshLocalShortcutStates()
+    {
+        RefreshRefreshRateShortcutState();
+        ApplyLocalQuickSettingState(QuickSettingKind.AdaptiveMode, adaptiveModeEnabled, homeSession.Status == HomeSessionStatus.Connected);
+        bool? speakerMute = audioMute.ReadMute(false);
+        bool? micMute = audioMute.ReadMute(true);
+        lastPolledLocalStates[QuickSettingKind.SystemMute] = speakerMute;
+        lastPolledLocalStates[QuickSettingKind.MicrophoneMute] = micMute;
+        ApplyLocalQuickSettingState(QuickSettingKind.SystemMute, speakerMute);
+        ApplyLocalQuickSettingState(QuickSettingKind.MicrophoneMute, micMute);
+        ApplyLocalQuickSettingState(QuickSettingKind.KeepAwake, keepAwake.IsEnabled);
+        ApplyLocalQuickSettingState(QuickSettingKind.AlwaysOnTop, (AppWindow.Presenter as OverlappedPresenter)?.IsAlwaysOnTop ?? false);
+        ApplyLocalQuickSettingState(QuickSettingKind.WinKey, windowsKeyLock.IsEnabled);
+    }
+
+    private void RefreshRefreshRateShortcutState()
+    {
+        var rates = DisplayRefreshRateService.ReadSupportedRefreshRates();
+        if (rates.Count < 2)
+        {
+            ApplyLocalQuickSettingState(QuickSettingKind.RefreshRate, false, available: false);
+            return;
+        }
+        var current = DisplayRefreshRateService.ReadCurrentRefreshRate();
+        ApplyLocalQuickSettingState(QuickSettingKind.RefreshRate, current is int hz && hz > rates.Min());
+    }
+
+    private async Task ApplyKeyboardBacklightToggleAsync(bool enabled, long requestVersion)
+    {
+        bool confirmed = false;
+        try
+        {
+            var current = homeSession.State?.Controls.KeyboardLighting;
+            if (current is not null && current.BrightnessLevel > 0)
+                rememberedNonZeroLighting = current;
+
+            KeyboardLightingPlan target;
+            if (!enabled)
+            {
+                var basePlan = current ?? rememberedNonZeroLighting ?? new KeyboardLightingPlan("Fixed", 0)
+                {
+                    Red = 255,
+                    Green = 255,
+                    Blue = 255,
+                    BrightnessLevel = 0,
+                    LogoEnabled = true,
+                    Speed = 1
+                };
+                target = basePlan with { Brightness = 0, BrightnessLevel = 0 };
+            }
+            else if (rememberedNonZeroLighting is { BrightnessLevel: > 0 } restored)
+            {
+                target = restored;
+            }
+            else if (current is { } cur)
+            {
+                bool hasColor = cur.Red > 0 || cur.Green > 0 || cur.Blue > 0;
+                target = cur with
+                {
+                    Effect = string.Equals(cur.Effect, "Off", StringComparison.OrdinalIgnoreCase) ? "Fixed" : cur.Effect,
+                    Brightness = 100,
+                    BrightnessLevel = 3,
+                    Red = hasColor ? cur.Red : (byte)255,
+                    Green = hasColor ? cur.Green : (byte)255,
+                    Blue = hasColor ? cur.Blue : (byte)255
+                };
+            }
+            else
+            {
+                target = new KeyboardLightingPlan("Fixed", 100)
+                {
+                    Red = 255,
+                    Green = 255,
+                    Blue = 255,
+                    BrightnessLevel = 3,
+                    LogoEnabled = true,
+                    Speed = 1
+                };
+            }
+
+            var result = await homeSession.ExecuteAsync(new SetKeyboardLightingCommand(Guid.NewGuid(), target), lifetimeCancellation.Token);
+            confirmed = result.State == CommandState.Applied && result.Error is null;
+        }
+        catch (OperationCanceledException) when (lifetimeCancellation.IsCancellationRequested) { }
+        catch (Exception error) { AppRuntimeLog.Write($"[{DateTimeOffset.Now:O}] KeyboardBacklight toggle: {error}\n"); }
+        finally
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!pendingQuickSettings.Clear(QuickSettingKind.KeyboardBacklight, requestVersion)) return;
+                trayQuickConsole?.SetQuickSettingBusy(QuickSettingKind.KeyboardBacklight, false);
+                var snapshot = homeSession.State;
+                bool? actual = snapshot?.Controls.KeyboardLighting is { } light ? light.BrightnessLevel > 0 : null;
+                ApplySharedQuickSettingState(QuickSettingKind.KeyboardBacklight, actual, snapshot is not null && HasCapability(snapshot, "keyboardLighting"));
+                if (!allowClose)
+                {
+                    if (confirmed)
+                    {
+                        trayQuickConsole?.ShowStatus("");
+                        ShowOsd(enabled ? "键盘背光 · 已开启" : "键盘背光 · 已关闭", "硬件状态已确认");
+                    }
+                    else
+                    {
+                        ShowQuickActionFeedback("键盘背光未应用，已保留原状态");
+                    }
+                }
+            });
+        }
+    }
+
+    private async Task ObserveStrongCoolingCommandAsync(Task commandTask, long requestVersion, bool enabled)
     {
         bool confirmed = false;
         try
@@ -1830,7 +2455,18 @@ public sealed partial class PrototypeWindow : Window
         finally { DispatcherQueue.TryEnqueue(() =>
         {
             RestoreStrongCoolingState(requestVersion);
-            if (!allowClose) trayQuickConsole?.ShowStatus(confirmed ? "" : "强冷未应用，已保留原状态");
+            if (!allowClose)
+            {
+                if (confirmed)
+                {
+                    trayQuickConsole?.ShowStatus("");
+                    ShowOsd(enabled ? "强冷散热 · 已开启" : "强冷散热 · 已关闭", enabled ? "双风扇全速散热中" : "已恢复默认风扇策略");
+                }
+                else
+                {
+                    ShowQuickActionFeedback("强冷未应用，已保留原状态");
+                }
+            }
         }); }
     }
 
@@ -1860,15 +2496,28 @@ public sealed partial class PrototypeWindow : Window
         {
             var hardwareEnabled = HomeQuickSettingSemantics.ToHardwareEnabled(setting, enabled);
             var result = await homeSession.ExecuteAsync(new SetQuickSettingCommand(Guid.NewGuid(), setting, hardwareEnabled), lifetimeCancellation.Token);
-            confirmed = result.State == CommandState.Applied && result.Error is null &&
-                homeSession.State?.Controls.QuickSettings.FirstOrDefault(item => item.Setting == setting)?.Enabled == hardwareEnabled;
+            confirmed = result.State == CommandState.Applied && result.Error is null;
         }
         catch (OperationCanceledException) when (lifetimeCancellation.IsCancellationRequested) { }
         catch (Exception error) { AppRuntimeLog.Write($"[{DateTimeOffset.Now:O}] Quick setting {setting}: {error}\n"); }
         finally { DispatcherQueue.TryEnqueue(() =>
         {
             RestoreQuickSettingState(setting, requestVersion);
-            if (!allowClose) trayQuickConsole?.ShowStatus(confirmed ? "" : "快捷操作未应用，已保留原状态");
+            if (!allowClose)
+            {
+                if (confirmed)
+                {
+                    trayQuickConsole?.ShowStatus("");
+                    string subtitle = setting == QuickSettingKind.Osd
+                        ? (enabled ? "系统热键 OSD 服务已启动" : "系统热键 OSD 服务已停止")
+                        : "硬件状态已确认";
+                    ShowOsd($"{OsdQuickSettingLabel(setting)} · {(enabled ? "已开启" : "已关闭")}", subtitle);
+                }
+                else
+                {
+                    ShowQuickActionFeedback($"{OsdQuickSettingLabel(setting)} 未应用，已保留原状态");
+                }
+            }
         }); }
     }
 
@@ -1881,6 +2530,88 @@ public sealed partial class PrototypeWindow : Window
         var available = snapshot is not null && HasCapability(snapshot, CapabilityKey(setting));
         ApplySharedQuickSettingState(setting, status?.Enabled, available);
     }
+
+    private void ShowOsd(string title, string subtitle, ControlModeId? accentMode = null, bool suppressInAppIsland = false)
+    {
+        if (allowClose || exitPending) return;
+        try
+        {
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            bool mainWindowActive = hwnd != IntPtr.Zero && AppWindow.IsVisible && !IsIconic(hwnd) && GetForegroundWindow() == hwnd;
+            if (mainWindowActive && suppressInAppIsland)
+            {
+                osdOverlay?.HideImmediately();
+                return;
+            }
+            if (!preferences.Load().ShowOsdNotifications) return;
+            if (mainWindowActive)
+            {
+                osdOverlay?.HideImmediately();
+                StatusIslandHub.Show(CombineOsdIslandMessage(title, subtitle), StatusIslandTone.Info, autoHide: true, duration: TimeSpan.FromSeconds(2.6));
+                return;
+            }
+            osdOverlay ??= new OsdOverlayWindow();
+            osdOverlay.ReducedMotion = motion.Translation <= 0;
+            var mode = accentMode ?? confirmedControlMode;
+            var accent = ResolveOsdAccentColor(mode);
+            osdOverlay.ShowNotification(title, subtitle, accent);
+        }
+        catch (Exception error)
+        {
+            AppRuntimeLog.Write($"OSD overlay skipped: {error}");
+        }
+    }
+
+    internal static Color ResolveOsdAccentColor(ControlModeId? mode) => mode switch
+    {
+        ControlModeId.Office => ParseHex(PrototypeModePalette.Get(PrototypePerformanceMode.Office).AccentHex),
+        ControlModeId.Gaming => ParseHex(PrototypeModePalette.Get(PrototypePerformanceMode.Gaming).AccentHex),
+        ControlModeId.Turbo => ParseHex(PrototypeModePalette.Get(PrototypePerformanceMode.Turbo).AccentHex),
+        ControlModeId.Custom1 or ControlModeId.Custom2 or ControlModeId.Custom3 =>
+            ParseHex(PrototypeModePalette.Get(PrototypePerformanceMode.Custom).AccentHex),
+        _ => ParseHex("#1677FF")
+    };
+
+    private static string CombineOsdIslandMessage(string title, string subtitle)
+    {
+        if (string.IsNullOrWhiteSpace(subtitle)) return title;
+        string normalizedTitle = title.Replace(" · ", string.Empty, StringComparison.Ordinal);
+        return $"{normalizedTitle} · {subtitle}";
+    }
+
+    private static string OsdModeLabel(ControlModeId mode) => mode switch
+    {
+        ControlModeId.Office => "办公",
+        ControlModeId.Gaming => "游戏",
+        ControlModeId.Turbo => "狂飙",
+        ControlModeId.Custom1 => "自定义 1 · 静音",
+        ControlModeId.Custom2 => "自定义 2 · 均衡",
+        ControlModeId.Custom3 => "自定义 3 · 性能",
+        _ => mode.ToString()
+    };
+
+    private static string OsdQuickSettingLabel(QuickSettingKind setting) => setting switch
+    {
+        QuickSettingKind.Wifi => "Wi-Fi",
+        QuickSettingKind.Bluetooth => "蓝牙",
+        QuickSettingKind.Touchpad => "触控板",
+        QuickSettingKind.WinKey => "Win 键锁",
+        QuickSettingKind.Fn or QuickSettingKind.FnLock => "Fn 锁",
+        QuickSettingKind.LidLogo => "A 面标志",
+        QuickSettingKind.StrongCooling => "强冷散热",
+        QuickSettingKind.Osd => "电脑 OSD",
+        QuickSettingKind.RefreshRate => "高刷切换",
+        QuickSettingKind.AdaptiveMode => "自动调度",
+        QuickSettingKind.KeyboardBacklight => "键盘背光",
+        QuickSettingKind.SystemMute => "系统静音",
+        QuickSettingKind.MicrophoneMute => "麦克风静音",
+        QuickSettingKind.KeepAwake => "防休眠",
+        QuickSettingKind.AlwaysOnTop => "窗口置顶",
+        QuickSettingKind.DisplayOff => "显示器息屏",
+        QuickSettingKind.Screenshot => "快捷截图",
+        QuickSettingKind.LockScreen => "一键锁屏",
+        _ => setting.ToString()
+    };
 
     private static SolidColorBrush Brush(string key) => (SolidColorBrush)Application.Current.Resources[key];
 
@@ -1912,6 +2643,9 @@ public sealed partial class PrototypeWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsIconic(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     private void RestoreMainWindowIfMinimized()
     {
@@ -1946,6 +2680,13 @@ public sealed partial class PrototypeWindow : Window
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetProcessWorkingSetSizeEx(IntPtr hProcess, IntPtr dwMinimumWorkingSetSize, IntPtr dwMaximumWorkingSetSize, uint flags);
 
     private delegate IntPtr WindowProcedure(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, nuint subclassId, nuint referenceData);
 

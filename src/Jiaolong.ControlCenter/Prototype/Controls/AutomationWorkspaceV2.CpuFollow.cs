@@ -65,7 +65,10 @@ public sealed partial class AutomationWorkspaceV2
 
     private async void OnAuthorizeCpuFollow(object sender, RoutedEventArgs e)
     {
-        if (servicePublishBusy || !autoEnabled) return;
-        await ConfirmAutomationEnabledAsync(true);
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            if (servicePublishBusy || !autoEnabled) return;
+            await ConfirmAutomationEnabledAsync(true);
+        }, "AutomationWorkspaceV2.OnAuthorizeCpuFollow", "更新自动 CPU 跟随设置失败，请重试。");
     }
 }

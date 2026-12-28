@@ -75,6 +75,14 @@ public sealed partial class GpuWorkspaceV2
             clockInitialized = true;
             clockSynchronizing = false;
         }
+        else if (!clockDirty && !clockPending)
+        {
+            int targetMhz = state.SubmittedMhz ?? state.MaximumMhz;
+            clockSynchronizing = true;
+            CoreRail.SetValue(targetMhz);
+            CoreValueBox.Value = targetMhz;
+            clockSynchronizing = false;
+        }
         if (!clockDirty && !clockPending)
             SetGpuHelpState(CoreFrequencyHelp, !state.HasSubmission ? "手动设置上限 · 当前限制未读回 · 退出后保留，需手动重置" :
                 state.SubmittedMhz is int mhz ? $"驱动已接受 {mhz} MHz · 未独立读回 · 退出后保留" : "驱动已接受解除限频 · 未独立读回");

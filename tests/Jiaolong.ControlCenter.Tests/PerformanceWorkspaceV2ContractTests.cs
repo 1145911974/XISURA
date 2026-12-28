@@ -353,23 +353,22 @@ public sealed class PerformanceWorkspaceV2ContractTests
         string code = File.ReadAllText(Path.Combine(root, "src", "Jiaolong.ControlCenter", "Prototype", "Controls", "PerformanceWorkspaceV2.xaml.cs"));
         string toolbar = File.ReadAllText(Path.Combine(root, "src", "Jiaolong.ControlCenter", "Controls", "PagePresetToolbar.xaml"));
         string toolbarCode = File.ReadAllText(Path.Combine(root, "src", "Jiaolong.ControlCenter", "Controls", "PagePresetToolbar.xaml.cs"));
+        string islandCode = File.ReadAllText(Path.Combine(root, "src", "Jiaolong.ControlCenter", "Controls", "DynamicIslandToast.xaml.cs"));
 
         Assert.IsFalse(workspace.Contains("UnsavedStatePanel", StringComparison.Ordinal));
         Assert.IsFalse(workspace.Contains("FeedbackText", StringComparison.Ordinal));
         StringAssert.Contains(workspace, "shared:PagePresetToolbar");
-        StringAssert.Contains(toolbar, "x:Name=\"PresetStatusHost\"");
-        StringAssert.Contains(toolbar, "x:Name=\"PresetStatusText\"");
+        Assert.IsFalse(toolbar.Contains("PresetStatusHost", StringComparison.Ordinal));
+        Assert.IsFalse(toolbar.Contains("PresetPickerTranslation", StringComparison.Ordinal));
         StringAssert.Contains(toolbarCode, "ShowSavedStatusAsync");
         StringAssert.Contains(toolbarCode, "HideStatusAsync");
-        StringAssert.Contains(toolbarCode, "TimeSpan.FromSeconds(3)");
-        StringAssert.Contains(toolbarCode, "_ = HideStatusAfterDelayAsync(version);");
-        StringAssert.Contains(toolbarCode, "statusVersion");
-        StringAssert.Contains(toolbarCode, "TransitionAsync");
-        StringAssert.Contains(toolbarCode, "Storyboard");
-        StringAssert.Contains(toolbarCode, "AddAnimation");
-        StringAssert.Contains(toolbarCode, "PresetStatusHost, \"Opacity\"");
-        StringAssert.Contains(toolbarCode, "PresetPickerTranslation, \"X\"");
-        Assert.AreEqual(1, toolbar.Split("有未保存的更改").Length - 1);
+        StringAssert.Contains(toolbarCode, "StatusIslandHub.Show");
+        StringAssert.Contains(toolbarCode, "StatusIslandHub.Dismiss");
+        StringAssert.Contains(islandCode, "AutoHideAfterDelayAsync");
+        StringAssert.Contains(islandCode, "displayVersion");
+        StringAssert.Contains(islandCode, "CompositionRoundedRectangleGeometry");
+        StringAssert.Contains(islandCode, "SpringVector2NaturalMotionAnimation");
+        Assert.AreEqual(1, toolbarCode.Split("有未保存的更改").Length - 1);
         Assert.IsFalse(code.Contains("此槽位尚未保存", StringComparison.Ordinal));
     }
 

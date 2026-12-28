@@ -36,6 +36,7 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
                 "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"));
     private readonly ManifestResolver resolver = new();
     private readonly IHomeRadioStateReader radioController;
+    private readonly ISystemOsdController systemOsdController;
     private readonly ILogger<WindowsHomeHardwareProvider>? logger;
     private readonly object sensorGate = new();
     private readonly Action openSensorComputer;
@@ -59,8 +60,25 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
     private GpuController? gpuController;
     private bool curveProbeCompleted;
     private bool pboProbeCompleted;
+    private static readonly TimeSpan RadioReadCacheInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan MuxReadCacheInterval = TimeSpan.FromSeconds(5);
+    private HomeRadioSnapshot? radioStateCache;
+    private DateTimeOffset radioStateCacheAt;
+    private MuxMode? muxModeCache;
+    private bool hasMuxModeCache;
+    private DateTimeOffset muxModeCacheAt;
     private GpuVfState? gpuVfCache;
     private DateTimeOffset gpuVfCacheAt;
+    private HomeControlState? controlsReadCache;
+    private DateTimeOffset controlsReadCacheAt;
+    private static readonly TimeSpan ControlsReadCacheInterval = TimeSpan.FromMilliseconds(900);
+    private NvidiaSmiReading nvidiaSmiCache = NvidiaSmiReading.Unknown;
+    private DateTimeOffset nvidiaSmiCacheAt;
+    private string? nvidiaSmiCacheAdapter;
+    private Task? nvidiaSmiSamplingTask;
+    private readonly object nvidiaSmiGate = new();
+    private static readonly TimeSpan NvidiaSmiSuccessCacheInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan NvidiaSmiFailureBackoffInterval = TimeSpan.FromSeconds(10);
     private HardwareSnapshot? telemetryCache;
     private int? previousGpuPowerWatts;
     private int? previousGpuUsagePercent;
@@ -100,11 +118,12 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
     }
 
     public WindowsHomeHardwareProvider(IHomeRadioStateReader? radioController = null, ILogger<WindowsHomeHardwareProvider>? logger = null,
-        ControlExecutionJournal? controlJournal = null)
+        ControlExecutionJournal? controlJournal = null, ISystemOsdController? systemOsdController = null)
     {
         this.controlJournal = controlJournal;
         this.logger = logger;
         this.radioController = radioController ?? new WindowsRadioController();
+        this.systemOsdController = systemOsdController ?? new WindowsSystemOsdController();
         openSensorComputer = () => computer.Open();
         closeSensorComputer = () => computer.Close();
         getSensorHardware = () => computer.Hardware;
@@ -136,6 +155,9 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
             EnsureProviderReadAccess();
             ThrowIfDisposed();
             telemetryCache = null;
+            ResetNvidiaSmiCache();
+            radioStateCache = null;
+            hasMuxModeCache = false;
             identity = ReadIdentity();
             EnsureProviderReadAccess();
             var fingerprint = ReadFingerprint(identity, cancellationToken);
@@ -157,7 +179,7 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
             EnsureProviderReadAccess();
             var gpuVf = ReadGpuVfLocked(cancellationToken);
             EnsureProviderReadAccess();
-            var radios = radioController.ReadAsync(cancellationToken).GetAwaiter().GetResult();
+            var radios = ReadRadiosCached(cancellationToken, forceRefresh: true);
             EnsureProviderReadAccess();
             var supportState = DeviceSupportState.Ready;
             var items = decision.Capabilities.Items
@@ -240,6 +262,11 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
                         State = CapabilityState.Available,
                         Reason = null
                     },
+                    "quickSetting:osd" => item with
+                    {
+                        State = systemOsdController.IsAvailable ? CapabilityState.Available : CapabilityState.Unavailable,
+                        Reason = systemOsdController.IsAvailable ? null : "systemOsdServiceNotInstalled"
+                    },
                     _ => item
                 })
                 // This candidate route is inferred only from the verified SMU transport and exact device,
@@ -250,8 +277,9 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
                 .Select(group => group.Last())
                 .ToArray();
             var gpuClockLimit = ReadProviderHardware(() => ReadGpuClockLimitLocked(cancellationToken));
-            var strongCooling = ReadStrongCoolingStateLocked(ReadProviderHardware(() => ReadBooleanControl(
-                MiHomeControlKind.StrongCooling, telemetryProvider ?? observedMiProvider, cancellationToken)));
+            var firmwareStrongCooling = ReadProviderHardware(() => ReadBooleanControl(
+                MiHomeControlKind.StrongCooling, telemetryProvider ?? observedMiProvider, cancellationToken));
+            var strongCooling = ReadStrongCoolingStateLocked(firmwareStrongCooling);
             var fields = CreateFieldCapabilities(items, cpuTuningState, strongCooling);
             items = HomeCapabilityCatalog.WithFieldAvailability(items, fields);
             supportState = items.Any(item => item.Key != "monitoring" && item.State == CapabilityState.Available)
@@ -281,7 +309,8 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
                         new QuickSettingStatus(QuickSettingKind.Bluetooth, radios.BluetoothEnabled, CapabilityReason(capabilities, "quickSetting:bluetooth")),
                         new QuickSettingStatus(QuickSettingKind.Touchpad, ReadProviderHardware(() => ReadBooleanControl(MiHomeControlKind.Touchpad, telemetryProvider ?? observedMiProvider, cancellationToken)), CapabilityReason(capabilities, "quickSetting:touchpad")),
                         new QuickSettingStatus(QuickSettingKind.FnLock, ReadProviderHardware(() => ReadBooleanControl(MiHomeControlKind.FnLock, telemetryProvider ?? observedMiProvider, cancellationToken)), CapabilityReason(capabilities, "quickSetting:fnLock")),
-                         new QuickSettingStatus(QuickSettingKind.LidLogo, ReadProviderHardware(() => ReadBooleanControl(MiHomeControlKind.LidLogo, telemetryProvider ?? observedMiProvider, cancellationToken)), CapabilityReason(capabilities, "quickSetting:lidLogo"))
+                        new QuickSettingStatus(QuickSettingKind.LidLogo, ReadProviderHardware(() => ReadBooleanControl(MiHomeControlKind.LidLogo, telemetryProvider ?? observedMiProvider, cancellationToken)), CapabilityReason(capabilities, "quickSetting:lidLogo")),
+                        new QuickSettingStatus(QuickSettingKind.Osd, systemOsdController.ReadEnabled(forceRefresh: true), CapabilityReason(capabilities, "quickSetting:osd"))
                      ])
                 {
                     MuxMode = muxMode,
@@ -299,8 +328,10 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
                     KeyboardLightingElapsedSeconds = appliedLighting is null ? null : lightingClock.Elapsed.TotalSeconds,
                     GpuVf = gpuVf,
                     GpuClockLimit = gpuClockLimit,
+                    GpuPowerLimit = ReadProviderHardware(() => ReadGpuPowerLimitLocked(cancellationToken)),
                     FanEcControl = ReadProviderHardware(ReadFanEcControlLocked),
-                    FanEcMapping = ReadProviderHardware(ReadFanEcMappingLocked)
+                    FanEcMapping = ReadProviderHardware(ReadFanEcMappingLocked),
+                    StrongCoolingFirmwareFlag = firmwareStrongCooling
                 }
             });
         }
@@ -316,6 +347,7 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
             EnsureProviderReadAccess();
             try
             {
+                InvalidateControlsReadCache();
                 ReinitializeSensorComputer(cancellationToken);
                 return DiagnoseAsync(cancellationToken);
             }
@@ -373,6 +405,93 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
         }
     }
 
+    private void ResetNvidiaSmiCache()
+    {
+        lock (nvidiaSmiGate)
+        {
+            nvidiaSmiCache = NvidiaSmiReading.Unknown;
+            nvidiaSmiCacheAt = default;
+            nvidiaSmiCacheAdapter = null;
+        }
+    }
+
+    private (NvidiaSmiReading Reading, DateTimeOffset ObservedAtUtc) ReadNvidiaSmiCached(
+        string expectedAdapterName,
+        CancellationToken cancellationToken)
+    {
+        _ = cancellationToken;
+        var now = DateTimeOffset.UtcNow;
+        NvidiaSmiReading snapshotReading;
+        DateTimeOffset snapshotAt;
+        bool shouldRefresh;
+
+        lock (nvidiaSmiGate)
+        {
+            bool adapterMatches = nvidiaSmiCacheAt != default &&
+                string.Equals(nvidiaSmiCacheAdapter, expectedAdapterName, StringComparison.OrdinalIgnoreCase);
+            snapshotReading = adapterMatches ? nvidiaSmiCache : NvidiaSmiReading.Unknown;
+            snapshotAt = adapterMatches ? nvidiaSmiCacheAt : now;
+            var ttl = snapshotReading.Quality == DataQuality.Good
+                ? NvidiaSmiSuccessCacheInterval
+                : NvidiaSmiFailureBackoffInterval;
+            var age = adapterMatches ? now - nvidiaSmiCacheAt : TimeSpan.MaxValue;
+            shouldRefresh = !disposed &&
+                (age < TimeSpan.Zero || age >= ttl) &&
+                (nvidiaSmiSamplingTask is null || nvidiaSmiSamplingTask.IsCompleted);
+
+            if (shouldRefresh)
+            {
+                nvidiaSmiSamplingTask = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var reading = await nvidiaSmiReader.ReadAsync(CancellationToken.None, expectedAdapterName).ConfigureAwait(false);
+                        var observedAt = DateTimeOffset.UtcNow;
+                        lock (nvidiaSmiGate)
+                        {
+                            if (disposed) return;
+                            nvidiaSmiCache = reading;
+                            nvidiaSmiCacheAt = observedAt;
+                            nvidiaSmiCacheAdapter = expectedAdapterName;
+                        }
+                    }
+                    catch (Exception error)
+                    {
+                        logger?.LogDebug(error, "Background nvidia-smi sampling unavailable");
+                        lock (nvidiaSmiGate)
+                        {
+                            if (disposed) return;
+                            nvidiaSmiCacheAt = DateTimeOffset.UtcNow;
+                            nvidiaSmiCacheAdapter = expectedAdapterName;
+                        }
+                    }
+                });
+            }
+        }
+
+        return (snapshotReading, snapshotAt);
+    }
+
+    internal void InvalidateControlsReadCache()
+    {
+        controlsReadCache = null;
+        controlsReadCacheAt = default;
+    }
+
+    internal void SeedControlsReadCacheForTest(HomeControlState state, DateTimeOffset observedAtUtc)
+    {
+        lock (gate)
+        {
+            controlsReadCache = state;
+            controlsReadCacheAt = observedAtUtc;
+        }
+    }
+
+    internal bool HasControlsReadCacheForTest
+    {
+        get { lock (gate) return controlsReadCache is not null && controlsReadCacheAt != default; }
+    }
+
     private Task<HomeControlState> ReadControlsCoreAsync(CancellationToken cancellationToken, bool includeCpuAdvanced, bool freshSmu = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -384,23 +503,46 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
             if (freshSmu)
             {
                 // Explicit transaction baselines must not reuse a pre-write PM table or confirm one cached sample twice.
+                InvalidateControlsReadCache();
                 smuLimitCacheAt = default;
                 smuLimitCacheAccess = null;
+                radioStateCache = null;
+                hasMuxModeCache = false;
+            }
+            var nowUtc = DateTimeOffset.UtcNow;
+            if (!freshSmu && controlsReadCache is { } cachedControls &&
+                controlsReadCacheAt != default &&
+                nowUtc - controlsReadCacheAt >= TimeSpan.Zero &&
+                nowUtc - controlsReadCacheAt < ControlsReadCacheInterval)
+            {
+                var fastMode = ReadProviderHardware(() => ReadPerformanceMode(telemetryProvider ?? observedMiProvider, cancellationToken));
+                return Task.FromResult(cachedControls with
+                {
+                    PerformanceMode = fastMode,
+                    ModeEvidence = lastModeEvidence,
+                    ActiveFanControlPlan = activeFanPlan,
+                    FanAutomaticCeilingActive = activeFanPlan?.Strategy == "Auto",
+                    KeyboardLightingPreviewActive = lightingPreview.Original is not null,
+                    KeyboardLightingError = lightingError,
+                    KeyboardLightingElapsedSeconds = appliedLighting is null ? null : lightingClock.Elapsed.TotalSeconds
+                });
             }
             var provider = telemetryProvider ?? observedMiProvider;
-            var radios = ReadProviderHardware(() => radioController.ReadAsync(cancellationToken).GetAwaiter().GetResult());
+            var radios = ReadProviderHardware(() => ReadRadiosCached(cancellationToken, forceRefresh: freshSmu));
+            var firmwareStrongCooling = ReadProviderHardware(() => ReadBooleanControl(MiHomeControlKind.StrongCooling, provider, cancellationToken));
             var controls = new HomeControlState(
                 ReadProviderHardware(() => ReadPerformanceMode(provider, cancellationToken)),
-                ReadStrongCoolingStateLocked(ReadProviderHardware(() => ReadBooleanControl(MiHomeControlKind.StrongCooling, provider, cancellationToken))),
+                ReadStrongCoolingStateLocked(firmwareStrongCooling),
                 [
                     new QuickSettingStatus(QuickSettingKind.Wifi, radios.WifiEnabled, null),
                     new QuickSettingStatus(QuickSettingKind.Bluetooth, radios.BluetoothEnabled, null),
                     new QuickSettingStatus(QuickSettingKind.Touchpad, ReadProviderHardware(() => ReadBooleanControl(MiHomeControlKind.Touchpad, provider, cancellationToken)), null),
                     new QuickSettingStatus(QuickSettingKind.FnLock, ReadProviderHardware(() => ReadBooleanControl(MiHomeControlKind.FnLock, provider, cancellationToken)), null),
-                     new QuickSettingStatus(QuickSettingKind.LidLogo, ReadProviderHardware(() => ReadBooleanControl(MiHomeControlKind.LidLogo, provider, cancellationToken)), null)
+                    new QuickSettingStatus(QuickSettingKind.LidLogo, ReadProviderHardware(() => ReadBooleanControl(MiHomeControlKind.LidLogo, provider, cancellationToken)), null),
+                    new QuickSettingStatus(QuickSettingKind.Osd, systemOsdController.ReadEnabled(forceRefresh: freshSmu), null)
                  ])
             {
-                MuxMode = ReadProviderHardware(() => ReadMuxMode(provider, cancellationToken)),
+                MuxMode = ReadProviderHardware(() => ReadMuxModeCached(provider, cancellationToken, forceRefresh: freshSmu)),
                 ModeEvidence = lastModeEvidence,
                 CpuTuning = ReadProviderHardware(() => ReadCpuTuningState(cancellationToken, includeCpuAdvanced)),
                 KeyboardLighting = ReadProviderHardware(() => ReadLightingLocked(cancellationToken)),
@@ -416,9 +558,16 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
                 KeyboardLightingElapsedSeconds = appliedLighting is null ? null : lightingClock.Elapsed.TotalSeconds,
                 GpuVf = ReadProviderHardware(() => ReadGpuVfLocked(cancellationToken)),
                 GpuClockLimit = ReadProviderHardware(() => ReadGpuClockLimitLocked(cancellationToken)),
+                GpuPowerLimit = ReadProviderHardware(() => ReadGpuPowerLimitLocked(cancellationToken)),
                 FanEcControl = ReadProviderHardware(ReadFanEcControlLocked),
-                FanEcMapping = ReadProviderHardware(ReadFanEcMappingLocked)
+                FanEcMapping = ReadProviderHardware(ReadFanEcMappingLocked),
+                StrongCoolingFirmwareFlag = firmwareStrongCooling
             };
+            if (!freshSmu && includeCpuAdvanced)
+            {
+                controlsReadCache = controls;
+                controlsReadCacheAt = DateTimeOffset.UtcNow;
+            }
             return Task.FromResult(controls);
         }
     }
@@ -450,9 +599,24 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
 
     private CommandResult ExecuteLocked(HardwareCommand command, CancellationToken cancellationToken)
     {
+        InvalidateControlsReadCache();
+        try
+        {
+            return ExecuteLockedCore(command, cancellationToken);
+        }
+        finally
+        {
+            InvalidateControlsReadCache();
+        }
+    }
+
+    private CommandResult ExecuteLockedCore(HardwareCommand command, CancellationToken cancellationToken)
+    {
         if (lightingDetachPublishing) return Rejected(command.OperationId, ErrorCode.CancelledBeforeApply) with { Mutation = HardwareMutation.NoMutation };
         if (command is SetFanControlCommand or ReleaseFanControlCommand or SetStrongCoolingCommand)
             return ExecuteFanLocked(command, cancellationToken);
+        if (command is SetQuickSettingCommand { Setting: QuickSettingKind.Osd } osd)
+            return ExecuteSystemOsdLocked(osd, cancellationToken);
 
         if (compatibilityDecision is null)
             return Rejected(command.OperationId, ErrorCode.ReadOnlySafeMode) with { Mutation = HardwareMutation.NoMutation };
@@ -652,6 +816,40 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
         { Mutation = result.State == CommandState.Rejected ? HardwareMutation.NoMutation : HardwareMutation.Unknown };
     }
 
+    private CommandResult ExecuteSystemOsdLocked(SetQuickSettingCommand command, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!systemOsdController.IsAvailable)
+        {
+            return Rejected(command.OperationId, ErrorCode.CapabilityUnavailable) with
+            {
+                Mutation = HardwareMutation.NoMutation,
+                Error = ServiceError.Create(ErrorCode.CapabilityUnavailable, command.OperationId, false) with
+                { Details = new() { ["reason"] = "systemOsdServiceNotInstalled" } }
+            };
+        }
+
+        var before = systemOsdController.ReadEnabled(forceRefresh: true);
+        if (before == command.Enabled)
+        {
+            return new CommandResult(command.OperationId, CommandState.Applied, null, RequiredUserAction.None, null, false)
+            { Mutation = HardwareMutation.NoMutation };
+        }
+
+        if (systemOsdController.TrySetEnabled(command.Enabled, out string? error))
+        {
+            return new CommandResult(command.OperationId, CommandState.Applied, null, RequiredUserAction.None, null, false)
+            { Mutation = HardwareMutation.Changed };
+        }
+
+        return Rejected(command.OperationId, ErrorCode.HardwareWriteFailed) with
+        {
+            Mutation = HardwareMutation.Unknown,
+            Error = ServiceError.Create(ErrorCode.HardwareWriteFailed, command.OperationId, false) with
+            { Details = new() { ["reason"] = error ?? "systemOsdToggleFailed" } }
+        };
+    }
+
     private CommandResult ExecuteMuxLocked(SetMuxModeCommand command, CancellationToken cancellationToken)
     {
         if (!command.UserConfirmedRestartImpact)
@@ -660,6 +858,7 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
             return Rejected(command.OperationId, ErrorCode.CapabilityUnavailable);
 
         var result = gpuController.ApplyMuxAsync(command.Mode, cancellationToken).GetAwaiter().GetResult();
+        hasMuxModeCache = false;
         var error = result.Error is null
             ? null
             : result.Error with { CorrelationId = command.OperationId };
@@ -680,6 +879,29 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
 
         muxTransport = new MiMuxTransport(miInterface, binding!);
         gpuController = new GpuController(muxTransport);
+    }
+
+    private HomeRadioSnapshot ReadRadiosCached(CancellationToken cancellationToken, bool forceRefresh = false)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (!forceRefresh && radioStateCache is not null && now - radioStateCacheAt < RadioReadCacheInterval)
+            return radioStateCache;
+        var fresh = radioController.ReadAsync(cancellationToken).GetAwaiter().GetResult();
+        radioStateCache = fresh;
+        radioStateCacheAt = now;
+        return fresh;
+    }
+
+    private MuxMode? ReadMuxModeCached(WmiProviderEvidence? provider, CancellationToken cancellationToken, bool forceRefresh = false)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (!forceRefresh && hasMuxModeCache && now - muxModeCacheAt < MuxReadCacheInterval)
+            return muxModeCache;
+        var fresh = ReadMuxMode(provider, cancellationToken);
+        muxModeCache = fresh;
+        hasMuxModeCache = true;
+        muxModeCacheAt = now;
+        return fresh;
     }
 
     private MuxMode? ReadMuxMode(WmiProviderEvidence? provider, CancellationToken cancellationToken)
@@ -1286,7 +1508,7 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (telemetryCache is { } cached && DateTimeOffset.UtcNow - cached.CapturedAtUtc is { } age &&
-            age >= TimeSpan.Zero && age <= TimeSpan.FromMilliseconds(250)) return cached;
+            age >= TimeSpan.Zero && age <= TimeSpan.FromMilliseconds(850)) return cached;
         return telemetryCache = SampleTelemetryLocked(cancellationToken);
     }
 
@@ -1299,22 +1521,46 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
             var packagePower = (curveOptimizer ?? packagePowerReader).ReadPackagePower(cancellationToken);
             var sensorSample = ReadSensorSnapshotLocked();
             var sensors = sensorSample.Sensors;
-            var cpu = sensors.Where(item => item.Hardware.HardwareType == HardwareType.Cpu).ToArray();
-            var gpuHardware = sensors.Select(item => item.Hardware).Distinct()
-                .Where(item => IsGpu(item.HardwareType))
-                .OrderByDescending(item => AdapterMatches(item.Name, identity.GpuName))
-                .ThenBy(item => item.HardwareType == HardwareType.GpuNvidia ? 0 : item.HardwareType == HardwareType.GpuAmd ? 1 : 2)
-                .FirstOrDefault();
-            var gpu = sensors.Where(item => ReferenceEquals(item.Hardware, gpuHardware)).ToArray();
-            var memory = sensors.Where(item => item.Hardware.HardwareType == HardwareType.Memory &&
-                item.Hardware.Identifier.ToString() == "/ram").ToArray();
-            var fans = sensors.Where(item => item.SensorType == SensorType.Fan).ToArray();
+            var cpuList = new List<SensorReading>(16);
+            var fanList = new List<SensorReading>(4);
+            var memoryList = new List<SensorReading>(4);
+            IHardware? gpuHardware = null;
+            int bestGpuMatch = -1;
+            int bestGpuPriority = int.MaxValue;
+            foreach (var item in sensors)
+            {
+                var hw = item.Hardware;
+                var hwType = hw.HardwareType;
+                if (hwType == HardwareType.Cpu) cpuList.Add(item);
+                else if (hwType == HardwareType.Memory && hw.Identifier.ToString() == "/ram") memoryList.Add(item);
+                if (item.SensorType == SensorType.Fan) fanList.Add(item);
+                if (IsGpu(hwType))
+                {
+                    int match = AdapterMatches(hw.Name, identity.GpuName) ? 1 : 0;
+                    int priority = hwType == HardwareType.GpuNvidia ? 0 : hwType == HardwareType.GpuAmd ? 1 : 2;
+                    if (match > bestGpuMatch || (match == bestGpuMatch && priority < bestGpuPriority))
+                    {
+                        bestGpuMatch = match;
+                        bestGpuPriority = priority;
+                        gpuHardware = hw;
+                    }
+                }
+            }
+            var gpuList = new List<SensorReading>(16);
+            if (gpuHardware is not null)
+            {
+                foreach (var item in sensors)
+                    if (ReferenceEquals(item.Hardware, gpuHardware)) gpuList.Add(item);
+            }
+            var cpu = cpuList.ToArray();
+            var gpu = gpuList.ToArray();
+            var memory = memoryList.ToArray();
+            var fans = fanList.ToArray();
             var verifiedNvidiaAdapter = identity.GpuName.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase);
-            var nvidiaReading = verifiedNvidiaAdapter
-                ? nvidiaSmiReader.ReadAsync(cancellationToken, identity.GpuName).GetAwaiter().GetResult()
-                : NvidiaSmiReading.Unknown;
-            var nvidiaObservedAtUtc = DateTimeOffset.UtcNow;
-            var drives = ReadDrives();
+            var (nvidiaReading, nvidiaObservedAtUtc) = verifiedNvidiaAdapter
+                ? ReadNvidiaSmiCached(identity.GpuName, cancellationToken)
+                : (NvidiaSmiReading.Unknown, DateTimeOffset.UtcNow);
+            var drives = ReadDrivesCached();
             var memoryUsed = Named(memory, SensorType.Data, "Memory Used");
             var memoryAvailable = Named(memory, SensorType.Data, "Memory Available");
             var memoryTotal = memoryUsed.HasValue && memoryAvailable.HasValue ? memoryUsed + memoryAvailable : null;
@@ -1330,7 +1576,7 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
             // Thermal guards use a fresh firmware reading, independently of the background sensor sample.
             var hardwareCpuTemperature = ReadMiCpuTemperature(readProvider, cancellationToken);
             var miCpuTemperature = hardwareCpuTemperature ??
-                (DateTimeOffset.UtcNow - sensorSample.CapturedAtUtc <= TimeSpan.FromSeconds(3) ? cpuTemperature : null);
+                (DateTimeOffset.UtcNow - sensorSample.CapturedAtUtc <= TimeSpan.FromSeconds(8) ? cpuTemperature : null);
             var cpuPowerWatts = RoundInt(Preferred(cpu, SensorType.Power, "Package", "CPU")) ??
                 RoundInt(packagePower);
             var gpuUsagePercent = Preferred(gpu, SensorType.Load, "GPU Core", "Core", "D3D 3D") ?? nvidiaReading.UtilizationPercent;
@@ -1572,6 +1818,19 @@ public sealed partial class WindowsHomeHardwareProvider : IHomeHardwareProvider,
     private static double? ToGb(double? megabytes) => megabytes / 1024d;
 
     private static int? RoundInt(double? value) => value is double number && double.IsFinite(number) ? (int)Math.Round(number) : null;
+
+    private (double? SystemUsed, double? SystemTotal, double? AllUsed, double? AllTotal) cachedDrives;
+    private DateTimeOffset cachedDrivesAtUtc = DateTimeOffset.MinValue;
+
+    private (double? SystemUsed, double? SystemTotal, double? AllUsed, double? AllTotal) ReadDrivesCached()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (now - cachedDrivesAtUtc < TimeSpan.FromSeconds(20))
+            return cachedDrives;
+        cachedDrives = ReadDrives();
+        cachedDrivesAtUtc = now;
+        return cachedDrives;
+    }
 
     private static (double? SystemUsed, double? SystemTotal, double? AllUsed, double? AllTotal) ReadDrives()
     {

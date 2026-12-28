@@ -1,3 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#D8DCE2">
-  <path fill-rule="evenodd" d="M5 4h14l3 6v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8Zm0 8v5h14v-5Zm11 1h2v2h-2Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="4.5" y="4.2" width="15" height="15.6" rx="3.4" fill="#FFFFFF" fill-opacity="0.10" stroke="#FFFFFF" stroke-width="1.88"/>
+  <line x1="4.7" y1="14.2" x2="19.3" y2="14.2" stroke="#FFFFFF" stroke-width="1.88"/>
+  <rect x="7.8" y="7.5" width="8.4" height="3.6" rx="1.5" fill="#FFFFFF" fill-opacity="0.20" stroke="#FFFFFF" stroke-width="1.55"/>
+  <circle cx="8.4" cy="17.0" r="1.0" fill="#FFFFFF"/>
+  <line x1="12.0" y1="17.0" x2="16.2" y2="17.0" stroke="#FFFFFF" stroke-width="1.55"/>
 </svg>

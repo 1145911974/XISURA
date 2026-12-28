@@ -31,7 +31,6 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     private bool parkingDraftSpecified;
     private bool useHardwareFallback = true;
     private bool parkingAvailable;
-    private bool ocPanelExpanded;
     private bool hasSmuHardwareReadback;
 
     public AdvancedCpuTuningWorkspaceV2()
@@ -54,7 +53,7 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
             "限制处理器长时、中长和短时允许消耗的功率；提高可改善持续性能，也会增加热量与噪声。",
             "PPT 支持滑轨实时调校；STAPM / Fast PPT / Slow PPT 调整后点击右侧「提交」生效。",
             "保留已验证的当前值；需降温时逐步下调，避免同时提高多个功耗项。",
-            "PPT 120 W 来自 V35 原生档读值；其余单向项软件输入范围 45–75 W。",
+            "PPT 120 W 来自原厂狂飙档实测读值；其余单向项软件输入范围 45–75 W。",
             "原值不可读的单向项无法自动恢复；过高可能触发温度或供电保护。");
         CurrentBoundaryHelp.Help = Help(
             "限制处理器持续和瞬时可用电流；提高可减少电流限制降频，也会增加主板供电负载。",
@@ -82,7 +81,6 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
             "7745HX 平台不支持独立逐核定频，逐核模式仅作用于电压频率曲线负偏移。");
         SetupRows();
         UpdateCurveMode();
-        UpdateOcPanelVisual();
     }
 
     private void SetupRows()
@@ -98,13 +96,12 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
             else
             {
                 row.Minimum = 45;
-                row.Maximum = row.LimitValue = ReferenceEquals(row, PptRow) ? 120 : 75;
+                row.Maximum = row.LimitValue = 120;
                 row.RecommendedValue = 55;
             }
         }
         foreach (var ocRow in new[] { OcClockInput, OcClockOffsetInput, OcVoltageInput })
         {
-            ocRow.UseHardwareFallback = false;
             ocRow.EnableDraftEditing();
             ocRow.ActionClicked += OnRowInlineActionClicked;
             ocRow.ValueChanged += (_, _) => RefreshOcDraft();
@@ -155,7 +152,9 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     public void SetOcClockUnavailableReason(string? reason)
     {
         OcClockUnavailableReasonText.Text = reason ?? string.Empty;
-        OcClockUnavailableReasonText.Visibility = string.IsNullOrEmpty(reason) ? Visibility.Collapsed : Visibility.Visible;
+        OcClockUnavailableReasonText.Visibility = OcClockInput.Visibility == Visibility.Visible && !string.IsNullOrEmpty(reason)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     public void SetSmuSubmissionAvailability(bool manual, Func<string, bool> canSubmit, bool allowOcAdoption = false)
@@ -185,18 +184,41 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
         OcClockInput.IsEnabled = true;
         OcClockOffsetInput.IsEnabled = true;
         OcVoltageInput.IsEnabled = true;
+        bool showAllOcForPreset = !manual;
+        bool ocEnabledWritable = showAllOcForPreset || canSubmit("ocEnabled");
+        bool clockWritable = showAllOcForPreset || canSubmit("ocClockMhz");
+        bool offsetWritable = showAllOcForPreset || canSubmit("ocClockOffsetMhz");
+        bool voltageWritable = showAllOcForPreset || canSubmit("ocVoltageMillivolts");
+        bool anyOcFieldWritable = clockWritable || offsetWritable || voltageWritable;
+        OcToggleRow.Visibility = showAllOcForPreset || canAdoptOc || (ocEnabledWritable && anyOcFieldWritable)
+            ? Visibility.Visible : Visibility.Collapsed;
+        OcEnabledToggle.Visibility = OcEnabledSubmitButton.Visibility = ocEnabledWritable ? Visibility.Visible : Visibility.Collapsed;
+        OcAdoptionButton.Visibility = canAdoptOc ? Visibility.Visible : Visibility.Collapsed;
+        OcClockInput.Visibility = clockWritable ? Visibility.Visible : Visibility.Collapsed;
+        if (!clockWritable) OcClockUnavailableReasonText.Visibility = Visibility.Collapsed;
+        OcClockOffsetInput.Visibility = offsetWritable ? Visibility.Visible : Visibility.Collapsed;
+        OcVoltageInput.Visibility = voltageWritable ? Visibility.Visible : Visibility.Collapsed;
+        OcFieldsUnavailableNotice.Visibility = !clockWritable && !offsetWritable && !voltageWritable
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         OcClockInput.ShowInlineAction(manual);
         OcClockOffsetInput.ShowInlineAction(manual);
         OcVoltageInput.ShowInlineAction(manual);
+        OcClockOffsetInput.SetStatusDescription(canSubmit("ocClockOffsetMhz")
+            ? "相对基准偏移 · 需点提交"
+            : "当前平台暂未开放此项写入");
+        OcVoltageInput.SetStatusDescription(canSubmit("ocVoltageMillivolts")
+            ? "步长 25 mV · 需点提交"
+            : "当前平台暂未开放此项写入");
     }
 
     public double? SmuSubmissionValue(string key) => key switch
     {
         "ocEnabled" => OcEnabledToggle.IsOn ? 1d : 0d,
-        "ocClockMhz" => OcClockInput.Value,
-        "ocClockOffsetMhz" => OcClockOffsetInput.Value,
-        "ocVoltageMillivolts" => OcVoltageInput.Value,
-        _ => SmuSubmissionRow(key)?.Value
+        "ocClockMhz" => OcClockInput.Value ?? OcClockInput.DisplayedValue,
+        "ocClockOffsetMhz" => OcClockOffsetInput.Value ?? OcClockOffsetInput.DisplayedValue,
+        "ocVoltageMillivolts" => OcVoltageInput.Value ?? OcVoltageInput.DisplayedValue,
+        _ => SmuSubmissionRow(key) is { } row ? row.Value ?? row.DisplayedValue : null
     };
 
     private void OnRowInlineActionClicked(object? sender, string actionTag)
@@ -210,20 +232,6 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
             return;
         }
         SmuSubmissionRequested?.Invoke(this, actionTag);
-    }
-
-    private void OnOcExpandClick(object sender, RoutedEventArgs e)
-    {
-        ocPanelExpanded = !ocPanelExpanded;
-        UpdateOcPanelVisual();
-    }
-
-    private void UpdateOcPanelVisual()
-    {
-        OcContentPanel.Visibility = ocPanelExpanded ? Visibility.Visible : Visibility.Collapsed;
-        OcExpandStateText.Text = ocPanelExpanded ? "点击收起" : "已收起 · 需逐项确认";
-        if (OcExpandChevron.RenderTransform is RotateTransform chevron)
-            chevron.Angle = ocPanelExpanded ? 90d : 0d;
     }
 
     private void OnOcToggleChanged(object sender, RoutedEventArgs e) => RefreshOcDraft();
@@ -597,9 +605,45 @@ public sealed partial class AdvancedCpuTuningWorkspaceV2 : UserControl
     public int AllCoreCurveValue => allCoreCurveValue;
     public IReadOnlyDictionary<int, int> PerCoreCurveValues => new Dictionary<int, int>(perCoreCurveOptimizer);
 
+    public void SetLiveSmuMp1Temperature(double temperatureC)
+    {
+        if (synchronizing) return;
+        double clamped = Math.Clamp(Math.Round(temperatureC), Mp1Row.Minimum, Mp1Row.Maximum);
+        synchronizing = true;
+        Mp1Row.SetValue(clamped);
+        synchronizing = false;
+        liveEditedRows.Add(Mp1Row);
+        advancedEdited = true;
+        touched = true;
+        UnsavedText.Visibility = Visibility.Visible;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetLiveSmuPptWatts(double watts)
+    {
+        if (synchronizing) return;
+        double clamped = Math.Clamp(Math.Round(watts), PptRow.Minimum, PptRow.Maximum);
+        synchronizing = true;
+        PptRow.SetValue(clamped);
+        synchronizing = false;
+        liveEditedRows.Add(PptRow);
+        advancedEdited = true;
+        touched = true;
+        UnsavedText.Visibility = Visibility.Visible;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     public void SetAllCoreCurveOffset(double value, bool userEdited = true)
     {
-        if (curveMode != CpuCurveOptimizerMode.AllCore || !double.IsFinite(value)) return;
+        if (!double.IsFinite(value)) return;
+        if (curveMode != CpuCurveOptimizerMode.AllCore)
+        {
+            if (!userEdited) return;
+            curveMode = CpuCurveOptimizerMode.AllCore;
+            curveModeEdited = true;
+            UpdateCurveMode();
+            CurveModeAutoSwitched?.Invoke(this, curveMode);
+        }
         allCoreCurveValue = (int)Math.Round(Math.Clamp(value, -50, 30));
         bool wasSynchronizing = synchronizing;
         synchronizing = true;

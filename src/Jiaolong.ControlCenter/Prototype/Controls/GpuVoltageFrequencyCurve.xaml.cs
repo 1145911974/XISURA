@@ -252,7 +252,7 @@ public sealed partial class GpuVoltageFrequencyCurve : UserControl
         })
         {
             bool selected = editorMode == mode;
-            button.Background = (Brush)Application.Current.Resources[selected ? "ModeSelectionBrush" : "PrototypeControlAcrylicBrush"];
+            button.Background = (Brush)Application.Current.Resources[selected ? "ModeSelectionBrush" : "ControlButtonNeutralBrush"];
             button.BorderBrush = (Brush)Application.Current.Resources[selected ? "ModeAccentBrush" : "PrototypeStrokeBrush"];
             button.BorderThickness = new Thickness(selected ? 2d : 1d);
         }

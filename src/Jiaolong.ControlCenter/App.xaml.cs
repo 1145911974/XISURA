@@ -118,6 +118,7 @@ public partial class App : Application
 #if DEBUG
                 if (acceptancePage is not null || acceptanceSecondaryDisplay) prototype.EnsureVisible();
 #endif
+                if (!IsLaunchedForBackgroundTray(commandLine)) prototype.EnsureVisible();
             }
             else _window.Activate();
             if (restorePending) RestoreExistingWindow();
@@ -128,6 +129,84 @@ public partial class App : Application
         catch (Exception ex)
         {
             Jiaolong_ControlCenter.Services.AppRuntimeLog.Write($"[{DateTime.Now:O}] OnLaunched exception: {ex}\n");
+            if (_window is null) Exit();
         }
     }
+
+    private static bool IsLaunchedForBackgroundTray(string[] commandLine)
+    {
+        if (commandLine.Any(arg =>
+                string.Equals(arg, "--tray", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(arg, "--background", StringComparison.OrdinalIgnoreCase)))
+            return true;
+
+        try
+        {
+            int parentPid = GetParentProcessId(Environment.ProcessId);
+            if (parentPid > 0)
+            {
+                using var parent = System.Diagnostics.Process.GetProcessById(parentPid);
+                var name = parent.ProcessName;
+                if (string.Equals(name, "svchost", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(name, "taskeng", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    private static int GetParentProcessId(int processId)
+    {
+        IntPtr snapshot = CreateToolhelp32Snapshot(0x00000002, 0);
+        if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1)) return 0;
+        try
+        {
+            var entry = new PROCESSENTRY32 { dwSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<PROCESSENTRY32>() };
+            if (Process32First(snapshot, ref entry))
+            {
+                do
+                {
+                    if (entry.th32ProcessID == (uint)processId)
+                        return unchecked((int)entry.th32ParentProcessID);
+                } while (Process32Next(snapshot, ref entry));
+            }
+        }
+        finally
+        {
+            CloseHandle(snapshot);
+        }
+        return 0;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private struct PROCESSENTRY32
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public IntPtr th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szExeFile;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint dwFlags, uint th32ProcessID);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool Process32First(IntPtr hSnapshot, ref PROCESSENTRY32 lppe);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool Process32Next(IntPtr hSnapshot, ref PROCESSENTRY32 lppe);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr hObject);
 }

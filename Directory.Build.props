@@ -9,6 +9,7 @@
     <VSTestResultsDirectory Condition="'$(XisuraBuildDirectory)' != '' and '$(VSTestResultsDirectory)' == ''">$(XisuraBuildDirectory)\test-results\$(MSBuildProjectName)</VSTestResultsDirectory>
   </PropertyGroup>
   <PropertyGroup>
+    <XisuraBuildChannel Condition="'$(XisuraBuildChannel)' == '' and '$(JiaolongChannel)' != ''">$(JiaolongChannel)</XisuraBuildChannel>
     <XisuraBuildChannel Condition="'$(XisuraBuildChannel)' == ''">Candidate</XisuraBuildChannel>
   </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
@@ -20,7 +21,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <Nullable>enable</Nullable>
-    <Version>1.0.120</Version>
+    <Version>1.0.174</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>

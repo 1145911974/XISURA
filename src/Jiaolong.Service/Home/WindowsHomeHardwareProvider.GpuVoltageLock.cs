@@ -57,6 +57,7 @@ public sealed partial class WindowsHomeHardwareProvider
                     VerifyGpuVoltageLockScope(api, gpu, operation, recovery, token, fresh);
                 }
                 controlJournal.PromotePendingGpuVoltageLockAppliedAsync(operation, clientSessionId, VerifyTarget, token).GetAwaiter().GetResult();
+                InvalidateControlsReadCache();
                 return Task.FromResult(new CommandResult(id, CommandState.Applied, null, RequiredUserAction.None, null, false)
                     { Mutation = HardwareMutation.Changed, RestorationStatus = "GpuVoltageLockExitDecisionPending" });
             }
@@ -189,6 +190,7 @@ public sealed partial class WindowsHomeHardwareProvider
                     if (!current.Raw.SequenceEqual(recovery.Target)) throw new InvalidDataException("gpuVoltageLockExternalState");
                     VerifyScope();
                     api.WriteVoltageLockV1(gpu, current, new(previous));
+                    InvalidateControlsReadCache();
                 }
                 void VerifyPrevious()
                 {
@@ -198,6 +200,7 @@ public sealed partial class WindowsHomeHardwareProvider
                     VerifyScope();
                 }
                 controlJournal.SettleFailedGpuVoltageLockAdjustmentAsync(operation, expected, VerifyPrevious, token).GetAwaiter().GetResult();
+                InvalidateControlsReadCache();
                 return Task.FromResult(new CommandResult(operationId, CommandState.Applied, null, RequiredUserAction.None, null, false)
                     { RestorationStatus = "GpuVoltageLockPreviousRestored", Mutation = HardwareMutation.NoMutation });
             }
@@ -251,6 +254,7 @@ public sealed partial class WindowsHomeHardwareProvider
                     fresh();
                 }
                 controlJournal.SettleGpuVoltageLockAsync(operation, clientSessionId, expected, VerifyOriginal, token).GetAwaiter().GetResult();
+                InvalidateControlsReadCache();
                 return Task.FromResult(new CommandResult(operationId, CommandState.Applied, null, RequiredUserAction.None, null, false)
                     { RestorationStatus = "GpuVoltageLockRestored", Mutation = HardwareMutation.NoMutation });
             }
@@ -299,6 +303,7 @@ public sealed partial class WindowsHomeHardwareProvider
                         throw new InvalidDataException("gpuVoltageLockExternalState");
                     VerifyScope();
                     api.WriteVoltageLockV1(gpu, current, new(recovery.Original));
+                    InvalidateControlsReadCache();
                 }
                 VerifyScope();
                 if (!api.ReadVoltageLockV1(gpu).Raw.SequenceEqual(recovery.Original))

@@ -14,11 +14,38 @@ public sealed partial class WindowsHomeHardwareProvider
     private NvidiaClockDevice? gpuClockDevice;
     private GpuClockLimitState? gpuClockState;
     private long? gpuClockProbeFailedAt;
+    private GpuPowerLimitState? gpuPowerState;
+    private long? gpuPowerReadAt;
 
     internal WindowsHomeHardwareProvider(TimeProvider timeProvider, Func<CancellationToken, Task<NvidiaClockDevice>> probe) : this()
     {
         gpuClockTimeProvider = timeProvider;
         gpuClockProbe = probe;
+    }
+
+    private GpuPowerLimitState? ReadGpuPowerLimitLocked(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        EnsureProviderReadAccess();
+        if (gpuPowerState is not null && gpuPowerReadAt is long readAt &&
+            gpuClockTimeProvider.GetElapsedTime(readAt) < TimeSpan.FromSeconds(5))
+            return gpuPowerState;
+        if (gpuClockProbe is not null) return gpuPowerState;
+        var clock = ReadGpuClockLimitLocked(token);
+        if (gpuClockDevice is null || clock?.Error is not null) return gpuPowerState;
+        try
+        {
+            var range = ReadProviderHardware(() => gpuClockTransport.ReadPowerRangeAsync(gpuClockDevice, token).GetAwaiter().GetResult());
+            gpuPowerState = new(range.MinimumWatts, range.MaximumWatts, range.DefaultWatts,
+                range.CurrentWatts is double current && double.IsFinite(current) ? (int)Math.Round(current) : null, null);
+            gpuPowerReadAt = gpuClockTimeProvider.GetTimestamp();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception ex) when (CpuHardwareReadAllowed)
+        {
+            logger?.LogDebug(ex, "GPU power range read unavailable");
+        }
+        return gpuPowerState;
     }
 
     private GpuClockLimitState? ReadGpuClockLimitLocked(CancellationToken token)

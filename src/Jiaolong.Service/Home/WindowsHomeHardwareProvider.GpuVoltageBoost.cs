@@ -40,6 +40,7 @@ public sealed partial class WindowsHomeHardwareProvider
                 api.SetVoltageBoostPercent(gpu, before, command.Percent);
                 VerifyBoostScope(api, gpu, operation, recovery, token, fresh);
                 gpuVfCacheAt = DateTimeOffset.MinValue;
+        InvalidateControlsReadCache();
                 return new(command.OperationId, CommandState.Applied, null, RequiredUserAction.None, null, false)
                 { Mutation = HardwareMutation.Changed };
             }
@@ -87,6 +88,7 @@ public sealed partial class WindowsHomeHardwareProvider
                 var gpu = api.OpenSinglePhysicalGpu();
                 RestoreBoost(api, gpu, operation, recovery, token, fresh);
                 gpuVoltageBoostRecoveryRequired = false;
+                InvalidateControlsReadCache();
                 return Task.FromResult(new CommandResult(operationId, CommandState.Applied, null, RequiredUserAction.None, null, false));
             }
             catch (Exception error)
@@ -170,6 +172,7 @@ public sealed partial class WindowsHomeHardwareProvider
                 }
                 VerifyTarget();
                 controlJournal.PromoteGpuVoltageBoostAppliedAsync(operation, clientSessionId, VerifyTarget, token).GetAwaiter().GetResult();
+                InvalidateControlsReadCache();
                 return Task.FromResult(new CommandResult(id, CommandState.Applied, null, RequiredUserAction.None, null, false)
                     { Mutation = HardwareMutation.Changed });
             }
@@ -229,6 +232,7 @@ public sealed partial class WindowsHomeHardwareProvider
                 VerifyOriginal();
                 lifecycle();
                 gpuVoltageBoostRecoveryRequired = false;
+                InvalidateControlsReadCache();
                 return Task.FromResult(new CommandResult(operationId, CommandState.Applied, null, RequiredUserAction.None, null, false)
                 { Mutation = HardwareMutation.NoMutation, RestorationStatus = "GpuVoltageBoostRestored" });
             }
@@ -282,12 +286,14 @@ public sealed partial class WindowsHomeHardwareProvider
                 throw new InvalidDataException("gpuVoltageBoostExternalState");
             VerifyBoostScope(api, gpu, operation, recovery, token, fresh);
             api.RestoreVoltageBoostSnapshot(gpu, new(BitConverter.ToUInt32(recovery.Original, 4), recovery.Original), current);
+            InvalidateControlsReadCache();
         }
         VerifyBoostScope(api, gpu, operation, recovery, token, fresh);
         if (!api.ReadVoltageBoostSnapshot(gpu).Raw.SequenceEqual(recovery.Original))
             throw new InvalidDataException("gpuVoltageBoostRestoreReadbackMismatch");
         VerifyBoostScope(api, gpu, operation, recovery, token, fresh);
         gpuVfCacheAt = DateTimeOffset.MinValue;
+        InvalidateControlsReadCache();
     }
 
     private Action CaptureBoostRecoveryScope(CancellationToken token)

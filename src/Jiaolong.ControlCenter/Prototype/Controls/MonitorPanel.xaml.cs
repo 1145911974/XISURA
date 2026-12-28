@@ -1,3 +1,4 @@
+using Jiaolong_ControlCenter.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -21,7 +22,6 @@ public sealed partial class MonitorPanel : UserControl
     private readonly SolidColorBrush markerWhiteBrush = new(MarkerWhiteColor);
     private readonly SolidColorBrush markerRedBrush = new(MarkerRedColor);
     private readonly Stopwatch thermalClock = new();
-    private long lastThermalFrameTimestamp;
     private readonly Stopwatch temperatureWallClock = new();
     private double? temperatureC;
     private double? displayedTemperatureC;
@@ -76,6 +76,14 @@ public sealed partial class MonitorPanel : UserControl
         UsageCurve.FrameRendered += (_, _) => SetReadout(UsageValue, Format(UsageCurve.DisplayedValue, "0", "%"));
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+    }
+
+    public void HydrateUsageHistory(IReadOnlyList<(DateTimeOffset CapturedAtUtc, double? Value)> samples)
+    {
+        if (samples.Count == 0) return;
+        UsageCurve.IsHoverInteractive = true;
+        UsageCurve.HoverUnit = "%";
+        UsageCurve.HydrateHistory(samples);
     }
 
     public void ApplyTelemetry(double? temperature, double? usagePercent, string detail1, string detail2, DateTimeOffset? observedAtUtc = null)
@@ -152,7 +160,7 @@ public sealed partial class MonitorPanel : UserControl
         EnsureRendering();
     }
 
-    private void OnRendering(object? sender, object args)
+    private void OnThermalTick()
     {
         if (!CanAnimate())
         {
@@ -166,11 +174,6 @@ public sealed partial class MonitorPanel : UserControl
             StopRenderingIfIdle();
             return;
         }
-        long now = Stopwatch.GetTimestamp();
-        bool completing = (thermalClock.IsRunning && thermalClock.Elapsed >= ThermalTransition) ||
-            (temperatureWallClock.IsRunning && temperatureWallClock.Elapsed >= ThermalTransition);
-        if (!completing && now - lastThermalFrameTimestamp < Stopwatch.Frequency / 30) return;
-        lastThermalFrameTimestamp = now;
         if (thermalClock.IsRunning)
         {
             var progress = Math.Clamp(thermalClock.Elapsed.TotalMilliseconds / ThermalTransition.TotalMilliseconds, 0, 1);
@@ -280,9 +283,8 @@ public sealed partial class MonitorPanel : UserControl
 
     private void EnsureRendering()
     {
-        if (renderingSubscribed || !CanAnimate()) return;
-        lastThermalFrameTimestamp = 0;
-        CompositionTarget.Rendering += OnRendering;
+        if (renderingSubscribed || !CanAnimate() || DispatcherQueue is not { } queue) return;
+        UiFrameTicker.GetForQueue(queue).SetSubscription(this, OnThermalTick, UiFrameRate.High);
         renderingSubscribed = true;
     }
 
@@ -297,7 +299,8 @@ public sealed partial class MonitorPanel : UserControl
     private void StopRenderingIfIdle()
     {
         if (!renderingSubscribed || thermalClock.IsRunning || temperatureWallClock.IsRunning) return;
-        CompositionTarget.Rendering -= OnRendering;
+        if (DispatcherQueue is { } queue)
+            UiFrameTicker.GetForQueue(queue).Unsubscribe(this);
         renderingSubscribed = false;
     }
 

@@ -64,14 +64,17 @@ public sealed partial class GpuWorkspaceV2
 
     public async void SetFollowPresetTarget(PresetKey key)
     {
-        await Task.CompletedTask;
-        // State notifications update presentation only; service owns the followed plan.
-        followGpuTarget = key;
-        if (session?.State?.Controls.ExecutionState?.Pages.FirstOrDefault(p => p.Page == ControlPageId.Gpu) is { } page)
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            if (page.State == Jiaolong.Contracts.Models.ApplyState.Confirmed) PresetToolbar.SetCurrentPreset(page.Key);
-            else if (page.Key is { } submitted) PresetToolbar.SetSubmittedPreset(submitted);
-        }
+            await Task.CompletedTask;
+            // State notifications update presentation only; service owns the followed plan.
+            followGpuTarget = key;
+            if (session?.State?.Controls.ExecutionState?.Pages.FirstOrDefault(p => p.Page == ControlPageId.Gpu) is { } page)
+            {
+                if (page.State == Jiaolong.Contracts.Models.ApplyState.Confirmed) PresetToolbar.SetCurrentPreset(page.Key);
+                else if (page.Key is { } submitted) PresetToolbar.SetSubmittedPreset(submitted);
+            }
+        }, "GpuWorkspaceV2.SetFollowPresetTarget", null);
     }
 
     private void RestoreLiveGpuState()

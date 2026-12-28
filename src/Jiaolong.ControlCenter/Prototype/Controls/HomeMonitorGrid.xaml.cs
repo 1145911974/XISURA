@@ -23,13 +23,31 @@ public sealed partial class HomeMonitorGrid : UserControl
     private bool telemetryInitialized;
     private bool telemetryAnimating;
     private bool renderingSubscribed;
-    private long lastTelemetryFrameTimestamp;
     private double? displayedCpuFrequencyMhz;
+    private double? lastMemUsed = double.NaN;
+    private double? lastMemTotal = double.NaN;
+    private double? lastSysUsed = double.NaN;
+    private double? lastSysTotal = double.NaN;
+    private double? lastAllUsed = double.NaN;
+    private double? lastAllTotal = double.NaN;
 
     public HomeMonitorGrid()
     {
         InitializeComponent();
+        CpuFanCurve.IsHoverInteractive = true;
+        CpuFanCurve.HoverUnit = "RPM";
+        GpuFanCurve.IsHoverInteractive = true;
+        GpuFanCurve.HoverUnit = "RPM";
         Unloaded += OnUnloaded;
+    }
+
+    public void HydrateTelemetryHistory(IReadOnlyList<Jiaolong.Contracts.Models.HardwareSnapshot> history)
+    {
+        if (history.Count == 0) return;
+        CpuMonitorCard.HydrateUsageHistory(history.Select(s => (s.CapturedAtUtc, s.CpuUsagePercent)).ToArray());
+        GpuMonitorCard.HydrateUsageHistory(history.Select(s => (s.CapturedAtUtc, s.GpuUsagePercent)).ToArray());
+        CpuFanCurve.HydrateHistory(history.Select(s => (s.CapturedAtUtc, s.CpuFanRpm)).ToArray());
+        GpuFanCurve.HydrateHistory(history.Select(s => (s.CapturedAtUtc, s.GpuFanRpm)).ToArray());
     }
 
     public bool ReducedMotion
@@ -75,6 +93,15 @@ public sealed partial class HomeMonitorGrid : UserControl
             return;
         }
 
+        if (!HasDisplayedNumericChange(displayedTelemetry, snapshot))
+        {
+            displayedTelemetry = targetTelemetry = snapshot;
+            telemetryAnimating = false;
+            telemetryClock.Stop();
+            StopRenderingIfIdle();
+            return;
+        }
+
         telemetryFrom = displayedTelemetry;
         targetTelemetry = snapshot;
         if (reducedMotion || !CanAnimateTelemetry())
@@ -92,7 +119,7 @@ public sealed partial class HomeMonitorGrid : UserControl
         EnsureRendering();
     }
 
-    private void OnRendering(object? sender, object args)
+    private void OnTelemetryTick()
     {
         if (!CanAnimateTelemetry())
         {
@@ -109,9 +136,6 @@ public sealed partial class HomeMonitorGrid : UserControl
         }
 
         var progress = Math.Clamp(telemetryClock.Elapsed.TotalMilliseconds / TelemetryDuration.TotalMilliseconds, 0, 1);
-        long now = Stopwatch.GetTimestamp();
-        if (progress < 1 && now - lastTelemetryFrameTimestamp < Stopwatch.Frequency / 30) return;
-        lastTelemetryFrameTimestamp = now;
         var eased = 1 - Math.Pow(1 - progress, 3);
         displayedTelemetry = InterpolateTelemetry(telemetryFrom, targetTelemetry, eased);
         ApplyDisplayedTelemetry(displayedTelemetry, progress);
@@ -134,15 +158,48 @@ public sealed partial class HomeMonitorGrid : UserControl
             FormatPair(snapshot.GpuMemoryUsedGb, snapshot.GpuMemoryTotalGb, "0.0", "GB"),
             Format(snapshot.GpuPowerWatts, "0", "W"));
 
-        SetReadout(MemoryValue, FormatPair(snapshot.MemoryUsedGb, snapshot.MemoryTotalGb, "0.0", "GB"));
-        UpdateMemorySegments(snapshot.MemoryUsedGb, snapshot.MemoryTotalGb);
-        SetDrive(SystemDriveValue, SystemDriveFillScale, snapshot.SystemDriveUsedGb, snapshot.SystemDriveTotalGb);
-        SetReadout(SystemDriveRemaining, FormatRemaining(snapshot.SystemDriveUsedGb, snapshot.SystemDriveTotalGb));
-        SetDrive(AllDrivesValue, AllDrivesFillScale, snapshot.AllDrivesUsedGb, snapshot.AllDrivesTotalGb);
-        SetReadout(AllDrivesRemaining, FormatRemaining(snapshot.AllDrivesUsedGb, snapshot.AllDrivesTotalGb));
+        if (!NullableEqual(lastMemUsed, snapshot.MemoryUsedGb) || !NullableEqual(lastMemTotal, snapshot.MemoryTotalGb))
+        {
+            lastMemUsed = snapshot.MemoryUsedGb;
+            lastMemTotal = snapshot.MemoryTotalGb;
+            SetReadout(MemoryValue, FormatPair(snapshot.MemoryUsedGb, snapshot.MemoryTotalGb, "0.0", "GB"));
+            UpdateMemorySegments(snapshot.MemoryUsedGb, snapshot.MemoryTotalGb);
+        }
+        if (!NullableEqual(lastSysUsed, snapshot.SystemDriveUsedGb) || !NullableEqual(lastSysTotal, snapshot.SystemDriveTotalGb))
+        {
+            lastSysUsed = snapshot.SystemDriveUsedGb;
+            lastSysTotal = snapshot.SystemDriveTotalGb;
+            SetDrive(SystemDriveValue, SystemDriveFillScale, snapshot.SystemDriveUsedGb, snapshot.SystemDriveTotalGb);
+            SetReadout(SystemDriveRemaining, FormatRemaining(snapshot.SystemDriveUsedGb, snapshot.SystemDriveTotalGb));
+        }
+        if (!NullableEqual(lastAllUsed, snapshot.AllDrivesUsedGb) || !NullableEqual(lastAllTotal, snapshot.AllDrivesTotalGb))
+        {
+            lastAllUsed = snapshot.AllDrivesUsedGb;
+            lastAllTotal = snapshot.AllDrivesTotalGb;
+            SetDrive(AllDrivesValue, AllDrivesFillScale, snapshot.AllDrivesUsedGb, snapshot.AllDrivesTotalGb);
+            SetReadout(AllDrivesRemaining, FormatRemaining(snapshot.AllDrivesUsedGb, snapshot.AllDrivesTotalGb));
+        }
         SetReadout(CpuFanValue, Format(snapshot.CpuFanRpm, "0", "RPM"));
         SetReadout(GpuFanValue, Format(snapshot.GpuFanRpm, "0", "RPM"));
     }
+
+    private static bool NullableEqual(double? a, double? b) =>
+        a.HasValue == b.HasValue && (!a.HasValue || Math.Abs(a.Value - b!.Value) < 0.05);
+
+    private static bool HasDisplayedNumericChange(HomeTelemetrySnapshot a, HomeTelemetrySnapshot b) =>
+        !NullableEqual(a.CpuFrequencyMhz, b.CpuFrequencyMhz) ||
+        !NullableEqual(a.CpuPowerWatts, b.CpuPowerWatts) ||
+        !NullableEqual(a.GpuMemoryUsedGb, b.GpuMemoryUsedGb) ||
+        !NullableEqual(a.GpuMemoryTotalGb, b.GpuMemoryTotalGb) ||
+        !NullableEqual(a.GpuPowerWatts, b.GpuPowerWatts) ||
+        !NullableEqual(a.MemoryUsedGb, b.MemoryUsedGb) ||
+        !NullableEqual(a.MemoryTotalGb, b.MemoryTotalGb) ||
+        !NullableEqual(a.SystemDriveUsedGb, b.SystemDriveUsedGb) ||
+        !NullableEqual(a.SystemDriveTotalGb, b.SystemDriveTotalGb) ||
+        !NullableEqual(a.AllDrivesUsedGb, b.AllDrivesUsedGb) ||
+        !NullableEqual(a.AllDrivesTotalGb, b.AllDrivesTotalGb) ||
+        !NullableEqual(a.CpuFanRpm, b.CpuFanRpm) ||
+        !NullableEqual(a.GpuFanRpm, b.GpuFanRpm);
 
     private static void SetDrive(TextBlock text, ScaleTransform fillScale, double? used, double? total)
     {
@@ -174,9 +231,8 @@ public sealed partial class HomeMonitorGrid : UserControl
 
     private void EnsureRendering()
     {
-        if (renderingSubscribed || !CanAnimateTelemetry()) return;
-        lastTelemetryFrameTimestamp = 0;
-        CompositionTarget.Rendering += OnRendering;
+        if (renderingSubscribed || !CanAnimateTelemetry() || DispatcherQueue is not { } queue) return;
+        UiFrameTicker.GetForQueue(queue).SetSubscription(this, OnTelemetryTick, UiFrameRate.High);
         renderingSubscribed = true;
     }
 
@@ -186,7 +242,8 @@ public sealed partial class HomeMonitorGrid : UserControl
     private void StopRenderingIfIdle()
     {
         if (!renderingSubscribed || telemetryAnimating) return;
-        CompositionTarget.Rendering -= OnRendering;
+        if (DispatcherQueue is { } queue)
+            UiFrameTicker.GetForQueue(queue).Unsubscribe(this);
         renderingSubscribed = false;
     }
 

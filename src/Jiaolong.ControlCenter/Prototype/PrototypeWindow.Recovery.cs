@@ -6,19 +6,40 @@ public sealed partial class PrototypeWindow
 {
     private async Task InspectRecoveryOfferNoticeAsync()
     {
+        if (homeSession.Status is HomeSessionStatus.Connected) return;
         if (homeSession.Status is not (HomeSessionStatus.RepairRequired or HomeSessionStatus.ReadOnly)) return;
         try
         {
-            var offer = await homeSession.GetRecoveryOfferAsync(lifetimeCancellation.Token);
             if (allowClose || lifetimeCancellation.IsCancellationRequested) return;
-            PreviousRestorationInfo.Title = "此前会话仍有恢复记录";
-            PreviousRestorationInfo.Message = $"已找到此前会话 {offer.SessionId} 的恢复记录，尚不能确认未完成项目已恢复，动态控制是否停止尚未确认，尚未附着或继续恢复；原记录将保留。";
-            PreviousRestorationInfo.IsOpen = true;
+            StatusIslandHub.Show(
+                "控制会话正在恢复，可点击一键修复",
+                StatusIslandTone.Warning,
+                autoHide: true,
+                duration: TimeSpan.FromSeconds(7),
+                actionLabel: "一键修复",
+                action: () => _ = RunManualConnectionRepairFromIslandAsync());
         }
         catch (OperationCanceledException) when (lifetimeCancellation.IsCancellationRequested) { }
         catch (Exception error)
         {
             AppRuntimeLog.Write($"Recovery offer inspection did not confirm an available session: {error.Message}");
+        }
+    }
+
+    private async Task RunManualConnectionRepairFromIslandAsync()
+    {
+        try
+        {
+            StatusIslandHub.Show("正在自检并重连硬件服务…", StatusIslandTone.Progress, autoHide: false);
+            var (_, ready, message) = await homeSession.DiagnoseAndRepairConnectionAsync(lifetimeCancellation.Token);
+            if (allowClose || lifetimeCancellation.IsCancellationRequested) return;
+            StatusIslandHub.Show(message, ready ? StatusIslandTone.Info : StatusIslandTone.Warning, autoHide: true);
+        }
+        catch (OperationCanceledException) when (lifetimeCancellation.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            AppRuntimeLog.Write($"Manual connection repair failed: {error.Message}\n");
+            if (!allowClose) StatusIslandHub.Show("一键修复未完成，请稍后重试或导出诊断包。", StatusIslandTone.Error, autoHide: true);
         }
     }
 }

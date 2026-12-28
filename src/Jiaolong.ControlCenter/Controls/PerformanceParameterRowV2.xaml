@@ -8,8 +8,8 @@
     <UserControl.Resources>
         <Color x:Key="PerformanceValueForegroundColor">#FFF8FBFF</Color>
         <Color x:Key="PerformanceValuePlaceholderColor">#B8E5E9F0</Color>
-        <Color x:Key="PerformanceValueBackgroundColor">#C20A0E15</Color>
-        <Color x:Key="PerformanceValueBorderColor">#42FFFFFF</Color>
+        <Color x:Key="PerformanceValueBackgroundColor">#D8121620</Color>
+        <Color x:Key="PerformanceValueBorderColor">#2EFFFFFF</Color>
         <SolidColorBrush x:Key="PerformanceValueBackgroundBrush" Color="{StaticResource PerformanceValueBackgroundColor}" />
         <SolidColorBrush x:Key="PerformanceValueBorderBrush" Color="{StaticResource PerformanceValueBorderColor}" />
         <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="{StaticResource PerformanceValueForegroundColor}" />
@@ -19,14 +19,14 @@
     </UserControl.Resources>
     <Grid ColumnSpacing="12">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="52" />
+            <ColumnDefinition Width="56" />
             <ColumnDefinition Width="157" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="98" />
             <ColumnDefinition x:Name="TrailingColumn" Width="52" />
         </Grid.ColumnDefinitions>
 
-        <ContentPresenter x:Name="IconPresenter" Width="34" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <ContentPresenter x:Name="IconPresenter" Width="40" Height="42" HorizontalAlignment="Center" VerticalAlignment="Center" />
 
         <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="10">

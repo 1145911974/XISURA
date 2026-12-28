@@ -23,6 +23,9 @@ public sealed partial class AutomationWorkspaceV2
     private DateTimeOffset serviceRetryAfter;
     private DateTimeOffset lastContextSubmitted;
     private string? serviceSubmissionError;
+    private double? lastValidCpuTemp;
+    private double? lastValidGpuTemp;
+    private DateTimeOffset lastValidTempUtc;
 
     public void AttachService(HomeControlSession value)
     {
@@ -100,7 +103,7 @@ public sealed partial class AutomationWorkspaceV2
         {
             if (revision == configurationRevision)
             {
-                serviceSubmissionError = $"调度配置尚未接入服务：{exception.Message}";
+                serviceSubmissionError = $"调度策略同步失败：{exception.Message}";
                 serviceRetryAfter = DateTimeOffset.UtcNow.AddSeconds(10);
             }
         }
@@ -174,6 +177,13 @@ public sealed partial class AutomationWorkspaceV2
     {
         AuthorizeCpuFollowButton.IsEnabled = true;
         if (serviceClientLifetime.IsCancellationRequested) return;
+        string? statusError = serviceAutomationStatus?.LastError;
+        bool requiresCpuFollowAuth = !string.IsNullOrEmpty(statusError) &&
+            (statusError.Contains("CpuFollow", StringComparison.OrdinalIgnoreCase) ||
+             statusError.Contains("Authorize", StringComparison.OrdinalIgnoreCase) ||
+             statusError.Contains("未授权", StringComparison.Ordinal) ||
+             statusError.Contains("授权", StringComparison.Ordinal));
+        CpuFollowAuthorizationCard.Visibility = requiresCpuFollowAuth ? Visibility.Visible : Visibility.Collapsed;
         bool connected = automationService?.Status == HomeSessionStatus.Connected;
         var unavailable = automationService?.Status switch
         {
@@ -196,14 +206,34 @@ public sealed partial class AutomationWorkspaceV2
         } : !connected ? "未运行" : !autoEnabled ? "未开启" : serviceAutomationStatus?.Running == false ? "已暂停" : "保持当前";
         CandidateDetailText.Text = candidate is { } candidateKey ? TargetName(candidateKey, preferences.Load().PresetNames)
             : !connected ? "仅编辑方案" : "等待有效判定";
-        if (lastTelemetry is { CpuTemperatureC: { } cpu, GpuTemperatureC: { } gpu } telemetry
-            && double.IsFinite(cpu) && double.IsFinite(gpu) && DateTimeOffset.UtcNow - telemetry.CapturedAtUtc <= TimeSpan.FromSeconds(3))
+        var now = DateTimeOffset.UtcNow;
+        if (lastTelemetry is { } telemetry && telemetry.CapturedAtUtc <= now.AddSeconds(2) && now - telemetry.CapturedAtUtc <= TimeSpan.FromSeconds(10))
+        {
+            if (telemetry.CpuTemperatureC is double c && double.IsFinite(c))
+            {
+                lastValidCpuTemp = c;
+                lastValidTempUtc = telemetry.CapturedAtUtc;
+            }
+            if (telemetry.GpuTemperatureC is double g && double.IsFinite(g))
+            {
+                lastValidGpuTemp = g;
+                lastValidTempUtc = telemetry.CapturedAtUtc;
+            }
+        }
+        bool tempFresh = lastValidTempUtc != default && now - lastValidTempUtc <= TimeSpan.FromSeconds(10);
+        if (tempFresh && lastValidCpuTemp is double cpu && lastValidGpuTemp is double gpu)
         {
             var margin = Math.Min(activePolicy.Advanced.CpuTemperatureCeiling - cpu, activePolicy.Advanced.GpuTemperatureCeiling - gpu);
             ThermalMarginText.Text = $"热余量 {Math.Max(0, margin):0}°\nCPU {cpu:0}° · GPU {gpu:0}°";
             ToolTipService.SetToolTip(ThermalMarginText, $"策略温度门槛：CPU {activePolicy.Advanced.CpuTemperatureCeiling}°C / GPU {activePolicy.Advanced.GpuTemperatureCeiling}°C");
         }
-        else ThermalMarginText.Text = "温度待确认";
+        else if (tempFresh && lastValidCpuTemp is double cpuOnly)
+        {
+            var margin = activePolicy.Advanced.CpuTemperatureCeiling - cpuOnly;
+            ThermalMarginText.Text = $"热余量 {Math.Max(0, margin):0}°\nCPU {cpuOnly:0}° · GPU --";
+            ToolTipService.SetToolTip(ThermalMarginText, $"策略温度门槛：CPU {activePolicy.Advanced.CpuTemperatureCeiling}°C / GPU {activePolicy.Advanced.GpuTemperatureCeiling}°C");
+        }
+        else ThermalMarginText.Text = "读取中…";
         DecisionDetailsText.Text = reason + (connected && serviceAutomationStatus?.LastError is { } error ? $"\n{error}" : "")
             + "\n仅在客户端运行且控制会话有效时调度；完全退出后停止并恢复本次会话约定的设置。";
     }

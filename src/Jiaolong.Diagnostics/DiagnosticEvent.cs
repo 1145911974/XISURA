@@ -57,6 +57,7 @@ public static class DiagnosticEventNames
     public const string ModeObserved = "mode.observed";
     public const string ClientExitStep = "control.exitStep";
     public const string ClientSessionRead = "control.sessionRead";
+    public const string ClientSessionSelfHealed = "control.sessionSelfHealed";
 
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -85,6 +86,7 @@ public static class DiagnosticEventNames
         DiagnosticsExported,
         ModeObserved,
         ClientExitStep,
-        ClientSessionRead
+        ClientSessionRead,
+        ClientSessionSelfHealed
     };
 }

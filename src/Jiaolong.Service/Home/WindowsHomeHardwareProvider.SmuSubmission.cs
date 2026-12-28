@@ -12,7 +12,8 @@ public sealed partial class WindowsHomeHardwareProvider
     private readonly Func<HardwareSnapshot>? smuSubmissionTelemetry;
     internal static bool SupportsSmuSubmission(HardwareIdentity device) =>
         string.Equals(device.BoardProduct, "MRID6-23", StringComparison.OrdinalIgnoreCase) &&
-        string.Equals(device.BiosVersion, "MRID6_23_P_V35", StringComparison.OrdinalIgnoreCase) &&
+        (string.Equals(device.BiosVersion, "MRID6_23_P_V35", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(device.BiosVersion, "MRID6_23_P_V39", StringComparison.OrdinalIgnoreCase)) &&
         string.Equals(device.CpuModel, "AMD Ryzen 7 7745HX with Radeon Graphics", StringComparison.OrdinalIgnoreCase);
 
     internal static CapabilityDescriptor OcSubmissionCapability(CompatibilityDecision? decision, HardwareIdentity device, bool hasTransport, bool manualUnverifiedCandidateEnabled = false)

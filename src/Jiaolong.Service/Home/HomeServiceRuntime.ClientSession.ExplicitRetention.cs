@@ -36,13 +36,16 @@ public sealed partial class HomeServiceRuntime
                 }
                 VerifyProcess();
                 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+                var currentJournal = await new ControlExecutionJournal(journal.RootDirectory).ReadAsync(token);
+                bool closingUnwrittenFan = session.Phase == ClientControlSessionPhase.Closing &&
+                    ControlExecutionJournal.IsUnwrittenFailedFanRecovery(session, currentJournal);
                 string archiveDir = Path.Combine(journal.RootDirectory, "explicit-retention-evidence");
                 MachinePaths.EnsureSafeDirectory(archiveDir);
                 string path = Path.Combine(archiveDir, sessionId.ToString("N") + ".json");
                 MachinePaths.EnsureSafeFile(path);
                 if (!File.Exists(path))
                 {
-                    if (session.Phase != ClientControlSessionPhase.Active) return Refuse("ExplicitRetentionEvidenceMissing");
+                    if (session.Phase != ClientControlSessionPhase.Active && !closingUnwrittenFan) return Refuse("ExplicitRetentionEvidenceMissing");
                     var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
                     foreach (var file in Directory.EnumerateFiles(journal.RootDirectory, "*.json*", SearchOption.TopDirectoryOnly))
                     {
@@ -79,12 +82,15 @@ public sealed partial class HomeServiceRuntime
                 var proof = JsonSerializer.Deserialize<ExplicitRetentionEvidence>(await File.ReadAllBytesAsync(path, token), json);
                 if (proof is not { SchemaVersion: 1, Decision: "KeepCurrentWithoutHardwareWrites" } || proof.SessionId != sessionId || proof.OwnerSid != ownerSid ||
                     !proof.Files.TryGetValue("client-control-session.json", out var originalBytes) ||
-                    !proof.Files.ContainsKey("control-execution.json") ||
-                    JsonSerializer.Deserialize<ClientControlSessionSnapshot>(originalBytes, json) is not { Phase: ClientControlSessionPhase.Active } original ||
+                    !proof.Files.TryGetValue("control-execution.json", out var originalJournalBytes) ||
+                    JsonSerializer.Deserialize<ClientControlSessionSnapshot>(originalBytes, json) is not { } original ||
+                    JsonSerializer.Deserialize<ControlJournalSnapshot>(originalJournalBytes, json) is not { } originalJournalForProof ||
+                    !(original.Phase == ClientControlSessionPhase.Active ||
+                      original.Phase == ClientControlSessionPhase.Closing && ControlExecutionJournal.IsUnwrittenFailedFanRecovery(original, originalJournalForProof)) ||
                     !ClientControlSessionStore.SameCapture(original, session))
                     return Refuse("ExplicitRetentionEvidenceInvalid");
                 VerifyProcess();
-                if (session.Phase == ClientControlSessionPhase.Active)
+                if (session.Phase == ClientControlSessionPhase.Active || closingUnwrittenFan)
                 {
                     var currentPlanStore = new AtomicJsonStore(journal.RootDirectory, "client-session-recovery.json");
                     var currentPlan = File.Exists(currentPlanStore.FilePath) ? await currentPlanStore.ReadAsync<ExitPlan>(token) : null;

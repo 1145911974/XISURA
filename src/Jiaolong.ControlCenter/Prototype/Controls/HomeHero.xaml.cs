@@ -43,19 +43,23 @@ public sealed partial class HomeHero : UserControl
     {
         bool explore = style != "classic" || mode is null;
         if (mode is ControlModeId.Custom1 or ControlModeId.Custom2 or ControlModeId.Custom3)
-            LogoVisual.CustomProfile = $"Profile{(int)mode.Value - (int)ControlModeId.Custom1 + 1}";
-        LogoVisual.Mode = mode switch
+        {
+            var nextCustom = $"Profile{(int)mode.Value - (int)ControlModeId.Custom1 + 1}";
+            if (LogoVisual.CustomProfile != nextCustom) LogoVisual.CustomProfile = nextCustom;
+        }
+        var nextLogoMode = mode switch
         {
             ControlModeId.Office => PrototypePerformanceMode.Office,
             ControlModeId.Gaming => PrototypePerformanceMode.Gaming,
             ControlModeId.Turbo => PrototypePerformanceMode.Turbo,
             _ => PrototypePerformanceMode.Custom
         };
-        LogoVisual.Visibility = explore ? Visibility.Collapsed : Visibility.Visible;
-        WaveLogoVisual.Visibility = explore ? Visibility.Visible : Visibility.Collapsed;
-        LogoVisualHost.Width = LogoVisualHost.Height = explore ? 320 : LogoProfile.Size;
-        Canvas.SetLeft(LogoVisualHost, explore ? 144.5 : LogoProfile.Left);
-        Canvas.SetTop(LogoVisualHost, explore ? 108 : LogoProfile.Top);
+        if (LogoVisual.Mode != nextLogoMode) LogoVisual.Mode = nextLogoMode;
+        var logoVisibility = explore ? Visibility.Collapsed : Visibility.Visible; if (LogoVisual.Visibility != logoVisibility) LogoVisual.Visibility = logoVisibility;
+        var waveVisibility = explore ? Visibility.Visible : Visibility.Collapsed; if (WaveLogoVisual.Visibility != waveVisibility) WaveLogoVisual.Visibility = waveVisibility;
+        double targetSize = explore ? 320 : LogoProfile.Size; if (Math.Abs(LogoVisualHost.Width - targetSize) > 0.01) LogoVisualHost.Width = targetSize; if (Math.Abs(LogoVisualHost.Height - targetSize) > 0.01) LogoVisualHost.Height = targetSize;
+        double targetLeft = explore ? 144.5 : LogoProfile.Left; if (Math.Abs(Canvas.GetLeft(LogoVisualHost) - targetLeft) > 0.01) Canvas.SetLeft(LogoVisualHost, targetLeft);
+        double targetTop = explore ? 108 : LogoProfile.Top; if (Math.Abs(Canvas.GetTop(LogoVisualHost) - targetTop) > 0.01) Canvas.SetTop(LogoVisualHost, targetTop);
         WaveLogoVisual.ReduceMotion = ReducedMotion;
         WaveLogoVisual.SetState(mode, animate && explore);
     }
@@ -82,6 +86,7 @@ public sealed partial class HomeHero : UserControl
             AutomaticModeButton.IsEnabled = true;
             AutomaticModeButton.IsHitTestVisible = !pending;
             AutomaticModeButton.IsChecked = targetEnabled;
+            AdaptiveModeIcon.SetActive(targetEnabled, animate: true, reducedMotion: ReducedMotion);
             if (previousEnabled != targetEnabled)
                 AnimateAutomaticHalos(targetEnabled);
             AutomationProperties.SetName(
@@ -108,6 +113,7 @@ public sealed partial class HomeHero : UserControl
         LogoProfile = loaded.Profile;
         if (loaded.Error is not null) Debug.WriteLine(loaded.Error);
         InitializeComponent();
+        AdaptiveModeIcon.SetActive(active: false, animate: false, reducedMotion: true);
         SetBrandingState("explore", null, animate: false);
         automaticHaloTransforms =
         [
@@ -309,6 +315,7 @@ public sealed partial class HomeHero : UserControl
             return;
         }
         var enabled = AutomaticModeButton.IsChecked == true;
+        AdaptiveModeIcon.SetActive(enabled, animate: true, reducedMotion: ReducedMotion);
         AutomationProperties.SetName(AutomaticModeButton, enabled ? "自适应模式已开启" : "自适应模式已关闭");
         AdaptiveModeTitleText.Text = "自适应模式";
         AnimateAutomaticHalos(enabled);

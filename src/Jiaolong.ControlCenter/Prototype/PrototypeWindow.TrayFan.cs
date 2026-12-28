@@ -29,6 +29,7 @@ public sealed partial class PrototypeWindow
         {
             RefreshTrayFanState(homeSession.State);
             trayQuickConsole?.ShowStatus("正在切换，请稍后调整风扇");
+            ShowOsd("风扇控制 · 正在切换", "请稍后调整风扇转速");
             return;
         }
         if (automaticCeiling is not null && automaticCeiling is < 1800 or > 5800 ||
@@ -51,13 +52,32 @@ public sealed partial class PrototypeWindow
             bool matches = plan is null ? actual is null : actual?.Strategy == plan.Strategy &&
                 actual.FixedRpm == plan.FixedRpm && actual.MaximumRpm == plan.MaximumRpm;
             bool confirmed = result.State == CommandState.Applied && result.Error is null && matches;
-            trayQuickConsole?.ShowStatus(confirmed ? "" : "风扇设置未确认，已保留实际状态");
+            bool ecMappingRefused = result.Error?.Details.GetValueOrDefault("reason") == "bldingFanMappingNotConfirmed";
+            string statusText = confirmed ? "" : ecMappingRefused
+                ? "当前风扇控制接口未确认，请检查驱动或使用「强冷」开关"
+                : "风扇设置未确认，已保留实际状态";
+            trayQuickConsole?.ShowStatus(statusText);
+            if (confirmed && !allowClose)
+            {
+                if (fixedRpm is int rpm)
+                    ShowOsd($"风扇控制 · 固定 {rpm} RPM", "已切换至手动固定转速");
+                else if (automaticCeiling is int ceiling)
+                    ShowOsd($"风扇控制 · 上限 {ceiling} RPM", "EC 自动调速上限已生效");
+                else
+                    ShowOsd("风扇控制 · EC 自动", "已恢复主板默认风扇策略");
+            }
+            else if (!confirmed && !allowClose)
+            {
+                ShowOsd(ecMappingRefused ? "风扇控制 · 接口未确认" : "风扇控制 · 未应用", statusText);
+            }
         }
         catch (OperationCanceledException) when (lifetimeCancellation.IsCancellationRequested) { }
         catch (Exception error)
         {
             Services.AppRuntimeLog.Write($"[{DateTimeOffset.Now:O}] Tray fan: {error}\n");
             trayQuickConsole?.ShowStatus("风扇设置失败，请检查服务连接");
+            if (!allowClose)
+                ShowOsd("风扇控制 · 设置失败", "风扇设置失败，请检查服务连接");
         }
         finally
         {

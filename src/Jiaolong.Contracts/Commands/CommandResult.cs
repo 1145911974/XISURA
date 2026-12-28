@@ -83,7 +83,7 @@ public static class CommandValidation
             _ => null
         }) && (smu.Field is not (CpuSmuLimitField.OcEnabled or CpuSmuLimitField.OcClockMhz or CpuSmuLimitField.OcVoltageMillivolts or CpuSmuLimitField.OcClockOffsetMhz) || smu.PresetSubmission is null) && (smu.Field switch
         {
-            CpuSmuLimitField.StapmMilliwatts or CpuSmuLimitField.FastPptMilliwatts or CpuSmuLimitField.SlowPptMilliwatts => smu.Value is >= 45_000 and <= 75_000,
+            CpuSmuLimitField.StapmMilliwatts or CpuSmuLimitField.FastPptMilliwatts or CpuSmuLimitField.SlowPptMilliwatts => smu.Value is >= 45_000 and <= 120_000,
             CpuSmuLimitField.VrmMilliamps => smu.Value is >= 1_000 and <= 200_000,
             CpuSmuLimitField.RsmuTemperatureC => smu.Value is >= 40 and <= 100,
             CpuSmuLimitField.OcEnabled => smu.Value is 0 or 1,
@@ -133,7 +133,7 @@ public static class CommandValidation
                 {
                     CpuUnverifiedSubmissionField.OemTemperatureLimitC or CpuUnverifiedSubmissionField.SmuRsmuTemperatureC => reference.Value is >= 40 and <= 100,
                     CpuUnverifiedSubmissionField.OemSplWatts or CpuUnverifiedSubmissionField.OemSpptWatts => reference.Value is >= 45 and <= 75,
-                    CpuUnverifiedSubmissionField.SmuStapmMilliwatts or CpuUnverifiedSubmissionField.SmuFastPptMilliwatts or CpuUnverifiedSubmissionField.SmuSlowPptMilliwatts => reference.Value is >= 45_000 and <= 75_000,
+                    CpuUnverifiedSubmissionField.SmuStapmMilliwatts or CpuUnverifiedSubmissionField.SmuFastPptMilliwatts or CpuUnverifiedSubmissionField.SmuSlowPptMilliwatts => reference.Value is >= 45_000 and <= 120_000,
                     CpuUnverifiedSubmissionField.SmuVrmMilliamps => reference.Value is >= 1_000 and <= 200_000,
                     _ => false
                 })) ||

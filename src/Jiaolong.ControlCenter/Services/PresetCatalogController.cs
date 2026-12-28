@@ -175,8 +175,11 @@ public sealed class PresetCatalogController(HomeControlSession session, ControlP
         }
     }
 
+    public bool HasPendingSaves => delays.Count > 0 || saves.Count > 0 || failedSaves.Count > 0;
+
     public async Task FlushAsync(CancellationToken token = default)
     {
+        if (!HasPendingSaves) return;
         while (true)
         {
             foreach (var delay in delays.Values.ToArray()) delay.Cancel();
@@ -516,12 +519,23 @@ public sealed class PresetCatalogController(HomeControlSession session, ControlP
         }
     }
 
+    public static int DefaultSlotForMode(ControlModeId mode) => mode switch
+    {
+        ControlModeId.Custom1 => 1,
+        ControlModeId.Custom2 => 2,
+        ControlModeId.Custom3 => 3,
+        _ => 2
+    };
+
     public PerformanceMode NativeModeForSelection(ControlModeId mode, PresetKey? explicitPreset = null) =>
         explicitPreset is { } key ? NativeModeFor(key) :
-        AdaptiveTargetMap.HardwareModeFor(PresetKey.Create(mode, 2), preferences.Load().CustomBaseModes);
+        AdaptiveTargetMap.HardwareModeFor(PresetKey.Create(mode, DefaultSlotForMode(mode)), preferences.Load().CustomBaseModes);
 
-    public PerformanceMode NativeModeFor(PresetKey key) => key.Slot == 2 && session.SchedulingBaseline is { } baseline
-        ? baseline.NativeMode : AdaptiveTargetMap.HardwareModeFor(key, preferences.Load().CustomBaseModes);
+    public PerformanceMode NativeModeFor(PresetKey key) =>
+        key.Slot == 2 && key.Mode is not (ControlModeId.Custom1 or ControlModeId.Custom2 or ControlModeId.Custom3) &&
+        session.SchedulingBaseline is { } baseline
+            ? baseline.NativeMode
+            : AdaptiveTargetMap.HardwareModeFor(key, preferences.Load().CustomBaseModes);
 
     public void RecordManualLive(ControlPageId page)
     {
@@ -612,7 +626,7 @@ public sealed class PresetCatalogController(HomeControlSession session, ControlP
                 ControlPageId.Fan => (saved.FanFollowPreset, saved.FanPresetSlots),
                 _ => (saved.LightingFollowPreset, saved.LightingPresetSlots)
             };
-            int slot = slots.TryGetValue(mode.ToString(), out var value) && value is >= 1 and <= 3 ? value : 2;
+            int slot = slots.TryGetValue(mode.ToString(), out var value) && value is >= 1 and <= 3 ? value : DefaultSlotForMode(mode);
             return new PageSelection(page, follow, PresetKey.Create(mode, slot), 0);
         }).ToArray();
     }

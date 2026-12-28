@@ -8,16 +8,20 @@ namespace Jiaolong.Service.Home;
 
 public sealed partial class WindowsHomeHardwareProvider
 {
+    internal static bool IsVerifiedDirectSmuProfile(HardwareIdentity device, CpuSmuLimitSnapshot? snapshot) =>
+        device.BoardProduct.Equals("MRID6-23", StringComparison.OrdinalIgnoreCase) &&
+        device.CpuModel.Equals("AMD Ryzen 7 7745HX with Radeon Graphics", StringComparison.OrdinalIgnoreCase) &&
+        snapshot is not null &&
+        ((device.BiosVersion.Equals("MRID6_23_P_V35", StringComparison.OrdinalIgnoreCase) && snapshot.PmTableVersion == 0x540105) ||
+         (device.BiosVersion.Equals("MRID6_23_P_V39", StringComparison.OrdinalIgnoreCase) && snapshot.PmTableVersion == 0x540108));
+
     private bool CanWriteDirectSmuProfile(CpuSmuLimitSnapshot? snapshot)
     {
         // Independent fields share a verified transport profile, never aggregate authority.
         double age = (DateTimeOffset.UtcNow - smuLimitCacheAt).TotalSeconds;
         return !disposed && !BackgroundWorkPaused && CpuHardwareReadAllowed && !smuPmTableUnsupported &&
             smuLimitCacheAccess == CaptureSensorAccess() && age is >= 0 and <= 1 &&
-            identity.BoardProduct.Equals("MRID6-23", StringComparison.OrdinalIgnoreCase) &&
-            identity.BiosVersion.Equals("MRID6_23_P_V35", StringComparison.OrdinalIgnoreCase) &&
-            identity.CpuModel.Equals("AMD Ryzen 7 7745HX with Radeon Graphics", StringComparison.OrdinalIgnoreCase) &&
-            snapshot is { PmTableVersion: 0x540105 } &&
+            IsVerifiedDirectSmuProfile(identity, snapshot) &&
             compatibilityDecision?.Mode == CompatibilityMode.Writable &&
             compatibilityDecision.Capabilities.Items.Any(item => item.Key == "cpuTuning:smu" && item.State == CapabilityState.Available);
     }

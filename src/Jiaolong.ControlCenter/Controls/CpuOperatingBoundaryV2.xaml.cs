@@ -95,9 +95,9 @@ public sealed partial class CpuOperatingBoundaryV2 : UserControl
             CpuOperatingBoundaryGeometry.ResolveProgress(frequencyValue, frequencyLimit)];
         for (int i = 0; i < transitions.Length; i++) transitions[i].SetTarget(targets[i], now, seconds);
         RenderValues();
-        if (transitions.Any(value => value.IsActive) && !rendering)
+        if (transitions.Any(value => value.IsActive) && !rendering && DispatcherQueue is { } queue)
         {
-            CompositionTarget.Rendering += OnFrame;
+            UiFrameTicker.GetForQueue(queue).SetSubscription(this, OnFrameTick, UiFrameRate.High);
             rendering = true;
         }
         else if (!transitions.Any(value => value.IsActive)) StopFrames();
@@ -111,7 +111,7 @@ public sealed partial class CpuOperatingBoundaryV2 : UserControl
         return true;
     }
 
-    private void OnFrame(object? sender, object args)
+    private void OnFrameTick()
     {
         if (!IsVisibleForMotion()) { UpdateArcVisuals(); return; }
         foreach (var value in transitions) value.Advance(transitionClock.Elapsed.TotalSeconds);
@@ -122,7 +122,8 @@ public sealed partial class CpuOperatingBoundaryV2 : UserControl
     private void StopFrames()
     {
         if (!rendering) return;
-        CompositionTarget.Rendering -= OnFrame;
+        if (DispatcherQueue is { } queue)
+            UiFrameTicker.GetForQueue(queue).Unsubscribe(this);
         rendering = false;
     }
 

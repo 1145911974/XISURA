@@ -16,7 +16,7 @@
             <Image x:Name="FullLogoCustomProfile2" Source="ms-appx:///Assets/Brand/HeroLogoFullCustomProfile2.png" Stretch="None" Opacity="0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
             <Image x:Name="FullLogoCustomProfile3" Source="ms-appx:///Assets/Brand/HeroLogoFullCustomProfile3.png" Stretch="None" Opacity="0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
             <Grid x:Name="ColorBlendHost" IsHitTestVisible="False" />
-            <Grid x:Name="AdaptiveLogoLayers" Opacity="0" IsHitTestVisible="False" CacheMode="BitmapCache">
+            <Grid x:Name="AdaptiveLogoLayers" Opacity="0" IsHitTestVisible="False">
                 <Image x:Name="AdaptiveCoreOffice" Source="ms-appx:///Assets/Brand/HeroLogoFullOffice.png" Stretch="None" Opacity="0.18" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
                 <Image x:Name="AdaptiveCoreGaming" Source="ms-appx:///Assets/Brand/HeroLogoFullGaming.png" Stretch="None" Opacity="0.18" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
                 <Image x:Name="AdaptiveCoreTurbo" Source="ms-appx:///Assets/Brand/HeroLogoFullTurbo.png" Stretch="None" Opacity="0.18" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />

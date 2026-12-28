@@ -41,6 +41,22 @@ public sealed partial class PrototypePageWorkspace : UserControl
     public event Action? QuickMenuEditorRequested;
     public event Action? TrayQuickMenuChanged;
     public event Action<string>? LogoStyleChanged;
+    public event Action<string>? TrayThemeChanged;
+    public event Action<bool>? OsdNotificationsChanged;
+    public event Action<WindowsPowerMode>? PowerModeChanged;
+
+    public void SyncOsdToggle(bool enabled)
+    {
+        synchronizingWindowToggle = true;
+        try
+        {
+            if (SettingsOsdToggle is not null) SettingsOsdToggle.IsOn = enabled;
+        }
+        finally
+        {
+            synchronizingWindowToggle = false;
+        }
+    }
 
     public void ApplyStrongCoolingState(bool? enabled, bool available) => FanWorkspace.ApplyStrongCoolingState(enabled, available);
     public void ApplyLidLogoState(bool? enabled, bool available) => LightingWorkspace.ApplyLogoReadback(enabled, available);
@@ -78,7 +94,7 @@ public sealed partial class PrototypePageWorkspace : UserControl
         var currentHeight = host.Visibility == Visibility.Visible ? host.ActualHeight : 0;
         if (settingsDetailsAnimations.Remove(host, out var previous)) previous.Stop();
         host.Height = currentHeight;
-        UpdateSettingsDetailsHeader(header, chevron, expanded);
+        UpdateSettingsDetailsHeader(header, chevron, expanded, applyAngle: false);
 
         if (reducedMotion)
         {
@@ -109,6 +125,19 @@ public sealed partial class PrototypePageWorkspace : UserControl
         Storyboard.SetTargetProperty(animation, "Height");
         var storyboard = new Storyboard();
         storyboard.Children.Add(animation);
+        if (chevron.RenderTransform is RotateTransform rotate)
+        {
+            var rotateAnim = new DoubleAnimation
+            {
+                To = expanded ? 180d : 0d,
+                Duration = TimeSpan.FromMilliseconds(220),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.HoldEnd
+            };
+            Storyboard.SetTarget(rotateAnim, rotate);
+            Storyboard.SetTargetProperty(rotateAnim, "Angle");
+            storyboard.Children.Add(rotateAnim);
+        }
         settingsDetailsAnimations[host] = storyboard;
         storyboard.Completed += (_, _) =>
         {
@@ -127,10 +156,15 @@ public sealed partial class PrototypePageWorkspace : UserControl
         UpdateSettingsDetailsHeader(header, chevron, expanded);
     }
 
-    private static void UpdateSettingsDetailsHeader(Button header, TextBlock chevron, bool expanded)
+    private static void UpdateSettingsDetailsHeader(Button header, TextBlock chevron, bool expanded, bool applyAngle = true)
     {
         AutomationProperties.SetName(header, (expanded ? "折叠" : "展开") + header.Tag);
-        chevron.Text = expanded ? "\uE70E" : "\uE70D";
+        if (chevron.RenderTransform is RotateTransform rotate)
+        {
+            if (applyAngle) rotate.Angle = expanded ? 180d : 0d;
+        }
+        else
+            chevron.Text = expanded ? "\uE70E" : "\uE70D";
     }
 
     public PrototypePageWorkspace()
@@ -145,6 +179,9 @@ public sealed partial class PrototypePageWorkspace : UserControl
         FanWorkspace.StrongCoolingRequested += enabled => StrongCoolingRequested?.Invoke(enabled);
         LightingWorkspace.LidLogoRequested += enabled => LidLogoRequested?.Invoke(enabled);
         RefreshLogoStyleSetting();
+        RefreshTrayThemeSetting();
+        RefreshDisplayRefreshRateSettings();
+        RefreshVersionInfo();
         _ = LoadWindowPreferenceAsync();
         RenderGpuUsageTrend();
     }
@@ -166,11 +203,13 @@ public sealed partial class PrototypePageWorkspace : UserControl
             var current = await preferences.LoadAsync(CancellationToken.None);
             SettingsRememberWindowSizeToggle.IsOn = current.RememberWindowSize;
             SettingsKeepChangesOnExitToggle.IsOn = current.KeepChangesOnExit;
+            SettingsOsdToggle.IsOn = current.ShowOsdNotifications;
         }
         catch
         {
             SettingsRememberWindowSizeToggle.IsOn = false;
             SettingsKeepChangesOnExitToggle.IsOn = false;
+            SettingsOsdToggle.IsOn = true;
         }
         finally { synchronizingWindowToggle = false; }
     }
@@ -184,12 +223,17 @@ public sealed partial class PrototypePageWorkspace : UserControl
         LightingPage.Visibility = destination == "Lighting" ? Visibility.Visible : Visibility.Collapsed;
         LightingWorkspace.SetPageActive(destination == "Lighting");
         AutomationPage.Visibility = destination == "Automation" ? Visibility.Visible : Visibility.Collapsed;
+        if (destination == "Automation" && session?.State is { } currentState)
+            AutomationWorkspace.ApplyState(currentState);
         SettingsPage.Visibility = destination == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         if (destination == "Settings")
         {
             RefreshLogoStyleSetting();
+            RefreshTrayThemeSetting();
+            RefreshDisplayRefreshRateSettings();
             RefreshStartupSetting();
             RefreshQuickMenuSummary();
+            RefreshVersionInfo(session?.State);
             _ = RefreshServiceUptimeAsync();
         }
     }
@@ -374,6 +418,7 @@ public sealed partial class PrototypePageWorkspace : UserControl
         SettingsServiceConnectionText.Text = session?.IsServiceConnected == true
             ? "客户端 IPC 已连接"
             : "客户端 IPC 未连接";
+        RefreshVersionInfo(snapshot);
 
         var muxAvailable = IsCapabilityAvailable(snapshot, "muxMode");
         GpuHybridButton.IsEnabled = true;
@@ -387,17 +432,20 @@ public sealed partial class PrototypePageWorkspace : UserControl
 
     private async void OnMuxModeCardClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string tag }) return;
-        UpdateMuxSelectionVisual(tag);
-        if (Enum.TryParse<MuxMode>(tag, out var mode))
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            MuxStatusText.Text = "正在请求切换…";
-            await ExecuteAsync(new SetMuxModeCommand(Guid.NewGuid(), mode, UserConfirmedRestartImpact: true), MuxStatusText);
-        }
-        else
-        {
-            MuxStatusText.Text = tag == "Eco" ? "集显优先已选择（重启后生效）" : "自动切换已选择（智能调度中）";
-        }
+            if (sender is not Button { Tag: string tag }) return;
+            if (Enum.TryParse<MuxMode>(tag, out var mode))
+            {
+                UpdateMuxSelectionVisual(tag);
+                MuxStatusText.Text = "正在请求切换…";
+                await ExecuteAsync(new SetMuxModeCommand(Guid.NewGuid(), mode, UserConfirmedRestartImpact: true), MuxStatusText);
+            }
+            else
+            {
+                MuxStatusText.Text = "当前机型 BIOS 仅开放「独显直连」与「混合输出」，暂不支持此输出模式";
+            }
+        }, "PrototypePageWorkspace.OnMuxModeCardClick", "切换显卡连接模式失败，请重试。");
     }
 
     private void UpdateMuxSelectionVisual(string selectedTag)
@@ -468,18 +516,26 @@ public sealed partial class PrototypePageWorkspace : UserControl
 
     private async void OnFanApply(object sender, RoutedEventArgs e)
     {
-        var points = new[]
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
         {
-            new FanPoint(40, 20), new FanPoint(50, 30), new FanPoint(60, 40),
-            new FanPoint(70, 55), new FanPoint(80, 75), new FanPoint(90, 100)
-        };
-        await ExecuteAsync(
-            new SetFanControlCommand(Guid.NewGuid(), new FanControlPlan(points), RiskConfirmed: true),
-            FanStatusText);
+            var points = new[]
+            {
+                new FanPoint(40, 20), new FanPoint(50, 30), new FanPoint(60, 40),
+                new FanPoint(70, 55), new FanPoint(80, 75), new FanPoint(90, 100)
+            };
+            await ExecuteAsync(
+                new SetFanControlCommand(Guid.NewGuid(), new FanControlPlan(points), RiskConfirmed: true),
+                FanStatusText);
+        }, "PrototypePageWorkspace.OnFanApply", "应用风扇控制失败，请重试。");
     }
 
-    private async void OnFanRelease(object sender, RoutedEventArgs e) =>
-        await ExecuteAsync(new ReleaseFanControlCommand(Guid.NewGuid(), ReleaseReason.UserRequested), FanStatusText);
+    private async void OnFanRelease(object sender, RoutedEventArgs e)
+    {
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            await ExecuteAsync(new ReleaseFanControlCommand(Guid.NewGuid(), ReleaseReason.UserRequested), FanStatusText);
+        }, "PrototypePageWorkspace.OnFanRelease", "释放风扇控制失败，请重试。");
+    }
 
     private void OnSaveFanPresetClick(object sender, RoutedEventArgs e) =>
         FanStatusText.Text = "风扇预设已保存";
@@ -490,16 +546,40 @@ public sealed partial class PrototypePageWorkspace : UserControl
     private void OnFanPreview(object sender, RoutedEventArgs e) =>
         FanStatusText.Text = "模拟算法预览：曲线在 60°C 时将输出约 40% (2400 RPM) 转速，具备严格单调性保护。";
 
+    private bool repairingConnection;
     private async void OnSettingsRepair(object sender, RoutedEventArgs e)
     {
+        if (repairingConnection) return;
+        repairingConnection = true;
         SettingsStatusText.Visibility = Visibility.Visible;
-        var connected = session?.IsServiceConnected == true;
-        SettingsServiceStatusText.Text = connected ? "硬件服务 IPC 已连接" : "硬件服务 IPC 未连接";
-        SettingsServiceConnectionText.Text = connected ? "客户端 IPC 已连接" : "客户端 IPC 未连接";
-        SettingsStatusText.Text = connected
-            ? "当前客户端服务会话已连接；此页未执行服务修复。"
-            : "当前客户端未连接到硬件服务；此页未执行服务修复。";
-        await RefreshServiceUptimeAsync();
+        try
+        {
+            if (session is null)
+            {
+                SettingsServiceStatusText.Text = "硬件服务 IPC 未连接";
+                SettingsServiceConnectionText.Text = "客户端 IPC 未连接";
+                SettingsStatusText.Text = "当前客户端尚未初始化服务会话。";
+                return;
+            }
+            StatusIslandHub.Show("正在自检并重连硬件服务…", StatusIslandTone.Progress, autoHide: false);
+            var (connected, ready, message) = await session.DiagnoseAndRepairConnectionAsync(CancellationToken.None);
+            SettingsServiceStatusText.Text = connected ? "硬件服务 IPC 已连接" : "硬件服务 IPC 未连接";
+            SettingsServiceConnectionText.Text = connected ? "客户端 IPC 已连接" : "客户端 IPC 未连接";
+            SettingsStatusText.Text = message;
+            StatusIslandHub.Show(message, ready ? StatusIslandTone.Info : StatusIslandTone.Warning, autoHide: true);
+            RefreshVersionInfo(session.State);
+            await RefreshServiceUptimeAsync();
+        }
+        catch (Exception error)
+        {
+            AppRuntimeLog.Write($"Settings repair failed: {error.Message}\n");
+            SettingsStatusText.Text = $"自检重连未完成：{error.Message}";
+            StatusIslandHub.Show("自检重连未完成，请稍后重试。", StatusIslandTone.Error, autoHide: true);
+        }
+        finally
+        {
+            repairingConnection = false;
+        }
     }
 
     private async Task RefreshServiceUptimeAsync()
@@ -611,8 +691,8 @@ public sealed partial class PrototypePageWorkspace : UserControl
     }
     private void OnSettingsStartupToggled(object sender, RoutedEventArgs e)
     {
+        if (synchronizingStartupToggle || SettingsStatusText is null) return;
         SettingsStatusText.Visibility = Visibility.Visible;
-        if (synchronizingStartupToggle) return;
 
         var requested = SettingsStartupToggle.IsOn;
         try
@@ -645,6 +725,7 @@ public sealed partial class PrototypePageWorkspace : UserControl
         if (trayQuickMenuEditorPopup is { IsOpen: true }) return;
         if (XamlRoot is null) return;
         trayQuickMenuEditor ??= CreateTrayQuickMenuEditor();
+        trayQuickMenuEditor.ReducedMotion = reducedMotion;
         var available = QuickMenuCatalog.CreateDefault().ToDictionary(item => item.Kind,
             item => QuickMenuCatalog.IsAvailable(item, session?.State));
         trayQuickMenuEditor.ApplyLayout(preferences.Load().ResolveTrayQuickMenuLayout(), available, maxItems: 6);
@@ -663,6 +744,7 @@ public sealed partial class PrototypePageWorkspace : UserControl
             if (ReferenceEquals(trayQuickMenuEditorPopup, popup)) trayQuickMenuEditorPopup = null;
         };
         trayQuickMenuEditorPopup = popup;
+        HomeSidebar.AnimateQuickMenuEditorOpen(trayQuickMenuEditor, reducedMotion);
         popup.IsOpen = true;
     }
 
@@ -700,6 +782,18 @@ public sealed partial class PrototypePageWorkspace : UserControl
         SettingsQuickMenuSummary.Text = $"主菜单 {mainCount}/9 项 · 快捷台 {trayCount}/6 项，各自独立编辑与排序。";
     }
 
+    private void RefreshVersionInfo(HomeStateSnapshot? snapshot = null)
+    {
+        var version = typeof(App).Assembly.GetName().Version;
+        SettingsAppVersionBadge.Text = version is null ? "v1.0" : $"v{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+        SettingsClientVersionText.Text = version is null ? "未知" : version.ToString(4);
+        string channel = PrototypeWindowChrome.IsCandidateBuild ? "候选版" : "稳定版";
+        string serviceState = session?.IsServiceConnected == true
+            ? snapshot?.Capabilities.SupportState == DeviceSupportState.ReadOnly ? "只读会话" : "服务已连接"
+            : "等待服务";
+        SettingsServiceVersionText.Text = $"{channel} · {serviceState}";
+    }
+
     private void RefreshStartupSetting()
     {
         try
@@ -724,7 +818,7 @@ public sealed partial class PrototypePageWorkspace : UserControl
 
     private void OnSettingsRememberWindowSizeToggled(object sender, RoutedEventArgs e)
     {
-        if (synchronizingWindowToggle) return;
+        if (synchronizingWindowToggle || SettingsStatusText is null) return;
         SettingsStatusText.Visibility = Visibility.Visible;
         var enabled = SettingsRememberWindowSizeToggle.IsOn;
         try
@@ -746,7 +840,7 @@ public sealed partial class PrototypePageWorkspace : UserControl
 
     private void OnSettingsKeepChangesOnExitToggled(object sender, RoutedEventArgs e)
     {
-        if (synchronizingWindowToggle) return;
+        if (synchronizingWindowToggle || SettingsStatusText is null) return;
         SettingsStatusText.Visibility = Visibility.Visible;
         var enabled = SettingsKeepChangesOnExitToggle.IsOn;
         try
@@ -762,6 +856,28 @@ public sealed partial class PrototypePageWorkspace : UserControl
             SettingsKeepChangesOnExitToggle.IsOn = preferences.Load().KeepChangesOnExit;
             synchronizingWindowToggle = false;
             SettingsStatusText.Text = $"保存退出配置设置失败：{exception.Message}";
+        }
+    }
+
+    private void OnSettingsOsdToggled(object sender, RoutedEventArgs e)
+    {
+        if (synchronizingWindowToggle || SettingsStatusText is null) return;
+        SettingsStatusText.Visibility = Visibility.Visible;
+        var enabled = SettingsOsdToggle.IsOn;
+        try
+        {
+            preferences.Update(current => current with { ShowOsdNotifications = enabled });
+            OsdNotificationsChanged?.Invoke(enabled);
+            SettingsStatusText.Text = enabled
+                ? "已开启：切换性能模式、强冷或刷新率时显示屏幕浮窗提示（OSD）"
+                : "已关闭：桌面屏幕浮窗提示（OSD）";
+        }
+        catch (Exception exception)
+        {
+            synchronizingWindowToggle = true;
+            SettingsOsdToggle.IsOn = preferences.Load().ShowOsdNotifications;
+            synchronizingWindowToggle = false;
+            SettingsStatusText.Text = $"保存 OSD 提示设置失败：{exception.Message}";
         }
     }
 
@@ -815,10 +931,10 @@ public sealed partial class PrototypePageWorkspace : UserControl
         }
     }
 
-    private async Task ShowOperationFailureAsync(string message)
+    private Task ShowOperationFailureAsync(string message)
     {
-        if (XamlRoot is null) return;
-        await Jiaolong_ControlCenter.Services.ContentDialogCoordinator.ShowAsync(new ContentDialog { XamlRoot = XamlRoot, Title = "操作未完成", Content = message, CloseButtonText = "知道了" });
+        Jiaolong_ControlCenter.Services.StatusIslandHub.Show(message, Jiaolong_ControlCenter.Services.StatusIslandTone.Error, autoHide: true);
+        return Task.CompletedTask;
     }
 
     private static string Format(double? value, string suffix) =>

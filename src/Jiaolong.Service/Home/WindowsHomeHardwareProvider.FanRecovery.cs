@@ -35,18 +35,23 @@ public sealed partial class WindowsHomeHardwareProvider
             var expectedScope = new FanEcRecoveryScope(capture.ServiceSessionId, capture.Handle.HardwareEpoch, capture.Handle.SessionId, capture.OwnerSid, capture.Identity);
             var saved = controlJournal.ReadAsync(token).GetAwaiter().GetResult();
             bool firmwareOnly = ControlExecutionJournal.IsFanFirmwareOnlyRecovery(capture, saved);
+            bool unwrittenFailedFan = ControlExecutionJournal.IsUnwrittenFailedFanRecovery(capture, saved);
+            bool skipEcLease = firmwareOnly || unwrittenFailedFan;
             bool completedTransport = transport?.LeaseCompleted == true && saved.FanEcRecovery?.Scope == scope &&
                 ControlExecutionJournal.FanCheckpointComplete(saved.FanEcRecovery.Checkpoint) &&
                 transport.MatchesRecoveryLease(saved.FanEcRecovery.Checkpoint);
             bool originalTransport = fanRecoveryOperation is null && saved.FanEcRecovery?.Scope == scope &&
                 transport?.MatchesRecoveryLease(saved.FanEcRecovery.Checkpoint) == true;
             if (capture.Phase != ClientControlSessionPhase.Closing || scope != expectedScope ||
-                !saved.Unresolved.Any(item => item.OperationId == id && item.OwnerSid == scope.OwnerSid && item.Identity == identity) ||
-                !firmwareOnly && saved.FanEcRecovery?.Scope != scope || capture.Baseline.StrongCooling is not bool original ||
-                firmwareOnly && (transport is not null || activeFanPlan is not null || fanTouched) ||
+                !saved.Unresolved.Any(item => item.OperationId == id &&
+                    (item.OwnerSid == scope.OwnerSid || (item.OwnerSid == "service" && ControlExecutionJournal.IsActiveShutdownDeferredFanRelease(capture, saved))) &&
+                    item.Identity == identity) ||
+                !skipEcLease && saved.FanEcRecovery?.Scope != scope || capture.Baseline.StrongCooling is not bool original ||
+                skipEcLease && (transport is not null || activeFanPlan is not null || fanTouched) ||
                 transport is not null && fanRecoveryOperation != operation && !completedTransport && !originalTransport || ThirdPartyFanWriterRunning())
                 throw new InvalidDataException("fanRecoveryOriginalAuthorityMismatch");
             controlJournal.VerifyFanFirmwareOnlyHistoryAsync(capture, saved, token).GetAwaiter().GetResult();
+            controlJournal.VerifyUnwrittenFailedFanHistoryAsync(capture, saved, token).GetAwaiter().GetResult();
             // The retained EC callback must observe this admitted retry, not an earlier cancelled request.
             fanRecoveryCancellation = token;
             long work = Volatile.Read(ref backgroundWorkPaused);
@@ -65,15 +70,16 @@ public sealed partial class WindowsHomeHardwareProvider
                 throw new InvalidDataException("fanRecoveryFirmwareOwnershipChanged");
             fanTimer?.Change(Timeout.Infinite, Timeout.Infinite);
             fanRecoveryOperation = operation;
-            if (!firmwareOnly && transport is null)
+            InvalidateControlsReadCache();
+            if (!skipEcLease && transport is null)
             {
                 var binding = controlJournal.CreateFanEcRecoveryCheckpointWriterAsync(identity, token).GetAwaiter().GetResult();
-                transport = fanTransport = fanTransportFactory(Current, () => Current() && CpuHardwareReadAllowed, checkpoint =>
+                transport = fanTransport = BuildFanTransport(Current, () => Current() && CpuHardwareReadAllowed, checkpoint =>
                 { Check(); binding.Writer(checkpoint); Check(); });
                 transport.OpenForRecovery(binding.Recovery.Checkpoint);
             }
             Check();
-            if (!firmwareOnly)
+            if (!skipEcLease)
             {
                 fanTouched = true;
                 if (!completedTransport) transport!.FinishLease();
@@ -88,13 +94,16 @@ public sealed partial class WindowsHomeHardwareProvider
             }
             activeFanPlan = null;
             strongCoolingActive = false;
-            fanPreviousStrongCooling = original ? (byte)1 : (byte)0;
-            Check();
-            RestoreStrongCoolingLocked();
-            var completed = controlJournal.ReadAsync(token).GetAwaiter().GetResult();
-            if ((!firmwareOnly && (completed.FanEcRecovery is not { } ec || ec.Scope != scope || !ControlExecutionJournal.FanCheckpointComplete(ec.Checkpoint))) ||
-                (original || firmwareRecord is not null) && (completed.FanFirmwareRecovery is not { } fw || fw.Scope != scope || !ControlExecutionJournal.FanFirmwareComplete(fw)))
-                throw new InvalidDataException("fanRecoveryNotVerified");
+            if (!unwrittenFailedFan)
+            {
+                fanPreviousStrongCooling = original ? (byte)1 : (byte)0;
+                Check();
+                RestoreStrongCoolingLocked();
+                var completed = controlJournal.ReadAsync(token).GetAwaiter().GetResult();
+                if ((!skipEcLease && (completed.FanEcRecovery is not { } ec || ec.Scope != scope || !ControlExecutionJournal.FanCheckpointComplete(ec.Checkpoint))) ||
+                    (original || firmwareRecord is not null) && (completed.FanFirmwareRecovery is not { } fw || fw.Scope != scope || !ControlExecutionJournal.FanFirmwareComplete(fw)))
+                    throw new InvalidDataException("fanRecoveryNotVerified");
+            }
             Check();
             fanRecoveryOperation = null;
             return FanSubmitted(id) with { Mutation = Written() ? HardwareMutation.Changed : HardwareMutation.NoMutation };

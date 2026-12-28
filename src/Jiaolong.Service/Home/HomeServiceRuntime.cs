@@ -226,6 +226,12 @@ public sealed partial class HomeServiceRuntime(IHomeHardwareProvider provider, J
         return IsSuspended ? Task.FromResult(SuspendedTelemetry(State.Telemetry)) : provider.ReadTelemetryAsync(cancellationToken);
     }
 
+    public Task<PerformanceModeEvidence?> ReadModeEvidenceAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return IsSuspended ? Task.FromResult<PerformanceModeEvidence?>(null) : provider.ReadNativeModeEvidenceAsync(cancellationToken);
+    }
+
     private static HardwareSnapshot SuspendedTelemetry(HardwareSnapshot? telemetry) => telemetry is not null
         ? telemetry with { HardwareState = "suspended-last-known" }
         : new(DateTimeOffset.MinValue, "suspended-unavailable", null, null, null, null);
@@ -519,6 +525,61 @@ public sealed partial class HomeServiceRuntime(IHomeHardwareProvider provider, J
         return result;
     }
     internal long PreparePowerTransition(bool resume) => resume ? powerLifecycle.Version : powerLifecycle.Pause();
+
+    internal async Task HandlePowerNotificationWithRetryAsync(bool resume, long version, CancellationToken token)
+    {
+        if (!resume)
+        {
+            await HandleLifecycleAsync(false, token, version);
+            return;
+        }
+
+        int[] delaysMs = [0, 1500, 3000, 4500];
+        Exception? lastError = null;
+        for (int i = 0; i < delaysMs.Length; i++)
+        {
+            if (powerLifecycle.Version != version || token.IsCancellationRequested) return;
+            if (delaysMs[i] > 0)
+            {
+                try { await Task.Delay(delaysMs[i], token); }
+                catch (OperationCanceledException) { return; }
+            }
+            try
+            {
+                await HandleLifecycleAsync(true, token, version);
+                return;
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested || powerLifecycle.Version != version)
+            {
+                return;
+            }
+            catch (Exception error)
+            {
+                lastError = error;
+            }
+        }
+        // Keep the service responsive after exhausted retries; ServiceWorker will keep probing until Ready.
+        if (powerLifecycle.Version == version)
+            powerLifecycle.Resume(version);
+        if (lastError is not null)
+        {
+            await WriteDiagnosticSafelyAsync(new Jiaolong.Diagnostics.DiagnosticEvent
+            {
+                TimestampUtc = DateTimeOffset.UtcNow,
+                EventName = "power.resumeDeferred",
+                CorrelationId = SessionId,
+                ServiceVersion = typeof(HomeServiceRuntime).Assembly.GetName().Version?.ToString(),
+                Fields = new Dictionary<string, string> { ["error"] = lastError.GetType().Name, ["message"] = lastError.Message }
+            }, CancellationToken.None);
+        }
+    }
+
+    internal Task TryRecoverFromStuckSuspendAsync(CancellationToken token)
+    {
+        if (!IsSuspended) return Task.CompletedTask;
+        long version = powerLifecycle.Version;
+        return HandlePowerNotificationWithRetryAsync(resume: true, version, token);
+    }
 
     public Task HandleShutdownAsync(CancellationToken token)
     {

@@ -1,4 +1,4 @@
-﻿using Jiaolong.Contracts.Commands;
+using Jiaolong.Contracts.Commands;
 using Jiaolong.Contracts.Errors;
 using Jiaolong.Contracts.Models;
 using Jiaolong_ControlCenter.Services;
@@ -30,6 +30,8 @@ public sealed class AdaptiveAutomationWorker(
     private AdaptiveTriggerPolicy? runtimePolicy;
     private bool? lastAcConnected;
     private long seenRevision = -1;
+    private bool disabledStatusPublished;
+    private long disabledStatusRevision = -1;
     private DateTimeOffset retryAfterUtc;
     private PresetKey? currentTarget;
     private PresetKey? submittedTarget;
@@ -92,6 +94,7 @@ public sealed class AdaptiveAutomationWorker(
         if (saved.Revision != seenRevision)
         {
             seenRevision = saved.Revision;
+            disabledStatusPublished = false;
             ResetObservations();
             runtimePolicy = null;
             configurationChanged = true;
@@ -102,9 +105,15 @@ public sealed class AdaptiveAutomationWorker(
         {
             ResetObservations();
             // Disable transfers control to the user; it never restores an old whole-machine snapshot.
-            await PublishStatusAsync(saved.Configuration, false, "自动调度已关闭。", null, cancellationToken);
+            if (!disabledStatusPublished || disabledStatusRevision != saved.Revision)
+            {
+                await PublishStatusAsync(saved.Configuration, false, "自动调度已关闭。", null, cancellationToken);
+                disabledStatusPublished = true;
+                disabledStatusRevision = saved.Revision;
+            }
             return;
         }
+        disabledStatusPublished = false;
         if (saved.ManualOverrideUntilUtc is { } manualUntil && now < manualUntil)
         {
             ResetObservations();

@@ -496,6 +496,18 @@ public sealed partial class AdaptiveAutomationHardwareProvider(
     internal async Task<bool> HasRetainedLegacyRecoveryAsync(CancellationToken token) =>
         (await store.ReadAsync(token)).Recovery is not null;
 
+    internal async Task ClearRetainedLegacyRecoveryAsync(CancellationToken token)
+    {
+        try
+        {
+            await store.ClearRecoveryAsync(token);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            // Keep service operational even if the legacy recovery file is unreadable.
+        }
+    }
+
     internal async Task<bool> MatchesCpuFollowAuthorizationAsync(string owner, long revision,
         IReadOnlyList<PresetSubmissionReference> bindings, CancellationToken token)
     {

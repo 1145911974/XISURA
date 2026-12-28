@@ -35,6 +35,7 @@ public sealed partial class AdvancedCpuFieldRowV2 : UserControl
     public bool UseHardwareFallback { get; set; } = true;
 
     public double? Value => hasPendingValue ? pendingValue : draftValue;
+    public double? DisplayedValue { get; private set; }
 
     public event EventHandler<double?>? ValueChanged;
     public event EventHandler<string>? ActionClicked;
@@ -50,11 +51,30 @@ public sealed partial class AdvancedCpuFieldRowV2 : UserControl
         InlineActionButton.IsEnabled = true;
     }
 
+    public void SetStatusDescription(string description)
+    {
+        Description = description;
+        if (hardwareRawValue is null)
+        {
+            hardwareValue = description;
+            if (configured)
+            {
+                DescriptionText.Text = description;
+                ToolTipService.SetToolTip(DescriptionText, description);
+            }
+        }
+        else
+        {
+            SetHardwareValue(hardwareRawValue);
+        }
+    }
+
     public void SetHardwareValue(double? value)
     {
         hardwareRawValue = value;
-        string readback = value.HasValue ? $"硬件 {Format(value.Value)} {Unit}".Trim() : "原值不可读";
-        hardwareValue = string.IsNullOrWhiteSpace(Description) ? readback : $"{Description} · {readback}";
+        string fallback = !string.IsNullOrWhiteSpace(ActionText) ? "调节后点右侧提交" : "由系统管理";
+        string readback = value.HasValue ? $"硬件 {Format(value.Value)} {Unit}".Trim() : fallback;
+        hardwareValue = !value.HasValue || string.IsNullOrWhiteSpace(Description) ? readback : $"{Description} · {readback}";
         if (configured)
         {
             DescriptionText.Text = hardwareValue;
@@ -82,9 +102,11 @@ public sealed partial class AdvancedCpuFieldRowV2 : UserControl
         draftValue = value;
         // A movable seed is not a submitted target until the user edits this row.
         double? displayedValue = value ?? (UseHardwareFallback ? hardwareRawValue : null);
-        Rail.SetValue(displayedValue ?? (UseHardwareFallback && allowUnknownDraft ? RecommendedValue : null));
+        double? railValue = displayedValue ?? (UseHardwareFallback && allowUnknownDraft ? RecommendedValue : null);
+        DisplayedValue = railValue;
+        Rail.SetValue(railValue);
         ValueBox.IsEnabled = true;
-        SetSynchronizedText(displayedValue is double actual ? Format(actual) : string.Empty);
+        SetSynchronizedText(railValue is double actual ? Format(actual) : string.Empty);
         synchronizing = false;
     }
 
@@ -127,6 +149,7 @@ public sealed partial class AdvancedCpuFieldRowV2 : UserControl
 
         synchronizing = true;
         draftValue = value;
+        DisplayedValue = value;
         SetSynchronizedText(Format(value));
         ValueBox.IsEnabled = true;
         synchronizing = false;
@@ -142,6 +165,7 @@ public sealed partial class AdvancedCpuFieldRowV2 : UserControl
         synchronizedText = ValueBox.Text;
         double value = Math.Clamp(PerformanceDisplayValue.ToRaw(displayed, DisplayScale), Minimum, Maximum);
         draftValue = value;
+        DisplayedValue = value;
         synchronizing = true;
         Rail.SetValue(value);
         synchronizing = false;

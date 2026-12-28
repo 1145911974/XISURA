@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Text.Json;
 using Jiaolong.Contracts.Models;
@@ -12,6 +13,8 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
 {
     public const string DefaultPipeName = "Jiaolong.ControlCenter.v1";
     private static readonly TimeSpan DefaultTelemetryInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan IdleRetentionInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ModeMonitorInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan MinimumTelemetryInterval = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan MaximumTelemetryInterval = TimeSpan.FromSeconds(5);
 
@@ -24,6 +27,9 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
     private readonly IFrameCodec codec;
     private readonly ILogger<NamedPipeServiceHost>? logger;
     private readonly object gate = new();
+    private readonly ConcurrentDictionary<Guid, TelemetrySubscriber> telemetrySubscribers = new();
+    private readonly ConcurrentDictionary<Guid, ModeSubscriber> modeSubscribers = new();
+    private readonly SemaphoreSlim retentionWakeSignal = new(0);
     private NamedPipeServerStream? server;
 
     public NamedPipeServiceHost(
@@ -48,6 +54,9 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
     {
         var retention = homeRuntime is not null && telemetryRingBuffer is not null
             ? RetainTelemetryAsync(cancellationToken)
+            : Task.CompletedTask;
+        var modeMonitor = homeRuntime is not null
+            ? MonitorModeEventsAsync(cancellationToken)
             : Task.CompletedTask;
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -80,18 +89,34 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
                 }
             }
         }
-        try { await retention; }
+        try { await Task.WhenAll(retention, modeMonitor); }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }
 
     private async Task RetainTelemetryAsync(CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
-        while (await timer.WaitForNextTickAsync(cancellationToken))
+        bool immediate = true;
+        double lastReadElapsedMs = 0;
+        while (!cancellationToken.IsCancellationRequested)
         {
+            if (immediate)
+            {
+                immediate = false;
+            }
+            else
+            {
+                var delay = telemetrySubscribers.IsEmpty ? IdleRetentionInterval : DefaultTelemetryInterval;
+                var waitTime = TimeSpan.FromMilliseconds(Math.Max(150, delay.TotalMilliseconds - lastReadElapsedMs));
+                try { await retentionWakeSignal.WaitAsync(waitTime, cancellationToken); }
+                catch (ObjectDisposedException) { return; }
+            }
+
+            HardwareSnapshot snapshot;
+            var readSw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
-                telemetryRingBuffer!.Add(await homeRuntime!.ReadTelemetryAsync(cancellationToken));
+                snapshot = await homeRuntime!.ReadTelemetryAsync(cancellationToken);
+                telemetryRingBuffer!.Add(snapshot);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -100,7 +125,63 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
             catch (Exception exception)
             {
                 logger?.LogDebug(exception, "Diagnostic telemetry retention sample failed.");
+                continue;
             }
+            finally
+            {
+                lastReadElapsedMs = readSw.Elapsed.TotalMilliseconds;
+            }
+
+            if (telemetrySubscribers.IsEmpty) continue;
+            var now = DateTimeOffset.UtcNow;
+            foreach (var subscriber in telemetrySubscribers.Values)
+            {
+                if (subscriber.Interval < TimeSpan.FromMilliseconds(950)) continue;
+                if (now - subscriber.LastSentAtUtc < subscriber.Interval - TimeSpan.FromMilliseconds(120)) continue;
+                subscriber.LastSentAtUtc = now;
+                await subscriber.TrySendAsync(snapshot);
+            }
+        }
+    }
+
+    private async Task MonitorModeEventsAsync(CancellationToken cancellationToken)
+    {
+        PerformanceMode? lastObservedMode = null;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            await Task.Delay(ModeMonitorInterval, cancellationToken);
+            if (modeSubscribers.IsEmpty)
+            {
+                lastObservedMode = null;
+                continue;
+            }
+
+            PerformanceMode? currentMode;
+            try
+            {
+                currentMode = (await homeRuntime!.ReadModeEvidenceAsync(cancellationToken))?.ParsedMode
+                    ?? homeRuntime.State.Controls.PerformanceMode;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                continue;
+            }
+
+            if (currentMode is not { } mode) continue;
+            if (lastObservedMode is null)
+            {
+                lastObservedMode = mode;
+                continue;
+            }
+            if (lastObservedMode == mode) continue;
+
+            lastObservedMode = mode;
+            foreach (var subscriber in modeSubscribers.Values)
+                await subscriber.TrySendAsync(mode);
         }
     }
 
@@ -151,6 +232,7 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
         await using var ownedClient = client;
         using var writeGate = new SemaphoreSlim(1, 1);
         using var clientCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        CancellationTokenSource? telemetryCts = null;
         Task? telemetryTask = null;
         var requests = new List<Task>();
         var connectionId = Guid.NewGuid();
@@ -172,7 +254,32 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
                 if (request.Operation == "subscribeTelemetry")
                 {
                     await WriteAsync(client, Success(request, JsonSerializer.SerializeToElement(true)), writeGate, clientCancellation.Token);
-                    telemetryTask ??= PublishTelemetryAsync(client, writeGate, GetTelemetryInterval(request.Payload), clientCancellation.Token);
+                    if (telemetryTask is null || telemetryTask.IsCompleted)
+                    {
+                        telemetryCts?.Dispose();
+                        telemetryCts = CancellationTokenSource.CreateLinkedTokenSource(clientCancellation.Token);
+                        telemetryTask = PublishTelemetryAsync(connectionId, client, writeGate, GetTelemetryInterval(request.Payload), telemetryCts.Token);
+                    }
+                    continue;
+                }
+                if (request.Operation == "unsubscribeTelemetry")
+                {
+                    telemetrySubscribers.TryRemove(connectionId, out _);
+                    telemetryCts?.Cancel();
+                    if (telemetryTask is not null)
+                    {
+                        try { await telemetryTask; } catch { }
+                    }
+                    telemetryCts?.Dispose();
+                    telemetryCts = null;
+                    telemetryTask = null;
+                    await WriteAsync(client, Success(request, JsonSerializer.SerializeToElement(true)), writeGate, clientCancellation.Token);
+                    continue;
+                }
+                if (request.Operation == "subscribeModeEvents")
+                {
+                    modeSubscribers[connectionId] = new ModeSubscriber(client, writeGate, WriteAsync, clientCancellation.Token);
+                    await WriteAsync(client, Success(request, JsonSerializer.SerializeToElement(true)), writeGate, clientCancellation.Token);
                     continue;
                 }
 
@@ -227,7 +334,10 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
         }
         finally
         {
+            telemetrySubscribers.TryRemove(connectionId, out _);
+            modeSubscribers.TryRemove(connectionId, out _);
             clientCancellation.Cancel();
+            telemetryCts?.Dispose();
             try { await Task.WhenAll(requests); } catch { }
             if (telemetryTask is not null)
             {
@@ -247,12 +357,34 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
     }
 
     private async Task PublishTelemetryAsync(
+        Guid connectionId,
         NamedPipeServerStream client,
         SemaphoreSlim writeGate,
         TimeSpan interval,
         CancellationToken cancellationToken)
     {
         if (homeRuntime is null) return;
+        bool useSharedRetentionFeed = telemetryRingBuffer is not null && interval >= TimeSpan.FromMilliseconds(950);
+        if (useSharedRetentionFeed)
+        {
+            var subscriber = new TelemetrySubscriber(client, writeGate, WriteAsync, interval, cancellationToken);
+            telemetrySubscribers[connectionId] = subscriber;
+            try { if (retentionWakeSignal.CurrentCount == 0) retentionWakeSignal.Release(); }
+            catch (ObjectDisposedException) { }
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+            }
+            finally
+            {
+                telemetrySubscribers.TryRemove(connectionId, out _);
+            }
+            return;
+        }
+
         ulong sequence = 0;
         while (!cancellationToken.IsCancellationRequested && client.IsConnected)
         {
@@ -322,4 +454,65 @@ public sealed class NamedPipeServiceHost : IAsyncDisposable
         FrameCodec.MaxFrameBytes,
         FrameCodec.MaxFrameBytes,
         PipeAclFactory.CreateSecurityDescriptor());
+
+    private sealed class TelemetrySubscriber(
+        NamedPipeServerStream client,
+        SemaphoreSlim writeGate,
+        Func<NamedPipeServerStream, MessageEnvelope, SemaphoreSlim, CancellationToken, Task> writeAsync,
+        TimeSpan interval,
+        CancellationToken cancellationToken)
+    {
+        private long sequence;
+        public TimeSpan Interval { get; } = interval;
+        public DateTimeOffset LastSentAtUtc { get; set; } = DateTimeOffset.MinValue;
+
+        public async Task TrySendAsync(HardwareSnapshot snapshot)
+        {
+            if (cancellationToken.IsCancellationRequested || !client.IsConnected) return;
+            try
+            {
+                var seq = (ulong)Interlocked.Increment(ref sequence);
+                var message = new EventEnvelope(
+                    new ProtocolVersion(1, 0),
+                    Guid.NewGuid(),
+                    DateTimeOffset.UtcNow,
+                    "telemetry.updated",
+                    seq,
+                    JsonSerializer.SerializeToElement(snapshot, ProtocolJsonContext.Default.HardwareSnapshot));
+                await writeAsync(client, message, writeGate, cancellationToken);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private sealed class ModeSubscriber(
+        NamedPipeServerStream client,
+        SemaphoreSlim writeGate,
+        Func<NamedPipeServerStream, MessageEnvelope, SemaphoreSlim, CancellationToken, Task> writeAsync,
+        CancellationToken cancellationToken)
+    {
+        private long sequence;
+
+        public async Task TrySendAsync(PerformanceMode mode)
+        {
+            if (cancellationToken.IsCancellationRequested || !client.IsConnected) return;
+            try
+            {
+                var seq = (ulong)Interlocked.Increment(ref sequence);
+                var message = new EventEnvelope(
+                    new ProtocolVersion(1, 1),
+                    Guid.NewGuid(),
+                    DateTimeOffset.UtcNow,
+                    "mode.changed",
+                    seq,
+                    JsonSerializer.SerializeToElement(mode, ProtocolJsonContext.Default.PerformanceMode));
+                await writeAsync(client, message, writeGate, cancellationToken);
+            }
+            catch
+            {
+            }
+        }
+    }
 }

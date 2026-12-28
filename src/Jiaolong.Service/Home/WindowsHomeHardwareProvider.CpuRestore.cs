@@ -37,10 +37,12 @@ public sealed partial class WindowsHomeHardwareProvider
                     return Rejected(id, ErrorCode.ReadBackMismatch) with { Mutation = HardwareMutation.NoMutation };
                 if (BackgroundWorkPaused) throw new IOException("cpuHardwareAccessPaused");
                 started = true;
+                InvalidateControlsReadCache();
                 object value = field == "pptWatts" ? (object)target : original.GetInt32();
                 cpuTuningTransport.RestoreFieldAsync(field switch { "pptWatts" => CpuTuningField.PptWatts,
                     "tdcCurrentMilliamps" => CpuTuningField.TdcCurrentMilliamps, "edcCurrentMilliamps" => CpuTuningField.EdcCurrentMilliamps, _ => CpuTuningField.Mp1TemperatureC }, value, token).GetAwaiter().GetResult();
                 smuLimitCacheAt = default;
+                InvalidateControlsReadCache();
                 var after = ControlPlanCompiler.Read(ControlPageId.Performance, new(null, null, []) { CpuTuning = ReadCpuTuningState(token, true) }).GetValueOrDefault(field);
                 if (!ControlPlanCompiler.Same(after, baseline)) throw new IOException("capturedCpuBaselineReadbackMismatch");
                 return new CommandResult(id, CommandState.Applied, null, RequiredUserAction.None, null, false) { Mutation = HardwareMutation.Changed };
@@ -50,6 +52,10 @@ public sealed partial class WindowsHomeHardwareProvider
                 return Rejected(id, ErrorCode.HardwareWriteFailed) with
                 { State = started ? CommandState.RecoveryRequired : CommandState.Rejected,
                     Mutation = started ? HardwareMutation.Unknown : HardwareMutation.NoMutation };
+            }
+            finally
+            {
+                if (started) InvalidateControlsReadCache();
             }
         }
     }, token);
@@ -72,11 +78,13 @@ public sealed partial class WindowsHomeHardwareProvider
                 if (!HomeServiceRuntime.SameRestoration(current, expected))
                     return Rejected(id, ErrorCode.ReadBackMismatch) with { Mutation = HardwareMutation.NoMutation };
                 started = true;
+                InvalidateControlsReadCache();
                 if (field == "isBoostEnabled" && baseline.AcBoostMode is int ac && baseline.DcBoostMode is int dc)
                     cpuTuningTransport.RestoreCapturedBoostModesAsync(ac, dc, token).GetAwaiter().GetResult();
                 else if (field == "negativeCurveOptimizer" && baseline.PerCoreCurveOptimizer is { Count: > 0 } cores)
                     cpuTuningTransport.RestoreFieldAsync(CpuTuningField.PerCoreCurveOptimizer, cores, token).GetAwaiter().GetResult();
                 else throw new InvalidDataException("capturedCpuBaselineUnavailable");
+                InvalidateControlsReadCache();
                 var after = HomeServiceRuntime.CaptureCpuRestoration(field, ReadCpuTuningState(token, field == "negativeCurveOptimizer"));
                 if (!HomeServiceRuntime.SameRestoration(after, baseline)) throw new IOException("capturedCpuBaselineReadbackMismatch");
                 return new(id, CommandState.Applied, null, RequiredUserAction.None, null, false) { Mutation = HardwareMutation.Changed };
@@ -88,6 +96,13 @@ public sealed partial class WindowsHomeHardwareProvider
             return Rejected(id, ErrorCode.HardwareWriteFailed) with
             { State = started ? CommandState.RecoveryRequired : CommandState.Rejected,
               Mutation = started ? HardwareMutation.Unknown : HardwareMutation.NoMutation };
+        }
+        finally
+        {
+            if (started)
+            {
+                lock (gate) InvalidateControlsReadCache();
+            }
         }
         }
     }, token);

@@ -17,14 +17,27 @@ public sealed partial class WindowsHomeHardwareProvider
     private byte? fanPreviousStrongCooling;
     private FanEcControlState? fanLastEcState;
     private FanEcMappingState? fanLastEcMapping;
+    private long fanApplyFirmwareWritesBefore;
+    private long fanApplyEcWritesBefore;
+    private bool fanApplyHadTransportBefore;
     private readonly AutomaticFanCeiling automaticFanCeiling = new();
-    private readonly Func<Func<bool>, Func<bool>, Action<FanEcRecoveryCheckpoint>?, BldingFanEcTransport> fanTransportFactory =
-        (allowed, readAllowed, writer) => new(new PawnIoLpcEcPorts(allowed), allowed, readAllowed, writer);
+    private readonly Func<Func<bool>, Func<bool>, Action<FanEcRecoveryCheckpoint>?, BldingFanEcTransport>? customFanTransportFactory;
 
     internal WindowsHomeHardwareProvider(ControlExecutionJournal journal,
         Func<Func<bool>, Func<bool>, Action<FanEcRecoveryCheckpoint>?, BldingFanEcTransport> fanTransportFactory,
         Func<bool>? thirdPartyFanWriterProbe = null) : this(controlJournal: journal)
-    { this.fanTransportFactory = fanTransportFactory; this.thirdPartyFanWriterProbe = thirdPartyFanWriterProbe; }
+    { customFanTransportFactory = fanTransportFactory; this.thirdPartyFanWriterProbe = thirdPartyFanWriterProbe; }
+
+    private bool AllowWriteOnlyFanMapping() =>
+        string.Equals(identity.BoardProduct, "MRID6-23", StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(identity.BiosVersion, "MRID6_23_P_V39", StringComparison.OrdinalIgnoreCase);
+
+    private BldingFanEcTransport BuildFanTransport(Func<bool> accessAllowed, Func<bool> readAllowed,
+        Action<FanEcRecoveryCheckpoint>? checkpointWriter) =>
+        customFanTransportFactory is not null
+            ? customFanTransportFactory(accessAllowed, readAllowed, checkpointWriter)
+            : new(new PawnIoLpcEcPorts(accessAllowed), accessAllowed, readAllowed, checkpointWriter,
+                allowWriteOnlyMapping: AllowWriteOnlyFanMapping());
 
     private BldingFanEcTransport CreateFanTransport()
     {
@@ -34,7 +47,7 @@ public sealed partial class WindowsHomeHardwareProvider
         long? version = lifecycle?.Version;
         bool Current() => !BackgroundWorkPaused && (writer is null ||
             Volatile.Read(ref backgroundWorkPaused) == work && ReferenceEquals(Volatile.Read(ref powerLifecycle), lifecycle) && lifecycle?.Version == version);
-        return fanTransportFactory(Current, () => CpuHardwareReadAllowed, writer is null ? null : checkpoint =>
+        return BuildFanTransport(Current, () => CpuHardwareReadAllowed, writer is null ? null : checkpoint =>
             {
                 if (!Current()) throw new IOException("fanHardwareLifecycleChanged");
                 writer(checkpoint);
@@ -129,6 +142,9 @@ public sealed partial class WindowsHomeHardwareProvider
             catch { return FanRecoveryRequired(command.OperationId); }
         }
 
+        fanApplyFirmwareWritesBefore = fanPreviousStrongCooling is null ? fanFirmwareWriteAttempts : -1;
+        fanApplyEcWritesBefore = fanTransport?.ValueWriteAttempts ?? 0;
+        fanApplyHadTransportBefore = fanTransport is not null;
         try
         {
             PrepareFanStrongCoolingLocked(cancellationToken);
@@ -172,6 +188,12 @@ public sealed partial class WindowsHomeHardwareProvider
         var result = Rejected(operationId, ErrorCode.HardwareWriteFailed);
         if (error is IOException && error.Message == "bldingFanMappingNotConfirmed")
             result.Error!.Details["reason"] = "bldingFanMappingNotConfirmed";
+        bool noHardwareWriteAttempted = !fanTouched && fanPreviousStrongCooling is null &&
+            fanApplyFirmwareWritesBefore >= 0 && fanFirmwareWriteAttempts == fanApplyFirmwareWritesBefore &&
+            (fanTransport is null && (!fanApplyHadTransportBefore || fanLastEcMapping is { Restored: true, TargetWritesStarted: false }) ||
+             fanTransport is not null && fanTransport.ValueWriteAttempts == fanApplyEcWritesBefore && !fanTransport.HasWritten && !fanTransport.HasMappingLease);
+        if (noHardwareWriteAttempted)
+            result = result with { Mutation = HardwareMutation.NoMutation };
         return result;
     }
 
@@ -187,6 +209,7 @@ public sealed partial class WindowsHomeHardwareProvider
                 return Task.FromResult(false);
             fanTimer?.Change(Timeout.Infinite, Timeout.Infinite);
             automaticFanCeiling.Reset();
+            InvalidateControlsReadCache();
             return Task.FromResult(true);
         }
     }
@@ -200,8 +223,21 @@ public sealed partial class WindowsHomeHardwareProvider
             if (disposed || BackgroundWorkPaused) return;
             if (strongCoolingActive)
             {
-                // Native firmware boost owns its policy; no EC target refresh is required.
-                fanTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+                if (fanTransport is null)
+                {
+                    // Native firmware boost owns its policy; no EC target refresh is required.
+                    fanTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+                    return;
+                }
+                if (ThirdPartyFanWriterRunning())
+                {
+                    ReleaseFanLocked();
+                    return;
+                }
+                fanTransport.SetTargets(StrongCoolingEcTarget, StrongCoolingEcTarget);
+                fanTouched |= fanTransport.HasWritten;
+                fanLastEcState = fanTransport.ReadControlState();
+                InvalidateControlsReadCache();
                 return;
             }
             if (activeFanPlan is null)
@@ -225,6 +261,7 @@ public sealed partial class WindowsHomeHardwareProvider
             if (activeFanPlan.Strategy == "Auto") ApplyAutomaticCeilingLocked(activeFanPlan, telemetry, cpu, gpu);
             else fanTransport.SetTargets(cpu, gpu);
             fanTouched |= fanTransport.HasWritten;
+            InvalidateControlsReadCache();
         }
         catch (Exception ex)
         {
@@ -253,9 +290,10 @@ public sealed partial class WindowsHomeHardwareProvider
 
     private void ReleaseFanLocked() => ReleaseFanCoreLocked(finalize: false);
 
-    private void ReleaseFanCoreLocked(bool finalize)
+    private void ReleaseFanCoreLocked(bool finalize, bool restoreStrongCooling = true)
     {
         if (BackgroundWorkPaused) throw new IOException("hardwareAccessPaused");
+        InvalidateControlsReadCache();
         fanTouched |= fanTransport?.HasWritten == true;
         activeFanPlan = null;
         strongCoolingActive = false;
@@ -289,14 +327,15 @@ public sealed partial class WindowsHomeHardwareProvider
                     fanTransport = null;
                 }
                 // Restore the firmware flag only after releasing both EC targets.
-                if (ecReleased && !fanTouched)
+                if (restoreStrongCooling && ecReleased && !fanTouched)
                 {
                     RestoreStrongCoolingLocked();
                 }
             }
             finally
             {
-                if (fanTouched || fanPreviousStrongCooling is not null)
+                InvalidateControlsReadCache();
+                if (fanTouched || (restoreStrongCooling && fanPreviousStrongCooling is not null))
                 {
                     fanTimer ??= new Timer(_ => FanTick(), null, Timeout.Infinite, Timeout.Infinite);
                     fanTimer.Change(1000, 1000);
@@ -308,6 +347,7 @@ public sealed partial class WindowsHomeHardwareProvider
     private void FinishFanLocked()
     {
         if (BackgroundWorkPaused) throw new IOException("hardwareAccessPaused");
+        InvalidateControlsReadCache();
         if (fanTransport?.LeaseCompleted != true)
         {
             ReleaseFanCoreLocked(finalize: true);
@@ -327,6 +367,7 @@ public sealed partial class WindowsHomeHardwareProvider
                 fanTransport = null;
             }
         }
+        InvalidateControlsReadCache();
     }
 
     private static bool HasSafeFanTelemetry(HardwareSnapshot telemetry)
@@ -358,8 +399,16 @@ public sealed partial class WindowsHomeHardwareProvider
             cpu = gpu = (byte)Math.Clamp((plan.FixedRpm ?? 1800) / 100, 18, 58);
             return true;
         }
-        cpu = ToEcTarget(Interpolate(plan.Points, cpuTemperature));
-        gpu = ToEcTarget(Interpolate(plan.GpuPoints ?? plan.Points, gpuTemperature));
+        if (plan.GpuPoints is null)
+        {
+            double sharedTemperature = Math.Max(cpuTemperature, gpuTemperature);
+            cpu = gpu = ToEcTarget(Interpolate(plan.Points, sharedTemperature));
+        }
+        else
+        {
+            cpu = ToEcTarget(Interpolate(plan.Points, cpuTemperature));
+            gpu = ToEcTarget(Interpolate(plan.GpuPoints, gpuTemperature));
+        }
         if (plan.MaximumRpm is int maximum)
         {
             cpu = (byte)Math.Min(cpu, maximum / 100);

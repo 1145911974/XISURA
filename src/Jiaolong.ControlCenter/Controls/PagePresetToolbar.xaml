@@ -5,22 +5,9 @@
     xmlns:local="using:Jiaolong_ControlCenter.Controls">
     <Grid VerticalAlignment="Top">
         <Grid.RowDefinitions><RowDefinition Height="52" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <StackPanel Orientation="Horizontal" Spacing="0">
-        <Grid Margin="0,0,10,0">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="162" /></Grid.ColumnDefinitions>
-            <Grid Width="260" Height="52">
-                <Grid.RenderTransform><TranslateTransform x:Name="PresetPickerTranslation" X="162" /></Grid.RenderTransform>
-                <local:ModePresetPicker x:Name="PresetPicker" Height="52" SelectedKeyChanged="OnSelectedKeyChanged" />
-            </Grid>
-            <Grid x:Name="PresetStatusHost" Grid.Column="1" Width="148" Height="52" VerticalAlignment="Top" Visibility="Visible" Opacity="0" IsHitTestVisible="False" Background="Transparent" HorizontalAlignment="Right">
-                <Grid.RenderTransform><TranslateTransform x:Name="PresetStatusTranslation" /></Grid.RenderTransform>
-                <Grid.Clip><RectangleGeometry Rect="0,0,148,52" /></Grid.Clip>
-                <Grid Width="148" ColumnSpacing="8" VerticalAlignment="Center">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <Ellipse Width="10" Height="10" Fill="{StaticResource ModeAccentBrush}" />
-                    <TextBlock x:Name="PresetStatusText" Grid.Column="1" Text="有未保存的更改" Foreground="{StaticResource ModeAccentBrush}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                </Grid>
-            </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="0" HorizontalAlignment="Right">
+        <Grid Margin="0,0,10,0" MaxWidth="260" Height="52">
+            <local:ModePresetPicker x:Name="PresetPicker" Height="52" HorizontalAlignment="Right" SelectedKeyChanged="OnSelectedKeyChanged" />
         </Grid>
         <Grid x:Name="EditingActionsHost" Width="0" Height="52" Opacity="0" IsHitTestVisible="False">
             <Grid.Clip><RectangleGeometry x:Name="EditingActionsClip" Rect="0,0,0,52" /></Grid.Clip>

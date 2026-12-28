@@ -31,9 +31,9 @@ public sealed class SmuSubmissionContractTests
         var operation = Guid.NewGuid();
         foreach (var (field, minimum, maximum) in new[]
         {
-            (CpuSmuLimitField.StapmMilliwatts, 45_000, 75_000),
-            (CpuSmuLimitField.FastPptMilliwatts, 45_000, 75_000),
-            (CpuSmuLimitField.SlowPptMilliwatts, 45_000, 75_000),
+            (CpuSmuLimitField.StapmMilliwatts, 45_000, 120_000),
+            (CpuSmuLimitField.FastPptMilliwatts, 45_000, 120_000),
+            (CpuSmuLimitField.SlowPptMilliwatts, 45_000, 120_000),
             (CpuSmuLimitField.VrmMilliamps, 1_000, 200_000),
             (CpuSmuLimitField.RsmuTemperatureC, 40, 100)
         })

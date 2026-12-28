@@ -32,7 +32,8 @@ public static class HomeCapabilityCatalog
         "quickSetting:bluetooth",
         "quickSetting:touchpad",
         "quickSetting:fnLock",
-        "quickSetting:lidLogo"
+        "quickSetting:lidLogo",
+        "quickSetting:osd"
     ];
 
     public static string RequiredCapability(HardwareCommand command) => command switch

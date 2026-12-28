@@ -83,6 +83,8 @@ public sealed partial class MiProviderLifecycleTests
             Assert.AreEqual(error is IOException && error.Message == "bldingFanMappingNotConfirmed",
                 result.Error.Details.TryGetValue("reason", out var reason));
             if (reason is not null) Assert.AreEqual("bldingFanMappingNotConfirmed", reason);
+            if (error is IOException && error.Message == "bldingFanMappingNotConfirmed")
+                Assert.AreEqual(HardwareMutation.NoMutation, result.Mutation);
             Assert.IsTrue(transport.LeaseCompleted);
             Assert.IsNull(typeof(WindowsHomeHardwareProvider).GetField("fanTransport", Private)!.GetValue(fixture.Provider),
                 "A settled mapping lease must not retain a writer bound to an earlier session.");

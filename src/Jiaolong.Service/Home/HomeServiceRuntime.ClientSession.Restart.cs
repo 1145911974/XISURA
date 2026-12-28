@@ -90,12 +90,30 @@ public sealed partial class HomeServiceRuntime
                         await rebootStore.ReadAsync<ExitPlan>(token) is { } completedPlan &&
                         ValidExitPlan(completedPlan) && !completedPlan.KeepChanges &&
                         completedPlan.SessionId == session.Handle.SessionId && completedPlan.GpuRecoveryReady &&
-                        completedPlan.Steps.All(step => step.Status == "Verified") && PriorExitTargetsMatch(session, completedPlan) &&
-                        await readSystemBootTime!(token) == boot &&
-                        await TryCompleteVerifiedClosingExitAsync(operationId, store, session, completedPlan, probe, explicitClose, Fresh, token) is { } settled)
+                        PriorExitTargetsMatch(session, completedPlan) &&
+                        await readSystemBootTime!(token) == boot)
                     {
-                        return settled;
+                        if (completedPlan.Steps.All(step => step.Status == "Verified" ||
+                                (step.Status == "Conflict" && IsUntouchedLightingStep(step, null))) &&
+                            await TryCompleteVerifiedClosingExitAsync(operationId, store, session, completedPlan, probe, explicitClose, Fresh, token) is { } settled)
+                        {
+                            return settled;
+                        }
+                        if (boot > session.BootStartedAtUtc && await readSystemBootTime!(token) == boot &&
+                            await TryCompleteVolatileClosingRebootExitAsync(operationId, store, session, completedPlan, boot.Value, probe, explicitClose, Fresh, token) is { } settledVolatileClosing)
+                        {
+                            return settledVolatileClosing;
+                        }
                     }
+                }
+                else if (restore && session.Phase == ClientControlSessionPhase.Active && session.ExitDefaults is null &&
+                    journal is not null && await readSystemBootTime!(token) == boot)
+                {
+                    if (await TryCompleteUneditedActiveRebootExitAsync(operationId, store, session, probe, explicitClose, Fresh, token) is { } settledActive)
+                        return settledActive;
+                    if (boot > session.BootStartedAtUtc && await readSystemBootTime!(token) == boot &&
+                        await TryCompleteVolatileActiveRebootExitAsync(operationId, store, session, boot.Value, probe, explicitClose, Fresh, token) is { } settledVolatile)
+                        return settledVolatile;
                 }
                 return Retain("BootEvidenceMissingOrChanged");
             }
@@ -216,6 +234,8 @@ public sealed partial class HomeServiceRuntime
 
     private static bool PriorScopeMatches(ClientControlSessionSnapshot session, ControlJournalSnapshot saved)
     {
+        if (ControlExecutionJournal.IsActiveShutdownDeferredFanRelease(session, saved))
+            saved = ControlExecutionJournal.NormalizeUnwrittenFailedFanJournal(session, saved);
         bool OwnerMatches(string? owner) => owner == session.OwnerSid || owner == AutomaticCatalogOwner(session.OwnerSid);
         bool StateMatches(ControlExecutionState state) => state.HardwareEpoch == session.Handle.HardwareEpoch &&
             state.Pages is not null && state.Fields is not null &&
@@ -292,6 +312,17 @@ public sealed partial class HomeServiceRuntime
             return null;
 
         clientSessions ??= store;
+        if (plan.Steps.Any(step => step.Status == "Conflict" && IsUntouchedLightingStep(step, null)))
+        {
+            var settledPlan = plan with
+            {
+                Steps = plan.Steps.Select(step =>
+                    step.Status == "Conflict" && IsUntouchedLightingStep(step, null)
+                        ? step with { Status = "Verified" }
+                        : step).ToArray()
+            };
+            await recoveryStore.WriteAsync(settledPlan, token);
+        }
         var clearedState = saved.Current with
         {
             Fields = [],
@@ -325,6 +356,404 @@ public sealed partial class HomeServiceRuntime
             Mutation = HardwareMutation.NoMutation,
             RestorationStatus = plan.CpuOcSkippedExitDefault ? "CpuOcExitDefaultSkipped" :
                 HasOcRetention(plan) ? "CpuOcUnverifiedRetained" : null
+        };
+    }
+
+    private async Task<CommandResult?> TryCompleteUneditedActiveRebootExitAsync(
+        Guid operationId,
+        ClientControlSessionStore store,
+        ClientControlSessionSnapshot session,
+        IClientProcessProbe probe,
+        PriorClientClose? explicitClose,
+        Func<bool> fresh,
+        CancellationToken token)
+    {
+        if (journal is null || session.Phase != ClientControlSessionPhase.Active || session.ExitDefaults is not null ||
+            !File.Exists(Path.Combine(journal.RootDirectory, "control-execution.json")))
+            return null;
+        if (await CpuOcOwnershipGuard.ReadBlockingOcEvidenceAsync(journal.RootDirectory, token) is not null)
+            return null;
+        var hardware = await provider.DiagnoseAsync(token);
+        if (!fresh()) return null;
+        if (hardware.SupportState != DeviceSupportState.Ready || hardware.Identity != session.Identity ||
+            await provider.ReadDeviceRecoveryKeyAsync(hardware.Identity, token) != session.Handle.DeviceKey)
+        {
+            var mismatch = SessionRefused(operationId, ErrorCode.RollbackFailed, true);
+            return mismatch with { Error = mismatch.Error! with { Details = new() { ["clientSessionRecovery"] = "DeviceIdentityMismatch" } } };
+        }
+        var cached = await journal.ReadAsync(token);
+        var saved = await new ControlExecutionJournal(journal.RootDirectory).ReadAsync(token);
+        if (!SamePriorJournal(cached, saved) || !PriorScopeMatches(session, saved) ||
+            saved.Current is not { Fields.Count: 0, Pages.Length: 0, PendingStep: null, CpuWriteBatch: null, WindowsWriteProofHash: null,
+                NativeModeOwnerClientSessionId: null, WindowsScopeSessionId: null } ||
+            saved.Unresolved.Length != 0 ||
+            saved.AppliedGpuVoltageBoost is not null || saved.AppliedGpuVoltageLock is not null ||
+            saved.RecoveryScope is not { Fields.Count: 0, NativeModeTarget: null, NativeModeEpoch: 0, FanOwnerClientSessionId: null })
+            return null;
+        var fanScope = new FanEcRecoveryScope(session.ServiceSessionId, session.Handle.HardwareEpoch, session.Handle.SessionId, session.OwnerSid, session.Identity);
+        if (saved.FanEcRecovery?.Scope.ClientSessionId == session.Handle.SessionId &&
+            (saved.FanEcRecovery.Scope != fanScope || !ControlExecutionJournal.FanCheckpointComplete(saved.FanEcRecovery.Checkpoint)))
+            return null;
+        if (saved.FanFirmwareRecovery?.Scope.ClientSessionId == session.Handle.SessionId &&
+            (saved.FanFirmwareRecovery.Scope != fanScope || !ControlExecutionJournal.FanFirmwareComplete(saved.FanFirmwareRecovery)))
+            return null;
+
+        var steps = new List<ExitStep>();
+        if (CaptureCpuRestoration("negativeCurveOptimizer", session.Baseline.CpuTuning) is { } curve)
+            steps.Add(new("performance.negativeCurveOptimizer", null, null, curve, curve) { Status = "Verified" });
+        if (session.Baseline.KeyboardLighting is { } light)
+            steps.Add(new("lighting", SettingRequest.Set(light), SettingRequest.Set(light)) { Status = "Verified" });
+        if (steps.Count == 0)
+            return null;
+        var plan = new ExitPlan(1, session.Handle.SessionId, operationId, steps.ToArray())
+        {
+            GpuRecoveryReady = true
+        };
+        if (!ValidExitPlan(plan))
+            return null;
+
+        var recoveryStore = new AtomicJsonStore(journal.RootDirectory, "client-session-recovery.json");
+        if (File.Exists(recoveryStore.FilePath))
+        {
+            if (new FileInfo(recoveryStore.FilePath).Length > 2 * 1024 * 1024)
+                return null;
+            var archivedPlan = await recoveryStore.ReadAsync<ExitPlan>(token);
+            if (archivedPlan is null || archivedPlan.SessionId == session.Handle.SessionId)
+                return null;
+            await VerifyArchivedPriorExitPlanAsync(session, archivedPlan, token);
+        }
+
+        var latestSession = await store.ReadAsync(token);
+        if (!fresh() || latestSession is null || latestSession.Phase != ClientControlSessionPhase.Active ||
+            !ClientControlSessionStore.SameCapture(session, latestSession) ||
+            !PriorProcessMatches(session, probe.Observe(session.ProcessId, session.ProcessCreationFileTimeUtc), explicitClose))
+            return null;
+
+        clientSessions ??= store;
+        var released = saved with
+        {
+            Current = saved.Current with
+            {
+                Fields = [],
+                Pages = [],
+                NativeModeOwnerClientSessionId = null,
+                WindowsScopeSessionId = null,
+                PendingStep = null,
+                CpuWriteBatch = null,
+                WindowsWriteProofHash = null
+            },
+            RecoveryScope = new(session.ServiceSessionId, new(), null, 0, null),
+            Unresolved = []
+        };
+        await journal.ReleaseRetainedSessionAsync(saved, released, token);
+        await recoveryStore.WriteAsync(plan, token);
+        ownedFields.Clear();
+        lastSubmittedModeClientSessionId = null;
+        lastSubmittedMode = null;
+        fanOwner = null;
+        fanOwnerClientSessionId = null;
+        windowsScopeSessionId = null;
+        turboBranches.Clear();
+        Volatile.Write(ref controlExecutionState, released.Current!);
+        Interlocked.Exchange(ref clientSessionClosing, 1);
+        var closing = await store.WriteAsync(session with { Phase = ClientControlSessionPhase.Closing }, token, requireExisting: true);
+        Volatile.Write(ref activeClientSession, closing);
+        var completed = await store.WriteAsync(closing with { Phase = ClientControlSessionPhase.Completed }, token, requireExisting: true);
+        Volatile.Write(ref activeClientSession, completed);
+        return SessionCaptured(operationId, completed.Handle, false) with
+        {
+            Mutation = HardwareMutation.NoMutation
+        };
+    }
+
+    private async Task<CommandResult?> TryCompleteVolatileActiveRebootExitAsync(
+        Guid operationId,
+        ClientControlSessionStore store,
+        ClientControlSessionSnapshot session,
+        DateTimeOffset boot,
+        IClientProcessProbe probe,
+        PriorClientClose? explicitClose,
+        Func<bool> fresh,
+        CancellationToken token)
+    {
+        if (journal is null || session.Phase != ClientControlSessionPhase.Active || session.ExitDefaults is not null ||
+            boot <= session.BootStartedAtUtc || !File.Exists(Path.Combine(journal.RootDirectory, "control-execution.json")))
+            return null;
+        if (await CpuOcOwnershipGuard.ReadBlockingOcEvidenceAsync(journal.RootDirectory, token) is not null)
+            return null;
+
+        var hardware = await provider.DiagnoseAsync(token);
+        if (!fresh()) return null;
+        if (hardware.SupportState != DeviceSupportState.Ready || hardware.Identity != session.Identity ||
+            await provider.ReadDeviceRecoveryKeyAsync(hardware.Identity, token) != session.Handle.DeviceKey)
+        {
+            var mismatch = SessionRefused(operationId, ErrorCode.RollbackFailed, true);
+            return mismatch with { Error = mismatch.Error! with { Details = new() { ["clientSessionRecovery"] = "DeviceIdentityMismatch" } } };
+        }
+
+        var cached = await journal.ReadAsync(token);
+        var saved = await new ControlExecutionJournal(journal.RootDirectory).ReadAsync(token);
+        if (!SamePriorJournal(cached, saved) || !PriorScopeMatches(session, saved))
+            return null;
+        if (saved.Current is not { PendingStep: null, CpuWriteBatch: null, WindowsWriteProofHash: null, WindowsScopeSessionId: null } current ||
+            current.Fields is not { Count: > 0 } ||
+            saved.AppliedGpuVoltageBoost is not null || saved.AppliedGpuVoltageLock is not null)
+            return null;
+        if (current.Fields.Keys.Any(k => !k.StartsWith("performance.", StringComparison.Ordinal) && !k.StartsWith("fan.", StringComparison.Ordinal)))
+            return null;
+        if (saved.Unresolved.Any(item =>
+                item.CommandKind is not (nameof(SetFanControlCommand) or nameof(ReleaseFanControlCommand) or nameof(SetStrongCoolingCommand)) ||
+                item.GpuRecovery is not null || item.GpuAttempt is not null ||
+                item.GpuVoltageBoost is not null || item.GpuVoltageLock is not null || item.NativeModeAttempt is not null))
+            return null;
+
+        var fanScope = new FanEcRecoveryScope(session.ServiceSessionId, session.Handle.HardwareEpoch, session.Handle.SessionId, session.OwnerSid, session.Identity);
+        if (saved.FanEcRecovery?.Scope.ClientSessionId == session.Handle.SessionId &&
+            (saved.FanEcRecovery.Scope != fanScope || !ControlExecutionJournal.FanCheckpointComplete(saved.FanEcRecovery.Checkpoint)))
+            return null;
+        bool settleIncompleteVolatileFirmware = false;
+        if (saved.FanFirmwareRecovery?.Scope.ClientSessionId == session.Handle.SessionId)
+        {
+            if (saved.FanFirmwareRecovery.Scope != fanScope ||
+                saved.FanFirmwareRecovery.Observed != saved.FanFirmwareRecovery.Target)
+                return null;
+            settleIncompleteVolatileFirmware = !ControlExecutionJournal.FanFirmwareComplete(saved.FanFirmwareRecovery);
+        }
+
+        var live = await ReadControlBaselineForExecutionAsync(token, true);
+        if (settleIncompleteVolatileFirmware &&
+            live.StrongCooling != (saved.FanFirmwareRecovery!.Target == 1))
+            return null;
+
+        var steps = new List<ExitStep>();
+        if (CaptureCpuRestoration("negativeCurveOptimizer", session.Baseline.CpuTuning) is { } curve)
+            steps.Add(new("performance.negativeCurveOptimizer", null, null, curve, curve) { Status = "Verified" });
+        if (session.Baseline.KeyboardLighting is { } light)
+            steps.Add(new("lighting", SettingRequest.Set(light), SettingRequest.Set(light)) { Status = "Verified" });
+        if (current.Fields.Keys.Any(k => k.StartsWith("fan.", StringComparison.Ordinal)))
+        {
+            var fanMapping = SessionFanMapping(session, saved);
+            bool firmwareOnlyFan = fanMapping is null &&
+                (ControlExecutionJournal.IsFanFirmwareOnlyRecovery(session, saved) || ControlExecutionJournal.IsUnwrittenFailedFanRecovery(session, saved));
+            steps.Add(new("fan", null, SettingRequest.Set("Auto"))
+            {
+                Status = "Verified",
+                FanStrongCoolingTarget = session.Baseline.StrongCooling,
+                FanFirmwareOnly = firmwareOnlyFan,
+                FanMappingOriginalInitialization = fanMapping?.Original,
+                FanMappingTargetWritesStarted = fanMapping?.TargetWritesStarted,
+                FanMappingObservedAfterUtc = fanMapping is null ? null : DateTimeOffset.UtcNow
+            });
+        }
+        if (steps.Count == 0)
+            return null;
+
+        var plan = new ExitPlan(1, session.Handle.SessionId, operationId, steps.ToArray())
+        {
+            GpuRecoveryReady = true
+        };
+        if (!ValidExitPlan(plan))
+            return null;
+
+        var recoveryStore = new AtomicJsonStore(journal.RootDirectory, "client-session-recovery.json");
+        if (File.Exists(recoveryStore.FilePath))
+        {
+            if (new FileInfo(recoveryStore.FilePath).Length > 2 * 1024 * 1024)
+                return null;
+            var archivedPlan = await recoveryStore.ReadAsync<ExitPlan>(token);
+            if (archivedPlan is null || archivedPlan.SessionId == session.Handle.SessionId)
+                return null;
+            await VerifyArchivedPriorExitPlanAsync(session, archivedPlan, token);
+        }
+
+        var latestSession = await store.ReadAsync(token);
+        if (!fresh() || readSystemBootTime is null || await readSystemBootTime(token) != boot ||
+            latestSession is null || latestSession.Phase != ClientControlSessionPhase.Active ||
+            !ClientControlSessionStore.SameCapture(session, latestSession) ||
+            !PriorProcessMatches(session, probe.Observe(session.ProcessId, session.ProcessCreationFileTimeUtc), explicitClose))
+            return null;
+
+        clientSessions ??= store;
+        var released = saved with
+        {
+            Current = current with
+            {
+                Fields = [],
+                Pages = [],
+                NativeModeApplyState = live.PerformanceMode is not null ? ApplyState.Confirmed : current.NativeModeApplyState,
+                NativeMode = live.PerformanceMode ?? current.NativeMode,
+                NativeModeOwnerClientSessionId = null,
+                WindowsScopeSessionId = null,
+                PendingStep = null,
+                CpuWriteBatch = null,
+                WindowsWriteProofHash = null
+            },
+            RecoveryScope = new(session.ServiceSessionId, new(), null, 0, null),
+            Unresolved = [],
+            FanFirmwareRecovery = settleIncompleteVolatileFirmware ? null : saved.FanFirmwareRecovery
+        };
+        await journal.ReleaseRetainedSessionAsync(saved, released, token);
+        await recoveryStore.WriteAsync(plan, token);
+        ownedFields.Clear();
+        lastSubmittedModeClientSessionId = null;
+        lastSubmittedMode = null;
+        fanOwner = null;
+        fanOwnerClientSessionId = null;
+        windowsScopeSessionId = null;
+        turboBranches.Clear();
+        Volatile.Write(ref controlExecutionState, released.Current!);
+        Interlocked.Exchange(ref clientSessionClosing, 1);
+        var closing = await store.WriteAsync(session with { Phase = ClientControlSessionPhase.Closing }, token, requireExisting: true);
+        Volatile.Write(ref activeClientSession, closing);
+        var completed = await store.WriteAsync(closing with { Phase = ClientControlSessionPhase.Completed }, token, requireExisting: true);
+        Volatile.Write(ref activeClientSession, completed);
+        return SessionCaptured(operationId, completed.Handle, false) with
+        {
+            Mutation = HardwareMutation.NoMutation
+        };
+    }
+
+    private async Task<CommandResult?> TryCompleteVolatileClosingRebootExitAsync(
+        Guid operationId,
+        ClientControlSessionStore store,
+        ClientControlSessionSnapshot session,
+        ExitPlan plan,
+        DateTimeOffset boot,
+        IClientProcessProbe probe,
+        PriorClientClose? explicitClose,
+        Func<bool> fresh,
+        CancellationToken token)
+    {
+        if (journal is null || session.Phase != ClientControlSessionPhase.Closing ||
+            boot <= session.BootStartedAtUtc || !File.Exists(Path.Combine(journal.RootDirectory, "control-execution.json")))
+            return null;
+        if (!plan.Steps.All(step => step.Status == "Verified" ||
+                (step.Status == "Conflict" && IsUntouchedLightingStep(step, null)) ||
+                string.Equals(step.Key, "fan", StringComparison.Ordinal)))
+            return null;
+        if (await CpuOcOwnershipGuard.ReadBlockingOcEvidenceAsync(journal.RootDirectory, token) is not null)
+            return null;
+
+        var hardware = await provider.DiagnoseAsync(token);
+        if (!fresh()) return null;
+        if (hardware.SupportState != DeviceSupportState.Ready || hardware.Identity != session.Identity ||
+            await provider.ReadDeviceRecoveryKeyAsync(hardware.Identity, token) != session.Handle.DeviceKey)
+        {
+            var mismatch = SessionRefused(operationId, ErrorCode.RollbackFailed, true);
+            return mismatch with { Error = mismatch.Error! with { Details = new() { ["clientSessionRecovery"] = "DeviceIdentityMismatch" } } };
+        }
+
+        var cached = await journal.ReadAsync(token);
+        var saved = await new ControlExecutionJournal(journal.RootDirectory).ReadAsync(token);
+        if (!SamePriorJournal(cached, saved) || saved.Identity != session.Identity)
+            return null;
+        if (saved.Current is not { PendingStep: null, CpuWriteBatch: null, WindowsWriteProofHash: null, WindowsScopeSessionId: null } current ||
+            current.Pages is null || current.Fields is null ||
+            saved.AppliedGpuVoltageBoost is not null || saved.AppliedGpuVoltageLock is not null ||
+            saved.RecoveryScope is not { } scope || scope.ServiceSessionId != session.ServiceSessionId)
+            return null;
+
+        bool OwnerMatches(string? owner) => owner == session.OwnerSid || owner == AutomaticCatalogOwner(session.OwnerSid);
+        bool lightingVerified = plan.Steps.Any(step => string.Equals(step.Key, "lighting", StringComparison.Ordinal) && step.Status == "Verified");
+        if (current.Fields.Any(pair => pair.Value is null || pair.Value.ClientSessionId != session.Handle.SessionId ||
+                (!pair.Key.StartsWith("fan.", StringComparison.Ordinal) &&
+                 !pair.Key.StartsWith("performance.", StringComparison.Ordinal) &&
+                 !(lightingVerified && pair.Key.StartsWith("lighting.", StringComparison.Ordinal)))))
+            return null;
+        if (scope.Fields.Count != current.Fields.Count || scope.Fields.Any(pair => !current.Fields.ContainsKey(pair.Key) ||
+                !OwnerMatches(pair.Value.OwnerSid) || pair.Value.HardwareEpoch != session.Handle.HardwareEpoch))
+            return null;
+        if (current.NativeModeOwnerClientSessionId is not null && current.NativeModeOwnerClientSessionId != session.Handle.SessionId)
+            return null;
+        if (scope.FanOwnerClientSessionId is not null && scope.FanOwnerClientSessionId != session.Handle.SessionId)
+            return null;
+        if (saved.Unresolved.Any(item => item.Identity != session.Identity ||
+                item.CommandKind is not (nameof(SetFanControlCommand) or nameof(ReleaseFanControlCommand) or nameof(SetStrongCoolingCommand) or "EndClientControlSession") ||
+                item.GpuRecovery is not null || item.GpuAttempt is not null ||
+                item.GpuVoltageBoost is not null || item.GpuVoltageLock is not null || item.NativeModeAttempt is not null ||
+                !(OwnerMatches(item.OwnerSid) || (item.OwnerSid == "service" && item.CommandKind is nameof(ReleaseFanControlCommand) or "EndClientControlSession"))))
+            return null;
+
+        var fanScope = new FanEcRecoveryScope(session.ServiceSessionId, session.Handle.HardwareEpoch, session.Handle.SessionId, session.OwnerSid, session.Identity);
+        bool clearFanEcRecovery = false;
+        if (saved.FanEcRecovery?.Scope.ClientSessionId == session.Handle.SessionId)
+        {
+            if (saved.FanEcRecovery.Scope != fanScope) return null;
+            clearFanEcRecovery = true;
+        }
+        bool clearFanFirmwareRecovery = false;
+        bool verifyIncompleteFirmware = false;
+        if (saved.FanFirmwareRecovery?.Scope.ClientSessionId == session.Handle.SessionId)
+        {
+            if (saved.FanFirmwareRecovery.Scope != fanScope || saved.FanFirmwareRecovery.Observed != saved.FanFirmwareRecovery.Target)
+                return null;
+            verifyIncompleteFirmware = !ControlExecutionJournal.FanFirmwareComplete(saved.FanFirmwareRecovery);
+            clearFanFirmwareRecovery = verifyIncompleteFirmware;
+        }
+
+        var live = await ReadControlBaselineForExecutionAsync(token, true);
+        if (verifyIncompleteFirmware && live.StrongCooling != (saved.FanFirmwareRecovery!.Target == 1))
+            return null;
+
+        var recoveryStore = new AtomicJsonStore(journal.RootDirectory, "client-session-recovery.json");
+        var latestPlan = await recoveryStore.ReadAsync<ExitPlan>(token);
+        var latestSession = await store.ReadAsync(token);
+        if (!fresh() || readSystemBootTime is null || await readSystemBootTime(token) != boot ||
+            latestSession is null || latestSession.Phase != ClientControlSessionPhase.Closing ||
+            !ClientControlSessionStore.SameCapture(session, latestSession) ||
+            !JsonElement.DeepEquals(JsonSerializer.SerializeToElement(plan), JsonSerializer.SerializeToElement(latestPlan)) ||
+            !PriorProcessMatches(session, probe.Observe(session.ProcessId, session.ProcessCreationFileTimeUtc), explicitClose))
+            return null;
+
+        clientSessions ??= store;
+        if (plan.Steps.Any(step => step.Status == "Conflict" &&
+                (IsUntouchedLightingStep(step, null) || string.Equals(step.Key, "fan", StringComparison.Ordinal))))
+        {
+            var settledPlan = plan with
+            {
+                Steps = plan.Steps.Select(step =>
+                    step.Status == "Conflict" &&
+                    (IsUntouchedLightingStep(step, null) || string.Equals(step.Key, "fan", StringComparison.Ordinal))
+                        ? step with { Status = "Verified" }
+                        : step).ToArray()
+            };
+            await recoveryStore.WriteAsync(settledPlan, token);
+        }
+
+        var released = saved with
+        {
+            Current = current with
+            {
+                Fields = [],
+                Pages = [],
+                NativeModeApplyState = live.PerformanceMode is not null ? ApplyState.Confirmed : current.NativeModeApplyState,
+                NativeMode = live.PerformanceMode ?? current.NativeMode,
+                NativeModeOwnerClientSessionId = null,
+                WindowsScopeSessionId = null,
+                PendingStep = null,
+                CpuWriteBatch = null,
+                WindowsWriteProofHash = null
+            },
+            RecoveryScope = new(session.ServiceSessionId, new(), null, 0, null),
+            Unresolved = [],
+            FanEcRecovery = clearFanEcRecovery ? null : saved.FanEcRecovery,
+            FanFirmwareRecovery = clearFanFirmwareRecovery ? null : saved.FanFirmwareRecovery
+        };
+        await journal.ReleaseRetainedSessionAsync(saved, released, token);
+        ownedFields.Clear();
+        lastSubmittedModeClientSessionId = null;
+        lastSubmittedMode = null;
+        fanOwner = null;
+        fanOwnerClientSessionId = null;
+        windowsScopeSessionId = null;
+        turboBranches.Clear();
+        Volatile.Write(ref controlExecutionState, released.Current!);
+        Interlocked.Exchange(ref clientSessionClosing, 1);
+        var completed = await store.WriteAsync(session with { Phase = ClientControlSessionPhase.Completed }, token, requireExisting: true);
+        Volatile.Write(ref activeClientSession, completed);
+        return SessionCaptured(operationId, completed.Handle, false) with
+        {
+            Mutation = HardwareMutation.NoMutation
         };
     }
 }

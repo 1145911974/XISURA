@@ -302,6 +302,35 @@ public sealed class V35Mp1AdmissionTests
         Assert.IsFalse(Fields(provider, cpu).Single(item => item.Key == "edcCurrentMilliamps").Writable);
     }
 
+    [TestMethod]
+    public void Verified_v39_profile_grants_independent_scalars_and_rejects_mismatched_pm_table()
+    {
+        using var provider = new WindowsHomeHardwareProvider(() => { }, () => { }, () => []);
+        var v39Identity = Identity with { BiosVersion = "MRID6_23_P_V39" };
+        var limits = new AdvancedCpuTuningPlan(PptWatts: 120, TdcCurrentMilliamps: 108000, EdcCurrentMilliamps: 160000, Mp1TemperatureC: 99);
+        var cpu = Cpu with { AdvancedLimits = limits };
+        Seed(provider);
+        Set(provider, "identity", v39Identity);
+        Set(provider, "smuLimitCache", new CpuSmuLimitSnapshot(limits, null, 0x540108));
+
+        var fields = Fields(provider, cpu);
+        foreach (string key in new[] { "pptWatts", "mp1TemperatureC", "tdcCurrentMilliamps", "edcCurrentMilliamps" })
+        {
+            var scalar = fields.Single(item => item.Key == key);
+            Assert.IsTrue(scalar.Readable && scalar.Writable, $"{key} should be writable on MRID6_23_P_V39 + 0x540108");
+        }
+
+        // Mismatched PM table (0x540105 on V39) or unknown BIOS must still be rejected.
+        Set(provider, "smuLimitCache", new CpuSmuLimitSnapshot(limits, null, 0x540105));
+        foreach (string key in new[] { "pptWatts", "mp1TemperatureC", "tdcCurrentMilliamps", "edcCurrentMilliamps" })
+            Assert.IsFalse(Fields(provider, cpu).Single(item => item.Key == key).Writable);
+
+        Set(provider, "identity", Identity with { BiosVersion = "MRID6_23_P_V99" });
+        Set(provider, "smuLimitCache", new CpuSmuLimitSnapshot(limits, null, 0x540108));
+        foreach (string key in new[] { "pptWatts", "mp1TemperatureC", "tdcCurrentMilliamps", "edcCurrentMilliamps" })
+            Assert.IsFalse(Fields(provider, cpu).Single(item => item.Key == key).Writable);
+    }
+
     private static void Seed(WindowsHomeHardwareProvider provider)
     {
         Set(provider, "identity", Identity);

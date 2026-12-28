@@ -1,4 +1,4 @@
-﻿using Jiaolong.Contracts.Models;
+using Jiaolong.Contracts.Models;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -29,9 +29,11 @@ public sealed partial class TrayQuickConsoleWindow : Window
     private readonly Action displayOffRequested;
     private readonly Action openMainWindowRequested;
     private readonly Action<QuickSettingKind, bool> quickSettingRequested;
+    private readonly Action<QuickSettingKind>? quickActionRequested;
     private readonly Dictionary<QuickSettingKind, bool?> quickSettings = new();
     private readonly Dictionary<QuickSettingKind, Button> quickButtons = new();
-    private readonly Dictionary<QuickSettingKind, (Image Icon, ProgressRing Pending)> quickVisuals = new();
+    private readonly Dictionary<QuickSettingKind, (KineticIcon Icon, ProgressRing Pending)> quickVisuals = new();
+    private readonly Dictionary<QuickSettingKind, bool> quickSelectedStates = new();
     private readonly Dictionary<string, BitmapImage> quickIconCache = new(StringComparer.Ordinal);
     private readonly HashSet<QuickSettingKind> pendingQuickSettings = new();
     private QuickMenuLayout? trayQuickMenuLayout;
@@ -51,6 +53,7 @@ public sealed partial class TrayQuickConsoleWindow : Window
     private bool configured;
     private bool isVisible;
     private bool isClosing;
+    private bool hasBeenShown;
     private bool allowWindowClose;
     private bool windowClosed;
     private int warmupFrames;
@@ -58,7 +61,10 @@ public sealed partial class TrayQuickConsoleWindow : Window
     private double transitionFrom;
     private bool reducedMotion;
 
-    public TrayQuickConsoleWindow(Action<PrototypePerformanceMode> modeRequested, Action<string> customProfileRequested, Action editQuickMenuRequested, Action<bool> adaptiveRequested, Action strongCoolingRequested, Action displayOffRequested, Action openMainWindowRequested, Action<QuickSettingKind, bool> quickSettingRequested)
+    public event Action<bool>? ConsoleVisibilityChanged;
+    public bool IsConsoleVisible => isVisible;
+
+    public TrayQuickConsoleWindow(Action<PrototypePerformanceMode> modeRequested, Action<string> customProfileRequested, Action editQuickMenuRequested, Action<bool> adaptiveRequested, Action strongCoolingRequested, Action displayOffRequested, Action openMainWindowRequested, Action<QuickSettingKind, bool> quickSettingRequested, Action<QuickSettingKind>? quickActionRequested = null)
     {
         this.modeRequested = modeRequested ?? throw new ArgumentNullException(nameof(modeRequested));
         ArgumentNullException.ThrowIfNull(customProfileRequested);
@@ -68,8 +74,11 @@ public sealed partial class TrayQuickConsoleWindow : Window
         this.displayOffRequested = displayOffRequested ?? throw new ArgumentNullException(nameof(displayOffRequested));
         this.openMainWindowRequested = openMainWindowRequested ?? throw new ArgumentNullException(nameof(openMainWindowRequested));
         this.quickSettingRequested = quickSettingRequested ?? throw new ArgumentNullException(nameof(quickSettingRequested));
+        this.quickActionRequested = quickActionRequested;
         InitializeComponent();
         PopulateQuickMenu();
+        RefreshDisplayRefreshRateLabel();
+        RefreshPowerModeLabel();
         ConfigureWindow();
         freshnessTimer.Tick += (_, _) => RefreshTelemetry();
         AppWindow.Closing += (_, args) =>
@@ -78,7 +87,21 @@ public sealed partial class TrayQuickConsoleWindow : Window
             args.Cancel = true;
             HideImmediately();
         };
-        Closed += (_, _) => { windowClosed = true; isVisible = false; freshnessTimer.Stop(); StopEntrance(); themeTransition?.Stop(); themeTransition = null; StopSelectorTransition(); StopPaletteTransition(); themeIconTransition?.Stop(); themeIconTransition = null; };
+        Closed += (_, _) =>
+        {
+            windowClosed = true;
+            bool wasVisible = isVisible;
+            isVisible = false;
+            freshnessTimer.Stop();
+            StopEntrance();
+            themeTransition?.Stop();
+            themeTransition = null;
+            StopSelectorTransition();
+            StopPaletteTransition();
+            themeIconTransition?.Stop();
+            themeIconTransition = null;
+            if (wasVisible) ConsoleVisibilityChanged?.Invoke(false);
+        };
         ConsoleSurface.SizeChanged += (_, _) =>
         {
             SelectorPanel.MaxHeight = Math.Max(40, ConsoleSurface.ActualHeight - 145);
@@ -87,6 +110,11 @@ public sealed partial class TrayQuickConsoleWindow : Window
         ConsoleSurface.ActualThemeChanged += (_, _) => { if (!changingTrayTheme && ConsoleRoot.RequestedTheme == ElementTheme.Default) { RefreshThemePalette(false); RefreshVisualState(false); } };
         Activated += (_, args) =>
         {
+            if (args.WindowActivationState != WindowActivationState.Deactivated)
+            {
+                RefreshDisplayRefreshRateLabel();
+                RefreshPowerModeLabel();
+            }
             if (isVisible && !IsModalActionPending && args.WindowActivationState == WindowActivationState.Deactivated) HideAnimated();
         };
         ConsoleSurface.KeyDown += (_, args) =>
@@ -135,10 +163,11 @@ public sealed partial class TrayQuickConsoleWindow : Window
             button.MinHeight = 60;
             button.Click += OnQuickSettingClick;
             quickButtons[kind] = button;
-            var icon = new Image { Source = TrayQuickIcon(kind), Width = 22, Height = 22, Stretch = Stretch.Uniform };
+            var icon = new KineticIcon { IconKind = KineticIcon.FromQuickSetting(kind), Width = 22, Height = 22, IsLightTheme = trayTheme == "light" };
+            var iconHost = new Grid { Width = 22, Height = 22, Children = { icon } };
             var pending = new ProgressRing { IsActive = false, Visibility = Visibility.Collapsed, Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
             var content = new Grid();
-            content.Children.Add(new StackPanel { Spacing = 5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { icon, new TextBlock { Text = QuickSettingLabel(kind), FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center, Foreground = TrayBrush("TrayTextBrush"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } } });
+            content.Children.Add(new StackPanel { Spacing = 5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { iconHost, new TextBlock { Text = QuickSettingLabel(kind), FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center, Foreground = TrayBrush("TrayTextBrush"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } } });
             content.Children.Add(pending);
             button.Content = content;
             quickVisuals[kind] = (icon, pending);
@@ -156,7 +185,7 @@ public sealed partial class TrayQuickConsoleWindow : Window
             ? Visibility.Collapsed : Visibility.Visible;
         var enabled = quickSettings.GetValueOrDefault(kind);
         var pending = pendingQuickSettings.Contains(kind);
-        bool action = kind == QuickSettingKind.DisplayOff;
+        bool action = QuickMenuCatalog.CreateDefault().FirstOrDefault(item => item.Kind == kind)?.IsAction == true;
         bool supported = QuickMenuCatalog.IsLocal(kind) || serviceConnected && (availableQuickSettings?.Contains(kind) ?? true) ||
             QuickMenuCatalog.IsInteractiveRadioAvailable(kind, sessionReadOnly, availableQuickSettings?.Contains(kind) == true);
         button.IsEnabled = true;
@@ -168,9 +197,12 @@ public sealed partial class TrayQuickConsoleWindow : Window
         button.BorderBrush = selected ? AccentStroke() : TrayBrush("TrayStrokeBrush");
         button.Foreground = foreground;
         var visual = quickVisuals[kind];
-        var source = TrayQuickIcon(kind);
-        if (!ReferenceEquals(visual.Icon.Source, source)) visual.Icon.Source = source;
-        visual.Icon.Opacity = pending ? .5 : 1;
+        visual.Icon.IsLightTheme = trayTheme == "light";
+        bool isActive = selected && !action;
+        bool changed = !quickSelectedStates.TryGetValue(kind, out var previous) || previous != isActive;
+        quickSelectedStates[kind] = isActive;
+        visual.Icon.SetActive(isActive, animate: changed && isVisible, reducedMotion: reducedMotion);
+        visual.Icon.Opacity = pending ? 0.5 : 1.0;
         visual.Pending.IsActive = pending;
         visual.Pending.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
         var state = pending ? "正在执行" : action ? "执行一次" : !enabled.HasValue ? "状态未读取" : kind is QuickSettingKind.FnLock or QuickSettingKind.Fn or QuickSettingKind.WinKey ? selected ? "已锁定" : "未锁定" : selected ? "已启用" : "已停用";
@@ -185,10 +217,18 @@ public sealed partial class TrayQuickConsoleWindow : Window
         SetConfirmedSelection(id, confirmedPreset is { } key && key.Mode == id ? key : null);
     }
 
-    private BitmapImage TrayQuickIcon(QuickSettingKind kind)
+    private BitmapImage TrayQuickIcon(QuickSettingKind kind, bool active = false)
     {
-        string source = QuickMenuCatalog.CreateDefault().First(item => item.Kind == kind).IconSource;
-        if (trayTheme == "light") source = source.Replace(".png", "Light.png", StringComparison.Ordinal);
+        string source = QuickMenuCatalog.CreateDefault().FirstOrDefault(item => item.Kind == kind)?.IconSource
+            ?? "ms-appx:///Assets/QuickMenu/QuickWifi.png";
+        string suffix = (trayTheme == "light", active) switch
+        {
+            (true, true) => "LightActive.png",
+            (true, false) => "Light.png",
+            (false, true) => "Active.png",
+            (false, false) => ".png",
+        };
+        source = source.Replace(".png", suffix, StringComparison.Ordinal);
         if (!quickIconCache.TryGetValue(source, out var image)) quickIconCache[source] = image = new BitmapImage(new Uri(source));
         return image;
     }
@@ -318,6 +358,112 @@ public sealed partial class TrayQuickConsoleWindow : Window
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => Navigate("settings");
     private void OnFanClick(object sender, RoutedEventArgs e) => OpenSelector("fan", FanOverlayButton);
+    public event Action<int>? RefreshRateChanged;
+    public event Action<WindowsPowerMode>? PowerModeChanged;
+    private DateTimeOffset batteryTooltipUpdatedAt;
+    private int batteryTooltipLoading;
+
+    public void RefreshPowerModeLabel()
+    {
+        if (TrayPowerModeButton is null || TrayPowerModeText is null) return;
+        var current = WindowsPowerModeService.ReadCurrentMode();
+        if (current is not WindowsPowerMode mode)
+        {
+            TrayPowerModeButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+        TrayPowerModeButton.Visibility = Visibility.Visible;
+        TrayPowerModeText.Text = mode switch
+        {
+            WindowsPowerMode.BestPowerEfficiency => "能效",
+            WindowsPowerMode.BestPerformance => "性能",
+            _ => "平衡"
+        };
+        ToolTipService.SetToolTip(TrayPowerModeButton,
+            $"Windows 电源模式：{WindowsPowerModeService.DisplayName(mode)}（点击切换）");
+    }
+
+    private void OnTrayPowerModeClick(object sender, RoutedEventArgs e)
+    {
+        var current = WindowsPowerModeService.ReadCurrentMode();
+        if (current is not WindowsPowerMode mode)
+        {
+            TrayPowerModeButton.Visibility = Visibility.Collapsed;
+            ShowStatus("系统不支持 Windows 电源模式切换");
+            return;
+        }
+        var next = mode switch
+        {
+            WindowsPowerMode.BestPowerEfficiency => WindowsPowerMode.Balanced,
+            WindowsPowerMode.Balanced => WindowsPowerMode.BestPerformance,
+            _ => WindowsPowerMode.BestPowerEfficiency
+        };
+        if (!WindowsPowerModeService.TrySetMode(next, out string? error))
+        {
+            ShowStatus(error ?? "电源模式切换失败");
+            return;
+        }
+        RefreshPowerModeLabel();
+        PowerModeChanged?.Invoke(next);
+    }
+
+    private async Task RefreshBatteryTooltipAsync()
+    {
+        if (PowerSourceText is null) return;
+        if (DateTimeOffset.UtcNow - batteryTooltipUpdatedAt < TimeSpan.FromSeconds(60)) return;
+        if (Interlocked.CompareExchange(ref batteryTooltipLoading, 1, 0) != 0) return;
+        try
+        {
+            var snapshot = await Task.Run(WindowsBatteryHealthReader.Read);
+            batteryTooltipUpdatedAt = DateTimeOffset.UtcNow;
+            string tip = $"{snapshot.FormatHealthSummary()} · {snapshot.FormatCycleSummary()}";
+            if (DispatcherQueue.HasThreadAccess) ToolTipService.SetToolTip(PowerSourceText, tip);
+            else DispatcherQueue.TryEnqueue(() => ToolTipService.SetToolTip(PowerSourceText, tip));
+        }
+        catch (Exception ex)
+        {
+            AppRuntimeLog.Write($"Tray battery tooltip refresh failed: {ex.Message}");
+        }
+        finally
+        {
+            Volatile.Write(ref batteryTooltipLoading, 0);
+        }
+    }
+
+    public void RefreshDisplayRefreshRateLabel()
+    {
+        var rates = DisplayRefreshRateService.ReadSupportedRefreshRates();
+        if (rates.Count < 2)
+        {
+            TrayRefreshRateButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+        TrayRefreshRateButton.Visibility = Visibility.Visible;
+        var current = DisplayRefreshRateService.ReadCurrentRefreshRate();
+        TrayRefreshRateText.Text = current is { } hz ? $"{hz} Hz" : "-- Hz";
+    }
+
+    private void OnRefreshRateClick(object sender, RoutedEventArgs e)
+    {
+        var rates = DisplayRefreshRateService.ReadSupportedRefreshRates();
+        if (rates.Count < 2)
+        {
+            TrayRefreshRateButton.Visibility = Visibility.Collapsed;
+            ShowStatus("当前显示器未提供多档刷新率");
+            return;
+        }
+        var current = DisplayRefreshRateService.ReadCurrentRefreshRate();
+        int min = rates.Min();
+        int max = rates.Max();
+        int target = current is { } hz && hz > min ? min : max;
+        if (!DisplayRefreshRateService.TrySetRefreshRate(target, out string? error))
+        {
+            ShowStatus(error ?? "刷新率切换失败");
+            return;
+        }
+        TrayRefreshRateText.Text = $"{target} Hz";
+        RefreshRateChanged?.Invoke(target);
+    }
     private void Navigate(string page) { if (navigateRequested is not null) navigateRequested(page); else openMainWindowRequested(); }
     private void OnDisplayOffClick(object sender, RoutedEventArgs e) { HideImmediately(); displayOffRequested(); }
     private void OnOpenMainClick(object sender, RoutedEventArgs e) => openMainWindowRequested();
@@ -338,7 +484,16 @@ public sealed partial class TrayQuickConsoleWindow : Window
     {
         if (sender is not Button { Tag: QuickSettingKind setting }) return;
         if (pendingQuickSettings.Contains(setting)) { ShowStatus($"正在确认{QuickSettingLabel(setting)}…"); return; }
-        if (setting == QuickSettingKind.DisplayOff) { HideImmediately(); displayOffRequested(); return; }
+        bool isAction = QuickMenuCatalog.CreateDefault().FirstOrDefault(item => item.Kind == setting)?.IsAction == true;
+        if (isAction)
+        {
+            if (quickVisuals.TryGetValue(setting, out var actionVisual))
+                actionVisual.Icon.TriggerPulse(reducedMotion);
+            HideImmediately();
+            if (setting == QuickSettingKind.DisplayOff) displayOffRequested();
+            else quickActionRequested?.Invoke(setting);
+            return;
+        }
         bool supported = QuickMenuCatalog.IsLocal(setting) || serviceConnected && (availableQuickSettings?.Contains(setting) ?? true) ||
             QuickMenuCatalog.IsInteractiveRadioAvailable(setting, sessionReadOnly, availableQuickSettings?.Contains(setting) == true);
         if (!supported)
@@ -347,13 +502,39 @@ public sealed partial class TrayQuickConsoleWindow : Window
             return;
         }
         if (!quickSettings.TryGetValue(setting, out var enabled) || enabled is null) { ShowStatus("当前服务未返回此开关状态"); return; }
-        SetQuickSettingBusy(setting, true);
-        ShowStatus($"正在确认{QuickSettingLabel(setting)}…");
+        if (!QuickMenuCatalog.IsLocal(setting))
+        {
+            SetQuickSettingBusy(setting, true);
+            ShowStatus($"正在确认{QuickSettingLabel(setting)}…");
+        }
         if (setting == QuickSettingKind.StrongCooling) strongCoolingRequested();
         else quickSettingRequested(setting, HomeQuickSettingSemantics.ToUiEnabled(setting, !enabled.Value));
     }
 
-    private static string QuickSettingLabel(QuickSettingKind kind) => kind switch { QuickSettingKind.Wifi => "Wi-Fi", QuickSettingKind.Bluetooth => "蓝牙", QuickSettingKind.Touchpad => "触控板", QuickSettingKind.WinKey => "Win 键锁", QuickSettingKind.Fn or QuickSettingKind.FnLock => "Fn 锁", QuickSettingKind.NumLock => "NumLock", QuickSettingKind.CapsLock => "CapsLock", QuickSettingKind.LidLogo => "A 面标志", QuickSettingKind.StrongCooling => "一键强冷", QuickSettingKind.DisplayOff => "息屏", _ => kind.ToString() };
+    private static string QuickSettingLabel(QuickSettingKind kind) => kind switch
+    {
+        QuickSettingKind.Wifi => "Wi-Fi",
+        QuickSettingKind.Bluetooth => "蓝牙",
+        QuickSettingKind.Touchpad => "触控板",
+        QuickSettingKind.WinKey => "Win 键锁",
+        QuickSettingKind.Fn or QuickSettingKind.FnLock => "Fn 锁",
+        QuickSettingKind.NumLock => "NumLock",
+        QuickSettingKind.CapsLock => "CapsLock",
+        QuickSettingKind.LidLogo => "A 面标志",
+        QuickSettingKind.StrongCooling => "一键强冷",
+        QuickSettingKind.Osd => "OSD 提示",
+        QuickSettingKind.RefreshRate => "高刷切换",
+        QuickSettingKind.AdaptiveMode => "自动调度",
+        QuickSettingKind.KeyboardBacklight => "键盘背光",
+        QuickSettingKind.SystemMute => "系统静音",
+        QuickSettingKind.MicrophoneMute => "麦克风静音",
+        QuickSettingKind.KeepAwake => "防休眠",
+        QuickSettingKind.AlwaysOnTop => "窗口置顶",
+        QuickSettingKind.DisplayOff => "息屏",
+        QuickSettingKind.Screenshot => "快捷截图",
+        QuickSettingKind.LockScreen => "一键锁屏",
+        _ => kind.ToString()
+    };
 
 
     [DllImport("user32.dll")]
@@ -377,6 +558,9 @@ public sealed partial class TrayQuickConsoleWindow : Window
         // Shell can deliver both button-up and selection for the same gesture.
         if (isVisible && !isClosing && !changingDisplay) return;
         PopulateQuickMenu();
+        RefreshDisplayRefreshRateLabel();
+        RefreshPowerModeLabel();
+        _ = RefreshBatteryTooltipAsync();
         CloseSelector(false);
         RefreshVisualState(false);
         freshnessTimer.Start();
@@ -388,6 +572,7 @@ public sealed partial class TrayQuickConsoleWindow : Window
             return;
         }
         SetWindowOpacity(0);
+        if (hasBeenShown) AppWindow.Show(false);
         dockWorkArea = workArea;
         // Move onto the target monitor before reading its per-window DPI.
         AppWindow.Move(new PointInt32(workArea.X, workArea.Y));
@@ -402,13 +587,16 @@ public sealed partial class TrayQuickConsoleWindow : Window
         entranceDistance = Math.Max(6, (int)Math.Round(10 * GetDpiForWindow(WindowNative.GetWindowHandle(this)) / 96d));
         AppWindow.Move(dockPosition);
         ConsoleSurface.Opacity = 1;
+        bool wasVisible = isVisible;
         isVisible = true;
         visibilityProgress = 0;
         ConsoleSurface.IsHitTestVisible = true;
         ApplyChrome();
         AppWindow.Show();
+        hasBeenShown = true;
         Activate();
         SetForegroundWindow(WindowNative.GetWindowHandle(this));
+        if (!wasVisible) ConsoleVisibilityChanged?.Invoke(true);
         if (animate && isVisible)
         {
             BeginTransition(false);
@@ -428,12 +616,14 @@ public sealed partial class TrayQuickConsoleWindow : Window
         themeTransition?.Stop(); themeTransition = null; accentTargets = null;
         RefreshVisualState(false);
         AnimateThemeIcon(false);
+        bool wasVisible = isVisible;
         isVisible = false;
         isClosing = false;
         AppWindow.Hide();
         visibilityProgress = 0;
         SetWindowOpacity(0);
         ConsoleSurface.Opacity = 1;
+        if (wasVisible) ConsoleVisibilityChanged?.Invoke(false);
     }
 
     private void HideAnimated()
@@ -506,7 +696,7 @@ public sealed partial class TrayQuickConsoleWindow : Window
             return;
         }
         if (warmupFrames > 0) { warmupFrames--; entranceClock.Restart(); return; }
-        double progress = Math.Clamp(entranceClock.Elapsed.TotalMilliseconds / (isClosing ? 340 : 420), 0, 1);
+        double progress = Math.Clamp(entranceClock.Elapsed.TotalMilliseconds / (isClosing ? 150 : 210), 0, 1);
         double eased = isClosing ? progress * progress * progress : 1 - Math.Pow(1 - progress, 3);
         visibilityProgress = transitionFrom + ((isClosing ? 0 : 1) - transitionFrom) * eased;
         ApplyMotionFrame();
@@ -517,7 +707,12 @@ public sealed partial class TrayQuickConsoleWindow : Window
 
     private void ApplyMotionFrame()
     {
-        // Fade the HWND as one surface; child-only motion separates text from its panel.
+        // Fade and smoothly glide the HWND as one surface; keeps Acrylic backdrop cohesive.
+        if (entranceDistance > 0 && (dockPosition.X != 0 || dockPosition.Y != 0))
+        {
+            int offsetY = (int)Math.Round((1d - visibilityProgress) * entranceDistance);
+            AppWindow.Move(new PointInt32(dockPosition.X, dockPosition.Y + offsetY));
+        }
         SetWindowOpacity(visibilityProgress);
     }
 

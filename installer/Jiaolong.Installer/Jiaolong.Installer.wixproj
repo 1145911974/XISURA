@@ -30,8 +30,12 @@
   <Target Name="ValidateOfflinePayload" BeforeTargets="CoreCompile" DependsOnTargets="PublishJiaolongPayloads">
     <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Copy-VCRuntime.ps1&quot; -Destination &quot;$(PayloadPublishDir)&quot;" />
     <ItemGroup>
+      <UnsupportedSdkLocaleDirs Include="$(PayloadPublishDir)\mi-NZ;$(PayloadPublishDir)\ug-CN;$(PayloadPublishDir)\gd-gb;$(PayloadPublishDir)\fil-PH;$(PayloadPublishDir)\kok-IN;$(PayloadPublishDir)\quz-PE" />
+      <UnusedRuntimeArtifacts Include="$(PayloadPublishDir)\libMonoPosixHelper.dll;$(PayloadPublishDir)\mscordaccore.dll;$(PayloadPublishDir)\mscordbi.dll;$(PayloadPublishDir)\createdump.exe;$(PayloadPublishDir)\*.winmd" />
       <RequiredOfflineRuntime Include="$(PayloadPublishDir)\Jiaolong.ControlCenter.exe;$(PayloadPublishDir)\Jiaolong.Service.exe;$(PayloadPublishDir)\Microsoft.UI.Xaml.dll;$(PayloadPublishDir)\Microsoft.WindowsAppRuntime.dll;$(PayloadPublishDir)\DWriteCore.dll;$(PayloadPublishDir)\coreclr.dll;$(PayloadPublishDir)\hostfxr.dll;$(PayloadPublishDir)\vcruntime140.dll" />
     </ItemGroup>
+    <RemoveDir Directories="@(UnsupportedSdkLocaleDirs)" />
+    <Delete Files="@(UnusedRuntimeArtifacts)" />
     <Error Condition="!Exists('%(RequiredOfflineRuntime.Identity)')" Text="The offline installer payload is incomplete: %(RequiredOfflineRuntime.Identity). Publish both applications as self-contained into PayloadPublishDir before packaging." />
   </Target>
 </Project>

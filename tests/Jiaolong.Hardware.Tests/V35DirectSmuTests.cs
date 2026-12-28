@@ -25,8 +25,18 @@ public sealed class V35DirectSmuTests
         Assert.AreEqual(120.125d, await transport.ReadFieldAsync(CpuTuningField.PptWatts, CancellationToken.None));
         Assert.AreEqual(99, await transport.ReadFieldAsync(CpuTuningField.Mp1TemperatureC, CancellationToken.None));
         smu.Version = 0x540108;
+        await transport.WriteFieldAsync(CpuTuningField.PptWatts, 110d, CancellationToken.None);
+        await transport.WriteFieldAsync(CpuTuningField.TdcCurrentMilliamps, 107000, CancellationToken.None);
+        await transport.WriteFieldAsync(CpuTuningField.EdcCurrentMilliamps, 159000, CancellationToken.None);
+        CollectionAssert.AreEqual(new RyzenSmuLimitWrite[]
+        {
+            new(true, 0x3E, 110000),
+            new(true, 0x3C, 107000),
+            new(true, 0x3D, 159000)
+        }, smu.Writes.Skip(5).ToArray());
+        smu.Version = 0x540199;
         await Assert.ThrowsAsync<ArgumentException>(async () => await transport.WriteFieldAsync(CpuTuningField.PptWatts, 120d, CancellationToken.None));
-        Assert.AreEqual(5, smu.Writes.Count);
+        Assert.AreEqual(8, smu.Writes.Count);
     }
 
     [TestMethod]

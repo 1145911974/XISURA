@@ -1,4 +1,5 @@
 using Jiaolong.Contracts.Models;
+using Microsoft.UI.Xaml;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
@@ -47,6 +48,7 @@ public sealed class QuickMenuOption(QuickMenuItem item) : INotifyPropertyChanged
     }
 
     public string AvailabilityText => IsAvailable ? string.Empty : "当前设备不可用";
+    public Visibility AvailabilityVisibility => IsAvailable ? Visibility.Collapsed : Visibility.Visible;
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
@@ -55,7 +57,10 @@ public sealed class QuickMenuOption(QuickMenuItem item) : INotifyPropertyChanged
         field = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         if (propertyName == nameof(IsAvailable))
+        {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailabilityText)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailabilityVisibility)));
+        }
     }
 }
 

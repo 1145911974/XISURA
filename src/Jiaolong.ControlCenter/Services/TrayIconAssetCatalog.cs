@@ -15,7 +15,7 @@ public static class TrayIconAssetCatalog
         if (pendingMode is { } requested && Enum.IsDefined(requested)) return requested;
         if (!connected || controls?.ModeEvidence is not { } evidence ||
             now - evidence.CapturedAtUtc < TimeSpan.FromSeconds(-1) || now - evidence.CapturedAtUtc > TimeSpan.FromSeconds(3)) return previousMode;
-        if (ReadbackConfirmed(controls) && controls.ExecutionState is { NativeModeApplyState: ApplyState.Confirmed } execution &&
+        if (controls.ExecutionState is { NativeModeApplyState: ApplyState.Confirmed or ApplyState.SubmittedUnverified } execution &&
             execution.NativeMode == evidence.ParsedMode)
             return execution.LogicalMode;
         return evidence.ParsedMode switch

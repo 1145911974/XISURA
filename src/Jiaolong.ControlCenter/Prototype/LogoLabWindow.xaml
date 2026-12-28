@@ -114,6 +114,6 @@
             </ScrollViewer>
         </Grid>
 
-        <InfoBar x:Name="StatusInfo" Grid.Row="2" Margin="20,0,20,20" IsOpen="False" IsClosable="True" />
+        <InfoBar x:Name="StatusInfo" Grid.Row="2" Margin="20,0,20,20" CornerRadius="16" IsOpen="False" IsClosable="True" />
     </Grid>
 </Window>

@@ -56,18 +56,19 @@ public static class RyzenSmuAdvancedLimits
 
     internal static RyzenSmuLimitWrite BuildField(CpuTuningField field, object? value, bool restoring, uint pmTableVersion = 0)
     {
-        bool directPpt = field == CpuTuningField.PptWatts && pmTableVersion == 0x540105;
+        bool dragonRangeDirectTable = pmTableVersion is 0x540105 or 0x540108;
+        bool directPpt = field == CpuTuningField.PptWatts && dragonRangeDirectTable;
         if (directPpt && value is double power && (!double.IsFinite(power) || Math.Abs(power * 1000 - Math.Round(power * 1000)) > 0.000001))
             throw new ArgumentException("advancedCpuLimitPrecisionInvalid", nameof(value));
-        // 120W is the observed V35 native Turbo PPT, not a hardware safety rating.
+        // 120W is the observed stock Turbo PPT on V35/V39, not a hardware safety rating.
         if (directPpt && !restoring)
             return value is double target && target is >= 45 and <= 120
                 ? new(true, 0x3E, checked((uint)Math.Round(target * 1000)))
                 : throw new ArgumentOutOfRangeException(nameof(value));
         RyzenSmuLimitWrite Route(RyzenSmuLimitWrite write) => directPpt ? write with { Mp1 = true, Command = 0x3E, FallbackRsmu = null }
-            : field == CpuTuningField.TdcCurrentMilliamps && pmTableVersion == 0x540105
+            : field == CpuTuningField.TdcCurrentMilliamps && dragonRangeDirectTable
                 ? write with { Mp1 = true, Command = 0x3C, FallbackRsmu = null }
-            : field == CpuTuningField.EdcCurrentMilliamps && pmTableVersion == 0x540105
+            : field == CpuTuningField.EdcCurrentMilliamps && dragonRangeDirectTable
                 ? write with { Mp1 = true, Command = 0x3D, FallbackRsmu = null } : write;
         var plan = field switch
         {

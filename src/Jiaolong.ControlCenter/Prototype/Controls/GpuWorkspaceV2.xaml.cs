@@ -169,7 +169,77 @@ public sealed partial class GpuWorkspaceV2 : UserControl
     }
 
     private async void OnSavePresetRequested(object? sender, EventArgs e)
-        => await SaveGpuPresetAsync();
+    {
+        await Jiaolong_ControlCenter.Services.AsyncUiGuard.RunAsync(async () =>
+        {
+            await SaveGpuPresetAsync();
+        }, "GpuWorkspaceV2.OnSavePresetRequested", "保存显卡预设失败，请重试。");
+    }
+
+    public void HydrateTelemetryHistory(IReadOnlyList<HardwareSnapshot> history)
+    {
+        if (history.Count == 0) return;
+        TemperatureTrendCurve.HydrateHistory(history.Select(s => (s.CapturedAtUtc, s.GpuTemperatureC)).ToArray());
+        UsageTrendCurve.HydrateHistory(history.Select(s => (s.CapturedAtUtc, s.GpuUsagePercent)).ToArray());
+        PowerTrendCurve.HydrateHistory(history.Select(s => (s.CapturedAtUtc, s.GpuPowerWatts is int w ? (double?)w : null)).ToArray());
+        OperatingFrequencyCurve.HydrateHistory(history.Select(s => (s.CapturedAtUtc, s.GpuFrequencyMhz is >= 0 and <= 4000 ? s.GpuFrequencyMhz : null)).ToArray());
+        OperatingVoltageCurve.HydrateHistory(history.Select(s => (s.CapturedAtUtc, s.GpuCoreVoltageVolts is >= 0.3 and <= 2.0 ? s.GpuCoreVoltageVolts * 1000d : null)).ToArray());
+    }
+
+    private void OnTrendCanvasPointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        if (TrendCanvas.ActualWidth <= 0) return;
+        double normX = Math.Clamp(e.GetCurrentPoint(TrendCanvas).Position.X / TrendCanvas.ActualWidth, 0, 1);
+        TemperatureTrendCurve.SetExternalHover(normX);
+        UsageTrendCurve.SetExternalHover(normX);
+        PowerTrendCurve.SetExternalHover(normX);
+        var t = TemperatureTrendCurve.GetSampleAtNormalizedX(normX);
+        var u = UsageTrendCurve.GetSampleAtNormalizedX(normX);
+        var p = PowerTrendCurve.GetSampleAtNormalizedX(normX);
+        if (t is null && u is null && p is null)
+        {
+            TrendHoverBadge.Opacity = 0;
+            return;
+        }
+        double age = Math.Max(0, (1 - normX) * 60d);
+        string ageText = age < 1 ? "现在" : $"{age:0}秒前";
+        TrendHoverText.Text = $"{(t is double tv ? $"{tv:0}°C" : "--")} · {(u is double uv ? $"{uv:0}%" : "--")} · {(p is double pv ? $"{pv:0}W" : "--")} ({ageText})";
+        TrendHoverBadge.Opacity = 1;
+    }
+
+    private void OnTrendCanvasPointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        TemperatureTrendCurve.SetExternalHover(null);
+        UsageTrendCurve.SetExternalHover(null);
+        PowerTrendCurve.SetExternalHover(null);
+        TrendHoverBadge.Opacity = 0;
+    }
+
+    private void OnOperatingPlotPointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        if (OperatingPlotHitLayer.ActualWidth <= 0) return;
+        double normX = Math.Clamp(e.GetCurrentPoint(OperatingPlotHitLayer).Position.X / OperatingPlotHitLayer.ActualWidth, 0, 1);
+        OperatingFrequencyCurve.SetExternalHover(normX);
+        OperatingVoltageCurve.SetExternalHover(normX);
+        var f = OperatingFrequencyCurve.GetSampleAtNormalizedX(normX);
+        var v = OperatingVoltageCurve.GetSampleAtNormalizedX(normX);
+        if (f is null && v is null)
+        {
+            OperatingHoverBadge.Opacity = 0;
+            return;
+        }
+        double age = Math.Max(0, (1 - normX) * 24d);
+        string ageText = age < 1 ? "现在" : $"{age:0}秒前";
+        OperatingHoverText.Text = $"{(f is double fv ? $"{fv:0} MHz" : "--")} · {(v is double vv ? $"{vv:0} mV" : "--")} ({ageText})";
+        OperatingHoverBadge.Opacity = 1;
+    }
+
+    private void OnOperatingPlotPointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        OperatingFrequencyCurve.SetExternalHover(null);
+        OperatingVoltageCurve.SetExternalHover(null);
+        OperatingHoverBadge.Opacity = 0;
+    }
 
     public void ApplyTelemetry(HardwareSnapshot snapshot)
     {

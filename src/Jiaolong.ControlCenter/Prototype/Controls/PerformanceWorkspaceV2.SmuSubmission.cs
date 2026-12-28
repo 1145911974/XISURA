@@ -10,7 +10,7 @@ public static class SmuLimitSubmission
     public static string? OcClockUnavailableReason(CapabilitySnapshot? capabilities) =>
         capabilities?.Fields.Any(field => field.Key.Equals("ocClockMhzSubmission", StringComparison.OrdinalIgnoreCase) &&
             field.Source == "ocClockFieldSemanticsUncertain") is true
-            ? "全核频率协议语义待确认，当前不发送频率指令。"
+            ? "当前平台暂未开放全核定频写入，当前不发送频率指令。"
             : null;
 
     public static SubmitCpuSmuLimitCommand? Create(string key, double? value)
@@ -93,8 +93,8 @@ public sealed partial class PerformanceWorkspaceV2
                     _ => $"提交 {row!.Label} {command.Value} {(key.EndsWith("Watts", StringComparison.Ordinal) ? "mW" : key == "vrmCurrentMilliamps" ? "mA" : "°C")}？"
                 },
                 Content = key.StartsWith("oc", StringComparison.Ordinal)
-                    ? "仅提交这一项。本机实际效果和兼容性未验证，原超频状态不可读、不能自动恢复；可能引起不稳定。关闭模式也不等于恢复原状态。取消不会提交。"
-                    : "仅提交这一项。原值不可读，实际生效无法验证；此项不能自动恢复。取消不会提交。",
+                    ? "即将单独提交此项高级超频参数，过高设置可能导致系统不稳定；取消不会修改硬件。"
+                    : "即将单独提交此项处理器功耗/温限参数；取消不会修改硬件。",
                 PrimaryButtonText = "确认提交",
                 CloseButtonText = "取消",
                 DefaultButton = ContentDialogButton.Close

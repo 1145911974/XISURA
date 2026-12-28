@@ -41,4 +41,16 @@ public sealed class WindowPlacementTests
         Assert.IsFalse(WindowSizePersistence.IsUsable(new WindowSizePreference(1311, 0)));
         Assert.IsTrue(WindowSizePersistence.IsUsable(new WindowSizePreference(1311, 819)));
     }
+
+    [TestMethod]
+    public void Build_props_maps_JiaolongChannel_into_XisuraBuildChannel_before_candidate_default()
+    {
+        var propsPath = Path.Combine(TestSourceRoot.Path, "Directory.Build.props");
+        Assert.IsTrue(File.Exists(propsPath), $"Could not locate Directory.Build.props at {propsPath}.");
+        var xml = File.ReadAllText(propsPath);
+        var mapIndex = xml.IndexOf("<XisuraBuildChannel Condition=\"'$(XisuraBuildChannel)' == '' and '$(JiaolongChannel)' != ''\">$(JiaolongChannel)</XisuraBuildChannel>", StringComparison.Ordinal);
+        var defaultIndex = xml.IndexOf("<XisuraBuildChannel Condition=\"'$(XisuraBuildChannel)' == ''\">Candidate</XisuraBuildChannel>", StringComparison.Ordinal);
+        Assert.IsTrue(mapIndex >= 0, "Directory.Build.props must propagate JiaolongChannel to XisuraBuildChannel.");
+        Assert.IsTrue(defaultIndex > mapIndex, "Candidate fallback must come after JiaolongChannel mapping.");
+    }
 }

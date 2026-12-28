@@ -31,7 +31,7 @@ public sealed class QuickMenuEditorTests
     {
         foreach (var item in QuickMenuCatalog.CreateDefault())
         {
-            bool expected = item.Kind is QuickSettingKind.WinKey or QuickSettingKind.CapsLock or QuickSettingKind.NumLock or QuickSettingKind.DisplayOff;
+            bool expected = QuickMenuCatalog.IsLocal(item.Kind) || item.IsAction;
             Assert.AreEqual(expected, QuickMenuCatalog.IsAvailable(item, null), item.Label);
         }
     }
@@ -45,21 +45,30 @@ public sealed class QuickMenuEditorTests
         Assert.IsFalse(QuickMenuCatalog.IsAvailable(item, unavailable));
     }
     [TestMethod]
-    public void Catalog_contains_the_eight_selected_shortcuts_and_two_editable_actions()
+    public void Catalog_contains_expanded_shortcuts_and_matching_dark_and_light_icons()
     {
         var items = QuickMenuCatalog.CreateDefault();
 
-        Assert.AreEqual(10, items.Count);
+        Assert.AreEqual(20, items.Count);
         Assert.IsTrue(items.Any(item => item.Kind == QuickSettingKind.LidLogo));
         CollectionAssert.IsSubsetOf(
-            new[] { "背板灯", "NumLock", "CapsLock", "Win键", "显示器息屏" },
+            new[] { "背板灯", "NumLock", "CapsLock", "Win键", "OSD 提示", "高刷切换", "自动调度", "键盘背光", "系统静音", "麦克风静音", "防休眠", "窗口置顶", "显示器息屏", "快捷截图", "一键锁屏" },
             items.Select(item => item.Label).ToArray());
-        Assert.IsFalse(items.Any(item => item.Kind == QuickSettingKind.Osd));
-        Assert.IsTrue(items.Any(item => item.Kind == QuickSettingKind.WinKey));
+        Assert.IsTrue(items.Any(item => item.Kind == QuickSettingKind.Osd));
         Assert.IsTrue(items.Any(item => item.Kind == QuickSettingKind.DisplayOff && item.Interaction == QuickMenuInteraction.Action));
-        Assert.IsTrue(items.All(item => item.IconSource.Contains("Assets/", StringComparison.Ordinal)));
-        StringAssert.Contains(items.Single(item => item.Kind == QuickSettingKind.WinKey).IconSource, "QuickWinKey.png");
-        StringAssert.Contains(items.Single(item => item.Kind == QuickSettingKind.DisplayOff).IconSource, "QuickDisplayOff.png");
+        Assert.IsTrue(items.Any(item => item.Kind == QuickSettingKind.Screenshot && item.Interaction == QuickMenuInteraction.Action));
+        Assert.IsTrue(items.Any(item => item.Kind == QuickSettingKind.LockScreen && item.Interaction == QuickMenuInteraction.Action));
+        Assert.IsTrue(items.All(item => item.IconSource.Contains("Assets/QuickMenu/", StringComparison.Ordinal)));
+
+        var root = TestSourceRoot.Path;
+        foreach (var item in items)
+        {
+            string relative = item.IconSource.Replace("ms-appx:///", "", StringComparison.Ordinal).Replace('/', Path.DirectorySeparatorChar);
+            string darkPath = Path.Combine(root, "src", "Jiaolong.ControlCenter", relative);
+            string lightPath = Path.ChangeExtension(darkPath, null) + "Light.png";
+            Assert.IsTrue(File.Exists(darkPath), $"Missing dark icon: {darkPath}");
+            Assert.IsTrue(File.Exists(lightPath), $"Missing light icon: {lightPath}");
+        }
     }
 
     [TestMethod]
@@ -220,5 +229,76 @@ public sealed class QuickMenuEditorTests
                 QuickSettingKind.FnLock
             },
             layout.EnabledOrder.ToArray());
+    }
+
+    [TestMethod]
+    public void Preview_grid_hit_testing_and_drop_index_work_for_both_six_and_nine_item_grids()
+    {
+        var hit = typeof(Jiaolong_ControlCenter.Prototype.Controls.QuickMenuEditor).GetMethod(
+            "HitTestSlotIndex", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+        var drop = typeof(Jiaolong_ControlCenter.Prototype.Controls.QuickMenuEditor).GetMethod(
+            "ResolveDropSlotIndex", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+
+        // 9-grid: 238x238 surface (3 columns x 3 rows of 68x72, left=17, top=11)
+        Assert.AreEqual(0, (int)hit.Invoke(null, [50d, 40d, 238d, 238d, 9])!);
+        Assert.AreEqual(4, (int)hit.Invoke(null, [119d, 119d, 238d, 238d, 9])!);
+        Assert.AreEqual(8, (int)hit.Invoke(null, [190d, 200d, 238d, 238d, 9])!);
+        Assert.AreEqual(-1, (int)hit.Invoke(null, [5d, 5d, 238d, 238d, 9])!);
+
+        // 6-grid: 238x164 surface (3 columns x 2 rows of 68x72, left=17, top=10)
+        Assert.AreEqual(0, (int)hit.Invoke(null, [50d, 40d, 238d, 164d, 6])!);
+        Assert.AreEqual(5, (int)hit.Invoke(null, [190d, 120d, 238d, 164d, 6])!);
+        Assert.AreEqual(-1, (int)hit.Invoke(null, [119d, 200d, 238d, 164d, 6])!);
+
+        // Drop resolution clamps cleanly to filled items
+        Assert.AreEqual(3, (int)drop.Invoke(null, [190d, 200d, 238d, 238d, 9, 4])!);
+        Assert.AreEqual(5, (int)drop.Invoke(null, [235d, 160d, 238d, 164d, 6, 6])!);
+        Assert.AreEqual(0, (int)drop.Invoke(null, [0d, 0d, 238d, 164d, 6, 6])!);
+    }
+
+    [TestMethod]
+    public void Grab_offset_is_preserved_and_availability_visibility_collapses_when_available()
+    {
+        var topLeft = Jiaolong_ControlCenter.Prototype.Controls.QuickMenuEditor.ComputeGhostTopLeft(
+            new Windows.Foundation.Point(100, 120),
+            new Windows.Foundation.Point(52, 54),
+            61, 61, 238, 238);
+        Assert.AreEqual(48d, topLeft.X);
+        Assert.AreEqual(66d, topLeft.Y);
+
+        var option = new QuickMenuOption(new QuickMenuItem(QuickSettingKind.Wifi, "Wi-Fi", "ms-appx:///Assets/QuickMenu/QuickWifi.png", "wifi"))
+        {
+            IsAvailable = true
+        };
+        Assert.AreEqual(Microsoft.UI.Xaml.Visibility.Collapsed, option.AvailabilityVisibility);
+        option.IsAvailable = false;
+        Assert.AreEqual(Microsoft.UI.Xaml.Visibility.Visible, option.AvailabilityVisibility);
+    }
+
+    [TestMethod]
+    public void Preview_tile_and_editor_entrance_do_not_leave_xaml_opacity_stuck_at_zero()
+    {
+        var root = TestSourceRoot.Path;
+        var editorCode = File.ReadAllText(Path.Combine(root, "src", "Jiaolong.ControlCenter", "Prototype", "Controls", "QuickMenuEditor.xaml.cs"));
+        var editorXaml = File.ReadAllText(Path.Combine(root, "src", "Jiaolong.ControlCenter", "Prototype", "Controls", "QuickMenuEditor.xaml"));
+        var sidebarCode = File.ReadAllText(Path.Combine(root, "src", "Jiaolong.ControlCenter", "Prototype", "Controls", "HomeSidebar.xaml.cs"));
+        var helperCode = File.ReadAllText(Path.Combine(root, "src", "Jiaolong.ControlCenter", "Services", "MotionSpringHelper.cs"));
+
+        Assert.IsFalse(editorCode.Contains("tile.Opacity = 0;", StringComparison.Ordinal));
+        Assert.IsFalse(sidebarCode.Contains("editor.Opacity = 0;", StringComparison.Ordinal));
+        StringAssert.Contains(helperCode, "float? fromOpacity = null");
+        StringAssert.Contains(helperCode, "element.Opacity = 1;");
+        Assert.IsFalse(editorXaml.Contains("x:Name=\"DropTargetIndicator\"", StringComparison.Ordinal) &&
+                       editorXaml.Split("x:Name=\"DropTargetIndicator\"")[1].Split("/>")[0].Contains("Opacity=\"0\"", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void Osd_quick_setting_routes_to_service_system_osd_capability()
+    {
+        var osd = QuickMenuCatalog.CreateDefault().Single(item => item.Kind == QuickSettingKind.Osd);
+        Assert.IsFalse(QuickMenuCatalog.IsLocal(QuickSettingKind.Osd));
+        Assert.AreEqual("quickSetting:osd", osd.CapabilityKey);
+        Assert.AreEqual("未检测到电脑 OSD 热键服务（BLDHotKeyService）。",
+            QuickMenuCatalog.UnavailableMessage("systemOsdServiceNotInstalled", false));
     }
 }

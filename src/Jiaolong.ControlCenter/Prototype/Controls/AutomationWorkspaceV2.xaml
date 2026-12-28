@@ -3,7 +3,8 @@
     x:Class="Jiaolong_ControlCenter.Prototype.Controls.AutomationWorkspaceV2"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:Jiaolong_ControlCenter.Controls">
+    xmlns:controls="using:Jiaolong_ControlCenter.Controls"
+    xmlns:prototype="using:Jiaolong_ControlCenter.Prototype.Controls">
     <UserControl.Resources>
         <Style x:Key="StrategyAppearanceButtonStyle" TargetType="Button">
             <Setter Property="UseSystemFocusVisuals" Value="True" />
@@ -59,7 +60,7 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Padding" Value="10,0,0,0" />
             <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Background" Value="{StaticResource PrototypeControlAcrylicBrush}" />
+            <Setter Property="Background" Value="{StaticResource ControlButtonNeutralBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource PrototypeStrokeBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
@@ -94,11 +95,11 @@
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="0">
-                <Border Style="{StaticResource AutoSurface}" Padding="18" Margin="1,0,3,16">
+                <Border x:Name="CpuFollowAuthorizationCard" Style="{StaticResource AutoSurface}" Padding="18" Margin="1,0,3,16" Visibility="Collapsed">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="CPU 未验证项自动提交" FontSize="16" Foreground="{StaticResource PrototypeTextBrush}" />
-                        <TextBlock Text="仅在性能页开启随模式应用且目标包含未验证项时需要授权。配置更新或连接变化后需重新授权；提交结果仍为未验证，不能自动恢复。授权不代表已提交或生效。" TextWrapping="Wrap" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
-                        <Button x:Name="AuthorizeCpuFollowButton" Content="检查并授权 CPU 自动提交" Click="OnAuthorizeCpuFollow" HorizontalAlignment="Left" Style="{StaticResource PerformanceV2ActionButtonStyle}" />
+                        <TextBlock Text="高级 CPU 预设自动应用授权" FontSize="16" Foreground="{StaticResource PrototypeTextBrush}" />
+                        <TextBlock Text="当前自动调度目标包含需要手动确认的高级 CPU 功耗/温限项，授权后可随模式自动应用。" TextWrapping="Wrap" Foreground="{StaticResource PrototypeSecondaryTextBrush}" />
+                        <Button x:Name="AuthorizeCpuFollowButton" Content="授权高级 CPU 自动应用" Click="OnAuthorizeCpuFollow" HorizontalAlignment="Left" Style="{StaticResource PerformanceV2ActionButtonStyle}" />
                     </StackPanel>
                 </Border>
                 <Border x:Name="DecisionSurface" Style="{StaticResource AutoSurface}" MinHeight="208" Padding="18" Margin="1,0,3,16" SizeChanged="OnAnimatedSurfaceSizeChanged">
@@ -161,7 +162,7 @@
                                 <Grid Height="84" VerticalAlignment="Center">
                                     <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="20"/><RowDefinition Height="24"/></Grid.RowDefinitions>
                                     <Image Source="ms-appx:///Assets/Automation/DecisionThermal.png" Width="34" Height="36" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock x:Name="ThermalMarginText" Grid.Row="1" Grid.RowSpan="2" Text="温度待确认" Foreground="{StaticResource PrototypeTextBrush}" FontSize="12" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="ThermalMarginText" Grid.Row="1" Grid.RowSpan="2" Text="读取中…" Foreground="{StaticResource PrototypeTextBrush}" FontSize="12" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>
                             </Border>
                         </Grid>
@@ -188,7 +189,9 @@
                                         <Ellipse x:Name="QuietRadioRing" Stroke="{StaticResource PrototypeSecondaryTextBrush}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" StrokeThickness="2" UseLayoutRounding="False"/>
                                         <Ellipse x:Name="QuietRadioDot" Width="10" Height="10" UseLayoutRounding="False" Fill="{StaticResource ModeAccentBrush}" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Grid>
-                                    <Image x:Name="QuietStrategyIcon" Source="ms-appx:///Assets/Automation/StrategyQuiet.png" Width="52" Height="54" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                    <Grid Width="52" Height="54" Grid.Column="1" VerticalAlignment="Center">
+                                        <prototype:KineticIcon x:Name="QuietStrategyIcon" IconKind="StrategyQuiet" Width="44" Height="44" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                    </Grid>
                                     <StackPanel Grid.Column="2" Spacing="7" VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="12">
                                             <TextBlock x:Name="QuietStrategyName" MaxWidth="145" TextTrimming="CharacterEllipsis" Text="安静优先" Foreground="{StaticResource PrototypeTextBrush}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -207,7 +210,9 @@
                                         <Ellipse x:Name="BalancedRadioRing" Stroke="{StaticResource PrototypeSecondaryTextBrush}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" StrokeThickness="2" UseLayoutRounding="False"/>
                                         <Ellipse x:Name="BalancedRadioDot" Width="10" Height="10" UseLayoutRounding="False" Fill="{StaticResource ModeAccentBrush}" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Grid>
-                                    <Image x:Name="BalancedStrategyIcon" Source="ms-appx:///Assets/Automation/StrategyBalanced.png" Width="52" Height="54" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                    <Grid Width="52" Height="54" Grid.Column="1" VerticalAlignment="Center">
+                                        <prototype:KineticIcon x:Name="BalancedStrategyIcon" IconKind="StrategyBalanced" Width="44" Height="44" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                    </Grid>
                                     <StackPanel Grid.Column="2" Spacing="7" VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="12">
                                             <TextBlock x:Name="BalancedStrategyName" MaxWidth="145" TextTrimming="CharacterEllipsis" Text="均衡自适应" Foreground="{StaticResource PrototypeTextBrush}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -226,7 +231,9 @@
                                         <Ellipse x:Name="ResponseRadioRing" Stroke="{StaticResource PrototypeSecondaryTextBrush}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" StrokeThickness="2" UseLayoutRounding="False"/>
                                         <Ellipse x:Name="ResponseRadioDot" Width="10" Height="10" UseLayoutRounding="False" Fill="{StaticResource ModeAccentBrush}" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Grid>
-                                    <Image x:Name="ResponseStrategyIcon" Source="ms-appx:///Assets/Automation/StrategyResponse.png" Width="52" Height="54" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                    <Grid Width="52" Height="54" Grid.Column="1" VerticalAlignment="Center">
+                                        <prototype:KineticIcon x:Name="ResponseStrategyIcon" IconKind="StrategyResponse" Width="44" Height="44" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                    </Grid>
                                     <StackPanel Grid.Column="2" Spacing="7" VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="12">
                                             <TextBlock x:Name="ResponseStrategyName" MaxWidth="145" TextTrimming="CharacterEllipsis" Text="响应优先" Foreground="{StaticResource PrototypeTextBrush}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -312,7 +319,7 @@
                                     <TextBlock Text="触发条件" Foreground="{StaticResource PrototypeTextBrush}" FontSize="22" FontWeight="SemiBold"/>
                                     <TextBlock Text="满足以下条件时，评估对应的目标模式。" Foreground="{StaticResource PrototypeSecondaryTextBrush}" FontSize="15"/>
                                 </StackPanel>
-                                <Button Grid.Column="1" Content="编辑条件" Click="OnEditConditions" Height="50" Padding="20,0" VerticalAlignment="Top" Style="{StaticResource ControlGlassButtonStyle}" Background="{StaticResource PrototypeControlAcrylicBrush}" BorderBrush="{StaticResource PrototypeStrokeBrush}" BorderThickness="1" Foreground="{StaticResource PrototypeTextBrush}" CornerRadius="12" AutomationProperties.AutomationId="Auto.EditConditions" AutomationProperties.Name="编辑当前策略的候选触发阈值"/>
+                                <Button Grid.Column="1" Content="编辑条件" Click="OnEditConditions" Height="50" Padding="20,0" VerticalAlignment="Top" Style="{StaticResource ControlGlassButtonStyle}" BorderThickness="1" Foreground="{StaticResource PrototypeTextBrush}" CornerRadius="12" AutomationProperties.AutomationId="Auto.EditConditions" AutomationProperties.Name="编辑当前策略的候选触发阈值"/>
                             </Grid>
                             <Border Background="{StaticResource PrototypeControlAcrylicBrush}" BorderBrush="{StaticResource PrototypeStrokeBrush}" BorderThickness="1" CornerRadius="10" MinHeight="44" Padding="12,4">
                                 <Grid ColumnSpacing="14">

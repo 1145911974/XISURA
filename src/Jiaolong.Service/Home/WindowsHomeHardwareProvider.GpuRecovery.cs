@@ -84,6 +84,7 @@ public sealed partial class WindowsHomeHardwareProvider
                 gpuRecoveryStepId = attempt.StepId;
                 gpuVfRecoveryOffsets = before.VfOffsetsKhz.ToArray(); gpuPstateRecoverySnapshot = target;
                 gpuVfRecoveryRequired = gpuMemoryRecoveryRequired = gpuCoreRecoveryRequired = true;
+                InvalidateControlsReadCache();
                 if (observed != target)
                 {
                     nvapi.WritePstate0Offsets(gpu, observed, target.CorePstateOffsetKhz, target.OffsetKhz);
@@ -118,6 +119,10 @@ public sealed partial class WindowsHomeHardwareProvider
                 ServiceError.Create(ErrorCode.RollbackFailed, operationId, false) with
                 { Details = new() { ["reason"] = error.Message, ["writeAttempted"] = changed.ToString() } }, false)
                 { Mutation = changed ? HardwareMutation.Unknown : HardwareMutation.NoMutation };
+        }
+        finally
+        {
+            if (changed || transport?.WriteAttempted == true) InvalidateControlsReadCache();
         }
     }
 

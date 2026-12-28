@@ -24,7 +24,13 @@ internal static class AppRuntimeLog
                 string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "Jiaolong Control Center", "logs");
                 Directory.CreateDirectory(folder);
-                File.AppendAllText(Path.Combine(folder, "application.log"), message);
+                string logPath = Path.Combine(folder, "application.log");
+                const long MaxLogBytes = 2L * 1024 * 1024;
+                if (File.Exists(logPath) && new FileInfo(logPath).Length >= MaxLogBytes)
+                {
+                    File.Move(logPath, Path.Combine(folder, "application.log.1"), overwrite: true);
+                }
+                File.AppendAllText(logPath, message);
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

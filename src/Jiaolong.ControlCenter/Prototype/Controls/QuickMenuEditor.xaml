@@ -20,47 +20,52 @@
                 <TextBlock Text="拖动按钮调整快捷菜单顺序" Foreground="#A8FFFFFF" FontSize="12" />
                 <TextBlock x:Name="SelectionLimitText" Text="最多选择 9 项" Foreground="#A8FFFFFF" FontSize="12" />
                 <Border x:Name="PreviewSurface" Width="238" Height="238" Margin="0,10,0,0" HorizontalAlignment="Center" Background="{StaticResource ModeQuickActiveSurfaceBrush}" BorderBrush="#18FFFFFF" BorderThickness="1" CornerRadius="12">
-                    <GridView
-                        x:Name="PreviewGrid"
-                        Width="238"
-                        Height="238"
-                        Padding="0"
-                        CanDragItems="True"
-                        CanReorderItems="True"
-                        AllowDrop="True"
-                        SelectionMode="None"
-                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                        ScrollViewer.HorizontalScrollMode="Disabled"
-                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                        ScrollViewer.VerticalScrollMode="Disabled"
-                        Loaded="OnPreviewGridLoaded"
-                        DragItemsCompleted="OnPreviewDragItemsCompleted">
-                        <GridView.ItemContainerStyle>
-                            <Style TargetType="GridViewItem">
-                                <Setter Property="Width" Value="68" />
-                                <Setter Property="Height" Value="72" />
-                                <Setter Property="Padding" Value="0" />
-                                <Setter Property="Margin" Value="0" />
-                                <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                <Setter Property="VerticalContentAlignment" Value="Center" />
-                            </Style>
-                        </GridView.ItemContainerStyle>
-                        <GridView.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ItemsWrapGrid MaximumRowsOrColumns="3" ItemWidth="68" ItemHeight="72" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </ItemsPanelTemplate>
-                        </GridView.ItemsPanel>
-                        <GridView.ItemTemplate>
-                            <DataTemplate x:DataType="quick:QuickMenuPreviewSlot">
-                                <Border Width="61" Height="61" MinWidth="61" MinHeight="61" Margin="3" Background="{StaticResource ModeQuickActiveSurfaceBrush}" BorderBrush="#30FFFFFF" BorderThickness="1" CornerRadius="11">
-                                    <Grid>
-                                        <Border Opacity="{x:Bind FilledOpacity}" Background="{StaticResource ModeQuickActiveTintBrush}" BorderBrush="{StaticResource ModeAccentBrush}" BorderThickness="1" CornerRadius="11" />
-                                        <Image Source="{x:Bind IconSource}" Width="28" Height="28" Stretch="Uniform" Opacity="{x:Bind FilledOpacity}" />
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </GridView.ItemTemplate>
-                    </GridView>
+                    <Grid>
+                        <Canvas x:Name="SlotGuidesCanvas" Width="238" Height="238" IsHitTestVisible="False">
+                            <Border
+                                x:Name="DropTargetIndicator"
+                                Width="61"
+                                Height="61"
+                                CornerRadius="11"
+                                Background="#1CFFFFFF"
+                                BorderBrush="{StaticResource ModeAccentBrush}"
+                                BorderThickness="1.5" />
+                        </Canvas>
+                        <Canvas x:Name="PreviewTilesCanvas" Width="238" Height="238" IsHitTestVisible="False" />
+                        <Grid
+                            x:Name="DragHitLayer"
+                            Background="Transparent"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            PointerEntered="OnPreviewPointerEntered"
+                            PointerExited="OnPreviewPointerExited"
+                            PointerPressed="OnPreviewPointerPressed"
+                            PointerMoved="OnPreviewPointerMoved"
+                            PointerReleased="OnPreviewPointerReleased"
+                            PointerCaptureLost="OnPreviewPointerCaptureLost"
+                            PointerCanceled="OnPreviewPointerCanceled" />
+                        <Canvas x:Name="DragOverlayCanvas" IsHitTestVisible="False">
+                            <Border
+                                x:Name="DragGhostShadow"
+                                Width="65"
+                                Height="65"
+                                Visibility="Collapsed"
+                                Background="#55000000"
+                                CornerRadius="13" />
+                            <Border
+                                x:Name="DragGhost"
+                                Width="61"
+                                Height="61"
+                                Visibility="Collapsed"
+                                Background="{StaticResource ModeQuickActiveTintBrush}"
+                                BorderBrush="{StaticResource ModeAccentBrush}"
+                                BorderThickness="1.5"
+                                CornerRadius="11"
+                                RenderTransformOrigin="0.5,0.5">
+                                <Image x:Name="DragGhostIcon" Width="28" Height="28" Stretch="Uniform" />
+                            </Border>
+                        </Canvas>
+                    </Grid>
                 </Border>
             </StackPanel>
 
@@ -94,7 +99,7 @@
                                     <Image Grid.Column="1" Source="{x:Bind Item.IconSource}" Width="22" Height="22" Stretch="Uniform" VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
                                         <TextBlock Text="{x:Bind Label}" Foreground="White" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <TextBlock Text="{x:Bind AvailabilityText, Mode=OneWay}" Foreground="#88FFFFFF" FontSize="10" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind AvailabilityText, Mode=OneWay}" Visibility="{x:Bind AvailabilityVisibility, Mode=OneWay}" Foreground="#88FFFFFF" FontSize="10" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>

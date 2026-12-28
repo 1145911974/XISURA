@@ -34,9 +34,17 @@ public sealed class ControlCenterClient : IAsyncDisposable, IDiagnosticExportCli
 
     public ControlCenterClient(string? pipeName = null) => this.pipeName = string.IsNullOrWhiteSpace(pipeName) ? PipeName : pipeName;
     internal ControlCenterClient CreatePeer() => new(pipeName) { controlServiceBinding = this.controlServiceBinding };
+    public event Action<PerformanceMode>? ModeChangedObserved;
     public bool IsConnected { get { lock (stateGate) return pipe is { IsConnected: true }; } }
     internal long ConnectionGeneration { get { lock (stateGate) return connectionGeneration; } }
     internal bool IsControlServiceCurrent { get { lock (stateGate) return controlServiceBinding.IsCurrent(connectedServiceInstance); } }
+    internal void RebindControlServiceInstance() { lock (stateGate) controlServiceBinding.Rebind(connectedServiceInstance); }
+    internal async Task ForceDisconnectAsync()
+    {
+        await connectionGate.WaitAsync();
+        try { await DisconnectAsync(); }
+        finally { connectionGate.Release(); }
+    }
     public ProtocolVersion NegotiatedProtocol { get; private set; }
     internal void RequireControlServiceIdentity()
     {
@@ -105,6 +113,37 @@ public sealed class ControlCenterClient : IAsyncDisposable, IDiagnosticExportCli
     public Task<HardwareSnapshot> GetSnapshotAsync(CancellationToken cancellationToken) =>
         SendRequestAsync<HardwareSnapshot>(Guid.NewGuid(), "getSnapshot", EmptyPayload(), TimeSpan.FromSeconds(10), cancellationToken);
 
+    public Task<HardwareSnapshot[]> GetTelemetryHistoryAsync(int seconds, CancellationToken cancellationToken) =>
+        SendRequestAsync<HardwareSnapshot[]>(Guid.NewGuid(), "getTelemetryHistory",
+            JsonSerializer.SerializeToElement(new { seconds = Math.Clamp(seconds, 5, 120) }, JsonOptions),
+            TimeSpan.FromSeconds(10), cancellationToken);
+
+    public async Task SubscribeModeEventsAsync(CancellationToken cancellationToken)
+    {
+        if (!IsConnected || NegotiatedProtocol.Minor < 1) return;
+        try
+        {
+            _ = await SendRequestAsync<bool>(Guid.NewGuid(), "subscribeModeEvents", EmptyPayload(), TimeSpan.FromSeconds(5), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+        }
+    }
+
+    public async Task PauseTelemetryAsync(CancellationToken cancellationToken)
+    {
+        if (!IsConnected) return;
+        try
+        {
+            _ = await SendRequestAsync<bool>(Guid.NewGuid(), "unsubscribeTelemetry", EmptyPayload(), TimeSpan.FromSeconds(3), cancellationToken);
+        }
+        catch { }
+    }
+
     public async Task<TResult> SendAsync<TCommand, TResult>(TCommand command, CancellationToken cancellationToken)
         where TCommand : HardwareCommand
     {
@@ -156,6 +195,9 @@ public sealed class ControlCenterClient : IAsyncDisposable, IDiagnosticExportCli
     public Task<CommandResult> BeginClientSessionAsync(CancellationToken token) =>
         SendRequestAsync<CommandResult>(Guid.NewGuid(), "beginClientSession", EmptyPayload(), TimeSpan.FromSeconds(15), token);
 
+    public Task<CommandResult> ResetClientSessionAsync(CancellationToken token) =>
+        SendRequestAsync<CommandResult>(Guid.NewGuid(), "resetClientSession", EmptyPayload(), TimeSpan.FromSeconds(30), token);
+
     public Task<CommandResult> ConfigureClientSessionAsync(ClientSessionExitConfiguration configuration, CancellationToken token) =>
         SendRequestAsync<CommandResult>(Guid.NewGuid(), "configureClientSession",
             JsonSerializer.SerializeToElement(configuration, ProtocolJsonContext.Default.ClientSessionExitConfiguration), TimeSpan.FromSeconds(15), token);
@@ -196,6 +238,7 @@ public sealed class ControlCenterClient : IAsyncDisposable, IDiagnosticExportCli
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await ConnectAsync(cancellationToken);
+        while (telemetryChannel.Reader.TryRead(out _)) { }
         var request = new RequestEnvelope(
             NegotiatedProtocol,
             Guid.NewGuid(),
@@ -277,6 +320,10 @@ public sealed class ControlCenterClient : IAsyncDisposable, IDiagnosticExportCli
                     case EventEnvelope { EventName: "telemetry.updated" } telemetry:
                         var snapshot = telemetry.Payload.Deserialize<HardwareSnapshot>(JsonOptions);
                         if (snapshot is not null) telemetryChannel.Writer.TryWrite(snapshot);
+                        break;
+                    case EventEnvelope { EventName: "mode.changed" } modeEvent:
+                        var observedMode = modeEvent.Payload.Deserialize<PerformanceMode>(JsonOptions);
+                        ModeChangedObserved?.Invoke(observedMode);
                         break;
                 }
             }
@@ -398,6 +445,11 @@ public sealed class ControlCenterClient : IAsyncDisposable, IDiagnosticExportCli
         {
             lock (sync)
                 if (required && expected is null && instance is Guid value && value != Guid.Empty) expected = value;
+        }
+        public void Rebind(Guid? instance)
+        {
+            lock (sync)
+                expected = instance is Guid value && value != Guid.Empty ? value : null;
         }
         public bool IsCurrent(Guid? instance)
         {
