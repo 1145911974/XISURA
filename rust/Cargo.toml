@@ -3,17 +3,28 @@ resolver = "2"
 members = [
     "crates/jiaolong-contracts",
     "crates/jiaolong-hardware",
+    "crates/jiaolong-automation",
     "crates/jiaolong-service",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "Proprietary"
 
 [workspace.dependencies]
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.27"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
+sysinfo = "0.39.6"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["fmt", "env-filter"] }
+windows-sys = { version = "0.59.0", features = [
+    "Win32_Foundation",
+    "Win32_System_Power",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+] }
 tempfile = "3.27.0"

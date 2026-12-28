@@ -8,7 +8,11 @@ license.workspace = true
 jiaolong-contracts = { path = "../jiaolong-contracts" }
 serde.workspace = true
 serde_json.workspace = true
+sysinfo.workspace = true
 thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
