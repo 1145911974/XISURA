@@ -1,20 +1,8 @@
 import { useEffect, useRef } from 'react';
 
-const SWATCHES: Array<{ name: string; hex: string }> = [
-  { name: '极光蓝', hex: '#38a8ff' },
-  { name: '冰川青', hex: '#22d3ee' },
-  { name: '矩阵绿', hex: '#2ee89a' },
-  { name: '电能黄', hex: '#facc15' },
-  { name: '炽热橙', hex: '#ff7a18' },
-  { name: '狂飙红', hex: '#ff2438' },
-  { name: '赛博粉', hex: '#f472b6' },
-  { name: '霓虹紫', hex: '#b666ff' },
-  { name: '深邃靛', hex: '#6366f1' },
-  { name: '纯净白', hex: '#f1f5f9' },
-];
-
 interface ColorWheelProps {
   colorHex: string;
+  size?: number;
   onChange: (hex: string) => void;
 }
 
@@ -48,14 +36,17 @@ function rgbToHsv(r: number, g: number, b: number): { h: number; s: number; v: n
   return { h, s: max === 0 ? 0 : d / max, v: max };
 }
 
-export function ColorWheel({ colorHex, onChange }: ColorWheelProps) {
+/**
+ * Pure HSV ColorWheel + reticle matching LightingWorkspaceV2.xaml (216×216).
+ * HEX / RGB / Swatches are rendered cleanly beside it by LightingPage.tsx.
+ */
+export function ColorWheel({ colorHex, size = 216, onChange }: ColorWheelProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [r, g, b] = hexToRgb(colorHex);
   const { h, s } = rgbToHsv(r, g, b);
-  const size = 176;
   const rad = size / 2;
-  const reticleX = rad + Math.cos((h * Math.PI) / 180) * (s * (rad - 6));
-  const reticleY = rad + Math.sin((h * Math.PI) / 180) * (s * (rad - 6));
+  const reticleX = rad + Math.cos((h * Math.PI) / 180) * (s * (rad - 8));
+  const reticleY = rad + Math.sin((h * Math.PI) / 180) * (s * (rad - 8));
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -77,7 +68,7 @@ export function ColorWheel({ colorHex, onChange }: ColorWheelProps) {
       ctx.fillStyle = grad;
       ctx.fill();
     }
-  }, [rad]);
+  }, [rad, size]);
 
   const pickAt = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -96,105 +87,44 @@ export function ColorWheel({ colorHex, onChange }: ColorWheelProps) {
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '188px 1fr', gap: 18, alignItems: 'center', flex: 1 }}>
-      <div style={{ position: 'relative', width: size, height: size, flexShrink: 0, justifySelf: 'center' }}>
-        <canvas
-          ref={canvasRef}
-          width={size}
-          height={size}
-          style={{
-            width: size,
-            height: size,
-            borderRadius: '50%',
-            cursor: 'crosshair',
-            border: '2px solid rgba(255,255,255,0.22)',
-            boxShadow: `0 0 26px ${colorHex}44`,
-            touchAction: 'none',
-            display: 'block',
-          }}
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            pickAt(e);
-          }}
-          onPointerMove={(e) => {
-            if (e.buttons === 1) pickAt(e);
-          }}
-        />
-        <span
-          style={{
-            position: 'absolute',
-            left: reticleX,
-            top: reticleY,
-            width: 14,
-            height: 14,
-            borderRadius: '50%',
-            border: '2.5px solid #fff',
-            boxShadow: '0 0 8px rgba(0,0,0,0.85)',
-            transform: 'translate(-50%, -50%)',
-            pointerEvents: 'none',
-          }}
-        />
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <span style={{ width: 32, height: 32, borderRadius: 8, background: colorHex, border: '1px solid rgba(255,255,255,0.32)', boxShadow: `0 0 12px ${colorHex}88`, flexShrink: 0 }} />
-          <input
-            type="text"
-            className="xis-input tabular"
-            value={colorHex.toUpperCase()}
-            style={{ minWidth: 0, width: '100%', height: 34, fontFamily: 'var(--font-mono)', fontSize: 13 }}
-            aria-label="HEX 颜色值"
-            onChange={(e) => {
-              if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) onChange(e.target.value);
-            }}
-          />
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7 }}>
-          {([['R', r], ['G', g], ['B', b]] as const).map(([lbl, val], idx) => (
-            <label key={lbl} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--text-muted)' }}>
-              {lbl}
-              <input
-                type="number"
-                min={0}
-                max={255}
-                value={val}
-                className="xis-input tabular"
-                style={{ minWidth: 0, width: '100%', height: 32, padding: '0 7px', fontSize: 12.5 }}
-                onChange={(e) => {
-                  const next: [number, number, number] = [r, g, b];
-                  next[idx] = Math.max(0, Math.min(255, Number(e.target.value) || 0));
-                  onChange(rgbToHex(next[0], next[1], next[2]));
-                }}
-              />
-            </label>
-          ))}
-        </div>
-        {/* 10 Enlarged Esports Swatches */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 7 }}>
-          {SWATCHES.map((sw) => {
-            const active = sw.hex.toLowerCase() === colorHex.toLowerCase();
-            return (
-              <button
-                key={sw.hex}
-                type="button"
-                title={sw.name}
-                aria-label={sw.name}
-                onClick={() => onChange(sw.hex)}
-                style={{
-                  height: 26,
-                  borderRadius: 7,
-                  border: active ? '2px solid #fff' : '1px solid rgba(255,255,255,0.2)',
-                  background: sw.hex,
-                  cursor: 'pointer',
-                  boxShadow: active ? `0 0 14px ${sw.hex}` : 'none',
-                  padding: 0,
-                }}
-              />
-            );
-          })}
-        </div>
-      </div>
+    <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
+      <canvas
+        ref={canvasRef}
+        width={size}
+        height={size}
+        aria-label="色环选区"
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          cursor: 'crosshair',
+          border: '2px solid rgba(255,255,255,0.22)',
+          boxShadow: `0 0 28px ${colorHex}44`,
+          touchAction: 'none',
+          display: 'block',
+        }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pickAt(e);
+        }}
+        onPointerMove={(e) => {
+          if (e.buttons === 1) pickAt(e);
+        }}
+      />
+      <span
+        style={{
+          position: 'absolute',
+          left: reticleX,
+          top: reticleY,
+          width: 16,
+          height: 16,
+          borderRadius: '50%',
+          border: '2.5px solid #fff',
+          boxShadow: '0 0 8px rgba(0,0,0,0.85)',
+          transform: 'translate(-50%, -50%)',
+          pointerEvents: 'none',
+        }}
+      />
     </div>
   );
 }

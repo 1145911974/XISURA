@@ -15,9 +15,9 @@
         "label": "main",
         "title": "XISURA 蛟龙控制台",
         "width": 1360,
-        "height": 860,
+        "height": 850,
         "minWidth": 1120,
-        "minHeight": 720,
+        "minHeight": 700,
         "decorations": false,
         "resizable": true,
         "center": true

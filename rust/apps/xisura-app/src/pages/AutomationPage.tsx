@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KineticIcon, type KineticIconName } from '../components/KineticIcon';
+import { KineticIcon } from '../components/KineticIcon';
 import { ProSlider } from '../components/ProSlider';
 import {
   MODE_META,
@@ -15,16 +15,23 @@ interface AutomationPageProps {
   status: AutomationStatus;
   activeMode: ControlModeId;
   telemetry: TelemetrySnapshot;
-  onUpdateConfig: (cfg: AutomationConfig) => void;
+  onUpdateConfig: (next: AutomationConfig) => void;
   onReleaseOverride: () => void;
 }
 
-const STRATEGIES: Array<{ id: AutomationStrategy; label: string; tag?: string; short: string; note: string; icon: KineticIconName }> = [
-  { id: 'quietFirst', label: '安静优先', short: '低噪、慢切换', note: '优先控制噪声，适合日常办公与轻度使用', icon: 'strategy-quiet' },
-  { id: 'balanced', label: '均衡自适应', tag: '推荐', short: '兼顾性能与噪声', note: '根据负载与应用状态智能切换，平衡体验', icon: 'strategy-balanced' },
-  { id: 'performanceFirst', label: '响应优先', short: '快速响应、较少等待', note: '更快切换到高性能，适合游戏与高负载场景', icon: 'strategy-perf' },
+const STRATEGIES: Array<{ id: AutomationStrategy; name: string; sub: string; desc: string; recommended?: boolean }> = [
+  { id: 'quietFirst', name: '安静优先', sub: '低噪、慢切换', desc: '优先控制噪声，适合日常办公与轻度使用' },
+  { id: 'balanced', name: '均衡自适应', sub: '兼顾性能与噪声', desc: '根据负载与应用状态智能切换，平衡体验', recommended: true },
+  { id: 'performanceFirst', name: '响应优先', sub: '快速响应、较少等待', desc: '更快切换到高性能，适合游戏与高负载场景' },
 ];
 
+/**
+ * 1:1 AutomationWorkspaceV2.xaml (1380px, padding 30px 18px 28px):
+ * - Header (126px): title + 218×52 status badge + 恢复推荐 + 保存方案
+ * - Card 1: 当前判定 (min-height 208px, 8-column strip 197:47:194:284:91:91:92:107)
+ * - Card 2: 调度策略 (min-height 226px, 3 radio cards min-height 129px)
+ * - Row 3: 1fr (目标映射 min-height 316) | 1fr (触发条件 min-height 316, fits completely!)
+ */
 export function AutomationPage({
   config,
   status,
@@ -33,52 +40,74 @@ export function AutomationPage({
   onUpdateConfig,
   onReleaseOverride,
 }: AutomationPageProps) {
-  const [mapScope, setMapScope] = useState<'ac' | 'dc'>('ac');
-  const [newExe, setNewExe] = useState('');
-  const [newMode, setNewMode] = useState<ControlModeId>('gaming');
+  const [powerScope, setPowerScope] = useState<'ac' | 'dc'>('ac');
   const [showDetails, setShowDetails] = useState(false);
+  const [editingConditions, setEditingConditions] = useState(false);
+  const [rulesExpanded, setRulesExpanded] = useState(false);
+  const [upTemp, setUpTemp] = useState(82);
+  const [downTemp, setDownTemp] = useState(68);
+  const [holdSec, setHoldSec] = useState(6);
+  const [mapping, setMapping] = useState<Record<'ac' | 'dc', Record<'office' | 'game' | 'turbo', ControlModeId>>>({
+    ac: { office: 'office', game: 'gaming', turbo: 'turbo' },
+    dc: { office: 'office', game: 'office', turbo: 'gaming' },
+  });
 
-  const decision = status.lastDecision;
-  const candidate = decision?.recommendedMode ?? activeMode;
-  const filteredCpu = decision?.filteredCpuTempC ?? telemetry.cpuTempC;
+  const curMeta = MODE_META[activeMode];
+  const candidateMode = status.enabled ? activeMode : activeMode;
+  const candMeta = MODE_META[candidateMode];
 
-  const addRule = () => {
-    const clean = newExe.trim();
-    if (!clean) return;
-    onUpdateConfig({
-      ...config,
-      appRules: [...config.appRules, { exeName: clean, targetMode: newMode, enabled: true }],
+  const handleRestoreDefaults = () => {
+    setUpTemp(82);
+    setDownTemp(68);
+    setHoldSec(6);
+    setMapping({
+      ac: { office: 'office', game: 'gaming', turbo: 'turbo' },
+      dc: { office: 'office', game: 'office', turbo: 'gaming' },
     });
-    setNewExe('');
+    onUpdateConfig({ ...config, strategy: 'balanced' });
   };
 
   return (
-    <div className="page-stack">
-      {/* Header matching AutomationWorkspaceV2.xaml */}
-      <div className="page-header" style={{ minHeight: 74, alignItems: 'center' }}>
-        <div>
-          <h1 className="page-title">自动调度</h1>
-          <p className="page-subtitle">按负载、电源与应用状态选择已保存的模式预设</p>
+    <div style={{ width: '100%', padding: '30px 18px 28px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Header (126px) */}
+      <div style={{ height: 126, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <h1 style={{ margin: 0, fontSize: 32, fontWeight: 600, color: '#F8FBFF' }}>自动调度</h1>
+          <p style={{ margin: 0, fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>按负载、电源与应用状态选择已保存的模式预设</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <button
             type="button"
-            className="btn"
-            style={{ height: 42, padding: '0 18px', borderColor: config.enabled ? 'var(--accent)' : undefined }}
             onClick={() => onUpdateConfig({ ...config, enabled: !config.enabled })}
+            style={{
+              width: 218,
+              height: 52,
+              borderRadius: 10,
+              background: 'rgba(18, 22, 32, 0.76)',
+              border: `1px solid ${config.enabled ? 'var(--accent)' : 'rgba(255,255,255,0.2)'}`,
+              color: config.enabled ? '#fff' : 'rgba(229,233,240,0.72)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              fontSize: 13.5,
+              fontWeight: 560,
+              cursor: 'pointer',
+            }}
           >
-            <span className={`status-dot ${config.enabled ? '' : 'warn'}`} style={{ marginRight: 2 }} />
-            {config.enabled ? '自动调度已开启' : '自动调度已关闭'}
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: config.enabled ? '#34d399' : '#f59e0b' }} />
+            {config.enabled ? '自动调度运行中' : '自动调度已关闭'}
           </button>
-          {status.manualOverrideActive && (
-            <button type="button" className="btn" style={{ height: 42 }} onClick={onReleaseOverride}>
-              解除手动锁定
-            </button>
-          )}
+
+          <button type="button" className="btn" style={{ height: 52, padding: '0 20px', borderRadius: 12, fontSize: 14.5 }} onClick={handleRestoreDefaults}>
+            恢复推荐
+          </button>
+
           <button
             type="button"
             className="btn btn-accent"
-            style={{ height: 42, padding: '0 18px' }}
+            style={{ height: 52, padding: '0 22px', borderRadius: 12, fontSize: 14.5 }}
             onClick={() => onUpdateConfig({ ...config })}
           >
             保存方案
@@ -86,193 +115,313 @@ export function AutomationPage({
         </div>
       </div>
 
-      {/* Card 1: 当前判定 — Exact Single-Row 8-Block Strip (AutomationWorkspaceV2.xaml) */}
-      <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 620 }}>当前判定</h2>
+      {/* Card 1: 当前判定 (min-height 208px, 8-column strip) */}
+      <div className="glass-card" style={{ minHeight: 208, padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>当前判定</span>
           <button
             type="button"
-            style={{ background: 'transparent', border: 'none', color: 'rgba(226,232,244,0.72)', fontSize: 12.5, cursor: 'pointer' }}
             onClick={() => setShowDetails((v) => !v)}
+            style={{ background: 'transparent', border: 'none', color: 'rgba(229,233,240,0.72)', fontSize: 13, cursor: 'pointer' }}
           >
-            查看依据 {showDetails ? '⌃' : '⌄'}
+            {showDetails ? '收起依据  ⌃' : '查看依据  ⌄'}
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 28px 1.1fr 1.6fr 0.62fr 0.62fr 0.62fr 0.7fr', gap: 10, alignItems: 'stretch' }}>
-          <div className="well" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4 }}>
-            <span className="card-hint">当前模式</span>
-            <strong style={{ fontSize: 21 }}>{MODE_META[activeMode].label}</strong>
-            <span className="card-hint" style={{ fontSize: 11 }}>以服务状态为准</span>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '197fr 47fr 194fr 284fr 91fr 91fr 92fr 107fr',
+            columnGap: 10,
+            height: 116,
+            alignItems: 'stretch',
+          }}
+        >
+          {/* Current Mode */}
+          <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid rgba(255,255,255,0.16)', padding: '12px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6 }}>
+            <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>当前模式</span>
+            <strong style={{ fontSize: 22, fontWeight: 600 }}>{curMeta.label}</strong>
+            <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.62)' }}>以服务状态为准</span>
           </div>
 
-          <div style={{ display: 'grid', placeItems: 'center', color: 'var(--accent)', fontSize: 18, fontWeight: 700 }}>→</div>
+          {/* Arrow */}
+          <div style={{ display: 'grid', placeItems: 'center', fontSize: 22, color: 'var(--accent)' }}>→</div>
 
-          <div className="well" style={{ padding: '12px 14px', borderColor: 'var(--accent)', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4 }}>
-            <span className="card-hint">候选模式</span>
-            <strong style={{ fontSize: 21 }}>{MODE_META[candidate].label}</strong>
-            <span className="card-hint" style={{ fontSize: 11 }}>{decision?.shouldSwitch ? '建议切换' : '保持当前'}</span>
+          {/* Candidate Mode */}
+          <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid var(--accent)', padding: '12px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6 }}>
+            <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>候选模式</span>
+            <strong style={{ fontSize: 22, fontWeight: 600 }}>{candMeta.label}</strong>
+            <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.62)' }}>
+              {status.manualOverrideActive ? '手动锁定中' : status.enabled ? '实时判定中' : '等待开启自动'}
+            </span>
           </div>
 
-          <div className="well" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4 }}>
-            <span className="card-hint">判定原因</span>
-            <strong style={{ fontSize: 15.5 }}>{decision?.reason ?? (config.enabled ? '正在评估传感数据' : '首页未开启自动')}</strong>
-            <span className="card-hint" style={{ fontSize: 11 }}>负载与应用状态作为判定依据</span>
+          {/* Reason */}
+          <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid rgba(255,255,255,0.16)', padding: '12px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6 }}>
+            <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>判定原因</span>
+            <strong style={{ fontSize: 17, fontWeight: 600 }}>
+              {status.manualOverrideActive ? '手动切换保护中' : status.enabled ? '负载平稳 · 维持当前档位' : '首页未开启自动'}
+            </strong>
+            <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.62)' }}>负载与应用状态作为判定依据</span>
           </div>
 
-          <div className="well" style={{ padding: '10px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-            <KineticIcon name="battery" size={24} active />
-            <span style={{ fontSize: 12.5, fontWeight: 600 }}>{telemetry.acPowerConnected ? '交流电' : '电池'}</span>
+          {/* Power */}
+          <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid rgba(255,255,255,0.16)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 4px' }}>
+            <KineticIcon name="keep-awake" size={24} active={!!telemetry.acPowerConnected} />
+            <strong style={{ fontSize: 14 }}>{telemetry.acPowerConnected ? '交流电' : '电池'}</strong>
           </div>
 
-          <div className="well" style={{ padding: '10px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+          {/* CPU */}
+          <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid rgba(255,255,255,0.16)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '8px 4px' }} className="tabular">
             <KineticIcon name="cpu" size={22} active />
-            <span className="card-hint" style={{ fontSize: 10.5 }}>CPU</span>
-            <strong className="tabular" style={{ fontSize: 15 }}>{telemetry.cpuUsagePercent != null ? `${telemetry.cpuUsagePercent.toFixed(0)}%` : '--'}</strong>
+            <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)' }}>CPU</span>
+            <strong style={{ fontSize: 16.5 }}>{telemetry.cpuUsagePercent != null ? `${telemetry.cpuUsagePercent.toFixed(0)}%` : '--'}</strong>
           </div>
 
-          <div className="well" style={{ padding: '10px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+          {/* GPU */}
+          <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid rgba(255,255,255,0.16)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '8px 4px' }} className="tabular">
             <KineticIcon name="gpu-chip" size={22} active />
-            <span className="card-hint" style={{ fontSize: 10.5 }}>GPU</span>
-            <strong className="tabular" style={{ fontSize: 15 }}>{telemetry.gpuUsagePercent != null ? `${telemetry.gpuUsagePercent.toFixed(0)}%` : '--'}</strong>
+            <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)' }}>GPU</span>
+            <strong style={{ fontSize: 16.5 }}>{telemetry.gpuUsagePercent != null ? `${telemetry.gpuUsagePercent.toFixed(0)}%` : '--'}</strong>
           </div>
 
-          <div className="well" style={{ padding: '10px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+          {/* Thermal */}
+          <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid rgba(255,255,255,0.16)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '8px 4px' }} className="tabular">
             <KineticIcon name="fan-blade" size={22} active />
-            <span className="card-hint" style={{ fontSize: 10.5 }}>EMA 温度</span>
-            <strong className="tabular" style={{ fontSize: 14 }}>{filteredCpu != null ? `${filteredCpu.toFixed(0)}°C` : '--'}</strong>
+            <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)' }}>EMA 温度</span>
+            <strong style={{ fontSize: 16.5 }}>{telemetry.cpuTempC != null ? `${telemetry.cpuTempC.toFixed(0)}°C` : '--'}</strong>
           </div>
         </div>
 
         {showDetails && (
-          <div className="well" style={{ padding: '10px 14px', fontSize: 12, color: 'var(--text-secondary)' }}>
-            EMA 滤波 α = {config.thermal.emaAlpha} · 升温阈值 {config.thermal.highTempC}°C · 降温阈值 {config.thermal.lowTempC}°C · 驻留防抖 {config.thermal.dwellSecs}s
+          <div style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>传感器与目标预设在验证后参与自动判定；升温阈值 {upTemp}°C，回落阈值 {downTemp}°C，防抖驻留 {holdSec}s。</span>
+            {status.manualOverrideActive && (
+              <button type="button" className="btn btn-sm" onClick={onReleaseOverride}>解除手动锁定</button>
+            )}
           </div>
         )}
       </div>
 
-      {/* Card 2: 调度策略 — 3 Wide Radio Cards */}
-      <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 16 }}>
-          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 620 }}>调度策略</h2>
-          <span className="card-hint" style={{ fontSize: 13 }}>选择自动调度的总体策略，不同策略在性能、噪声与切换时机上有所侧重。</span>
+      {/* Card 2: 调度策略 (min-height 226px, 3 radio cards) */}
+      <div className="glass-card" style={{ minHeight: 226, padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+          <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>调度策略</span>
+          <span style={{ fontSize: 15, color: 'rgba(229,233,240,0.72)' }}>选择自动调度的总体策略，不同策略在性能、噪声与切换时机上有所侧重。</span>
         </div>
 
-        <div className="grid-3">
-          {STRATEGIES.map((st) => {
-            const active = config.strategy === st.id;
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+          {STRATEGIES.map((s) => {
+            const active = config.strategy === s.id;
             return (
               <button
-                key={st.id}
+                key={s.id}
                 type="button"
-                className="well"
-                onClick={() => onUpdateConfig({ ...config, strategy: st.id })}
+                onClick={() => onUpdateConfig({ ...config, strategy: s.id })}
                 style={{
+                  minHeight: 132,
                   padding: '18px 20px',
-                  borderColor: active ? 'var(--accent)' : 'rgba(255,255,255,0.1)',
-                  background: active ? 'linear-gradient(155deg, rgba(var(--accent-rgb), 0.16), rgba(8,12,20,0.72))' : undefined,
-                  cursor: 'pointer',
+                  borderRadius: 12,
+                  background: active ? 'rgba(var(--accent-rgb), 0.14)' : 'rgba(11,14,22,0.74)',
+                  border: `1px solid ${active ? 'var(--accent)' : 'rgba(255,255,255,0.16)'}`,
+                  color: '#fff',
                   textAlign: 'left',
+                  cursor: 'pointer',
                   display: 'grid',
-                  gridTemplateColumns: '22px 44px 1fr',
+                  gridTemplateColumns: '24px 52px 1fr',
+                  gridTemplateRows: '62px 1fr',
+                  columnGap: 16,
                   rowGap: 10,
-                  columnGap: 14,
-                  alignItems: 'center',
+                  transition: 'border-color 0.2s ease, background 0.2s ease',
                 }}
               >
-                <span className={`xis-radio ${active ? 'checked' : ''}`} style={{ alignSelf: 'start', marginTop: 4 }}><span className="xis-radio-dot" /></span>
-                <KineticIcon name={st.icon} size={36} active={active} />
-                <div>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <strong style={{ fontSize: 18 }}>{st.label}</strong>
-                    {st.tag && <span className="badge accent" style={{ height: 20, fontSize: 10.5 }}>{st.tag}</span>}
+                <span className={`xis-radio ${active ? 'checked' : ''}`} style={{ marginTop: 6 }}>
+                  <span className="xis-radio-dot" />
+                </span>
+                <span style={{ display: 'grid', placeItems: 'center' }}>
+                  <KineticIcon
+                    name={s.id === 'quietFirst' ? 'keep-awake' : s.id === 'balanced' ? 'automation' : 'mode-turbo'}
+                    size={38}
+                    active={active}
+                  />
+                </span>
+                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 5 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ fontSize: 20, fontWeight: 600 }}>{s.name}</span>
+                    {s.recommended && (
+                      <span style={{ fontSize: 12.5, padding: '1px 7px', borderRadius: 5, border: '1px solid var(--accent)', background: 'rgba(18,22,32,0.8)', color: '#fff' }}>
+                        推荐
+                      </span>
+                    )}
                   </div>
-                  <div className="card-hint" style={{ fontSize: 13.5, marginTop: 2 }}>{st.short}</div>
+                  <span style={{ fontSize: 15, color: 'rgba(229,233,240,0.72)' }}>{s.sub}</span>
                 </div>
-                <span style={{ gridColumn: '2 / 4', fontSize: 12.5, color: 'rgba(226,232,244,0.68)' }}>{st.note}</span>
+                <span style={{ gridColumn: '2 / 4', fontSize: 13.5, color: 'rgba(229,233,240,0.68)', alignSelf: 'end' }}>
+                  {s.desc}
+                </span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Row 3: 目标映射 | 触发条件 (2 Equal Columns matching AutomationWorkspaceV2.xaml) */}
-      <div className="grid-2" style={{ alignItems: 'stretch' }}>
-        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: 21, fontWeight: 620 }}>目标映射</h2>
-              <p className="card-hint" style={{ margin: '4px 0 0', fontSize: 12.5 }}>为不同使用场景选择要切换的目标模式预设。</p>
+      {/* Row 3: 1fr (目标映射) | 1fr (触发条件) — fits cleanly inside 1045px! */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, alignItems: 'start' }}>
+        {/* Left: 目标映射 */}
+        <div className="glass-card" style={{ padding: 18, borderRadius: 16, minHeight: 316, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ height: 62, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>目标映射</span>
+              <div style={{ display: 'inline-flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${powerScope === 'ac' ? 'btn-accent' : ''}`}
+                  style={{ height: 30, borderRadius: 8 }}
+                  onClick={() => setPowerScope('ac')}
+                >
+                  交流电
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${powerScope === 'dc' ? 'btn-accent' : ''}`}
+                  style={{ height: 30, borderRadius: 8 }}
+                  onClick={() => setPowerScope('dc')}
+                >
+                  电池
+                </button>
+              </div>
             </div>
-            <div className="seg-group" style={{ padding: 2 }}>
-              <button type="button" className={`seg-btn ${mapScope === 'ac' ? 'active' : ''}`} onClick={() => setMapScope('ac')}>交流电</button>
-              <button type="button" className={`seg-btn ${mapScope === 'dc' ? 'active' : ''}`} onClick={() => setMapScope('dc')}>电池</button>
-            </div>
+            <span style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>为不同使用场景选择要切换的目标模式预设。</span>
           </div>
 
           {([
-            ['办公', 'mode-office', mapScope === 'ac' ? config.dcDefaultMode : config.dcDefaultMode, (m: ControlModeId) => onUpdateConfig({ ...config, dcDefaultMode: m })],
-            ['游戏', 'mode-gaming', mapScope === 'ac' ? config.acDefaultMode : 'gaming', (m: ControlModeId) => onUpdateConfig({ ...config, acDefaultMode: m })],
-            ['狂飙', 'mode-turbo', 'turbo' as ControlModeId, () => {}],
-          ] as Array<[string, KineticIconName, ControlModeId, (m: ControlModeId) => void]>).map(([label, icon, val, onCh]) => (
-            <div key={label} style={{ display: 'grid', gridTemplateColumns: '34px 58px 1fr 116px', gap: 12, alignItems: 'center', padding: '6px 0' }}>
-              <KineticIcon name={icon} size={24} active />
-              <strong style={{ fontSize: 15.5 }}>{label}</strong>
-              <select className="xis-select" value={val} onChange={(e) => onCh(e.target.value as ControlModeId)} style={{ width: '100%', height: 38 }}>
-                {(Object.keys(MODE_META) as ControlModeId[]).map((m) => (
-                  <option key={m} value={m}>{MODE_META[m].label}</option>
-                ))}
-              </select>
-              <div className="well" style={{ height: 38, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, color: '#68b87d', fontSize: 13, fontWeight: 560 }}>
-                <span>●</span> 已引用
+            ['office', '办公', 'mode-office', '已引用', true],
+            ['game', '游戏', 'mode-gaming', '已引用', true],
+            ['turbo', '狂飙', 'mode-turbo', '热条件待验证', false],
+          ] as const).map(([key, label, icon, badgeText, ok]) => (
+            <div key={key} style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: 20, height: 64, alignItems: 'center' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '38px 66px 1fr', gap: 10, alignItems: 'center' }}>
+                <KineticIcon name={icon} size={28} active />
+                <span style={{ fontSize: 17, fontWeight: 600 }}>{label}</span>
+                <select
+                  className="xis-select"
+                  style={{ height: 46, borderRadius: 10, fontSize: 15 }}
+                  value={mapping[powerScope][key]}
+                  onChange={(e) =>
+                    setMapping((prev) => ({
+                      ...prev,
+                      [powerScope]: { ...prev[powerScope], [key]: e.target.value as ControlModeId },
+                    }))
+                  }
+                >
+                  {(Object.keys(MODE_META) as ControlModeId[]).map((mid) => (
+                    <option key={mid} value={mid}>{MODE_META[mid].label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div
+                style={{
+                  height: 46,
+                  borderRadius: 9,
+                  background: ok ? 'rgba(11,14,22,0.78)' : 'rgba(18,22,32,0.68)',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  padding: '0 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 9,
+                  fontSize: ok ? 15 : 13.5,
+                  color: ok ? '#68B87D' : 'rgba(229,233,240,0.72)',
+                }}
+              >
+                <span
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: '50%',
+                    background: ok ? '#68B87D' : 'rgba(255,255,255,0.16)',
+                    color: ok ? '#18271B' : '#fff',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {ok ? '✓' : 'i'}
+                </span>
+                <span>{badgeText}</span>
               </div>
             </div>
           ))}
         </div>
 
-        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 21, fontWeight: 620 }}>触发条件</h2>
-            <p className="card-hint" style={{ margin: '4px 0 0', fontSize: 12.5 }}>满足以下条件时，评估对应的目标模式。</p>
+        {/* Right: 触发条件 (clean summary rows + expandable 编辑条件!) */}
+        <div className="glass-card" style={{ padding: 18, borderRadius: 16, minHeight: 316, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ height: 62, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>触发条件</span>
+              <span style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>满足以下条件时，评估对应的目标模式。</span>
+            </div>
+            <button
+              type="button"
+              className={`btn ${editingConditions ? 'btn-accent' : ''}`}
+              style={{ height: 48, padding: '0 20px', borderRadius: 12, fontSize: 14 }}
+              onClick={() => setEditingConditions((v) => !v)}
+            >
+              {editingConditions ? '完成编辑' : '编辑条件'}
+            </button>
           </div>
 
-          <ProSlider label="升温触发阈值" value={config.thermal.highTempC} min={65} max={95} step={1} unit="°C" recommended={82} onChange={(v) => onUpdateConfig({ ...config, thermal: { ...config.thermal, highTempC: v } })} />
-          <ProSlider label="降温回落阈值" value={config.thermal.lowTempC} min={45} max={80} step={1} unit="°C" recommended={68} onChange={(v) => onUpdateConfig({ ...config, thermal: { ...config.thermal, lowTempC: v } })} />
-          <ProSlider label="防抖驻留时间" value={config.thermal.dwellSecs} min={2} max={20} step={1} unit="s" recommended={6} onChange={(v) => onUpdateConfig({ ...config, thermal: { ...config.thermal, dwellSecs: v } })} />
-
-          <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-            <input type="text" className="xis-input" placeholder="添加应用规则，如 Blender.exe" value={newExe} onChange={(e) => setNewExe(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
-            <select className="xis-select" value={newMode} onChange={(e) => setNewMode(e.target.value as ControlModeId)} style={{ minWidth: 100 }}>
-              {(Object.keys(MODE_META) as ControlModeId[]).map((m) => <option key={m} value={m}>{MODE_META[m].label}</option>)}
-            </select>
-            <button type="button" className="btn btn-accent" onClick={addRule}>添加</button>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {config.appRules.map((rule, idx) => (
-              <div key={`${rule.exeName}-${idx}`} className="well" style={{ padding: '7px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = config.appRules.map((r, i) => (i === idx ? { ...r, enabled: !r.enabled } : r));
-                    onUpdateConfig({ ...config, appRules: next });
-                  }}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 9, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: '#fff' }}
-                >
-                  <span className={`xis-checkbox ${rule.enabled ? 'checked' : ''}`}>
-                    {rule.enabled && (
-                      <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                    )}
-                  </span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>{rule.exeName}</span>
-                </button>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <span className="badge accent">{MODE_META[rule.targetMode].label}</span>
-                  <button type="button" className="btn btn-sm" onClick={() => onUpdateConfig({ ...config, appRules: config.appRules.filter((_, i) => i !== idx) })}>删除</button>
-                </div>
+          {editingConditions ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <ProSlider compact label="升温触发阈值" value={upTemp} min={65} max={95} step={1} unit="°C" recommended={82} onChange={setUpTemp} />
+              <ProSlider compact label="降温回落阈值" value={downTemp} min={45} max={80} step={1} unit="°C" recommended={68} onChange={setDownTemp} />
+              <ProSlider compact label="防抖驻留时间" value={holdSec} min={2} max={20} step={1} unit="s" recommended={6} onChange={setHoldSec} />
+            </div>
+          ) : (
+            <>
+              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '32px 104px 1fr', gap: 12, alignItems: 'center' }}>
+                <KineticIcon name="mode-gaming" size={24} active />
+                <span style={{ fontSize: 16.5, fontWeight: 600 }}>进入游戏</span>
+                <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>GPU ≥ 45% 或温度 ≥ {downTemp}°C 持续 {holdSec}s</span>
               </div>
-            ))}
-          </div>
+              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '32px 104px 1fr', gap: 12, alignItems: 'center' }}>
+                <KineticIcon name="mode-turbo" size={24} active />
+                <span style={{ fontSize: 16.5, fontWeight: 600 }}>进入狂飙</span>
+                <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>CPU ≥ {upTemp}°C 且交流电供电持续 {holdSec}s</span>
+              </div>
+              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '32px 104px 1fr', gap: 12, alignItems: 'center' }}>
+                <KineticIcon name="mode-office" size={24} active />
+                <span style={{ fontSize: 16.5, fontWeight: 600 }}>回到办公</span>
+                <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>双核心负载低于 20% 且温度 &lt; {downTemp}°C</span>
+              </div>
+            </>
+          )}
+
+          <button
+            type="button"
+            className="btn"
+            style={{ width: '100%', height: 48, borderRadius: 10, padding: '0 14px', justifyContent: 'space-between', fontSize: 16 }}
+            onClick={() => setRulesExpanded((v) => !v)}
+          >
+            <span>应用规则与决策记录</span>
+            <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>{rulesExpanded ? '收起 ⌃' : '展开 ⌄'}</span>
+          </button>
+
+          {rulesExpanded && (
+            <div style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)', padding: '6px 4px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {config.appRules.map((r) => (
+                <div key={r.exeName} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <span className={`xis-checkbox ${r.enabled ? 'checked' : ''}`} style={{ width: 16, height: 16 }} />
+                    {r.exeName}
+                  </span>
+                  <span style={{ color: '#fff' }}>{MODE_META[r.targetMode].label}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

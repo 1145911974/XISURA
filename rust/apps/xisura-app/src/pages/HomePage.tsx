@@ -35,99 +35,136 @@ function tempStatusLabel(t: number | null): string {
   return '高温';
 }
 
-function MonitorPanelV1({
+/**
+ * 1:1 MonitorPanel.xaml (356.5 × 438px, padding 18px, radius 16px)
+ * Rows: 38px header | 142px thermal | 142px usage (borderless chart!) | 78px 2-col metric capsule (NO top border!)
+ */
+function MonitorPanelV174({
   title,
-  iconName,
+  iconSrc,
   tempC,
   refTempC,
   usagePercent,
   usageHistory,
+  seriesId,
   detail1Label,
   detail1Value,
   detail2Label,
   detail2Value,
 }: {
   title: string;
-  iconName: 'cpu' | 'gpu-chip';
+  iconSrc: string;
   tempC: number | null;
   refTempC: number;
   usagePercent: number | null;
   usageHistory: Array<number | null>;
+  seriesId: string;
   detail1Label: string;
   detail1Value: string;
   detail2Label: string;
   detail2Value: string;
 }) {
-  const dotPct = tempC != null ? Math.max(2, Math.min(98, ((tempC - 25) / 75) * 100)) : null;
+  const dotPct = tempC != null ? Math.max(4, Math.min(96, ((tempC - 25) / 75) * 100)) : null;
   const wallPct = Math.max(10, Math.min(98, ((refTempC - 25) / 75) * 100));
 
   return (
-    <div className="glass-card" style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 14, justifyContent: 'space-between' }}>
-      {/* Title Row */}
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-        <KineticIcon name={iconName} size={22} active />
-        <span style={{ fontSize: 17, fontWeight: 620 }}>{title}</span>
+    <div
+      className="glass-card"
+      style={{
+        height: 438,
+        padding: 18,
+        borderRadius: 16,
+        display: 'grid',
+        gridTemplateRows: '38px 142px 142px 78px',
+        alignItems: 'center',
+      }}
+    >
+      {/* Row 0: 38px Header */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
+          <img src={iconSrc} alt="" width={22} height={22} style={{ display: 'block', objectFit: 'contain' }} />
+        </div>
+        <span style={{ fontSize: 20, fontWeight: 600, color: '#fff' }}>{title}</span>
       </div>
 
-      {/* Thermal Zone with 14-Stop Thermal Spectrum Bar */}
-      <div style={{ display: 'grid', gridTemplateColumns: '116px 1fr', gap: 14, alignItems: 'center' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div className="tabular" style={{ fontSize: 31, fontWeight: 670, lineHeight: 1.05 }}>
-            {tempC != null ? `${tempC.toFixed(1)} °C` : '-- °C'}
-          </div>
-          <div style={{ fontSize: 13, fontWeight: 560, color: 'rgba(255,255,255,0.74)' }}>
+      {/* Row 1: 142px Thermal Field (112px value | 184px 14-stop rail) */}
+      <div
+        style={{
+          width: 312,
+          padding: '0 8px',
+          margin: '0 auto',
+          display: 'grid',
+          gridTemplateColumns: '112px 184px',
+          alignItems: 'center',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span className="tabular" style={{ fontSize: 30, fontWeight: 600, color: '#fff', lineHeight: 1.05, whiteSpace: 'nowrap' }}>
+            {tempC != null ? `${tempC.toFixed(0)} °C` : '-- °C'}
+          </span>
+          <span style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,0.72)' }}>
             {tempStatusLabel(tempC)}
-          </div>
+          </span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-          <div className="thermal-spectrum-bar">
-            <span className="thermal-wall-tick" style={{ left: `${wallPct}%` }} />
+        <div style={{ width: 184, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ position: 'relative', width: 184, height: 22, display: 'flex', alignItems: 'center' }}>
+            <div className="thermal-spectrum-bar" style={{ height: 8, borderRadius: 4 }} />
+            <span className="thermal-wall-tick" style={{ left: `${wallPct}%`, width: 4, top: 0, bottom: 0 }} />
             {dotPct != null && <span className="thermal-dot" style={{ left: `${dotPct}%` }} />}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, color: 'rgba(255,255,255,0.62)', padding: '0 8px' }}>
-            <span>40°C</span>
-            <span>60°C</span>
-            <span>80°C</span>
+          <div style={{ position: 'relative', width: 184, height: 18, fontSize: 9, color: 'rgba(255,255,255,0.66)' }}>
+            <span style={{ position: 'absolute', left: 19 }}>40°C</span>
+            <span style={{ position: 'absolute', left: 76 }}>60°C</span>
+            <span style={{ position: 'absolute', left: 143 }}>80°C</span>
           </div>
-          <div className="tabular" style={{ textAlign: 'right', fontSize: 12, color: 'rgba(255,255,255,0.72)', fontWeight: 550 }}>
+          <div className="tabular" style={{ textAlign: 'right', fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,0.72)' }}>
             参考 {refTempC}°C
           </div>
         </div>
       </div>
 
-      {/* Usage Zone (最近 60 秒) */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'rgba(255,255,255,0.65)' }}>
-          <span>最近 60 秒</span>
-          <strong className="tabular" style={{ color: '#fff', fontSize: 12 }}>
-            {usagePercent != null ? `${usagePercent.toFixed(0)} %` : '-- %'}
-          </strong>
-        </div>
+      {/* Row 2: 142px Usage Zone (最近 60 秒 + 24px ticks + 286×85px BORDERLESS curve) */}
+      <div style={{ height: 118, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.66)', height: 24, lineHeight: '24px' }}>最近 60 秒</span>
         <HoverTelemetryChart
-          height={114}
+          height={85}
           showLegend={false}
-          series={[{ id: `${iconName}-u`, label: '负载', values: usageHistory, color: 'var(--accent)', unit: '%', min: 0, max: 100 }]}
-          emptyLabel="等待采样"
+          yTicks={['100', '50', '0']}
+          overlayValue={usagePercent != null ? `${usagePercent.toFixed(0)} %` : '-- %'}
+          series={[{ id: seriesId, label: '负载', values: usageHistory, color: 'var(--accent)', unit: '%', min: 0, max: 100 }]}
         />
       </div>
 
-      {/* Bottom 2-Column Metric Capsule */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1px 1fr', alignItems: 'center', paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-        <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.65)' }}>{detail1Label}</span>
-          <strong className="tabular" style={{ fontSize: 15, fontWeight: 620 }}>{detail1Value}</strong>
+      {/* Row 3: 78px Metric Capsule (NO top border, ONLY vertical center divider!) */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
+          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.66)' }}>{detail1Label}</span>
+          <span className="tabular" style={{ fontSize: 16, fontWeight: 600, color: '#fff' }}>{detail1Value}</span>
         </div>
-        <div style={{ height: 30, background: 'rgba(255,255,255,0.12)' }} />
-        <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.65)' }}>{detail2Label}</span>
-          <strong className="tabular" style={{ fontSize: 15, fontWeight: 620 }}>{detail2Value}</strong>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 3,
+            borderLeft: '1px solid rgba(255,255,255,0.14)',
+          }}
+        >
+          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.66)' }}>{detail2Label}</span>
+          <span className="tabular" style={{ fontSize: 16, fontWeight: 600, color: '#fff' }}>{detail2Value}</span>
         </div>
       </div>
     </div>
   );
 }
 
+/**
+ * 1:1 PrototypeWindow.xaml Home layout inside 1672×1045 stage:
+ * - HomeHero (292, 158) 609×835
+ * - HomeMonitorGrid (901, 88) 729×728
+ * - HomeModeBar (901, 832) 729×168
+ */
 export function HomePage({
   activeMode,
   turboTier,
@@ -164,8 +201,7 @@ export function HomePage({
   const gpuRef = activeMode === 'turbo' ? 87 : activeMode === 'gaming' ? 84 : 78;
 
   return (
-    <div className="home-v1-grid">
-      {/* Left: Floating HomeHero with New Wave Logo / Radar + Adaptive Mode */}
+    <>
       <HomeHero
         activeMode={activeMode}
         turboTier={turboTier}
@@ -177,29 +213,42 @@ export function HomePage({
         onToggleAutomation={onToggleAutomation}
       />
 
-      {/* Right: HomeMonitorGrid + 4-Column Expandable HomeModeBar */}
-      <div style={{ display: 'grid', gridTemplateRows: '1.46fr 0.94fr 154px', gap: 15 }}>
-        {/* Top Pair of MonitorPanel Cards */}
-        <div className="grid-2" style={{ gap: 15 }}>
-          <MonitorPanelV1
+      {/* HomeMonitorGrid (left=901, top=88, 729×728) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 901,
+          top: 88,
+          width: 729,
+          height: 728,
+          display: 'grid',
+          gridTemplateRows: '438px 272px',
+          rowGap: 16,
+        }}
+      >
+        {/* Top Row: CPU & GPU MonitorPanel pair */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 16 }}>
+          <MonitorPanelV174
             title="处理器 CPU"
-            iconName="cpu"
+            iconSrc="./Icons/HomeMonitorCpuFilled.svg"
             tempC={telemetry.cpuTempC}
             refTempC={cpuRef}
             usagePercent={telemetry.cpuUsagePercent}
             usageHistory={cpuUsageHistory}
+            seriesId="hm-cpu-u"
             detail1Label="频率（平滑）"
             detail1Value={telemetry.cpuFreqMhz != null ? `${(telemetry.cpuFreqMhz / 1000).toFixed(2)} GHz` : '--'}
             detail2Label="功耗"
-            detail2Value={telemetry.cpuPackagePowerW != null ? `${telemetry.cpuPackagePowerW.toFixed(1)} W` : '--'}
+            detail2Value={telemetry.cpuPackagePowerW != null ? `${telemetry.cpuPackagePowerW.toFixed(0)} W` : '--'}
           />
-          <MonitorPanelV1
+          <MonitorPanelV174
             title="显卡 GPU"
-            iconName="gpu-chip"
+            iconSrc="./Icons/HomeMonitorGpuFilled.svg"
             tempC={telemetry.gpuTempC}
             refTempC={gpuRef}
             usagePercent={telemetry.gpuUsagePercent}
             usageHistory={gpuUsageHistory}
+            seriesId="hm-gpu-u"
             detail1Label="显存"
             detail1Value={
               telemetry.gpuVramUsedMb != null && telemetry.gpuVramTotalMb != null
@@ -207,25 +256,36 @@ export function HomePage({
                 : '--'
             }
             detail2Label="功耗"
-            detail2Value={telemetry.gpuPowerW != null ? `${telemetry.gpuPowerW.toFixed(1)} W` : '--'}
+            detail2Value={telemetry.gpuPowerW != null ? `${telemetry.gpuPowerW.toFixed(0)} W` : '--'}
           />
         </div>
 
-        {/* Middle Unified Memory | Storage | Fans Acrylic Card */}
-        <div className="glass-card" style={{ display: 'grid', gridTemplateColumns: '0.88fr 1px 1.38fr 1px 1.1fr', gap: 16, padding: '16px 18px', alignItems: 'stretch' }}>
-          {/* Memory with 10 Staggered-Height Capsules */}
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600 }}>
-              <KineticIcon name="ram-stick" size={20} active />
-              内存
+        {/* Bottom Unified Card: Memory (0.8fr) | Storage (1.45fr) | Fan (1.05fr) */}
+        <div
+          className="glass-card"
+          style={{
+            height: 272,
+            padding: 18,
+            borderRadius: 16,
+            display: 'grid',
+            gridTemplateColumns: '0.8fr 1.45fr 1.05fr',
+            columnGap: 18,
+            alignItems: 'stretch',
+          }}
+        >
+          {/* Memory */}
+          <div style={{ display: 'grid', gridTemplateRows: '38px 1fr' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <img src="./Icons/HomeMonitorMemoryFilled.svg" alt="" width={22} height={22} style={{ display: 'block' }} />
+              <span style={{ fontSize: 18, fontWeight: 600, color: '#fff' }}>内存</span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, paddingBottom: 8 }}>
-              <div className="tabular" style={{ fontSize: 21, fontWeight: 640 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+              <span className="tabular" style={{ fontSize: 22, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap' }}>
                 {memUsedGb != null && memTotalGb != null ? `${memUsedGb.toFixed(1)}/${memTotalGb.toFixed(0)} GB` : '--/-- GB'}
-              </div>
-              <div className="mem-eq-v1" style={{ height: 68 }} aria-label="内存占用阶梯柱">
+              </span>
+              <div className="mem-eq-v1" style={{ width: 145, height: 62 }} aria-label="内存占用阶梯柱">
                 {MEM_BAR_HEIGHTS.map((h, i) => (
-                  <div key={i} className={`mem-cap-v1 ${i < memLit ? 'lit' : ''}`} style={{ height: h }}>
+                  <div key={i} className={`mem-cap-v1 ${i < memLit ? 'lit' : ''}`} style={{ width: 10, height: h }}>
                     <div className="mem-cap-fill" />
                   </div>
                 ))}
@@ -233,158 +293,183 @@ export function HomePage({
             </div>
           </div>
 
-          <div style={{ background: 'rgba(255,255,255,0.12)' }} />
-
-          {/* Storage: C 盘 + 所有盘 */}
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600 }}>
-              <KineticIcon name="storage-drive" size={20} active />
-              存储
+          {/* Storage */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateRows: '38px 1fr 1fr',
+              rowGap: 10,
+              borderLeft: '1px solid rgba(255,255,255,0.14)',
+              paddingLeft: 18,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <img src="./Icons/HomeMonitorStorageFilled.svg" alt="" width={22} height={22} style={{ display: 'block' }} />
+              <span style={{ fontSize: 18, fontWeight: 600, color: '#fff' }}>存储</span>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
-                  <span style={{ color: 'rgba(255,255,255,0.82)' }}>C 盘</span>
-                  <strong className="tabular">
-                    {sysUsed != null && sysTotal != null ? `${sysUsed.toFixed(0)}/${sysTotal.toFixed(0)} GB` : `${sysPct.toFixed(0)}%`}
-                  </strong>
-                </div>
-                <div className="storage-bar-track" style={{ height: 11, borderRadius: 5 }}>
-                  <div className="storage-bar-fill" style={{ width: `${Math.min(100, sysPct)}%`, background: 'linear-gradient(90deg, rgba(var(--accent-rgb), 0.7), var(--accent))' }} />
-                </div>
-                <span className="card-hint tabular">{sysRemain != null ? `剩余 ${sysRemain.toFixed(0)} GB` : '剩余 -- GB'}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                <span style={{ color: 'rgba(255,255,255,0.84)' }}>C 盘</span>
+                <strong className="tabular" style={{ fontWeight: 600, color: '#fff' }}>
+                  {sysUsed != null && sysTotal != null ? `${sysUsed.toFixed(0)}/${sysTotal.toFixed(0)} GB` : `${sysPct.toFixed(0)}%`}
+                </strong>
               </div>
+              <div className="storage-bar-track" style={{ height: 16, borderRadius: 5, border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(255,255,255,0.09)' }}>
+                <div className="storage-bar-fill" style={{ width: `${Math.min(100, sysPct)}%`, borderRadius: 4, background: 'linear-gradient(90deg, rgba(var(--accent-rgb), 0.55), var(--accent))' }} />
+              </div>
+              <span className="tabular" style={{ fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>
+                {sysRemain != null ? `剩余 ${sysRemain.toFixed(0)} GB` : '剩余 -- GB'}
+              </span>
+            </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
-                  <span style={{ color: 'rgba(255,255,255,0.82)' }}>所有盘</span>
-                  <strong className="tabular">
-                    {allUsed != null && allTotal != null ? `${allUsed.toFixed(0)}/${allTotal.toFixed(0)} GB` : `${allPct.toFixed(0)}%`}
-                  </strong>
-                </div>
-                <div className="storage-bar-track" style={{ height: 11, borderRadius: 5 }}>
-                  <div className="storage-bar-fill" style={{ width: `${Math.min(100, allPct)}%`, background: 'linear-gradient(90deg, rgba(var(--accent-rgb), 0.7), var(--accent))' }} />
-                </div>
-                <span className="card-hint tabular">{allRemain != null ? `剩余 ${allRemain.toFixed(0)} GB` : '剩余 -- GB'}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                <span style={{ color: 'rgba(255,255,255,0.84)' }}>所有盘</span>
+                <strong className="tabular" style={{ fontWeight: 600, color: '#fff' }}>
+                  {allUsed != null && allTotal != null ? `${allUsed.toFixed(0)}/${allTotal.toFixed(0)} GB` : `${allPct.toFixed(0)}%`}
+                </strong>
               </div>
+              <div className="storage-bar-track" style={{ height: 16, borderRadius: 5, border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(255,255,255,0.09)' }}>
+                <div className="storage-bar-fill" style={{ width: `${Math.min(100, allPct)}%`, borderRadius: 4, background: 'linear-gradient(90deg, rgba(var(--accent-rgb), 0.55), var(--accent))' }} />
+              </div>
+              <span className="tabular" style={{ fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>
+                {allRemain != null ? `剩余 ${allRemain.toFixed(0)} GB` : '剩余 -- GB'}
+              </span>
             </div>
           </div>
 
-          <div style={{ background: 'rgba(255,255,255,0.12)' }} />
-
-          {/* Dual Fans stacked 60s curves */}
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600 }}>
-              <KineticIcon name="fan-blade" size={20} active={strongCooling} />
-              风扇
+          {/* Fans (borderless stacked 52px curves!) */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateRows: '38px 1fr 1fr',
+              borderLeft: '1px solid rgba(255,255,255,0.14)',
+              paddingLeft: 18,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <img src="./Icons/HomeMonitorFanFilled.svg" alt="" width={22} height={22} style={{ display: 'block' }} />
+              <span style={{ fontSize: 18, fontWeight: 600, color: '#fff' }}>风扇</span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                <span style={{ color: 'rgba(255,255,255,0.8)' }}>CPU 风扇</span>
-                <strong className="tabular">{telemetry.cpuFanRpm != null ? `${telemetry.cpuFanRpm} RPM` : '-- RPM'}</strong>
+
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '6px 0 4px', height: 78, alignSelf: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                <span style={{ color: 'rgba(255,255,255,0.84)' }}>CPU 风扇</span>
+                <strong className="tabular" style={{ fontWeight: 600, color: '#fff' }}>
+                  {telemetry.cpuFanRpm != null ? `${telemetry.cpuFanRpm} RPM` : '-- RPM'}
+                </strong>
               </div>
-              <HoverTelemetryChart
-                height={58}
-                showLegend={false}
-                series={[{ id: 'hf-cpu', label: 'CPU', values: cpuFanHistory, color: 'var(--accent)', unit: ' RPM', min: 0, max: 6000 }]}
-                emptyLabel="--"
-              />
+              <div style={{ padding: '0 8px' }}>
+                <HoverTelemetryChart
+                  height={52}
+                  showLegend={false}
+                  series={[{ id: 'hf-cpu', label: 'CPU', values: cpuFanHistory, color: 'var(--accent)', unit: ' RPM', min: 0, max: 6000 }]}
+                />
+              </div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                <span style={{ color: 'rgba(255,255,255,0.8)' }}>GPU 风扇</span>
-                <strong className="tabular">{telemetry.gpuFanRpm != null ? `${telemetry.gpuFanRpm} RPM` : '-- RPM'}</strong>
+
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '4px 0 0', height: 78, alignSelf: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                <span style={{ color: 'rgba(255,255,255,0.84)' }}>GPU 风扇</span>
+                <strong className="tabular" style={{ fontWeight: 600, color: '#fff' }}>
+                  {telemetry.gpuFanRpm != null ? `${telemetry.gpuFanRpm} RPM` : '-- RPM'}
+                </strong>
               </div>
-              <HoverTelemetryChart
-                height={58}
-                showLegend={false}
-                series={[{ id: 'hf-gpu', label: 'GPU', values: gpuFanHistory, color: 'var(--accent)', unit: ' RPM', min: 0, max: 6000 }]}
-                emptyLabel="--"
-              />
+              <div style={{ padding: '0 8px' }}>
+                <HoverTelemetryChart
+                  height={52}
+                  showLegend={false}
+                  series={[{ id: 'hf-gpu', label: 'GPU', values: gpuFanHistory, color: 'var(--accent)', unit: ' RPM', min: 0, max: 6000 }]}
+                />
+              </div>
             </div>
-          </div>
-        </div>
-
-        {/* Bottom 4-Column Expandable HomeModeBar (办公 | 游戏 | 狂飙 | 自定义) */}
-        <div className="mode-bar-v1" role="group" aria-label="性能模式切换栏">
-          {/* 办公 */}
-          <div className={`mode-cell-v1 ${activeMode === 'office' ? 'active' : ''}`}>
-            <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('office')}>
-              <KineticIcon name="mode-office" size={30} active={activeMode === 'office'} />
-              <span style={{ fontSize: 15, fontWeight: 600 }}>办公</span>
-              <span className="mode-cell-indicator" />
-            </button>
-          </div>
-          <div className="mode-bar-divider" />
-
-          {/* 游戏 */}
-          <div className={`mode-cell-v1 ${activeMode === 'gaming' ? 'active' : ''}`}>
-            <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('gaming')}>
-              <KineticIcon name="mode-gaming" size={30} active={activeMode === 'gaming'} />
-              <span style={{ fontSize: 15, fontWeight: 600 }}>游戏</span>
-              <span className="mode-cell-indicator" />
-            </button>
-          </div>
-          <div className="mode-bar-divider" />
-
-          {/* 狂飙 (expands inline to 静音狂飙 | 极限狂飙) */}
-          <div className={`mode-cell-v1 has-sub ${activeMode === 'turbo' ? 'active' : ''}`}>
-            <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('turbo')}>
-              <KineticIcon name="mode-turbo" size={30} active={activeMode === 'turbo'} />
-              <span style={{ fontSize: 15, fontWeight: 600 }}>狂飙</span>
-            </button>
-            {activeMode === 'turbo' && (
-              <div className="mode-sub-tray">
-                <button
-                  type="button"
-                  className={`mode-sub-btn ${turboTier === 'quiet' ? 'active' : ''}`}
-                  onClick={() => onSelectTurboTier('quiet')}
-                >
-                  <span>静音狂飙</span>
-                  <span className="mode-sub-line" />
-                </button>
-                <button
-                  type="button"
-                  className={`mode-sub-btn ${turboTier === 'extreme' ? 'active' : ''}`}
-                  onClick={() => onSelectTurboTier('extreme')}
-                >
-                  <span>极限狂飙</span>
-                  <span className="mode-sub-line" />
-                </button>
-              </div>
-            )}
-          </div>
-          <div className="mode-bar-divider" />
-
-          {/* 自定义 (expands inline to 预设一 | 预设二 | 预设三) */}
-          <div className={`mode-cell-v1 has-sub ${isCustomActive ? 'active' : ''}`}>
-            <button
-              type="button"
-              className="mode-cell-main-btn"
-              onClick={() => onSelectMode(isCustomActive ? activeMode : 'custom1')}
-            >
-              <KineticIcon name="mode-custom1" size={30} active={isCustomActive} />
-              <span style={{ fontSize: 15, fontWeight: 600 }}>自定义</span>
-            </button>
-            {isCustomActive && (
-              <div className="mode-sub-tray">
-                {([['custom1', '预设一'], ['custom2', '预设二'], ['custom3', '预设三']] as const).map(([cid, lbl]) => (
-                  <button
-                    key={cid}
-                    type="button"
-                    className={`mode-sub-btn ${activeMode === cid ? 'active' : ''}`}
-                    onClick={() => onSelectMode(cid)}
-                  >
-                    <span>{lbl}</span>
-                    <span className="mode-sub-line" />
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       </div>
-    </div>
+
+      {/* HomeModeBar (left=901, top=832, 729×168, radius 20) */}
+      <div
+        className="mode-bar-v1"
+        style={{ position: 'absolute', left: 901, top: 832, width: 729, height: 168, borderRadius: 20 }}
+        role="group"
+        aria-label="性能模式切换栏"
+      >
+        <div className={`mode-cell-v1 ${activeMode === 'office' ? 'active' : ''}`}>
+          <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('office')}>
+            <KineticIcon name="mode-office" size={36} active={activeMode === 'office'} />
+            <span style={{ fontSize: 18, fontWeight: 600 }}>办公</span>
+            <span className="mode-cell-indicator" style={{ width: 46 }} />
+          </button>
+        </div>
+        <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
+
+        <div className={`mode-cell-v1 ${activeMode === 'gaming' ? 'active' : ''}`}>
+          <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('gaming')}>
+            <KineticIcon name="mode-gaming" size={36} active={activeMode === 'gaming'} />
+            <span style={{ fontSize: 18, fontWeight: 600 }}>游戏</span>
+            <span className="mode-cell-indicator" style={{ width: 46 }} />
+          </button>
+        </div>
+        <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
+
+        <div className={`mode-cell-v1 has-sub ${activeMode === 'turbo' ? 'active' : ''}`}>
+          <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('turbo')}>
+            <KineticIcon name="mode-turbo" size={36} active={activeMode === 'turbo'} />
+            <span style={{ fontSize: 18, fontWeight: 600 }}>狂飙</span>
+          </button>
+          {activeMode === 'turbo' && (
+            <div className="mode-sub-tray">
+              <button
+                type="button"
+                className={`mode-sub-btn ${turboTier === 'quiet' ? 'active' : ''}`}
+                style={{ fontSize: 13 }}
+                onClick={() => onSelectTurboTier('quiet')}
+              >
+                <span>静音狂飙</span>
+                <span className="mode-sub-line" style={{ width: 32 }} />
+              </button>
+              <button
+                type="button"
+                className={`mode-sub-btn ${turboTier === 'extreme' ? 'active' : ''}`}
+                style={{ fontSize: 13 }}
+                onClick={() => onSelectTurboTier('extreme')}
+              >
+                <span>极限狂飙</span>
+                <span className="mode-sub-line" style={{ width: 32 }} />
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
+
+        <div className={`mode-cell-v1 has-sub ${isCustomActive ? 'active' : ''}`}>
+          <button
+            type="button"
+            className="mode-cell-main-btn"
+            onClick={() => onSelectMode(isCustomActive ? activeMode : 'custom1')}
+          >
+            <KineticIcon name="mode-custom1" size={36} active={isCustomActive} />
+            <span style={{ fontSize: 18, fontWeight: 600 }}>自定义</span>
+          </button>
+          {isCustomActive && (
+            <div className="mode-sub-tray">
+              {([['custom1', '预设一'], ['custom2', '预设二'], ['custom3', '预设三']] as const).map(([cid, lbl]) => (
+                <button
+                  key={cid}
+                  type="button"
+                  className={`mode-sub-btn ${activeMode === cid ? 'active' : ''}`}
+                  style={{ fontSize: 12.5 }}
+                  onClick={() => onSelectMode(cid)}
+                >
+                  <span>{lbl}</span>
+                  <span className="mode-sub-line" style={{ width: 28 }} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
   );
 }

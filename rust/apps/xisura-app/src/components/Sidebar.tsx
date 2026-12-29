@@ -23,101 +23,175 @@ const NAV_ITEMS: Array<{ id: ControlPageId; label: string; icon: KineticIconName
   { id: 'settings', label: '设置', icon: 'settings', shortcut: 'Ctrl+7' },
 ];
 
+/**
+ * 1:1 HomeSidebar.xaml (292 × 1045 exact canvas coordinates):
+ * - SidebarQuip at (30, 18) 232×74
+ * - 7 Nav rows starting at top=106, each 292×74, 28px icon at margin-left 44, 20px centered label
+ * - 快捷菜单 header at (36, 738) 220×32
+ * - QuickSettingsGrid 3×3 of 61×61px tiles at (36, 790) 220×214 (row-gap 12, col-gap 15)
+ */
 export function Sidebar({
   activePage,
   onSelect,
-  backendMode,
   strongCooling,
   quickSettings,
   visibleQuickKeys,
   onToggleQuick,
   onOpenQuickEditor,
 }: SidebarProps) {
+  const activeIdx = Math.max(0, NAV_ITEMS.findIndex((item) => item.id === activePage));
+
   return (
-    <aside className="sidebar-v1" aria-label="主导航">
-      {/* Top: Authentic SidebarQuip + Mode-Accent Hand-Drawn Underline */}
-      <div className="sidebar-quip-box" title="Have you tried turning it off and on again?">
-        <img src="./Brand/SidebarQuip.svg" alt="Have you tried turning it off and on again?" className="sidebar-quip-img" />
-        <svg viewBox="0 0 110 10" className="sidebar-quip-underline" aria-hidden="true">
+    <aside className="sidebar-stage-v174" aria-label="主导航">
+      {/* SidebarQuip (left=30, top=18, 232×74) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 30,
+          top: 18,
+          width: 232,
+          height: 74,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+        title="Have you tried turning it off and on again?"
+      >
+        <img
+          src="./Brand/SidebarQuip.svg"
+          alt="Have you tried turning it off and on again?"
+          style={{ width: 232, height: 72, objectFit: 'contain', display: 'block', opacity: 0.94 }}
+        />
+        <svg
+          viewBox="0 0 105 10"
+          style={{ position: 'absolute', bottom: 2, left: '50%', transform: 'translateX(-50%)', width: 105, height: 10, opacity: 0.85 }}
+          aria-hidden="true"
+        >
           <path
-            d="M 2,4 C 24,0 60,7 98,2 M 54,8.5 Q 76,5.5 104,7.5"
+            d="M 1,4 C 23,0 59,8 97,2 M 56,9 Q 77,6 102,8"
             fill="none"
             stroke="var(--accent)"
-            strokeWidth="1.9"
+            strokeWidth="1.8"
             strokeLinecap="round"
           />
         </svg>
       </div>
 
-      {/* Middle: Full-bleed v1.0.174 Navigation Rail */}
-      <nav className="nav-list-v1">
+      {/* Sliding Selection Indicator (top=106, 292×74) */}
+      <div
+        className="nav-indicator-v174"
+        style={{ transform: `translateY(${activeIdx * 74}px)` }}
+        aria-hidden="true"
+      >
+        <div className="nav-indicator-bar" />
+        <svg className="nav-indicator-chevron" width="8" height="12" viewBox="0 0 8 12" fill="none">
+          <path d="M1.5 1.5L6 6L1.5 10.5" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
+
+      {/* 7 Navigation Buttons (top=106, each 292×74) */}
+      <nav style={{ position: 'absolute', left: 0, top: 106, width: 292, zIndex: 2 }}>
         {NAV_ITEMS.map((item) => {
           const isActive = activePage === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              className={`nav-row-v1 ${isActive ? 'active' : ''}`}
+              className={`nav-btn-v174 ${isActive ? 'active' : ''}`}
               aria-current={isActive ? 'page' : undefined}
               title={`${item.label} (${item.shortcut})`}
               onClick={() => onSelect(item.id)}
             >
-              <span className="nav-row-icon">
-                <KineticIcon name={item.icon} size={22} active={isActive} />
+              <span
+                style={{
+                  position: 'absolute',
+                  left: 44,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: 28,
+                  height: 28,
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                <KineticIcon name={item.icon} size={28} active={isActive} />
               </span>
-              <span className="nav-row-label">{item.label}</span>
-              <span className="nav-row-chevron" aria-hidden="true">
-                <svg width="8" height="12" viewBox="0 0 8 12" fill="none">
-                  <path d="M1.5 1.5L6 6L1.5 10.5" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+              <span
+                style={{
+                  fontSize: 20,
+                  fontWeight: isActive ? 600 : 500,
+                  color: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.72)',
+                  lineHeight: '26px',
+                }}
+              >
+                {item.label}
               </span>
             </button>
           );
         })}
       </nav>
 
-      {/* Bottom: Persistent 3x3 Quick Menu matching HomeSidebar.xaml */}
-      <div className="sidebar-quick-dock">
-        <div className="sidebar-quick-head">
-          <span className="sidebar-quick-title">快捷菜单</span>
-          <button
-            type="button"
-            className="sidebar-quick-edit"
-            onClick={onOpenQuickEditor}
-            title="编辑快捷菜单"
-            aria-label="编辑快捷菜单"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-              <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-            </svg>
-          </button>
-        </div>
+      {/* 快捷菜单 Header (left=36, top=738, 220×32) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 36,
+          top: 738,
+          width: 220,
+          height: 32,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <span style={{ fontSize: 16, fontWeight: 600, color: '#FFFFFF' }}>快捷菜单</span>
+        <button
+          type="button"
+          onClick={onOpenQuickEditor}
+          title="编辑快捷菜单"
+          aria-label="编辑快捷菜单"
+          className="sidebar-edit-btn-v174"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+            <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+          </svg>
+        </button>
+      </div>
 
-        <div className="sidebar-quick-grid">
-          {visibleQuickKeys.slice(0, 9).map((key) => {
-            const info = QUICK_META[key];
-            const isOn = !!quickSettings.values[key] || (key === 'strongCooling' && strongCooling);
-            return (
-              <button
-                key={key}
-                type="button"
-                className={`sidebar-qtile ${isOn ? 'active' : ''}`}
-                title={`${info.label}${isOn ? ' · 已开启' : ' · 未开启'}`}
-                aria-label={info.label}
-                aria-pressed={isOn}
-                onClick={() => onToggleQuick(key)}
-              >
-                <KineticIcon name={info.icon} size={22} active={isOn} />
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="sidebar-mini-status" title={backendMode}>
-          <span className={`status-dot ${strongCooling ? 'warn' : ''}`} style={{ width: 6, height: 6, marginRight: 5 }} />
-          <span>{strongCooling ? '强冷散热运行中' : '服务已就绪'}</span>
-        </div>
+      {/* QuickSettingsGrid 3×3 (left=36, top=790, 220×214, tiles 61×61, row-gap 12, col-gap 15) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 36,
+          top: 790,
+          width: 220,
+          height: 214,
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 61px)',
+          gridTemplateRows: 'repeat(3, 61px)',
+          columnGap: 15,
+          rowGap: 12,
+        }}
+      >
+        {visibleQuickKeys.slice(0, 9).map((key) => {
+          const info = QUICK_META[key];
+          const isOn = !!quickSettings.values[key] || (key === 'strongCooling' && strongCooling);
+          return (
+            <button
+              key={key}
+              type="button"
+              className={`qtile-v174 ${isOn ? 'active' : ''}`}
+              title={`${info.label}${isOn ? ' · 已开启' : ' · 未开启'}`}
+              aria-label={info.label}
+              aria-pressed={isOn}
+              onClick={() => onToggleQuick(key)}
+            >
+              <KineticIcon name={info.icon} size={26} active={isOn} />
+            </button>
+          );
+        })}
       </div>
     </aside>
   );

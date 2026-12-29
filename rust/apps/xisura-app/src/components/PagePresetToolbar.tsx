@@ -5,15 +5,22 @@ interface PagePresetToolbarProps {
   activePreset: ModePreset;
   presetCatalog: PresetCatalogState;
   subtitle?: string;
+  isDirty?: boolean;
   onApplyPreset: (preset: ModePreset) => void;
   onSaveCurrent: () => void;
   onRestoreRecommended?: () => void;
 }
 
+/**
+ * 1:1 PagePresetToolbar.xaml:
+ * Right-aligned 52px pill buttons ([📄 使用预设 ⌄], optional [保存预设] when dirty, [···])
+ * with compact ContextText line directly underneath.
+ */
 export function PagePresetToolbar({
   activePreset,
   presetCatalog,
-  subtitle = '跟随模式切换',
+  subtitle = '不随模式切换',
+  isDirty = false,
   onApplyPreset,
   onSaveCurrent,
   onRestoreRecommended,
@@ -35,44 +42,71 @@ export function PagePresetToolbar({
   const entries = Object.entries(presetCatalog.presets);
 
   return (
-    <div className="preset-toolbar" ref={wrapRef}>
-      <div className="preset-toolbar-meta">
-        <div>当前生效 · <strong style={{ color: 'var(--text-primary)' }}>{activePreset.name}</strong></div>
-        <div>{subtitle}</div>
+    <div ref={wrapRef} style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 52 }}>
+        <button
+          type="button"
+          className="btn preset-pill-v2"
+          aria-expanded={openMenu === 'presets'}
+          onClick={() => setOpenMenu((m) => (m === 'presets' ? 'none' : 'presets'))}
+          style={{
+            height: 52,
+            padding: '0 18px',
+            borderRadius: 12,
+            fontSize: 15,
+            fontWeight: 600,
+            gap: 10,
+            background: 'rgba(14, 18, 28, 0.72)',
+            borderColor: 'rgba(255,255,255,0.2)',
+          }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+            <path d="M14 3v5h5" />
+          </svg>
+          使用预设
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2.5 4.5L6 8L9.5 4.5" />
+          </svg>
+        </button>
+
+        {isDirty && (
+          <button
+            type="button"
+            className="btn btn-accent"
+            style={{ height: 52, padding: '0 20px', borderRadius: 12, fontSize: 15, fontWeight: 600 }}
+            onClick={onSaveCurrent}
+          >
+            保存预设
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="btn"
+          aria-label="更多预设操作"
+          style={{
+            width: 52,
+            height: 52,
+            padding: 0,
+            borderRadius: 12,
+            fontSize: 18,
+            letterSpacing: 1,
+            background: 'rgba(14, 18, 28, 0.72)',
+            borderColor: 'rgba(255,255,255,0.2)',
+          }}
+          onClick={() => setOpenMenu((m) => (m === 'more' ? 'none' : 'more'))}
+        >
+          ···
+        </button>
       </div>
 
-      <button
-        type="button"
-        className="btn"
-        aria-expanded={openMenu === 'presets'}
-        onClick={() => setOpenMenu((m) => (m === 'presets' ? 'none' : 'presets'))}
-      >
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-          <path d="M14 3v5h5" />
-        </svg>
-        使用预设
-        <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M2.5 4.5L6 8L9.5 4.5" />
-        </svg>
-      </button>
-
-      <button type="button" className="btn btn-accent" onClick={onSaveCurrent}>
-        保存预设
-      </button>
-
-      <button
-        type="button"
-        className="btn"
-        aria-label="更多预设操作"
-        style={{ width: 32, padding: 0 }}
-        onClick={() => setOpenMenu((m) => (m === 'more' ? 'none' : 'more'))}
-      >
-        ···
-      </button>
+      <div style={{ marginTop: 8, marginRight: 4, fontSize: 13, color: 'rgba(229,233,240,0.72)', textAlign: 'right' }}>
+        {activePreset.name} · 手动设置 &nbsp;|&nbsp; {subtitle}
+      </div>
 
       {openMenu === 'presets' && (
-        <div className="preset-dropdown" role="menu">
+        <div className="preset-dropdown" style={{ top: 58, right: 62 }} role="menu">
           {entries.map(([key, preset]) => {
             const isCur = preset.key.mode === activePreset.key.mode && preset.key.slot === activePreset.key.slot;
             const meta = MODE_META[preset.key.mode];
@@ -89,7 +123,7 @@ export function PagePresetToolbar({
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: meta.accent, boxShadow: `0 0 8px ${meta.accent}` }} />
-                  <span style={{ fontSize: 12, fontWeight: isCur ? 620 : 500 }}>{preset.name}</span>
+                  <span style={{ fontSize: 13, fontWeight: isCur ? 620 : 500 }}>{preset.name}</span>
                 </span>
                 <span className="card-hint">{meta.label}</span>
               </button>
@@ -99,7 +133,18 @@ export function PagePresetToolbar({
       )}
 
       {openMenu === 'more' && (
-        <div className="preset-dropdown" style={{ width: 196 }} role="menu">
+        <div className="preset-dropdown" style={{ top: 58, right: 0, width: 204 }} role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            className="preset-item"
+            onClick={() => {
+              onSaveCurrent();
+              setOpenMenu('none');
+            }}
+          >
+            <span>保存当前参数到预设</span>
+          </button>
           {onRestoreRecommended && (
             <button
               type="button"

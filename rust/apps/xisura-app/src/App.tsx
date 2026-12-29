@@ -88,6 +88,29 @@ export default function App() {
   const [overrideSceneId, setOverrideSceneId] = useState<string | null>(null);
   const [visibleQuickKeys, setVisibleQuickKeys] = useState<QuickSettingKey[]>(loadQuickKeys);
   const [globalQuickEditorOpen, setGlobalQuickEditorOpen] = useState(() => params.get('modal') === 'quick');
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [stageScale, setStageScale] = useState(() =>
+    Math.min(
+      (document.documentElement.clientWidth || window.innerWidth) / 1672,
+      (document.documentElement.clientHeight || window.innerHeight) / 1045,
+    ),
+  );
+
+  useEffect(() => {
+    const updateScale = () => {
+      const w = viewportRef.current?.clientWidth || document.documentElement.clientWidth || window.innerWidth;
+      const h = viewportRef.current?.clientHeight || document.documentElement.clientHeight || window.innerHeight;
+      if (w > 0 && h > 0) setStageScale(Math.min(w / 1672, h / 1045));
+    };
+    updateScale();
+    const ro = new ResizeObserver(updateScale);
+    if (viewportRef.current) ro.observe(viewportRef.current);
+    window.addEventListener('resize', updateScale);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateScale);
+    };
+  }, []);
 
   const [hist, setHist] = useState<TelemetryHistories>({
     cpuTemp: [],
@@ -284,31 +307,25 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className="viewport-root" ref={viewportRef}>
       <BackgroundLayer asset={activeBg} />
-      <TitleBar
-        version={boot.appVersion}
-        activeModeLabel={MODE_META[activeMode].label}
-        showMiniTelemetry={page !== 'home'}
-        cpuTempC={boot.telemetry.cpuTempC}
-        gpuTempC={boot.telemetry.gpuTempC}
-        cpuFanRpm={boot.telemetry.cpuFanRpm}
-      />
-      <DynamicIsland notice={notice} onDismiss={() => setNotice(null)} />
 
-      <Sidebar
-        activePage={page}
-        onSelect={setPage}
-        backendMode={boot.backendMode}
-        strongCooling={boot.strongCoolingActive}
-        quickSettings={boot.quickSettings}
-        visibleQuickKeys={visibleQuickKeys}
-        onToggleQuick={handleToggleQuick}
-        onOpenQuickEditor={() => setGlobalQuickEditorOpen(true)}
-      />
+      <div
+        className="prototype-stage"
+        style={{ transform: `translate(-50%, -50%) scale(${stageScale})` }}
+      >
+        <Sidebar
+          activePage={page}
+          onSelect={setPage}
+          backendMode={boot.backendMode}
+          strongCooling={boot.strongCoolingActive}
+          quickSettings={boot.quickSettings}
+          visibleQuickKeys={visibleQuickKeys}
+          onToggleQuick={handleToggleQuick}
+          onOpenQuickEditor={() => setGlobalQuickEditorOpen(true)}
+        />
 
-      <main className="content">
-        {page === 'home' && (
+        {page === 'home' ? (
           <HomePage
             activeMode={activeMode}
             turboTier={turboTier}
@@ -326,124 +343,141 @@ export default function App() {
             onSelectTurboTier={handleSelectTurboTier}
             onToggleAutomation={handleToggleAutomation}
           />
+        ) : (
+          <div className="stage-workspace-host">
+            <main className="stage-workspace-scroll">
+              {page === 'performance' && (
+                <PerformancePage
+                  key={presetKey}
+                  activeMode={activeMode}
+                  activePreset={activePreset}
+                  presetCatalog={boot.presetCatalog}
+                  telemetry={boot.telemetry}
+                  cpuTempHistory={hist.cpuTemp}
+                  cpuUsageHistory={hist.cpuUsage}
+                  initialAdvancedOpen={initialAdvancedOpen}
+                  onApplyCpu={(plan) => {
+                    void bridge.applyCpuTuning(plan);
+                    notify('CPU 参数已应用', `SPL ${plan.splWatts}W / SPPT ${plan.spptWatts}W / ${plan.tempLimitC}°C`, 'ok');
+                  }}
+                  onApplyPreset={handleApplyPreset}
+                  onSavePreset={handleSavePreset}
+                />
+              )}
+              {page === 'gpu' && (
+                <GpuPage
+                  key={presetKey}
+                  telemetry={boot.telemetry}
+                  activePreset={activePreset}
+                  presetCatalog={boot.presetCatalog}
+                  gpuTempHistory={hist.gpuTemp}
+                  gpuUsageHistory={hist.gpuUsage}
+                  gpuPowerHistory={hist.gpuPower}
+                  gpuClockHistory={hist.gpuClock}
+                  onApplyGpu={(plan) => {
+                    void bridge.applyGpuTuning(plan);
+                    notify('显卡参数已应用', `功耗墙 ${plan.powerLimitW}W`, 'ok');
+                  }}
+                  onApplyPreset={handleApplyPreset}
+                  onSavePreset={handleSavePreset}
+                />
+              )}
+              {page === 'fan' && (
+                <FanPage
+                  key={presetKey}
+                  activeMode={activeMode}
+                  activePreset={activePreset}
+                  presetCatalog={boot.presetCatalog}
+                  telemetry={boot.telemetry}
+                  strongCooling={boot.strongCoolingActive}
+                  onToggleStrongCooling={(enabled) => {
+                    void bridge.setStrongCooling(enabled);
+                    setBoot((prev) => (prev ? { ...prev, strongCoolingActive: enabled } : prev));
+                    notify(
+                      enabled ? '强冷散热 · 已开启' : '强冷散热 · 已关闭',
+                      enabled ? '双风扇已拉高至全速散热' : '已恢复温控策略',
+                      'ok',
+                    );
+                  }}
+                  onApplyFan={(plan) => {
+                    void bridge.applyFanPlan(plan);
+                    notify('风扇方案已应用', plan.mode === 'curve' ? '自定义曲线已生效' : '模式已更新', 'ok');
+                  }}
+                  onApplyPreset={handleApplyPreset}
+                  onSavePreset={handleSavePreset}
+                />
+              )}
+              {page === 'lighting' && (
+                <LightingPage
+                  key={presetKey}
+                  activeMode={activeMode}
+                  activePreset={activePreset}
+                  presetCatalog={boot.presetCatalog}
+                  onApplyLighting={(plan) => {
+                    void bridge.applyLighting(plan);
+                    notify('灯光已更新', `亮度 ${plan.brightnessPercent}%`, 'ok');
+                  }}
+                  onApplyPreset={handleApplyPreset}
+                  onSavePreset={handleSavePreset}
+                />
+              )}
+              {page === 'automation' && (
+                <AutomationPage
+                  config={boot.automationConfig}
+                  status={boot.automationStatus}
+                  activeMode={activeMode}
+                  telemetry={boot.telemetry}
+                  onUpdateConfig={(cfg) => {
+                    void bridge.updateAutomation(cfg);
+                    setBoot((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            automationConfig: cfg,
+                            automationStatus: { ...prev.automationStatus, enabled: cfg.enabled, strategy: cfg.strategy },
+                            quickSettings: { values: { ...prev.quickSettings.values, autoSchedule: cfg.enabled } },
+                          }
+                        : prev,
+                    );
+                  }}
+                  onReleaseOverride={() => {
+                    void bridge.releaseManualOverride();
+                    setBoot((prev) =>
+                      prev ? { ...prev, automationStatus: { ...prev.automationStatus, manualOverrideActive: false } } : prev,
+                    );
+                    notify('已解除手动锁定', '自动调度已重新接管', 'info');
+                  }}
+                />
+              )}
+              {page === 'settings' && (
+                <SettingsPage
+                  version={boot.appVersion}
+                  backendMode={boot.backendMode}
+                  telemetry={boot.telemetry}
+                  backgrounds={boot.backgrounds}
+                  selectedSceneId={activeBg.sceneId}
+                  quickMenuCount={visibleQuickKeys.length}
+                  onSelectBackground={setOverrideSceneId}
+                  onOpenQuickEditor={() => setGlobalQuickEditorOpen(true)}
+                  onNotify={notify}
+                />
+              )}
+            </main>
+            <div className="page-fade-top" aria-hidden="true" />
+            <div className="page-fade-bottom" aria-hidden="true" />
+          </div>
         )}
-        {page === 'performance' && (
-          <PerformancePage
-            key={presetKey}
-            activeMode={activeMode}
-            activePreset={activePreset}
-            presetCatalog={boot.presetCatalog}
-            telemetry={boot.telemetry}
-            cpuTempHistory={hist.cpuTemp}
-            cpuUsageHistory={hist.cpuUsage}
-            initialAdvancedOpen={initialAdvancedOpen}
-            onApplyCpu={(plan) => {
-              void bridge.applyCpuTuning(plan);
-              notify('CPU 参数已应用', `SPL ${plan.splWatts}W / SPPT ${plan.spptWatts}W / ${plan.tempLimitC}°C`, 'ok');
-            }}
-            onApplyPreset={handleApplyPreset}
-            onSavePreset={handleSavePreset}
-          />
-        )}
-        {page === 'gpu' && (
-          <GpuPage
-            key={presetKey}
-            telemetry={boot.telemetry}
-            activePreset={activePreset}
-            presetCatalog={boot.presetCatalog}
-            gpuTempHistory={hist.gpuTemp}
-            gpuUsageHistory={hist.gpuUsage}
-            gpuPowerHistory={hist.gpuPower}
-            gpuClockHistory={hist.gpuClock}
-            onApplyGpu={(plan) => {
-              void bridge.applyGpuTuning(plan);
-              notify('显卡参数已应用', `功耗墙 ${plan.powerLimitW}W`, 'ok');
-            }}
-            onApplyPreset={handleApplyPreset}
-            onSavePreset={handleSavePreset}
-          />
-        )}
-        {page === 'fan' && (
-          <FanPage
-            key={presetKey}
-            activeMode={activeMode}
-            activePreset={activePreset}
-            presetCatalog={boot.presetCatalog}
-            telemetry={boot.telemetry}
-            strongCooling={boot.strongCoolingActive}
-            onToggleStrongCooling={(enabled) => {
-              void bridge.setStrongCooling(enabled);
-              setBoot((prev) => (prev ? { ...prev, strongCoolingActive: enabled } : prev));
-              notify(
-                enabled ? '强冷散热 · 已开启' : '强冷散热 · 已关闭',
-                enabled ? '双风扇已拉高至全速散热' : '已恢复温控策略',
-                'ok',
-              );
-            }}
-            onApplyFan={(plan) => {
-              void bridge.applyFanPlan(plan);
-              notify('风扇方案已应用', plan.mode === 'curve' ? '自定义曲线已生效' : '模式已更新', 'ok');
-            }}
-            onApplyPreset={handleApplyPreset}
-            onSavePreset={handleSavePreset}
-          />
-        )}
-        {page === 'lighting' && (
-          <LightingPage
-            key={presetKey}
-            activeMode={activeMode}
-            activePreset={activePreset}
-            presetCatalog={boot.presetCatalog}
-            onApplyLighting={(plan) => {
-              void bridge.applyLighting(plan);
-              notify('灯光已更新', `亮度 ${plan.brightnessPercent}%`, 'ok');
-            }}
-            onApplyPreset={handleApplyPreset}
-            onSavePreset={handleSavePreset}
-          />
-        )}
-        {page === 'automation' && (
-          <AutomationPage
-            config={boot.automationConfig}
-            status={boot.automationStatus}
-            activeMode={activeMode}
-            telemetry={boot.telemetry}
-            onUpdateConfig={(cfg) => {
-              void bridge.updateAutomation(cfg);
-              setBoot((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      automationConfig: cfg,
-                      automationStatus: { ...prev.automationStatus, enabled: cfg.enabled, strategy: cfg.strategy },
-                      quickSettings: { values: { ...prev.quickSettings.values, autoSchedule: cfg.enabled } },
-                    }
-                  : prev,
-              );
-            }}
-            onReleaseOverride={() => {
-              void bridge.releaseManualOverride();
-              setBoot((prev) =>
-                prev ? { ...prev, automationStatus: { ...prev.automationStatus, manualOverrideActive: false } } : prev,
-              );
-              notify('已解除手动锁定', '自动调度已重新接管', 'info');
-            }}
-          />
-        )}
-        {page === 'settings' && (
-          <SettingsPage
-            version={boot.appVersion}
-            backendMode={boot.backendMode}
-            telemetry={boot.telemetry}
-            backgrounds={boot.backgrounds}
-            selectedSceneId={activeBg.sceneId}
-            quickMenuCount={visibleQuickKeys.length}
-            onSelectBackground={setOverrideSceneId}
-            onOpenQuickEditor={() => setGlobalQuickEditorOpen(true)}
-            onNotify={notify}
-          />
-        )}
-      </main>
+      </div>
+
+      <TitleBar
+        version={boot.appVersion}
+        activeModeLabel={MODE_META[activeMode].label}
+        showMiniTelemetry={page !== 'home'}
+        cpuTempC={boot.telemetry.cpuTempC}
+        gpuTempC={boot.telemetry.gpuTempC}
+        cpuFanRpm={boot.telemetry.cpuFanRpm}
+      />
+      <DynamicIsland notice={notice} onDismiss={() => setNotice(null)} />
 
       {globalQuickEditorOpen && (
         <QuickMenuEditorModal

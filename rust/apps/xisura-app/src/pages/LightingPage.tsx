@@ -4,13 +4,11 @@ import { KeyboardDeckPreview } from '../components/KeyboardDeckPreview';
 import { KineticIcon } from '../components/KineticIcon';
 import { PagePresetToolbar } from '../components/PagePresetToolbar';
 import { ParamHelpPopover } from '../components/ParamHelpPopover';
-import {
-  MODE_META,
-  type ControlModeId,
-  type KeyboardEffect,
-  type KeyboardLightingPlan,
-  type ModePreset,
-  type PresetCatalogState,
+import type {
+  ControlModeId,
+  KeyboardLightingPlan,
+  ModePreset,
+  PresetCatalogState,
 } from '../types/contracts';
 
 interface LightingPageProps {
@@ -22,192 +20,311 @@ interface LightingPageProps {
   onSavePreset: (preset: ModePreset) => void;
 }
 
-const BRIGHTNESS_LEVELS = [
-  { label: '关闭', value: 0 },
-  { label: '低', value: 33 },
-  { label: '中', value: 66 },
-  { label: '高', value: 100 },
-];
+const SWATCHES = ['#00D7E8', '#3B82F6', '#8B5CF6', '#FF3B5C', '#FF8A1F', '#F8FBFF'];
 
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return [0, 215, 232];
+  return [
+    parseInt(clean.slice(0, 2), 16) || 0,
+    parseInt(clean.slice(2, 4), 16) || 0,
+    parseInt(clean.slice(4, 6), 16) || 0,
+  ];
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+  return `#${clamp(r)}${clamp(g)}${clamp(b)}`.toUpperCase();
+}
+
+/**
+ * 1:1 LightingWorkspaceV2.xaml (1380px, padding 30px 18px 28px, row-gap 16px):
+ * - Header (126px)
+ * - Row 1: 设备预览 full keyboard (height 364px, zero nested box!)
+ * - Row 2: 1.02fr (ONLY 常亮/渐变, 4-step 亮度, 变色速度) | 1.7fr (216px ColorWheel + HEX/RGB/6 swatches) | 1fr (标志与恢复)
+ */
 export function LightingPage({
-  activeMode,
   activePreset,
   presetCatalog,
   onApplyLighting,
   onApplyPreset,
   onSavePreset,
 }: LightingPageProps) {
-  const [plan, setPlan] = useState<KeyboardLightingPlan>(() => ({ ...activePreset.lighting }));
-  const [speed, setSpeed] = useState<number>(1.0);
+  const [plan, setPlan] = useState<KeyboardLightingPlan>(activePreset.lighting);
+  const [isDirty, setIsDirty] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [hexDraft, setHexDraft] = useState(activePreset.lighting.colorHex);
 
-  const effectiveHex = plan.followModeAccent ? MODE_META[activeMode].accent : plan.colorHex;
-  const bStep = Math.round(plan.brightnessPercent / 33.3);
+  const brightnessLevel = plan.brightnessPercent === 0 ? 0 : plan.brightnessPercent <= 35 ? 1 : plan.brightnessPercent <= 70 ? 2 : 3;
+  const setBrightnessLevel = (lvl: number) => {
+    const pct = [0, 33, 66, 100][lvl] ?? 66;
+    setPlan((p) => ({ ...p, brightnessPercent: pct }));
+    setIsDirty(true);
+  };
+
+  const [r, g, b] = hexToRgb(plan.colorHex);
+  const setColor = (hex: string) => {
+    const up = hex.toUpperCase();
+    setPlan((p) => ({ ...p, colorHex: up }));
+    setHexDraft(up);
+    setIsDirty(true);
+  };
+
+  const setRgb = (nr: number, ng: number, nb: number) => setColor(rgbToHex(nr, ng, nb));
+
+  const effectMode = plan.effect === 'static' ? 'static' : 'gradient';
 
   return (
-    <div className="page-stack">
-      {/* Header matching LightingWorkspaceV2.xaml */}
-      <div className="page-header" style={{ minHeight: 74, alignItems: 'center' }}>
-        <div>
-          <h1 className="page-title">灯光</h1>
-          <p className="page-subtitle">设置键盘与机身灯光效果</p>
+    <div style={{ width: '100%', padding: '30px 18px 28px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Header (126px) */}
+      <div style={{ height: 126, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <h1 style={{ margin: 0, fontSize: 32, fontWeight: 600, color: '#F8FBFF' }}>灯光</h1>
+          <p style={{ margin: 0, fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>设置键盘与机身灯光效果</p>
         </div>
+
         <PagePresetToolbar
           activePreset={activePreset}
           presetCatalog={presetCatalog}
+          subtitle="跟随模式切换"
+          isDirty={isDirty}
           onApplyPreset={(p) => {
-            setPlan({ ...p.lighting });
             onApplyPreset(p);
+            setIsDirty(false);
           }}
-          onSaveCurrent={() => onSavePreset({ ...activePreset, lighting: { ...plan } })}
-          onRestoreRecommended={() => setPlan({ ...activePreset.lighting })}
+          onSaveCurrent={() => {
+            onApplyLighting(plan);
+            onSavePreset({ ...activePreset, lighting: plan });
+            setIsDirty(false);
+          }}
         />
       </div>
 
-      {/* Row 1: 设备预览 + Full Keyboard Deck */}
-      <KeyboardDeckPreview
-        colorHex={effectiveHex}
-        brightnessPercent={plan.brightnessPercent}
-        effect={plan.effect}
-        speed={speed}
-        lidLogoEnabled={plan.lidLogoEnabled}
-      />
+      {/* Row 1: 设备预览 (full keyboard deck, directly on card surface) */}
+      <div className="glass-card" style={{ padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'auto auto 1fr', columnGap: 20, alignItems: 'center' }}>
+          <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>设备预览</span>
+          <span style={{ fontSize: 13, color: 'rgba(229,233,240,0.68)' }}>蛟龙 16 Pro · 2023</span>
+          <span style={{ fontSize: 13, color: 'rgba(229,233,240,0.64)' }}>
+            整把键盘统一颜色 · {plan.lidLogoEnabled ? 'A 面标志已开启' : 'A 面标志已关闭'}
+          </span>
+        </div>
 
-      {/* Row 2: Exact 1.02* | 1.7* | 1* Asymmetric 3-Column Grid (LightingWorkspaceV2.xaml) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 1.02fr) minmax(380px, 1.7fr) minmax(240px, 1fr)', gap: 16, alignItems: 'stretch' }}>
-        {/* Col 1: 灯效与亮度 */}
-        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+        <div style={{ minHeight: 332, display: 'flex', alignItems: 'center' }}>
+          <KeyboardDeckPreview colorHex={plan.colorHex} brightnessPercent={plan.brightnessPercent} effect={plan.effect} speed={speed} lidLogoEnabled={plan.lidLogoEnabled} />
+        </div>
+      </div>
+
+      {/* Row 2: Exact 1.02fr | 1.7fr | 1fr 3-Column Studio */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1.02fr 1.7fr 1fr', gap: 16, alignItems: 'stretch' }}>
+        {/* Col 1: 灯效与亮度 (ONLY 常亮 / 渐变!) */}
+        <div className="glass-card" style={{ padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 16 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <h2 style={{ margin: 0, fontSize: 21, fontWeight: 620 }}>灯效与亮度</h2>
-              <ParamHelpPopover title="灯效规则" effect="设置整把键盘统一灯光效果、亮度档位及变化速度。" safeRange="0–3 档亮度 · 0.5×–2.0× 速度" recommended="日常常亮中档，游戏呼吸或渐变" risk="关闭亮度不会影响键盘功能。" />
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>灯效与亮度</span>
+              <ParamHelpPopover
+                title="灯效规则"
+                effect="控制整把键盘统一的静态常亮或平滑渐变灯效。"
+                safeRange="亮度 4 档：关闭 / 低 / 中 / 高。"
+                recommended="日常办公建议中亮度常亮。"
+                risk="无。"
+              />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
-              {([
-                ['static', '常亮'],
-                ['wave', '渐变'],
-                ['breathing', '呼吸'],
-                ['off', '关闭'],
-              ] as Array<[KeyboardEffect, string]>).map(([id, lbl]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`btn ${plan.effect === id ? 'btn-accent' : ''}`}
-                  style={{ height: 38 }}
-                  onClick={() => setPlan((p) => ({ ...p, effect: id }))}
-                >
-                  {lbl}
-                </button>
-              ))}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <button
+                type="button"
+                className={`btn ${effectMode === 'static' ? 'btn-accent' : ''}`}
+                style={{ height: 42, borderRadius: 9, fontSize: 14 }}
+                onClick={() => {
+                  setPlan((p) => ({ ...p, effect: 'static' }));
+                  setIsDirty(true);
+                }}
+              >
+                常亮
+              </button>
+              <button
+                type="button"
+                className={`btn ${effectMode === 'gradient' ? 'btn-accent' : ''}`}
+                style={{ height: 42, borderRadius: 9, fontSize: 14 }}
+                onClick={() => {
+                  setPlan((p) => ({ ...p, effect: 'breathing' }));
+                  setIsDirty(true);
+                }}
+              >
+                渐变
+              </button>
             </div>
 
-            {/* 4-Step Brightness Slider (关闭 / 低 / 中 / 高) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}>
-                <span>亮度</span>
-                <span className="card-hint">{BRIGHTNESS_LEVELS[Math.min(3, bStep)].label}</span>
-              </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <span style={{ fontSize: 13.5, color: '#fff' }}>亮度</span>
               <input
                 type="range"
-                className="pro-range"
+                className="pro-range v2"
                 min={0}
                 max={3}
                 step={1}
-                value={Math.min(3, bStep)}
-                onChange={(e) => {
-                  const idx = Number(e.target.value);
-                  setPlan((p) => ({ ...p, brightnessPercent: BRIGHTNESS_LEVELS[idx].value }));
+                value={brightnessLevel}
+                style={{
+                  background: `linear-gradient(90deg, var(--accent) 0%, var(--accent) ${(brightnessLevel / 3) * 100}%, rgba(255,255,255,0.16) ${(brightnessLevel / 3) * 100}%, rgba(255,255,255,0.16) 100%)`,
                 }}
+                onChange={(e) => setBrightnessLevel(Number(e.target.value))}
               />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'rgba(226,232,244,0.68)' }}>
-                {BRIGHTNESS_LEVELS.map((l) => <span key={l.label}>{l.label}</span>)}
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'rgba(229,233,240,0.72)' }}>
+                {['关闭', '低', '中', '高'].map((lbl, idx) => (
+                  <span key={lbl} style={{ color: brightnessLevel === idx ? '#fff' : undefined, fontWeight: brightnessLevel === idx ? 600 : 400 }}>{lbl}</span>
+                ))}
               </div>
             </div>
 
-            {/* 变色速度 Slider */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}>
                 <span>变色速度</span>
-                <span className="tabular" style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>{speed.toFixed(2).replace(/\.00$/, '')}×</span>
+                <span className="tabular" style={{ fontFamily: 'Consolas, monospace' }}>{speed}×</span>
               </div>
               <input
                 type="range"
-                className="pro-range"
+                className="pro-range v2"
                 min={0.5}
                 max={2}
                 step={0.25}
                 value={speed}
+                style={{
+                  background: `linear-gradient(90deg, var(--accent) 0%, var(--accent) ${((speed - 0.5) / 1.5) * 100}%, rgba(255,255,255,0.16) ${((speed - 0.5) / 1.5) * 100}%, rgba(255,255,255,0.16) 100%)`,
+                }}
                 onChange={(e) => setSpeed(Number(e.target.value))}
               />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(229,233,240,0.62)' }}>
                 <span>慢 · 0.5×</span>
                 <span>快 · 2×</span>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span className="card-hint">整把键盘统一变色</span>
-            <button type="button" className="btn btn-accent btn-sm" onClick={() => onApplyLighting({ ...plan, colorHex: effectiveHex })}>
-              应用灯效
-            </button>
-          </div>
+          <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.64)' }}>整把键盘统一变色</span>
         </div>
 
-        {/* Col 2: 灯光颜色 (Wide 1.7* card — ColorWheel side-by-side with HEX/RGB/Swatches!) */}
-        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ margin: 0, fontSize: 21, fontWeight: 620 }}>灯光颜色</h2>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setPlan((p) => ({ ...p, followModeAccent: false, colorHex: MODE_META[activeMode].accent }))}
-            >
+        {/* Col 2: 灯光颜色 (216px ColorWheel + HEX/RGB/6 swatches) */}
+        <div className="glass-card" style={{ padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>灯光颜色</span>
+            <button type="button" className="btn btn-sm" onClick={() => setColor('#00D7E8')}>
               恢复默认
             </button>
           </div>
-          <ColorWheel
-            colorHex={effectiveHex}
-            onChange={(hex) => setPlan((p) => ({ ...p, followModeAccent: false, colorHex: hex }))}
-          />
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1.05fr 1fr', gap: 16, alignItems: 'center', flex: 1 }}>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <ColorWheel colorHex={plan.colorHex} onChange={setColor} />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <input
+                type="text"
+                className="perf-value-box-v2"
+                style={{ width: '100%', height: 38, fontSize: 15, fontFamily: 'Consolas, monospace', textAlign: 'left', padding: '0 12px' }}
+                maxLength={7}
+                value={hexDraft}
+                aria-label="十六进制颜色"
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setHexDraft(v);
+                  if (/^#[0-9a-fA-F]{6}$/.test(v)) setColor(v);
+                }}
+              />
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                {([['R', r, (v: number) => setRgb(v, g, b)], ['G', g, (v: number) => setRgb(r, v, b)], ['B', b, (v: number) => setRgb(r, g, v)]] as const).map(([lbl, val, fn]) => (
+                  <div key={lbl} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>{lbl}</span>
+                    <input
+                      type="number"
+                      className="perf-value-box-v2 tabular"
+                      style={{ width: '100%', height: 36, fontSize: 14 }}
+                      min={0}
+                      max={255}
+                      value={val}
+                      onChange={(e) => fn(Number(e.target.value))}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* 1×6 Swatches */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6 }}>
+                {SWATCHES.map((sw) => {
+                  const active = plan.colorHex.toUpperCase() === sw.toUpperCase();
+                  return (
+                    <button
+                      key={sw}
+                      type="button"
+                      aria-label={`预设色 ${sw}`}
+                      onClick={() => setColor(sw)}
+                      style={{
+                        height: 28,
+                        borderRadius: 7,
+                        border: active ? '2px solid #FFFFFF' : '1px solid rgba(255,255,255,0.2)',
+                        background: sw,
+                        cursor: 'pointer',
+                        boxShadow: active ? `0 0 12px ${sw}` : 'none',
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Col 3: 标志与恢复 */}
-        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 620 }}>标志与恢复</h2>
+        {/* Col 3: 标志与恢复 (exact 1px divider & Wave lid-logo) */}
+        <div
+          className="glass-card"
+          style={{
+            padding: 18,
+            borderRadius: 16,
+            display: 'grid',
+            gridTemplateRows: 'auto 1fr 1px 1fr 1fr',
+            rowGap: 10,
+            alignItems: 'center',
+          }}
+        >
+          <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>标志与恢复</span>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
               <KineticIcon name="lid-logo" size={26} active={plan.lidLogoEnabled} />
-              <div>
-                <div style={{ fontSize: 15.5, fontWeight: 600 }}>A 面标志</div>
-                <div className="card-hint">仅支持开关</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span style={{ fontSize: 16, fontWeight: 600 }}>A 面标志</span>
+                <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>仅支持开关</span>
               </div>
             </div>
             <button
               type="button"
               className={`toggle ${plan.lidLogoEnabled ? 'on' : ''}`}
-              aria-pressed={plan.lidLogoEnabled}
-              onClick={() => setPlan((p) => ({ ...p, lidLogoEnabled: !p.lidLogoEnabled }))}
+              aria-label="A 面标志"
+              onClick={() => {
+                setPlan((p) => ({ ...p, lidLogoEnabled: !p.lidLogoEnabled }));
+                setIsDirty(true);
+              }}
             />
           </div>
 
-          <div style={{ height: 1, background: 'rgba(255,255,255,0.1)' }} />
+          <div style={{ background: 'rgba(255,255,255,0.14)' }} />
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0' }}>
-            <div>
-              <div style={{ fontSize: 15.5, fontWeight: 600 }}>启动时恢复</div>
-              <div className="card-hint">恢复上次成功应用的设置</div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: 16, fontWeight: 600 }}>启动时恢复</span>
+              <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>恢复上次成功应用的设置</span>
             </div>
-            <span className="card-hint" style={{ fontSize: 13.5 }}>自动</span>
+            <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>自动</span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0 4px' }}>
-            <div>
-              <div style={{ fontSize: 15.5, fontWeight: 600 }}>唤醒后恢复</div>
-              <div className="card-hint">唤醒后恢复已使用灯效</div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: 16, fontWeight: 600 }}>唤醒后恢复</span>
+              <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>唤醒后恢复已使用灯效</span>
             </div>
-            <span className="card-hint" style={{ fontSize: 13.5 }}>自动</span>
+            <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>自动</span>
           </div>
         </div>
       </div>
