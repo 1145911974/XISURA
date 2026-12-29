@@ -106,7 +106,7 @@ export function PagePresetToolbar({
       </div>
 
       {openMenu === 'presets' && (
-        <div className="preset-dropdown" style={{ top: 58, right: 62 }} role="menu">
+        <div className="preset-dropdown popover-animate" style={{ top: 58, right: 62 }} role="menu">
           {entries.map(([key, preset]) => {
             const isCur = preset.key.mode === activePreset.key.mode && preset.key.slot === activePreset.key.slot;
             const meta = MODE_META[preset.key.mode];
@@ -133,7 +133,7 @@ export function PagePresetToolbar({
       )}
 
       {openMenu === 'more' && (
-        <div className="preset-dropdown" style={{ top: 58, right: 0, width: 204 }} role="menu">
+        <div className="preset-dropdown popover-animate" style={{ top: 58, right: 0, width: 204 }} role="menu">
           <button
             type="button"
             role="menuitem"

@@ -97,9 +97,9 @@ export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenu
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="编辑快捷菜单" onMouseDown={onClose}>
+    <div className="modal-backdrop modal-backdrop-animate" role="dialog" aria-modal="true" aria-label="编辑快捷菜单" onMouseDown={onClose}>
       <div
-        className="modal-glass"
+        className="modal-glass modal-animate"
         style={{ width: 620, padding: 22, borderRadius: 14 }}
         onMouseDown={(e) => e.stopPropagation()}
       >

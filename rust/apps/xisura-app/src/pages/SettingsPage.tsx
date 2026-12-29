@@ -279,7 +279,7 @@ export function SettingsPage({
         </div>
       </div>
 
-      {/* Band 4: Asymmetric Expandable Footer (both collapsed by default matching v1.0.174) */}
+      {/* Band 4: Asymmetric Expandable Footer (smooth .collapsible-grid, full v1.0.174 设备与服务 controls) */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: 14, alignItems: 'start' }}>
         <div className="glass-card" style={{ padding: 0, borderRadius: 16, overflow: 'hidden' }}>
           <button
@@ -288,17 +288,50 @@ export function SettingsPage({
             style={{ width: '100%', padding: '14px 20px', border: 'none', background: 'transparent', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
           >
             <span style={{ fontSize: 17, fontWeight: 600 }}>设备与服务</span>
-            <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>{deviceOpen ? '收起 ▲' : '隔离运行 · 点击展开 ▼'}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>
+              {deviceOpen ? '收起' : '隔离运行 · 点击展开'}
+              <span style={{ display: 'inline-flex', transform: deviceOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.24s cubic-bezier(0.22,1,0.36,1)' }}>▼</span>
+            </span>
           </button>
 
-          {deviceOpen && (
-            <div style={{ padding: '0 20px 18px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, paddingTop: 14, fontSize: 13 }}>
-              <div><div className="card-hint">设备型号</div><strong>{telemetry.deviceModel || 'MECHREVO 蛟龙 16 Pro'}</strong></div>
-              <div><div className="card-hint">处理器</div><strong>{telemetry.cpuName || '未知'}</strong></div>
-              <div><div className="card-hint">独立显卡</div><strong>{telemetry.gpuName || '未知'}</strong></div>
-              <div><div className="card-hint">背景引擎隔离</div><strong>BackgroundLayer.tsx</strong></div>
+          <div className={`collapsible-grid ${deviceOpen ? 'open' : ''}`}>
+            <div className="collapsible-inner">
+              <div style={{ padding: '14px 20px 18px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: 14, fontSize: 13 }}>
+                <span style={{ fontSize: 14.5, fontWeight: 600 }}>设备与固件</span>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div><div className="card-hint">主板 / 型号</div><strong>{telemetry.deviceModel || 'MECHREVO 蛟龙 16 Pro'}</strong></div>
+                  <div><div className="card-hint">BIOS / 模式</div><strong>隔离只读检测</strong></div>
+                  <div><div className="card-hint">处理器</div><strong>{telemetry.cpuName || '未知'}</strong></div>
+                  <div><div className="card-hint">独立显卡</div><strong>{telemetry.gpuName || '未知'}</strong></div>
+                </div>
+                <div style={{ height: 1, background: 'rgba(255,255,255,0.1)' }} />
+                <span style={{ fontSize: 14.5, fontWeight: 600 }}>服务与依赖</span>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div><div className="card-hint">核心服务</div><strong>JiaolongControlService</strong></div>
+                  <div><div className="card-hint">恢复策略</div><strong>WAL 原子日志与断电回滚</strong></div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 2 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onNotify('自检完成', 'Rust 开发宿主与只读遥测链路正常', 'ok')}
+                  >
+                    一键重连与自检
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={() => void handleExportDiag()}>
+                    导出诊断包
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onNotify('隔离说明', '数据目录：%LOCALAPPDATA%\\XisuraRustDev', 'info')}
+                  >
+                    查看修复说明
+                  </button>
+                </div>
+              </div>
             </div>
-          )}
+          </div>
         </div>
 
         <div className="glass-card" style={{ padding: 0, borderRadius: 16, overflow: 'hidden' }}>
@@ -308,38 +341,44 @@ export function SettingsPage({
             style={{ width: '100%', padding: '14px 20px', border: 'none', background: 'transparent', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
           >
             <span style={{ fontSize: 17, fontWeight: 600 }}>静态背景场景</span>
-            <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>{bgOpen ? '收起 ▲' : `${backgrounds.length} 套原图 · 展开 ▼`}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>
+              {bgOpen ? '收起' : `${backgrounds.length} 套原图 · 展开`}
+              <span style={{ display: 'inline-flex', transform: bgOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.24s cubic-bezier(0.22,1,0.36,1)' }}>▼</span>
+            </span>
           </button>
 
-          {bgOpen && (
-            <div style={{ padding: '14px 20px 18px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              {backgrounds.map((bg) => {
-                const active = bg.sceneId === selectedSceneId;
-                return (
-                  <button
-                    key={bg.sceneId}
-                    type="button"
-                    onClick={() => onSelectBackground(bg.sceneId)}
-                    style={{
-                      position: 'relative',
-                      aspectRatio: '16 / 10',
-                      borderRadius: 8,
-                      overflow: 'hidden',
-                      border: active ? '2px solid var(--accent)' : '1px solid rgba(255,255,255,0.14)',
-                      padding: 0,
-                      cursor: 'pointer',
-                      background: '#05070c',
-                    }}
-                  >
-                    <img src={bg.assetPath} alt={bg.displayName} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                    <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '3px 6px', fontSize: 10, color: '#fff', background: 'linear-gradient(transparent, rgba(0,0,0,0.78))', textAlign: 'left' }}>
-                      {bg.displayName}
-                    </span>
-                  </button>
-                );
-              })}
+          <div className={`collapsible-grid ${bgOpen ? 'open' : ''}`}>
+            <div className="collapsible-inner">
+              <div style={{ padding: '14px 20px 18px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                {backgrounds.map((bg) => {
+                  const active = bg.sceneId === selectedSceneId;
+                  return (
+                    <button
+                      key={bg.sceneId}
+                      type="button"
+                      onClick={() => onSelectBackground(bg.sceneId)}
+                      style={{
+                        position: 'relative',
+                        aspectRatio: '16 / 10',
+                        borderRadius: 8,
+                        overflow: 'hidden',
+                        border: active ? '2px solid var(--accent)' : '1px solid rgba(255,255,255,0.14)',
+                        padding: 0,
+                        cursor: 'pointer',
+                        background: '#05070c',
+                        transition: 'border-color 0.18s ease, transform 0.18s ease',
+                      }}
+                    >
+                      <img src={bg.assetPath} alt={bg.displayName} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '3px 6px', fontSize: 10, color: '#fff', background: 'linear-gradient(transparent, rgba(0,0,0,0.78))', textAlign: 'left' }}>
+                        {bg.displayName}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>

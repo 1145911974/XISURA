@@ -326,44 +326,48 @@ export default function App() {
         />
 
         {page === 'home' ? (
-          <HomePage
-            activeMode={activeMode}
-            turboTier={turboTier}
-            strongCooling={boot.strongCoolingActive}
-            automationEnabled={boot.automationConfig.enabled}
-            telemetry={boot.telemetry}
-            cpuTempHistory={hist.cpuTemp}
-            cpuUsageHistory={hist.cpuUsage}
-            gpuTempHistory={hist.gpuTemp}
-            gpuUsageHistory={hist.gpuUsage}
-            cpuFanHistory={hist.cpuFan}
-            gpuFanHistory={hist.gpuFan}
-            initialHeroView={initialHeroView}
-            onSelectMode={handleSelectMode}
-            onSelectTurboTier={handleSelectTurboTier}
-            onToggleAutomation={handleToggleAutomation}
-          />
+          <div key="home" className="page-transition-stage page-transition-abs">
+            <HomePage
+              activeMode={activeMode}
+              turboTier={turboTier}
+              strongCooling={boot.strongCoolingActive}
+              automationEnabled={boot.automationConfig.enabled}
+              telemetry={boot.telemetry}
+              cpuTempHistory={hist.cpuTemp}
+              cpuUsageHistory={hist.cpuUsage}
+              gpuTempHistory={hist.gpuTemp}
+              gpuUsageHistory={hist.gpuUsage}
+              cpuFanHistory={hist.cpuFan}
+              gpuFanHistory={hist.gpuFan}
+              initialHeroView={initialHeroView}
+              onSelectMode={handleSelectMode}
+              onSelectTurboTier={handleSelectTurboTier}
+              onToggleAutomation={handleToggleAutomation}
+            />
+          </div>
         ) : (
           <div className="stage-workspace-host">
             <main className="stage-workspace-scroll">
-              {page === 'performance' && (
-                <PerformancePage
-                  key={presetKey}
-                  activeMode={activeMode}
-                  activePreset={activePreset}
-                  presetCatalog={boot.presetCatalog}
-                  telemetry={boot.telemetry}
-                  cpuTempHistory={hist.cpuTemp}
-                  cpuUsageHistory={hist.cpuUsage}
-                  initialAdvancedOpen={initialAdvancedOpen}
-                  onApplyCpu={(plan) => {
-                    void bridge.applyCpuTuning(plan);
-                    notify('CPU 参数已应用', `SPL ${plan.splWatts}W / SPPT ${plan.spptWatts}W / ${plan.tempLimitC}°C`, 'ok');
-                  }}
-                  onApplyPreset={handleApplyPreset}
-                  onSavePreset={handleSavePreset}
-                />
-              )}
+              <div key={page} className="page-transition-stage">
+                {page === 'performance' && (
+                  <PerformancePage
+                    key={presetKey}
+                    activeMode={activeMode}
+                    activePreset={activePreset}
+                    presetCatalog={boot.presetCatalog}
+                    telemetry={boot.telemetry}
+                    cpuTempHistory={hist.cpuTemp}
+                    cpuUsageHistory={hist.cpuUsage}
+                    initialAdvancedOpen={initialAdvancedOpen}
+                    onApplyCpu={(plan) => {
+                      void bridge.applyCpuTuning(plan);
+                      notify('CPU 参数已应用', `SPL ${plan.splWatts}W / SPPT ${plan.spptWatts}W / ${plan.tempLimitC}°C`, 'ok');
+                    }}
+                    onApplyPreset={handleApplyPreset}
+                    onSavePreset={handleSavePreset}
+                    onNotify={notify}
+                  />
+                )}
               {page === 'gpu' && (
                 <GpuPage
                   key={presetKey}
@@ -462,6 +466,7 @@ export default function App() {
                   onNotify={notify}
                 />
               )}
+              </div>
             </main>
             <div className="page-fade-top" aria-hidden="true" />
             <div className="page-fade-bottom" aria-hidden="true" />

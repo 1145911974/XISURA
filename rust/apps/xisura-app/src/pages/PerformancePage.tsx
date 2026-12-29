@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { AdvancedCpuTuningWorkspaceV2 } from '../components/AdvancedCpuTuningWorkspaceV2';
 import { CpuBoundaryGauge } from '../components/CpuBoundaryGauge';
 import { HoverTelemetryChart } from '../components/HoverTelemetryChart';
 import { PagePresetToolbar } from '../components/PagePresetToolbar';
+import { ParamHelpPopover } from '../components/ParamHelpPopover';
 import { ProSlider } from '../components/ProSlider';
 import type {
   ControlModeId,
@@ -22,6 +24,7 @@ interface PerformancePageProps {
   onApplyCpu: (plan: CpuTuningPlan) => void;
   onApplyPreset: (preset: ModePreset) => void;
   onSavePreset: (preset: ModePreset) => void;
+  onNotify?: (title: string, detail?: string, tone?: 'info' | 'ok' | 'error') => void;
 }
 
 const MODE_REC: Record<ControlModeId, { spl: number; sppt: number; temp: number; co: number }> = {
@@ -52,6 +55,7 @@ export function PerformancePage({
   onApplyCpu,
   onApplyPreset,
   onSavePreset,
+  onNotify,
 }: PerformancePageProps) {
   const rec = MODE_REC[activeMode];
   const [plan, setPlan] = useState<CpuTuningPlan>({
@@ -355,7 +359,17 @@ export function PerformancePage({
           {/* 4 Hairline System Rows */}
           <div style={{ display: 'grid', gridTemplateRows: 'repeat(4, 1fr)', alignItems: 'stretch' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: 15, color: '#FFFFFF' }}>CPU Boost（睿频加速）</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 15, color: '#FFFFFF' }}>
+                CPU Boost（睿频加速）
+                <ParamHelpPopover
+                  title="CPU Boost"
+                  effect="开启后 CPU 可按散热余量自动提升至高于基准的睿频频率。"
+                  safeRange="开关切换，实时生效。"
+                  recommended="插电建议开启；电池静音场景可关闭以显著降温。"
+                  risk="关闭会明显降低单核响应速度。"
+                  align="right"
+                />
+              </span>
               <button
                 type="button"
                 className={`toggle ${boostEnabled ? 'on' : ''}`}
@@ -366,7 +380,17 @@ export function PerformancePage({
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.12)' }}>
-              <span style={{ fontSize: 15, color: '#FFFFFF' }}>Windows 电源计划</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 15, color: '#FFFFFF' }}>
+                Windows 电源计划
+                <ParamHelpPopover
+                  title="Windows 电源计划"
+                  effect="切换操作系统层面的电源调度策略。"
+                  safeRange="最佳能效 / 平衡 / 最佳性能"
+                  recommended="日常使用推荐平衡。"
+                  risk="最佳性能会抬高待机频率与功耗。"
+                  align="right"
+                />
+              </span>
               <select
                 className="xis-select"
                 style={{ width: 176, height: 38, borderRadius: 8, fontSize: 13.5 }}
@@ -422,7 +446,7 @@ export function PerformancePage({
             textAlign: 'left',
           }}
         >
-          <span style={{ display: 'inline-flex', transform: advancedOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }}>
+          <span style={{ display: 'inline-flex', transform: advancedOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.24s cubic-bezier(0.22,1,0.36,1)' }}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path d="M5.5 3L10.5 8L5.5 13" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -436,35 +460,23 @@ export function PerformancePage({
             <span>逐核心调节</span>
           </div>
         </button>
+      </div>
 
-        {advancedOpen && (
-          <div style={{ padding: '0 24px 20px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginTop: 14 }}>
-              {perCore.map((val, idx) => (
-                <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 10px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.1)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'rgba(229,233,240,0.72)' }}>Core {idx}</span>
-                    <strong className="tabular">{val} 步</strong>
-                  </div>
-                  <input
-                    type="range"
-                    className="pro-range v2"
-                    min={-30}
-                    max={0}
-                    step={1}
-                    value={val}
-                    onChange={(e) => {
-                      const next = [...perCore];
-                      next[idx] = Number(e.target.value);
-                      setPerCore(next);
-                      setIsDirty(true);
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+      {/* Smooth collapsible 2-column AdvancedCpuTuningWorkspaceV2 */}
+      <div className={`collapsible-grid ${advancedOpen ? 'open' : ''}`}>
+        <div className="collapsible-inner">
+          <AdvancedCpuTuningWorkspaceV2
+            cpuName={telemetry.cpuName}
+            coMode={coMode}
+            coAll={coAll}
+            perCore={perCore}
+            onCoModeChange={setCoMode}
+            onCoAllChange={setCoAll}
+            onPerCoreChange={setPerCore}
+            onDirty={() => setIsDirty(true)}
+            onNotify={onNotify}
+          />
+        </div>
       </div>
     </div>
   );

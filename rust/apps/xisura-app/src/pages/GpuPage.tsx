@@ -3,6 +3,7 @@ import { GpuRouteDiagram } from '../components/GpuRouteDiagram';
 import { GpuVfCurve } from '../components/GpuVfCurve';
 import { HoverTelemetryChart } from '../components/HoverTelemetryChart';
 import { PagePresetToolbar } from '../components/PagePresetToolbar';
+import { ParamHelpPopover } from '../components/ParamHelpPopover';
 import { ProSlider } from '../components/ProSlider';
 import type {
   GpuTuningPlan,
@@ -221,7 +222,16 @@ export function GpuPage({
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1px 152px', columnGap: 16, alignItems: 'stretch' }}>
             <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 20, fontWeight: 600, color: '#fff' }}>实时工作点</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 20, fontWeight: 600, color: '#fff' }}>
+                  实时工作点
+                  <ParamHelpPopover
+                    title="实时工作点"
+                    effect="同步显示最近 24 秒的核心频率（MHz）与核心电压（mV）双轴轨迹。"
+                    safeRange="频率 0–3000 MHz / 电压 600–1400 mV"
+                    recommended="关注右侧降频限制原因判断是否受功耗或温限制约。"
+                    risk="无。"
+                  />
+                </span>
                 <div style={{ display: 'inline-flex', gap: 12, fontSize: 10, fontWeight: 600 }}>
                   <span style={{ color: 'var(--accent)' }}>MHz</span>
                   <span style={{ color: '#45C8FF' }}>mV</span>
@@ -321,6 +331,12 @@ export function GpuPage({
               step={15}
               unit="MHz"
               recommended={2400}
+              help={{
+                effect: '限制独立显卡核心最高频率，用于控温降噪或稳定帧率。',
+                safeRange: '1800–2685 MHz',
+                recommended: '2400 MHz（均衡）',
+                risk: '过低会影响高帧率游戏表现。',
+              }}
               onChange={(v) => {
                 setCoreLimitMhz(v);
                 setIsDirty(true);
@@ -351,6 +367,12 @@ export function GpuPage({
               step={5}
               unit="MHz"
               recommended={0}
+              help={{
+                effect: '对整条 GPU 核心 V/F 曲线统一施加频率偏移。',
+                safeRange: '-1000 ~ +1000 MHz（建议小步测试）',
+                recommended: '0 MHz 或 +60~+120 MHz',
+                risk: '过高可能导致游戏闪退或驱动重置。',
+              }}
               formatBoxValue={(v) => `${v >= 0 ? '+' : ''}${v}`}
               onChange={(v) => patchPlan((p) => ({ ...p, coreOffsetMhz: v }))}
             />
@@ -366,6 +388,12 @@ export function GpuPage({
               step={10}
               unit="MHz"
               recommended={0}
+              help={{
+                effect: '提升 GDDR 显存工作频率偏移以增加显存带宽。',
+                safeRange: '-1000 ~ +3000 MHz',
+                recommended: '0 MHz 或 +200~+500 MHz',
+                risk: '过高可能引发画面花屏或显存纠错降速。',
+              }}
               formatBoxValue={(v) => `${v >= 0 ? '+' : ''}${v}`}
               onChange={(v) => patchPlan((p) => ({ ...p, memOffsetMhz: v }))}
             />

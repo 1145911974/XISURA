@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FanCurveEditor } from '../components/FanCurveEditor';
 import { FanTurbine } from '../components/FanTurbine';
+import { PagePresetToolbar } from '../components/PagePresetToolbar';
 import { ParamHelpPopover } from '../components/ParamHelpPopover';
 import { ProSlider } from '../components/ProSlider';
 import type {
@@ -43,22 +44,26 @@ const DEFAULT_GPU_CURVE: FanCurvePoint[] = [
 
 /**
  * 1:1 FanWorkspaceV2.xaml + FanCurveWorkspaceV2.xaml (1380px, padding 30px 18px 28px, row-gap 16px):
- * - Header (126px)
- * - Row 1: Single full-width 风扇总览 card (2 centered 530px turbines separated by 1px divider)
- * - Row 2: 1fr (FanCurveWorkspaceV2, borderless curve + node editor footer) | 312px (控制策略)
+ * - Header (126px) with PagePresetToolbar restored
+ * - Row 1: Single full-width 风扇总览 card (2 centered turbines separated by 1px divider)
+ * - Row 2: 1fr (full-width responsive FanCurveEditor + node editor footer) | 312px (tight balanced 控制策略)
  */
 export function FanPage({
   activePreset,
+  presetCatalog,
   telemetry,
   strongCooling,
   onToggleStrongCooling,
   onApplyFan,
+  onApplyPreset,
+  onSavePreset,
 }: FanPageProps) {
   const [plan, setPlan] = useState<FanPlan>(() => ({
     ...activePreset.fan,
     cpuCurve: activePreset.fan.cpuCurve?.length ? activePreset.fan.cpuCurve : DEFAULT_CPU_CURVE,
     gpuCurve: activePreset.fan.gpuCurve?.length ? activePreset.fan.gpuCurve : DEFAULT_GPU_CURVE,
   }));
+  const [isDirty, setIsDirty] = useState(false);
   const [curveTarget, setCurveTarget] = useState<'cpu' | 'gpu'>('cpu');
   const [sharedCurve, setSharedCurve] = useState(false);
   const [selectedNode, setSelectedNode] = useState(1);
@@ -79,9 +84,11 @@ export function FanPage({
         ? { ...p, cpuCurve: next }
         : { ...p, gpuCurve: next },
     );
+    setIsDirty(true);
   };
 
   const selPt = activeCurve[Math.min(selectedNode, activeCurve.length - 1)] ?? activeCurve[0];
+  const peakPt = activeCurve[activeCurve.length - 1] ?? selPt;
 
   const handleAddNode = () => {
     if (activeCurve.length >= 7) return;
@@ -118,18 +125,40 @@ export function FanPage({
     setActiveCurve(updated);
   };
 
+  const autoMaxActive = plan.mode === 'auto' && autoMaxEnabled;
+
   return (
-    <div style={{ width: '100%', padding: '30px 18px 28px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Header (126px) */}
-      <div style={{ height: 126, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+    <div style={{ width: '100%', padding: '22px 18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* Header (94px) */}
+      <div style={{ height: 94, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <h1 style={{ margin: 0, fontSize: 32, fontWeight: 600, color: '#F8FBFF' }}>风扇</h1>
           <p style={{ margin: 0, fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>实时监测双风扇转速与温度，支持强冷切换与风扇策略调节</p>
         </div>
+
+        <PagePresetToolbar
+          activePreset={activePreset}
+          presetCatalog={presetCatalog}
+          subtitle="跟随模式切换"
+          isDirty={isDirty}
+          onApplyPreset={(p) => {
+            onApplyPreset(p);
+            setIsDirty(false);
+          }}
+          onSaveCurrent={() => {
+            onApplyFan(plan);
+            onSavePreset({ ...activePreset, fan: plan });
+            setIsDirty(false);
+          }}
+          onRestoreRecommended={() => {
+            setPlan((p) => ({ ...p, cpuCurve: DEFAULT_CPU_CURVE, gpuCurve: DEFAULT_GPU_CURVE }));
+            setIsDirty(true);
+          }}
+        />
       </div>
 
       {/* Row 1: Single Full-Width 风扇总览 Card */}
-      <div className="glass-card" style={{ padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="glass-card" style={{ padding: '14px 18px', borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
           <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>风扇总览</span>
           <ParamHelpPopover
@@ -142,24 +171,33 @@ export function FanPage({
           <span style={{ fontSize: 13.5, color: 'rgba(229,233,240,0.68)' }}>实时转速与温度</span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1px 1fr', alignItems: 'center', padding: '4px 0' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1px 1fr', alignItems: 'center', padding: '0' }}>
           <FanTurbine label="CPU 风扇" rpm={telemetry.cpuFanRpm} tempC={telemetry.cpuTempC} roleColor="#FF244F" />
-          <div style={{ width: 1, height: 152, background: 'rgba(255,255,255,0.14)' }} />
+          <div style={{ width: 1, height: 136, background: 'rgba(255,255,255,0.14)' }} />
           <FanTurbine label="GPU 风扇" rpm={telemetry.gpuFanRpm} tempC={telemetry.gpuTempC} roleColor="#00D4FF" />
         </div>
       </div>
 
       {/* Row 2: 1fr (FanCurveWorkspaceV2) | 312px (控制策略) */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 312px', gap: 16, alignItems: 'stretch' }}>
-        {/* Left: 温度响应曲线 (borderless plot directly on card surface!) */}
-        <div className="glass-card" style={{ padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 312px', gap: 14, alignItems: 'stretch' }}>
+        {/* Left: 温度响应曲线 (edge-to-edge responsive plot directly on card surface!) */}
+        <div className="glass-card" style={{ padding: '15px 18px', borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>温度响应曲线</span>
-              <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.64)' }}>当前编辑：{activePreset.name}</span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <span style={{ fontSize: 22, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap' }}>温度响应曲线</span>
+              <ParamHelpPopover
+                title="温度响应曲线"
+                effect="按核心温度线性插值目标风扇转速占比，兼顾静音与散热。"
+                safeRange="3–7 个节点；温度范围 30–100°C 且保持单调递增。"
+                recommended="推荐保留 88°C / 100% 满载保护点。"
+                risk="高温区间转速过低会导致降频与机身积热。"
+              />
+              <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.64)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                当前编辑：{activePreset.name}
+              </span>
             </div>
 
-            <div style={{ display: 'inline-flex', gap: 6 }}>
+            <div style={{ display: 'inline-flex', gap: 6, flexShrink: 0 }}>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -201,6 +239,7 @@ export function FanPage({
                   fontSize: 13.5,
                   fontWeight: 600,
                   cursor: 'pointer',
+                  transition: 'background 0.18s ease',
                 }}
               >
                 独立双曲线
@@ -218,6 +257,7 @@ export function FanPage({
                   fontSize: 13.5,
                   fontWeight: 600,
                   cursor: 'pointer',
+                  transition: 'background 0.18s ease',
                 }}
               >
                 双扇共用一条
@@ -234,8 +274,8 @@ export function FanPage({
             </button>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(229,233,240,0.68)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, justifyContent: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'rgba(229,233,240,0.68)' }}>
               <span>目标转速 (%)</span>
               <span>虚线：推荐曲线</span>
             </div>
@@ -251,7 +291,7 @@ export function FanPage({
                 setPlan((p) => ({ ...p, mode: 'curve' }));
               }}
             />
-            <div style={{ textAlign: 'center', fontSize: 11, color: 'rgba(229,233,240,0.68)' }}>温度 (°C)</div>
+            <div style={{ textAlign: 'center', fontSize: 11.5, color: 'rgba(229,233,240,0.64)' }}>温度 (°C)</div>
           </div>
 
           {/* Bottom 1px Divider Node Editor Row */}
@@ -263,8 +303,10 @@ export function FanPage({
               删除节点
             </button>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 4 }}>
-              <span className="tabular" style={{ fontSize: 12, fontWeight: 600 }}>节点 {Math.min(selectedNode, activeCurve.length - 1) + 1} · {selPt.tempC}°C / {selPt.dutyPercent}%</span>
-              <span style={{ fontSize: 10.5, color: 'rgba(229,233,240,0.6)' }}>拖动节点定位，右侧精确微调</span>
+              <span className="tabular" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                节点 {Math.min(selectedNode, activeCurve.length - 1) + 1} · {selPt.tempC}°C / {selPt.dutyPercent}%
+              </span>
+              <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.6)' }}>空白处按下加点 · 拖动定位</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.72)' }}>温度 (°C)</span>
@@ -285,89 +327,143 @@ export function FanPage({
           </div>
         </div>
 
-        {/* Right: 312px 控制策略 */}
-        <div className="glass-card" style={{ width: 312, minHeight: 520, padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>控制策略</span>
-              <ParamHelpPopover
-                title="控制策略"
-                effect="切换 EC 自动温控、固定转速或自定义温度曲线。"
-                safeRange="固定转速 1800–5800 RPM。"
-                recommended="温度曲线可兼顾静音与满载降温。"
-                risk="固定过低转速会导致高温降频。"
-              />
-            </div>
+        {/* Right: 312px 控制策略 — tight balanced flow matching FanWorkspaceV2.xaml (zero giant blank void!) */}
+        <div className="glass-card" style={{ width: 312, padding: '15px 18px', borderRadius: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 22, fontWeight: 600, color: '#fff' }}>控制策略</span>
+            <ParamHelpPopover
+              title="控制策略"
+              effect="切换 EC 自动温控、固定转速或自定义温度曲线。"
+              safeRange="固定转速与自动上限范围 1800–5800 RPM。"
+              recommended="温度曲线可兼顾静音与满载降温。"
+              risk="固定过低转速会导致高温降频。"
+              align="right"
+            />
+          </div>
 
-            {/* Radio 1: EC 自动 */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <button
-                type="button"
-                onClick={() => setPlan((p) => ({ ...p, mode: 'auto' as FanControlMode }))}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: 'transparent', border: 'none', padding: 0, color: '#fff', fontSize: 15, fontWeight: 560, cursor: 'pointer' }}
-              >
-                <span className={`xis-radio ${plan.mode === 'auto' ? 'checked' : ''}`}><span className="xis-radio-dot" /></span>
-                EC 自动
-              </button>
-              <div style={{ paddingLeft: 28, opacity: plan.mode === 'auto' ? 1 : 0.45, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)' }}>最大目标转速</span>
-                  <button type="button" className={`toggle ${autoMaxEnabled ? 'on' : ''}`} onClick={() => setAutoMaxEnabled((v) => !v)} />
-                </div>
-                {autoMaxEnabled && (
-                  <ProSlider compact label="目标上限" value={autoMaxRpm} min={1800} max={5800} step={100} unit="RPM" onChange={setAutoMaxRpm} />
-                )}
+          {/* Radio 1: EC 自动 + always-visible ceiling slider & stepper */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <button
+              type="button"
+              className="fan-strategy-radio"
+              onClick={() => {
+                setPlan((p) => ({ ...p, mode: 'auto' as FanControlMode }));
+                setIsDirty(true);
+              }}
+            >
+              <span className={`xis-radio ${plan.mode === 'auto' ? 'checked' : ''}`}><span className="xis-radio-dot" /></span>
+              EC 自动
+            </button>
+            <div style={{ paddingLeft: 28, opacity: plan.mode === 'auto' ? 1 : 0.44, transition: 'opacity 0.2s ease', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.76)' }}>最大目标转速</span>
+                <button
+                  type="button"
+                  aria-label="限制 EC 自动目标转速"
+                  aria-pressed={autoMaxEnabled}
+                  className={`toggle ${autoMaxEnabled ? 'on' : ''}`}
+                  onClick={() => {
+                    setAutoMaxEnabled((v) => !v);
+                    setPlan((p) => ({ ...p, mode: 'auto' }));
+                    setIsDirty(true);
+                  }}
+                />
               </div>
-            </div>
-
-            {/* Radio 2: 固定转速 */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <button
-                type="button"
-                onClick={() => setPlan((p) => ({ ...p, mode: 'fixed' as FanControlMode }))}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: 'transparent', border: 'none', padding: 0, color: '#fff', fontSize: 15, fontWeight: 560, cursor: 'pointer' }}
-              >
-                <span className={`xis-radio ${plan.mode === 'fixed' ? 'checked' : ''}`}><span className="xis-radio-dot" /></span>
-                固定转速
-              </button>
-              <div style={{ paddingLeft: 28, opacity: plan.mode === 'fixed' ? 1 : 0.45 }}>
+              <div style={{ opacity: autoMaxActive ? 1 : 0.48, transition: 'opacity 0.2s ease' }}>
                 <ProSlider
                   compact
-                  label="目标转速"
-                  value={fixedRpm}
+                  label="目标上限"
+                  value={autoMaxRpm}
                   min={1800}
                   max={5800}
                   step={100}
                   unit="RPM"
+                  disabled={!autoMaxActive}
                   onChange={(v) => {
-                    setFixedRpm(v);
-                    setPlan((p) => ({ ...p, mode: 'fixed', fixedDutyPercent: Math.round(((v - 1800) / 4000) * 100) }));
+                    setAutoMaxRpm(v);
+                    setIsDirty(true);
                   }}
                 />
               </div>
             </div>
+          </div>
 
-            {/* Radio 3: 温度曲线 */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button
-                type="button"
-                onClick={() => setPlan((p) => ({ ...p, mode: 'curve' as FanControlMode }))}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: 'transparent', border: 'none', padding: 0, color: '#fff', fontSize: 15, fontWeight: 560, cursor: 'pointer' }}
-              >
-                <span className={`xis-radio ${plan.mode === 'curve' ? 'checked' : ''}`}><span className="xis-radio-dot" /></span>
-                温度曲线
-              </button>
-              <div style={{ paddingLeft: 28 }}>
-                <button type="button" className="btn btn-accent btn-sm" onClick={() => onApplyFan(plan)}>
-                  应用曲线
-                </button>
-              </div>
+          <div style={{ height: 1, background: 'rgba(255,255,255,0.1)' }} />
+
+          {/* Radio 2: 固定转速 */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <button
+              type="button"
+              className="fan-strategy-radio"
+              onClick={() => {
+                setPlan((p) => ({ ...p, mode: 'fixed' as FanControlMode }));
+                setIsDirty(true);
+              }}
+            >
+              <span className={`xis-radio ${plan.mode === 'fixed' ? 'checked' : ''}`}><span className="xis-radio-dot" /></span>
+              固定转速
+            </button>
+            <div style={{ paddingLeft: 28, opacity: plan.mode === 'fixed' ? 1 : 0.44, transition: 'opacity 0.2s ease' }}>
+              <ProSlider
+                compact
+                label="目标转速"
+                value={fixedRpm}
+                min={1800}
+                max={5800}
+                step={100}
+                unit="RPM"
+                onChange={(v) => {
+                  setFixedRpm(v);
+                  setPlan((p) => ({ ...p, mode: 'fixed', fixedDutyPercent: Math.round(((v - 1800) / 4000) * 100) }));
+                  setIsDirty(true);
+                }}
+              />
             </div>
           </div>
 
+          <div style={{ height: 1, background: 'rgba(255,255,255,0.1)' }} />
+
+          {/* Radio 3: 温度曲线 */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ height: 1, background: 'rgba(255,255,255,0.14)', marginBottom: 4 }} />
-            <span style={{ fontSize: 15, fontWeight: 600 }}>即时散热</span>
+            <button
+              type="button"
+              className="fan-strategy-radio"
+              onClick={() => {
+                setPlan((p) => ({ ...p, mode: 'curve' as FanControlMode }));
+                setIsDirty(true);
+              }}
+            >
+              <span className={`xis-radio ${plan.mode === 'curve' ? 'checked' : ''}`}><span className="xis-radio-dot" /></span>
+              温度曲线
+            </button>
+            <div style={{ paddingLeft: 28, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <span className="tabular" style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.62)', lineHeight: 1.45 }}>
+                {sharedCurve ? '双扇共用曲线' : '独立双曲线'} · {curveTarget.toUpperCase()} {activeCurve.length} 节点 · 最高 {peakPt.tempC}°C / {peakPt.dutyPercent}%
+              </span>
+              <button
+                type="button"
+                className="btn btn-accent btn-sm"
+                style={{ alignSelf: 'flex-start', padding: '0 16px', height: 32 }}
+                onClick={() => {
+                  onApplyFan(plan);
+                  setIsDirty(false);
+                }}
+              >
+                应用曲线
+              </button>
+            </div>
+          </div>
+
+          <div style={{ height: 1, background: 'rgba(255,255,255,0.14)', marginTop: 2 }} />
+
+          {/* 即时散热 — anchored cleanly right below divider */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>即时散热</span>
+              <span style={{ fontSize: 11, color: strongCooling ? '#FF718C' : 'rgba(229,233,240,0.56)' }}>
+                {strongCooling ? '全速运行中' : '按策略运行'}
+              </span>
+            </div>
             <button
               type="button"
               className={`btn ${strongCooling ? 'btn-accent' : ''}`}

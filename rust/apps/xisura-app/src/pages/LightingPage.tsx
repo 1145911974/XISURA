@@ -110,7 +110,7 @@ export function LightingPage({
           </span>
         </div>
 
-        <div style={{ minHeight: 332, display: 'flex', alignItems: 'center' }}>
+        <div style={{ minHeight: 364, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <KeyboardDeckPreview colorHex={plan.colorHex} brightnessPercent={plan.brightnessPercent} effect={plan.effect} speed={speed} lidLogoEnabled={plan.lidLogoEnabled} />
         </div>
       </div>
@@ -237,15 +237,11 @@ export function LightingPage({
                 {([['R', r, (v: number) => setRgb(v, g, b)], ['G', g, (v: number) => setRgb(r, v, b)], ['B', b, (v: number) => setRgb(r, g, v)]] as const).map(([lbl, val, fn]) => (
                   <div key={lbl} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                     <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>{lbl}</span>
-                    <input
-                      type="number"
-                      className="perf-value-box-v2 tabular"
-                      style={{ width: '100%', height: 36, fontSize: 14 }}
-                      min={0}
-                      max={255}
-                      value={val}
-                      onChange={(e) => fn(Number(e.target.value))}
-                    />
+                    <div className="stepper-box" style={{ width: '100%', height: 36 }}>
+                      <button type="button" className="stepper-btn" onClick={() => fn(Math.max(0, val - 5))}>−</button>
+                      <span className="stepper-val" style={{ fontSize: 13 }}>{val}</span>
+                      <button type="button" className="stepper-btn" onClick={() => fn(Math.min(255, val + 5))}>+</button>
+                    </div>
                   </div>
                 ))}
               </div>

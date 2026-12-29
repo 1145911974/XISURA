@@ -46,7 +46,11 @@ export function AutomationPage({
   const [rulesExpanded, setRulesExpanded] = useState(false);
   const [upTemp, setUpTemp] = useState(82);
   const [downTemp, setDownTemp] = useState(68);
+  const [gameGpuLoad, setGameGpuLoad] = useState(45);
+  const [returnLoad, setReturnLoad] = useState(20);
   const [holdSec, setHoldSec] = useState(6);
+  const [newExe, setNewExe] = useState('');
+  const [newExeMode, setNewExeMode] = useState<ControlModeId>('gaming');
   const [mapping, setMapping] = useState<Record<'ac' | 'dc', Record<'office' | 'game' | 'turbo', ControlModeId>>>({
     ac: { office: 'office', game: 'gaming', turbo: 'turbo' },
     dc: { office: 'office', game: 'office', turbo: 'gaming' },
@@ -59,12 +63,40 @@ export function AutomationPage({
   const handleRestoreDefaults = () => {
     setUpTemp(82);
     setDownTemp(68);
+    setGameGpuLoad(45);
+    setReturnLoad(20);
     setHoldSec(6);
     setMapping({
       ac: { office: 'office', game: 'gaming', turbo: 'turbo' },
       dc: { office: 'office', game: 'office', turbo: 'gaming' },
     });
     onUpdateConfig({ ...config, strategy: 'balanced' });
+  };
+
+  const handleAddRule = () => {
+    const trimmed = newExe.trim();
+    if (!trimmed) return;
+    const exeName = trimmed.toLowerCase().endsWith('.exe') ? trimmed : `${trimmed}.exe`;
+    if (config.appRules.some((r) => r.exeName.toLowerCase() === exeName.toLowerCase())) return;
+    onUpdateConfig({
+      ...config,
+      appRules: [...config.appRules, { exeName, targetMode: newExeMode, enabled: true }],
+    });
+    setNewExe('');
+  };
+
+  const handleToggleRule = (exeName: string) => {
+    onUpdateConfig({
+      ...config,
+      appRules: config.appRules.map((r) => (r.exeName === exeName ? { ...r, enabled: !r.enabled } : r)),
+    });
+  };
+
+  const handleDeleteRule = (exeName: string) => {
+    onUpdateConfig({
+      ...config,
+      appRules: config.appRules.filter((r) => r.exeName !== exeName),
+    });
   };
 
   return (
@@ -195,14 +227,16 @@ export function AutomationPage({
           </div>
         </div>
 
-        {showDetails && (
-          <div style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>传感器与目标预设在验证后参与自动判定；升温阈值 {upTemp}°C，回落阈值 {downTemp}°C，防抖驻留 {holdSec}s。</span>
-            {status.manualOverrideActive && (
-              <button type="button" className="btn btn-sm" onClick={onReleaseOverride}>解除手动锁定</button>
-            )}
+        <div className={`collapsible-grid ${showDetails ? 'open' : ''}`}>
+          <div className="collapsible-inner">
+            <div style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>传感器与目标预设在验证后参与自动判定；GPU ≥ {gameGpuLoad}% 进游戏，CPU ≥ {upTemp}°C 进狂飙，双核 &lt; {returnLoad}% 且温度 &lt; {downTemp}°C 回办公，防抖驻留 {holdSec}s。</span>
+              {status.manualOverrideActive && (
+                <button type="button" className="btn btn-sm" onClick={onReleaseOverride}>解除手动锁定</button>
+              )}
+            </div>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Card 2: 调度策略 (min-height 226px, 3 radio cards) */}
@@ -379,18 +413,22 @@ export function AutomationPage({
             </button>
           </div>
 
-          {editingConditions ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <ProSlider compact label="升温触发阈值" value={upTemp} min={65} max={95} step={1} unit="°C" recommended={82} onChange={setUpTemp} />
+          <div className={`collapsible-grid ${editingConditions ? 'open' : ''}`}>
+            <div className="collapsible-inner" style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 4 }}>
+              <ProSlider compact label="游戏触发 GPU 负载" value={gameGpuLoad} min={15} max={90} step={5} unit="%" recommended={45} onChange={setGameGpuLoad} />
+              <ProSlider compact label="狂飙升温触发阈值" value={upTemp} min={65} max={95} step={1} unit="°C" recommended={82} onChange={setUpTemp} />
               <ProSlider compact label="降温回落阈值" value={downTemp} min={45} max={80} step={1} unit="°C" recommended={68} onChange={setDownTemp} />
+              <ProSlider compact label="回到办公负载上限" value={returnLoad} min={5} max={50} step={5} unit="%" recommended={20} onChange={setReturnLoad} />
               <ProSlider compact label="防抖驻留时间" value={holdSec} min={2} max={20} step={1} unit="s" recommended={6} onChange={setHoldSec} />
             </div>
-          ) : (
-            <>
+          </div>
+
+          <div className={`collapsible-grid ${!editingConditions ? 'open' : ''}`}>
+            <div className="collapsible-inner" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 104px 1fr', gap: 12, alignItems: 'center' }}>
                 <img src="./Automation/TargetGame.png" alt="" width={36} height={30} style={{ objectFit: 'contain' }} />
                 <span style={{ fontSize: 16.5, fontWeight: 600 }}>进入游戏</span>
-                <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>GPU ≥ 45% 或温度 ≥ {downTemp}°C 持续 {holdSec}s</span>
+                <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>GPU ≥ {gameGpuLoad}% 或温度 ≥ {downTemp}°C 持续 {holdSec}s</span>
               </div>
               <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 104px 1fr', gap: 12, alignItems: 'center' }}>
                 <img src="./Automation/TargetTurbo.png" alt="" width={36} height={30} style={{ objectFit: 'contain' }} />
@@ -400,10 +438,10 @@ export function AutomationPage({
               <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 104px 1fr', gap: 12, alignItems: 'center' }}>
                 <img src="./Automation/ConditionReturn.png" alt="" width={34} height={34} style={{ objectFit: 'contain' }} />
                 <span style={{ fontSize: 16.5, fontWeight: 600 }}>回到办公</span>
-                <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>双核心负载低于 20% 且温度 &lt; {downTemp}°C</span>
+                <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>双核心负载低于 {returnLoad}% 且温度 &lt; {downTemp}°C</span>
               </div>
-            </>
-          )}
+            </div>
+          </div>
 
           <button
             type="button"
@@ -417,23 +455,67 @@ export function AutomationPage({
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>
               {rulesExpanded ? '收起' : '展开'}
-              <img src="./Automation/SelectorChevron.png" alt="" width={20} height={18} style={{ objectFit: 'contain', transform: rulesExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+              <img src="./Automation/SelectorChevron.png" alt="" width={20} height={18} style={{ objectFit: 'contain', transform: rulesExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.24s cubic-bezier(0.22,1,0.36,1)' }} />
             </span>
           </button>
 
-          {rulesExpanded && (
-            <div style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)', padding: '6px 4px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className={`collapsible-grid ${rulesExpanded ? 'open' : ''}`}>
+            <div className="collapsible-inner" style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 104px auto', gap: 8, alignItems: 'center' }}>
+                <input
+                  type="text"
+                  className="perf-value-box-v2"
+                  style={{ width: '100%', height: 34, fontSize: 12.5, fontWeight: 400, textAlign: 'left', padding: '0 10px' }}
+                  placeholder="输入进程名，如 game.exe"
+                  value={newExe}
+                  onChange={(e) => setNewExe(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleAddRule(); }}
+                />
+                <select
+                  className="xis-select"
+                  style={{ height: 34, borderRadius: 8, fontSize: 12.5 }}
+                  value={newExeMode}
+                  onChange={(e) => setNewExeMode(e.target.value as ControlModeId)}
+                >
+                  {(Object.keys(MODE_META) as ControlModeId[]).map((mid) => (
+                    <option key={mid} value={mid}>{MODE_META[mid].label}</option>
+                  ))}
+                </select>
+                <button type="button" className="btn btn-sm btn-accent" style={{ height: 34 }} onClick={handleAddRule}>
+                  ＋ 添加
+                </button>
+              </div>
               {config.appRules.map((r) => (
-                <div key={r.exeName} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <span className={`xis-checkbox ${r.enabled ? 'checked' : ''}`} style={{ width: 16, height: 16 }} />
+                <div key={r.exeName} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 2px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 13 }}>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleRule(r.exeName)}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: r.enabled ? '#fff' : 'rgba(255,255,255,0.48)' }}
+                  >
+                    <span className={`xis-checkbox ${r.enabled ? 'checked' : ''}`} style={{ width: 16, height: 16 }}>
+                      {r.enabled && (
+                        <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                          <path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </span>
                     {r.exeName}
-                  </span>
-                  <span style={{ color: '#fff' }}>{MODE_META[r.targetMode].label}</span>
+                  </button>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ color: 'var(--accent)', fontSize: 12.5 }}>{MODE_META[r.targetMode].label}</span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+                      onClick={() => handleDeleteRule(r.exeName)}
+                    >
+                      删除
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>

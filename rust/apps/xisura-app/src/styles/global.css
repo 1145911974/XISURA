@@ -65,12 +65,19 @@ select {
   color: inherit;
 }
 
+button:focus:not(:focus-visible),
+input:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+[tabindex]:focus:not(:focus-visible) {
+  outline: none;
+}
+
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.65);
 }
 
 .tabular {
@@ -702,7 +709,13 @@ select:focus-visible,
 }
 
 .btn:active {
-  transform: scale(0.98);
+  transform: scale(0.975);
+}
+
+.qtile-v174:active,
+.stepper-btn:active,
+.mode-card:active {
+  transform: scale(0.965);
 }
 
 .btn-accent {
@@ -836,6 +849,128 @@ select:focus-visible,
 .toggle.on::after {
   transform: translateX(20px);
   background: #fff;
+}
+
+.toggle:active::after {
+  width: 22px;
+}
+
+.toggle.on:active::after {
+  transform: translateX(16px);
+}
+
+/* ── Unified Motion System (matches release108 Motion.xaml 180–280ms spring) ── */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.page-transition-stage {
+  animation: pageEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+.page-transition-abs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.page-transition-abs > * {
+  pointer-events: auto;
+}
+
+.collapsible-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+.collapsible-grid.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.collapsible-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes popoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-backdrop-animate {
+  animation: backdropFadeIn 0.2s ease both;
+}
+
+.modal-animate {
+  animation: modalPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.popover-animate {
+  transform-origin: top center;
+  animation: popoverIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fan-strategy-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  padding: 4px 8px 4px 2px;
+  margin-left: -2px;
+  border-radius: 10px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 560;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.fan-strategy-radio:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.fan-strategy-radio:focus-visible {
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.65);
 }
 
 /* ── Custom Sleek Dark-Glass Checkbox ── */
@@ -2595,4 +2730,63 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
 
 .quick-checklist-row:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.055);
+}
+
+.adv-cpu-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 118px 54px 54px auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.adv-cpu-row.no-action {
+  grid-template-columns: minmax(150px, 1fr) 118px 54px 54px;
+}
+
+.adv-cpu-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adv-cpu-label {
+  font-size: 13.5px;
+  font-weight: 560;
+  color: #F8FBFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adv-cpu-desc {
+  font-size: 11px;
+  color: rgba(229, 233, 240, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adv-cpu-num {
+  font-size: 12px;
+  text-align: center;
+  color: rgba(229, 233, 240, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+.adv-cpu-num.limit {
+  color: rgba(229, 233, 240, 0.54);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition-stage,
+  .modal-animate,
+  .modal-backdrop-animate,
+  .popover-animate {
+    animation-duration: 0.08s;
+  }
+  .collapsible-grid {
+    transition-duration: 0.1s;
+  }
 }

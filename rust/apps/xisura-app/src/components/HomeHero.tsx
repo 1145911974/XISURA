@@ -133,8 +133,8 @@ export function HomeHero({
             width: '100%',
             height: '100%',
             opacity: view === 'logo' ? 1 : 0,
-            transform: view === 'logo' ? 'scale(1)' : 'scale(0.96)',
-            transition: 'opacity 0.34s cubic-bezier(0.22,1,0.36,1), transform 0.34s cubic-bezier(0.22,1,0.36,1)',
+            transform: view === 'logo' ? 'translateY(0) scale(1)' : 'translateY(6px) scale(0.95)',
+            transition: 'opacity 0.28s cubic-bezier(0.22,1,0.36,1), transform 0.28s cubic-bezier(0.22,1,0.36,1)',
             pointerEvents: view === 'logo' ? 'auto' : 'none',
           }}
         >
@@ -157,8 +157,8 @@ export function HomeHero({
             width: '100%',
             height: '100%',
             opacity: view === 'radar' ? 1 : 0,
-            transform: view === 'radar' ? 'scale(1)' : 'scale(0.96)',
-            transition: 'opacity 0.34s cubic-bezier(0.22,1,0.36,1), transform 0.34s cubic-bezier(0.22,1,0.36,1)',
+            transform: view === 'radar' ? 'translateY(0) scale(1)' : 'translateY(-6px) scale(0.95)',
+            transition: 'opacity 0.28s cubic-bezier(0.22,1,0.36,1), transform 0.28s cubic-bezier(0.22,1,0.36,1)',
             pointerEvents: view === 'radar' ? 'auto' : 'none',
           }}
           aria-label="五维性能雷达图"

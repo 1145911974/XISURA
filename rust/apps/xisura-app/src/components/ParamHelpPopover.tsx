@@ -46,7 +46,7 @@ export function ParamHelpPopover({
         ?
       </button>
       {open && (
-        <div className={`popover-card ${align === 'right' ? 'align-right' : ''}`} role="dialog" aria-label={title}>
+        <div className={`popover-card popover-animate ${align === 'right' ? 'align-right' : ''}`} role="dialog" aria-label={title}>
           <div className="popover-title">{title}</div>
           <div className="popover-row"><strong>作用：</strong>{effect}</div>
           <div className="popover-row"><strong>安全范围：</strong>{safeRange}</div>
