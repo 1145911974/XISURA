@@ -1,0 +1,22 @@
+[package]
+name = "xisura-app"
+version = "2.0.0-alpha.1"
+edition = "2024"
+license = "Proprietary"
+
+[lib]
+name = "xisura_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+jiaolong-contracts = { path = "../../../crates/jiaolong-contracts" }
+jiaolong-hardware = { path = "../../../crates/jiaolong-hardware" }
+jiaolong-automation = { path = "../../../crates/jiaolong-automation" }
+jiaolong-service = { path = "../../../crates/jiaolong-service" }

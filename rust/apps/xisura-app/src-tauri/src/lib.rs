@@ -1,0 +1,476 @@
+use jiaolong_contracts::{
+    AutomationConfig, AutomationStatus, BackgroundAssetDescriptor, ControlModeId, CpuTuningPlan,
+    FanPlan, GpuTuningPlan, HardwareCommand, KeyboardLightingPlan, ModePreset, PresetCatalogState,
+    QuickSettingKey, QuickSettingsState, StaticBackgroundCatalog, TelemetrySnapshot,
+    TurboBranchTier,
+};
+use jiaolong_hardware::{MockHardwareProvider, WindowsReadOnlyTelemetryReader};
+use jiaolong_service::ServiceCoordinator;
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+};
+
+struct AppBackend {
+    coord: Arc<ServiceCoordinator<MockHardwareProvider>>,
+    live_ro: Arc<WindowsReadOnlyTelemetryReader>,
+    runtime_state: Mutex<UiRuntimeState>,
+}
+
+struct UiRuntimeState {
+    active_mode: ControlModeId,
+    turbo_tier: TurboBranchTier,
+    strong_cooling: bool,
+    recovery_note: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BootstrapPayload {
+    active_mode: ControlModeId,
+    turbo_tier: TurboBranchTier,
+    strong_cooling_active: bool,
+    telemetry: TelemetrySnapshot,
+    quick_settings: QuickSettingsState,
+    preset_catalog: PresetCatalogState,
+    automation_config: AutomationConfig,
+    automation_status: AutomationStatus,
+    backgrounds: Vec<BackgroundAssetDescriptor>,
+    recovery_note: Option<String>,
+    app_version: String,
+    backend_mode: String,
+}
+
+fn app_data_dir() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("XisuraRustDev")
+}
+
+fn merged_telemetry(backend: &AppBackend) -> TelemetrySnapshot {
+    let mut snap = backend
+        .live_ro
+        .read_snapshot()
+        .unwrap_or_default();
+    let rt = backend.runtime_state.lock().unwrap();
+    snap.active_mode = Some(rt.active_mode);
+    snap.strong_cooling_active = Some(rt.strong_cooling);
+    if rt.strong_cooling {
+        snap.cpu_fan_rpm = Some(5200);
+        snap.gpu_fan_rpm = Some(5280);
+    }
+    snap
+}
+
+#[tauri::command]
+async fn get_bootstrap(backend: State<'_, Arc<AppBackend>>) -> Result<BootstrapPayload, String> {
+    let ping = backend
+        .coord
+        .execute(HardwareCommand::Ping {
+            operation_id: "boot-ping".into(),
+        })
+        .await;
+    let qs = backend
+        .coord
+        .execute(HardwareCommand::GetQuickSettings {
+            operation_id: "boot-qs".into(),
+        })
+        .await
+        .quick_settings
+        .unwrap_or_else(QuickSettingsState::default_state);
+    let presets = backend
+        .coord
+        .execute(HardwareCommand::GetPresetCatalog {
+            operation_id: "boot-presets".into(),
+        })
+        .await
+        .preset_catalog
+        .unwrap_or_else(PresetCatalogState::built_in_defaults);
+    let auto_res = backend
+        .coord
+        .execute(HardwareCommand::GetAutomationConfig {
+            operation_id: "boot-auto".into(),
+        })
+        .await;
+    let rt = backend.runtime_state.lock().unwrap();
+    Ok(BootstrapPayload {
+        active_mode: rt.active_mode,
+        turbo_tier: rt.turbo_tier,
+        strong_cooling_active: rt.strong_cooling,
+        telemetry: {
+            drop(rt);
+            merged_telemetry(&backend)
+        },
+        quick_settings: qs,
+        preset_catalog: presets,
+        automation_config: auto_res.automation_config.unwrap_or_default(),
+        automation_status: auto_res.automation_status.unwrap_or(AutomationStatus {
+            enabled: false,
+            strategy: jiaolong_contracts::AutomationStrategy::Balanced,
+            manual_override_active: false,
+            last_decision: None,
+        }),
+        backgrounds: StaticBackgroundCatalog::all(),
+        recovery_note: ping.recovery_note.or_else(|| {
+            backend.runtime_state.lock().unwrap().recovery_note.clone()
+        }),
+        app_version: env!("CARGO_PKG_VERSION").to_owned(),
+        backend_mode: "Tauri v2 · 隔离只读遥测".to_owned(),
+    })
+}
+
+#[tauri::command]
+async fn get_telemetry(backend: State<'_, Arc<AppBackend>>) -> Result<TelemetrySnapshot, String> {
+    Ok(merged_telemetry(&backend))
+}
+
+#[tauri::command]
+async fn set_mode(
+    backend: State<'_, Arc<AppBackend>>,
+    logical_mode: ControlModeId,
+) -> Result<(), String> {
+    let hw = logical_mode.default_hardware_mode();
+    let _ = backend
+        .coord
+        .execute(HardwareCommand::SetPerformanceMode {
+            operation_id: format!("mode-{logical_mode:?}"),
+            logical_mode,
+            mode: hw,
+        })
+        .await;
+    backend.runtime_state.lock().unwrap().active_mode = logical_mode;
+    Ok(())
+}
+
+#[tauri::command]
+async fn apply_turbo_branch(
+    backend: State<'_, Arc<AppBackend>>,
+    tier: TurboBranchTier,
+) -> Result<(), String> {
+    let _ = backend
+        .coord
+        .execute(HardwareCommand::ApplyTurboBranch {
+            operation_id: format!("turbo-{tier:?}"),
+            tier,
+        })
+        .await;
+    let mut rt = backend.runtime_state.lock().unwrap();
+    rt.active_mode = ControlModeId::Turbo;
+    rt.turbo_tier = tier;
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_strong_cooling(
+    backend: State<'_, Arc<AppBackend>>,
+    enabled: bool,
+) -> Result<(), String> {
+    let _ = backend
+        .coord
+        .execute(HardwareCommand::SetStrongCooling {
+            operation_id: "strong-cooling".into(),
+            enabled,
+        })
+        .await;
+    backend.runtime_state.lock().unwrap().strong_cooling = enabled;
+    Ok(())
+}
+
+#[tauri::command]
+async fn apply_fan_plan(backend: State<'_, Arc<AppBackend>>, plan: FanPlan) -> Result<(), String> {
+    let res = backend
+        .coord
+        .execute(HardwareCommand::ApplyFanPlan {
+            operation_id: "fan-plan".into(),
+            plan,
+        })
+        .await;
+    if let Some(err) = res.error {
+        return Err(format!("{:?}", err.code));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn apply_cpu_tuning(
+    backend: State<'_, Arc<AppBackend>>,
+    plan: CpuTuningPlan,
+) -> Result<(), String> {
+    let res = backend
+        .coord
+        .execute(HardwareCommand::ApplyCpuTuning {
+            operation_id: "cpu-plan".into(),
+            plan,
+        })
+        .await;
+    if let Some(err) = res.error {
+        return Err(format!("{:?}", err.code));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn apply_gpu_tuning(
+    backend: State<'_, Arc<AppBackend>>,
+    plan: GpuTuningPlan,
+) -> Result<(), String> {
+    let res = backend
+        .coord
+        .execute(HardwareCommand::ApplyGpuTuning {
+            operation_id: "gpu-plan".into(),
+            plan,
+        })
+        .await;
+    if let Some(err) = res.error {
+        return Err(format!("{:?}", err.code));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn apply_lighting(
+    backend: State<'_, Arc<AppBackend>>,
+    plan: KeyboardLightingPlan,
+) -> Result<(), String> {
+    let res = backend
+        .coord
+        .execute(HardwareCommand::ApplyLighting {
+            operation_id: "lighting".into(),
+            plan,
+        })
+        .await;
+    if let Some(err) = res.error {
+        return Err(format!("{:?}", err.code));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_quick_setting(
+    backend: State<'_, Arc<AppBackend>>,
+    key: QuickSettingKey,
+    enabled: bool,
+) -> Result<QuickSettingsState, String> {
+    if key == QuickSettingKey::StrongCooling {
+        backend.runtime_state.lock().unwrap().strong_cooling = enabled;
+    }
+    let res = backend
+        .coord
+        .execute(HardwareCommand::SetQuickSetting {
+            operation_id: format!("qs-{key:?}"),
+            key,
+            enabled,
+        })
+        .await;
+    Ok(res
+        .quick_settings
+        .unwrap_or_else(QuickSettingsState::default_state))
+}
+
+#[tauri::command]
+async fn save_preset(
+    backend: State<'_, Arc<AppBackend>>,
+    preset: ModePreset,
+) -> Result<PresetCatalogState, String> {
+    let res = backend
+        .coord
+        .execute(HardwareCommand::SavePreset {
+            operation_id: "save-preset".into(),
+            preset,
+        })
+        .await;
+    if let Some(err) = res.error {
+        return Err(format!("{:?}", err.code));
+    }
+    Ok(res
+        .preset_catalog
+        .unwrap_or_else(PresetCatalogState::built_in_defaults))
+}
+
+#[tauri::command]
+async fn update_automation(
+    backend: State<'_, Arc<AppBackend>>,
+    config: AutomationConfig,
+) -> Result<(), String> {
+    let _ = backend
+        .coord
+        .execute(HardwareCommand::UpdateAutomationConfig {
+            operation_id: "auto-cfg".into(),
+            config,
+        })
+        .await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn release_manual_override(backend: State<'_, Arc<AppBackend>>) -> Result<(), String> {
+    let _ = backend
+        .coord
+        .execute(HardwareCommand::ReleaseManualOverride {
+            operation_id: "auto-release".into(),
+        })
+        .await;
+    Ok(())
+}
+
+#[tauri::command]
+fn window_minimize(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.minimize();
+    }
+}
+
+#[tauri::command]
+fn window_toggle_maximize(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        if win.is_maximized().unwrap_or(false) {
+            let _ = win.unmaximize();
+        } else {
+            let _ = win.maximize();
+        }
+    }
+}
+
+/// Destroys the WebView2 window to release RAM while keeping the Rust tray alive.
+#[tauri::command]
+fn window_close_to_tray(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.destroy();
+    }
+}
+
+fn show_or_recreate_main(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title("XISURA 蛟龙控制台")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(1060.0, 680.0)
+        .decorations(false)
+        .center()
+        .build();
+}
+
+pub fn run() {
+    let provider = Arc::new(MockHardwareProvider::default());
+    let coord = Arc::new(ServiceCoordinator::open(provider, app_data_dir()));
+    let live_ro = Arc::new(WindowsReadOnlyTelemetryReader::new(true));
+    let backend = Arc::new(AppBackend {
+        coord,
+        live_ro,
+        runtime_state: Mutex::new(UiRuntimeState {
+            active_mode: ControlModeId::Office,
+            turbo_tier: TurboBranchTier::Extreme,
+            strong_cooling: false,
+            recovery_note: None,
+        }),
+    });
+
+    tauri::Builder::default()
+        .manage(backend)
+        .setup(|app| {
+            let open_item = MenuItem::with_id(app, "open", "打开控制台", true, None::<&str>)?;
+            let sep1 = PredefinedMenuItem::separator(app)?;
+            let mode_office = MenuItem::with_id(app, "mode_office", "切换 · 办公", true, None::<&str>)?;
+            let mode_game = MenuItem::with_id(app, "mode_gaming", "切换 · 游戏", true, None::<&str>)?;
+            let mode_turbo = MenuItem::with_id(app, "mode_turbo", "切换 · 狂飙", true, None::<&str>)?;
+            let toggle_cool = MenuItem::with_id(app, "toggle_cool", "强冷散热开关", true, None::<&str>)?;
+            let sep2 = PredefinedMenuItem::separator(app)?;
+            let quit_item = MenuItem::with_id(app, "quit", "退出 XISURA", true, None::<&str>)?;
+            let menu = Menu::with_items(
+                app,
+                &[
+                    &open_item,
+                    &sep1,
+                    &mode_office,
+                    &mode_game,
+                    &mode_turbo,
+                    &toggle_cool,
+                    &sep2,
+                    &quit_item,
+                ],
+            )?;
+
+            let mut tray = TrayIconBuilder::with_id("xisura-tray")
+                .menu(&menu)
+                .tooltip("XISURA 蛟龙控制台")
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "open" => show_or_recreate_main(app),
+                    "mode_office" => {
+                        if let Some(b) = app.try_state::<Arc<AppBackend>>() {
+                            b.runtime_state.lock().unwrap().active_mode = ControlModeId::Office;
+                        }
+                    }
+                    "mode_gaming" => {
+                        if let Some(b) = app.try_state::<Arc<AppBackend>>() {
+                            b.runtime_state.lock().unwrap().active_mode = ControlModeId::Gaming;
+                        }
+                    }
+                    "mode_turbo" => {
+                        if let Some(b) = app.try_state::<Arc<AppBackend>>() {
+                            b.runtime_state.lock().unwrap().active_mode = ControlModeId::Turbo;
+                        }
+                    }
+                    "toggle_cool" => {
+                        if let Some(b) = app.try_state::<Arc<AppBackend>>() {
+                            let mut rt = b.runtime_state.lock().unwrap();
+                            rt.strong_cooling = !rt.strong_cooling;
+                        }
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_or_recreate_main(tray.app_handle());
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            let _ = tray.build(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Destroy WebView2 window instead of exiting so tray stays resident at ~15 MB RAM.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.destroy();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_bootstrap,
+            get_telemetry,
+            set_mode,
+            apply_turbo_branch,
+            set_strong_cooling,
+            apply_fan_plan,
+            apply_cpu_tuning,
+            apply_gpu_tuning,
+            apply_lighting,
+            set_quick_setting,
+            save_preset,
+            update_automation,
+            release_manual_override,
+            window_minimize,
+            window_toggle_maximize,
+            window_close_to_tray,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running XISURA Tauri v2 application");
+}

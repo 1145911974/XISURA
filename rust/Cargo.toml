@@ -6,6 +6,9 @@ members = [
     "crates/jiaolong-automation",
     "crates/jiaolong-service",
 ]
+exclude = [
+    "apps/xisura-app/src-tauri",
+]
 
 [workspace.package]
 version = "0.2.0"

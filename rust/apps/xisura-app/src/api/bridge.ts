@@ -1,0 +1,273 @@
+import { invoke } from '@tauri-apps/api/core';
+import {
+  type AutomationConfig,
+  type BackgroundAssetDescriptor,
+  type BootstrapPayload,
+  type ControlModeId,
+  type CpuTuningPlan,
+  type FanPlan,
+  type GpuTuningPlan,
+  type KeyboardLightingPlan,
+  type ModePreset,
+  type PresetCatalogState,
+  type QuickSettingKey,
+  type QuickSettingsState,
+  type TelemetrySnapshot,
+  type TurboBranchTier,
+} from '../types/contracts';
+
+const isTauri = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+const STATIC_BACKGROUNDS: BackgroundAssetDescriptor[] = [
+  { sceneId: 'office_orbital_focus', displayName: '星轨聚焦', mode: 'office', variant: 0, accentHex: '#38a8ff', kind: 'staticPlate', assetPath: 'ModeScenes/office_orbital_focus/plate-16x10.png' },
+  { sceneId: 'office_constellation_flow', displayName: '星图流线', mode: 'office', variant: 1, accentHex: '#4ca8ff', kind: 'staticPlate', assetPath: 'ModeScenes/office_constellation_flow/plate-16x10.png' },
+  { sceneId: 'game_volumetric_cloud', displayName: '炽焰星云', mode: 'gaming', variant: 0, accentHex: '#ff7a18', kind: 'staticPlate', assetPath: 'ModeScenes/game_volumetric_cloud/plate-16x10.png' },
+  { sceneId: 'game_facet_arena', displayName: '琥珀晶面', mode: 'gaming', variant: 1, accentHex: '#ffaa2b', kind: 'staticPlate', assetPath: 'ModeScenes/game_facet_arena/plate-16x10.png' },
+  { sceneId: 'turbo_digital_fault_planes', displayName: '红光断层', mode: 'turbo', variant: 0, accentHex: '#ff1e32', kind: 'staticPlate', assetPath: 'ModeScenes/turbo_digital_fault_planes/plate-16x10.png' },
+  { sceneId: 'turbo_hex_pressure_cells', displayName: '猩红蜂巢', mode: 'turbo', variant: 1, accentHex: '#ff1a2e', kind: 'staticPlate', assetPath: 'ModeScenes/turbo_hex_pressure_cells/plate-16x10.png' },
+  { sceneId: 'custom_preset_1_graphite_strata', displayName: '石墨层岩', mode: 'custom1', variant: 0, accentHex: '#cbd5e1', kind: 'staticPlate', assetPath: 'ModeScenes/custom_preset_1_graphite_strata/plate-16x10.png' },
+  { sceneId: 'custom_preset_2_liquid_jade', displayName: '液态翡翠', mode: 'custom2', variant: 0, accentHex: '#2ee89a', kind: 'staticPlate', assetPath: 'ModeScenes/custom_preset_2_liquid_jade/plate-16x10.png' },
+  { sceneId: 'custom_preset_3_purple_filaments', displayName: '极光紫丝', mode: 'custom3', variant: 0, accentHex: '#b666ff', kind: 'staticPlate', assetPath: 'ModeScenes/custom_preset_3_purple_filaments/plate-16x10.png' },
+];
+
+const recommendedCurve = (bias: number) => [
+  { tempC: 40, dutyPercent: Math.max(0, Math.min(100, 22 + bias)) },
+  { tempC: 55, dutyPercent: Math.max(0, Math.min(100, 36 + bias)) },
+  { tempC: 68, dutyPercent: Math.max(0, Math.min(100, 54 + bias)) },
+  { tempC: 78, dutyPercent: Math.max(0, Math.min(100, 72 + bias)) },
+  { tempC: 88, dutyPercent: Math.max(0, Math.min(100, 92 + bias)) },
+];
+
+function makeDefaultPresets(): PresetCatalogState {
+  const mk = (
+    mode: ControlModeId,
+    slot: number,
+    name: string,
+    hw: ModePreset['hardwareMode'],
+    tier: TurboBranchTier | null,
+    spl: number,
+    sppt: number,
+    tempLimitC: number,
+    boostPolicy: ModePreset['cpu']['boostPolicy'],
+    co: number,
+    gpuW: number,
+    mux: ModePreset['gpu']['muxMode'],
+    bias: number,
+    colorHex: string,
+    highRefresh: boolean,
+  ): ModePreset => ({
+    key: { mode, slot },
+    name,
+    hardwareMode: hw,
+    turboTier: tier,
+    cpu: { splWatts: spl, spptWatts: sppt, tempLimitC, boostPolicy, pboScalar: 1, allCoreCurve: co, perCoreCurve: Array(8).fill(co) },
+    gpu: { muxMode: mux, coreOffsetMhz: 0, memOffsetMhz: 0, powerLimitW: gpuW, coreClockCapMhz: null },
+    fan: { mode: tier === 'extreme' ? 'curve' : 'auto', fixedDutyPercent: 60, cpuCurve: recommendedCurve(bias), gpuCurve: recommendedCurve(bias) },
+    lighting: { effect: 'static', colorHex, brightnessPercent: 80, lidLogoEnabled: true, followModeAccent: true },
+    preferHighRefresh: highRefresh,
+  });
+
+  const presets: Record<string, ModePreset> = {
+    'Office:2': mk('office', 2, '办公静音', 'quiet', null, 45, 55, 82, 'disabled', 0, 55, 'hybrid', -12, '#38a8ff', false),
+    'Gaming:2': mk('gaming', 2, '游戏均衡', 'balanced', null, 85, 105, 92, 'efficient', -10, 120, 'hybrid', 0, '#ff7a18', true),
+    'Turbo:1': mk('turbo', 1, '静音狂飙', 'turbo', 'quiet', 95, 115, 94, 'efficient', -12, 130, 'hybrid', -4, '#ff3b4a', true),
+    'Turbo:2': mk('turbo', 2, '极限狂飙', 'turbo', 'extreme', 120, 140, 96, 'aggressive', -15, 150, 'discrete', 12, '#ff1a2e', true),
+    'Custom1:1': mk('custom1', 1, '自定义 1 · 静音创作者', 'quiet', null, 55, 70, 86, 'efficient', -8, 75, 'hybrid', -8, '#cbd5e1', false),
+    'Custom2:2': mk('custom2', 2, '自定义 2 · 平衡高能', 'balanced', null, 90, 110, 92, 'efficient', -12, 125, 'hybrid', 0, '#2ee89a', true),
+    'Custom3:3': mk('custom3', 3, '自定义 3 · 极客释放', 'turbo', null, 115, 135, 95, 'aggressive', -15, 145, 'discrete', 8, '#b666ff', true),
+  };
+  return { revision: 1, presets };
+}
+
+const sim = {
+  activeMode: 'office' as ControlModeId,
+  turboTier: 'extreme' as TurboBranchTier,
+  strongCooling: false,
+  tick: 0,
+  quickSettings: {
+    values: {
+      wifi: true,
+      bluetooth: true,
+      fnLock: false,
+      winKeyLock: false,
+      touchpad: true,
+      lidLogo: true,
+      strongCooling: false,
+      micMute: false,
+      keepAwake: false,
+      osdEnabled: true,
+      highRefresh: true,
+      autoSchedule: false,
+      keyboardBacklight: true,
+    },
+  } as QuickSettingsState,
+  presetCatalog: makeDefaultPresets(),
+  automationConfig: {
+    enabled: false,
+    strategy: 'balanced',
+    acDefaultMode: 'gaming',
+    dcDefaultMode: 'office',
+    thermal: { highTempC: 82, lowTempC: 68, dwellSecs: 6, emaAlpha: 0.25 },
+    appRules: [
+      { exeName: 'Cyberpunk2077.exe', targetMode: 'turbo', enabled: true },
+      { exeName: 'GenshinImpact.exe', targetMode: 'gaming', enabled: true },
+    ],
+  } as AutomationConfig,
+  manualOverride: false,
+};
+
+function sampleSimTelemetry(): TelemetrySnapshot {
+  sim.tick += 1;
+  const w = Math.sin(sim.tick * 0.45);
+  const baseCpu = sim.activeMode === 'turbo' ? 68 : sim.activeMode === 'gaming' ? 61 : 49;
+  const baseGpu = sim.activeMode === 'turbo' ? 56 : sim.activeMode === 'gaming' ? 52 : 44;
+  const fan = sim.strongCooling ? 5200 : Math.round(1850 + baseCpu * 22 + w * 45);
+  return {
+    capturedAtUtc: `unix:${Math.floor(Date.now() / 1000)}`,
+    cpuTempC: Math.round((baseCpu + w * 2.4) * 10) / 10,
+    cpuUsagePercent: Math.round((22 + Math.abs(w) * 14) * 10) / 10,
+    cpuFreqMhz: sim.activeMode === 'office' ? 2450 : 4420,
+    cpuPackagePowerW: Math.round((sim.activeMode === 'office' ? 18 : 54 + w * 8) * 10) / 10,
+    gpuTempC: Math.round((baseGpu + w * 1.6) * 10) / 10,
+    gpuUsagePercent: Math.round((sim.activeMode === 'office' ? 2 : 16 + Math.abs(w) * 10) * 10) / 10,
+    gpuPowerW: Math.round((15.2 + Math.abs(w) * 4.5) * 10) / 10,
+    gpuVramUsedMb: 3341,
+    gpuVramTotalMb: 8188,
+    gpuCoreClockMhz: 1980,
+    ramUsedMb: 15332,
+    ramTotalMb: 31924,
+    diskUsagePercent: 87.5,
+    batteryPercent: 95,
+    acPowerConnected: true,
+    batteryHealthPercent: 98.4,
+    batteryDesignMwh: 80000,
+    batteryFullMwh: 78720,
+    cpuFanRpm: fan,
+    gpuFanRpm: fan + 75,
+    activeMode: sim.activeMode,
+    strongCoolingActive: sim.strongCooling,
+    refreshRateHz: sim.quickSettings.values.highRefresh ? 240 : 60,
+  };
+}
+
+export const bridge = {
+  isTauri,
+  async getBootstrap(): Promise<BootstrapPayload> {
+    if (isTauri()) return invoke<BootstrapPayload>('get_bootstrap');
+    return {
+      activeMode: sim.activeMode,
+      turboTier: sim.turboTier,
+      strongCoolingActive: sim.strongCooling,
+      telemetry: sampleSimTelemetry(),
+      quickSettings: { values: { ...sim.quickSettings.values } },
+      presetCatalog: sim.presetCatalog,
+      automationConfig: sim.automationConfig,
+      automationStatus: {
+        enabled: sim.automationConfig.enabled,
+        strategy: sim.automationConfig.strategy,
+        manualOverrideActive: sim.manualOverride,
+        lastDecision: {
+          recommendedMode: sim.activeMode,
+          shouldSwitch: false,
+          reason: sim.automationConfig.enabled ? '插电供电默认策略' : '自动调度未开启',
+          filteredCpuTempC: 51.4,
+          filteredGpuTempC: 45.2,
+        },
+      },
+      backgrounds: STATIC_BACKGROUNDS,
+      recoveryNote: null,
+      appVersion: '2.0.0-alpha.1',
+      backendMode: '浏览器预览模式（独立隔离）',
+    };
+  },
+  async getTelemetry(): Promise<TelemetrySnapshot> {
+    if (isTauri()) return invoke<TelemetrySnapshot>('get_telemetry');
+    return sampleSimTelemetry();
+  },
+  async setMode(mode: ControlModeId): Promise<void> {
+    if (isTauri()) {
+      await invoke('set_mode', { logicalMode: mode });
+      return;
+    }
+    sim.activeMode = mode;
+    sim.manualOverride = true;
+  },
+  async applyTurboBranch(tier: TurboBranchTier): Promise<void> {
+    if (isTauri()) {
+      await invoke('apply_turbo_branch', { tier });
+      return;
+    }
+    sim.activeMode = 'turbo';
+    sim.turboTier = tier;
+    sim.manualOverride = true;
+  },
+  async setStrongCooling(enabled: boolean): Promise<void> {
+    if (isTauri()) {
+      await invoke('set_strong_cooling', { enabled });
+      return;
+    }
+    sim.strongCooling = enabled;
+    sim.quickSettings.values.strongCooling = enabled;
+    sim.manualOverride = enabled;
+  },
+  async applyFanPlan(plan: FanPlan): Promise<void> {
+    if (isTauri()) {
+      await invoke('apply_fan_plan', { plan });
+      return;
+    }
+    sim.strongCooling = plan.mode === 'strongCooling';
+  },
+  async applyCpuTuning(plan: CpuTuningPlan): Promise<void> {
+    if (isTauri()) await invoke('apply_cpu_tuning', { plan });
+  },
+  async applyGpuTuning(plan: GpuTuningPlan): Promise<void> {
+    if (isTauri()) await invoke('apply_gpu_tuning', { plan });
+  },
+  async applyLighting(plan: KeyboardLightingPlan): Promise<void> {
+    if (isTauri()) {
+      await invoke('apply_lighting', { plan });
+      return;
+    }
+    sim.quickSettings.values.lidLogo = plan.lidLogoEnabled;
+  },
+  async setQuickSetting(key: QuickSettingKey, enabled: boolean): Promise<QuickSettingsState> {
+    if (isTauri()) return invoke<QuickSettingsState>('set_quick_setting', { key, enabled });
+    sim.quickSettings.values[key] = enabled;
+    if (key === 'strongCooling') sim.strongCooling = enabled;
+    if (key === 'autoSchedule') sim.automationConfig.enabled = enabled;
+    return { values: { ...sim.quickSettings.values } };
+  },
+  async savePreset(preset: ModePreset): Promise<PresetCatalogState> {
+    if (isTauri()) return invoke<PresetCatalogState>('save_preset', { preset });
+    const k = `${preset.key.mode[0].toUpperCase()}${preset.key.mode.slice(1)}:${preset.key.slot}`;
+    sim.presetCatalog = {
+      revision: sim.presetCatalog.revision + 1,
+      presets: { ...sim.presetCatalog.presets, [k]: preset },
+    };
+    return sim.presetCatalog;
+  },
+  async updateAutomation(config: AutomationConfig): Promise<void> {
+    if (isTauri()) {
+      await invoke('update_automation', { config });
+      return;
+    }
+    sim.automationConfig = config;
+    sim.quickSettings.values.autoSchedule = config.enabled;
+  },
+  async releaseManualOverride(): Promise<void> {
+    if (isTauri()) {
+      await invoke('release_manual_override');
+      return;
+    }
+    sim.manualOverride = false;
+  },
+  async windowMinimize(): Promise<void> {
+    if (isTauri()) await invoke('window_minimize');
+  },
+  async windowToggleMaximize(): Promise<void> {
+    if (isTauri()) await invoke('window_toggle_maximize');
+  },
+  async windowCloseToTray(): Promise<void> {
+    if (isTauri()) await invoke('window_close_to_tray');
+  },
+};
