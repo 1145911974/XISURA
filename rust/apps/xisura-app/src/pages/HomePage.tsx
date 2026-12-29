@@ -70,12 +70,12 @@ function MonitorPanelV1({
       </div>
 
       {/* Thermal Zone with 14-Stop Thermal Spectrum Bar */}
-      <div style={{ display: 'grid', gridTemplateColumns: '108px 1fr', gap: 14, alignItems: 'center' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '116px 1fr', gap: 14, alignItems: 'center' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div className="tabular" style={{ fontSize: 27, fontWeight: 650, lineHeight: 1.05 }}>
+          <div className="tabular" style={{ fontSize: 31, fontWeight: 670, lineHeight: 1.05 }}>
             {tempC != null ? `${tempC.toFixed(1)} °C` : '-- °C'}
           </div>
-          <div style={{ fontSize: 12.5, fontWeight: 550, color: 'rgba(255,255,255,0.72)' }}>
+          <div style={{ fontSize: 13, fontWeight: 560, color: 'rgba(255,255,255,0.74)' }}>
             {tempStatusLabel(tempC)}
           </div>
         </div>
@@ -105,7 +105,7 @@ function MonitorPanelV1({
           </strong>
         </div>
         <HoverTelemetryChart
-          height={88}
+          height={114}
           showLegend={false}
           series={[{ id: `${iconName}-u`, label: '负载', values: usageHistory, color: 'var(--accent)', unit: '%', min: 0, max: 100 }]}
           emptyLabel="等待采样"
@@ -178,9 +178,9 @@ export function HomePage({
       />
 
       {/* Right: HomeMonitorGrid + 4-Column Expandable HomeModeBar */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, justifyContent: 'space-between' }}>
+      <div style={{ display: 'grid', gridTemplateRows: '1.46fr 0.94fr 154px', gap: 15 }}>
         {/* Top Pair of MonitorPanel Cards */}
-        <div className="grid-2" style={{ gap: 14 }}>
+        <div className="grid-2" style={{ gap: 15 }}>
           <MonitorPanelV1
             title="处理器 CPU"
             iconName="cpu"
@@ -220,10 +220,10 @@ export function HomePage({
               内存
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, paddingBottom: 8 }}>
-              <div className="tabular" style={{ fontSize: 19, fontWeight: 620 }}>
+              <div className="tabular" style={{ fontSize: 21, fontWeight: 640 }}>
                 {memUsedGb != null && memTotalGb != null ? `${memUsedGb.toFixed(1)}/${memTotalGb.toFixed(0)} GB` : '--/-- GB'}
               </div>
-              <div className="mem-eq-v1" aria-label="内存占用阶梯柱">
+              <div className="mem-eq-v1" style={{ height: 68 }} aria-label="内存占用阶梯柱">
                 {MEM_BAR_HEIGHTS.map((h, i) => (
                   <div key={i} className={`mem-cap-v1 ${i < memLit ? 'lit' : ''}`} style={{ height: h }}>
                     <div className="mem-cap-fill" />
@@ -285,7 +285,7 @@ export function HomePage({
                 <strong className="tabular">{telemetry.cpuFanRpm != null ? `${telemetry.cpuFanRpm} RPM` : '-- RPM'}</strong>
               </div>
               <HoverTelemetryChart
-                height={48}
+                height={58}
                 showLegend={false}
                 series={[{ id: 'hf-cpu', label: 'CPU', values: cpuFanHistory, color: 'var(--accent)', unit: ' RPM', min: 0, max: 6000 }]}
                 emptyLabel="--"
@@ -297,7 +297,7 @@ export function HomePage({
                 <strong className="tabular">{telemetry.gpuFanRpm != null ? `${telemetry.gpuFanRpm} RPM` : '-- RPM'}</strong>
               </div>
               <HoverTelemetryChart
-                height={48}
+                height={58}
                 showLegend={false}
                 series={[{ id: 'hf-gpu', label: 'GPU', values: gpuFanHistory, color: 'var(--accent)', unit: ' RPM', min: 0, max: 6000 }]}
                 emptyLabel="--"

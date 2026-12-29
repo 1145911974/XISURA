@@ -243,38 +243,39 @@ export function SettingsPage({
         </div>
       </div>
 
-      {/* Band 4: Asymmetric Footer (Device & Service | 9-Plate Static Backgrounds) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.1fr) minmax(0, 1.25fr)', gap: 14, alignItems: 'start' }}>
-        <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+      {/* Band 4: Asymmetric Footer (compact rows, all 9 plates cleanly framed!) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 0.95fr) minmax(0, 1.55fr)', gap: 14, alignItems: 'start' }}>
+        <div className="glass-card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           <button
             type="button"
             onClick={() => setDeviceOpen((v) => !v)}
-            style={{ width: '100%', padding: '13px 18px', background: 'transparent', border: 'none', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
+            style={{ width: '100%', padding: '12px 18px', background: 'transparent', border: 'none', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
           >
             <strong style={{ fontSize: 14.5 }}>设备与服务详情</strong>
             <span className="card-hint">{deviceOpen ? '收起 ▲' : '展开 ▼'}</span>
           </button>
           {deviceOpen && (
-            <div style={{ padding: '0 18px 14px', borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-              <div className="setting-row"><span className="setting-row-title">设备型号</span><span className="badge">{telemetry.deviceModel || 'MECHREVO 蛟龙 16 Pro'}</span></div>
-              <div className="setting-row"><span className="setting-row-title">处理器</span><span className="card-hint">{telemetry.cpuName || 'AMD Ryzen 7 7745HX'}</span></div>
-              <div className="setting-row"><span className="setting-row-title">独立显卡</span><span className="card-hint">{telemetry.gpuName || 'NVIDIA GeForce RTX 4070'}</span></div>
-              <div className="setting-row"><span className="setting-row-title">背景引擎隔离</span><span className="badge ok">BackgroundLayer.tsx</span></div>
+            <div style={{ padding: '0 18px 10px', borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+              <div className="setting-row" style={{ padding: '8px 0' }}><span className="setting-row-title">设备型号</span><span className="badge">{telemetry.deviceModel || 'MECHREVO 蛟龙 16 Pro'}</span></div>
+              <div className="setting-row" style={{ padding: '8px 0' }}><span className="setting-row-title">处理器</span><span className="card-hint">{telemetry.cpuName || 'AMD Ryzen 7 7745HX'}</span></div>
+              <div className="setting-row" style={{ padding: '8px 0' }}><span className="setting-row-title">独立显卡</span><span className="card-hint">{telemetry.gpuName || 'NVIDIA GeForce RTX 4070'}</span></div>
+              <div className="setting-row" style={{ padding: '8px 0' }}><span className="setting-row-title">背景引擎隔离</span><span className="badge ok">BackgroundLayer.tsx</span></div>
             </div>
           )}
         </div>
 
-        <div className="glass-card">
-          <div className="card-head" style={{ marginBottom: 8 }}>
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 16px' }}>
+          <div className="card-head" style={{ marginBottom: 0 }}>
             <h2 className="card-title" style={{ fontSize: 14.5 }}>静态背景场景（9 套原图）</h2>
-            <span className="card-hint">可单文件替换</span>
+            <span className="card-hint">可单文件无缝替换</span>
           </div>
-          <div className="plate-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+          <div className="plate-grid" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
             {backgrounds.map((bg) => (
               <button
                 key={bg.sceneId}
                 type="button"
                 className={`plate-thumb ${selectedSceneId === bg.sceneId ? 'active' : ''}`}
+                style={{ aspectRatio: '16 / 9' }}
                 onClick={() => onSelectBackground(bg.sceneId)}
               >
                 <img src={`./${bg.assetPath}`} alt={bg.displayName} />

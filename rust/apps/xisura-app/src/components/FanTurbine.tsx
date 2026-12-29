@@ -16,12 +16,12 @@ export function FanTurbine({ label, roleColor, rpm, tempC, dutyHint }: FanTurbin
   const segments = 12;
 
   return (
-    <div className="fan-turbine-unit">
+    <div className="fan-turbine-unit" style={{ gridTemplateColumns: '172px 1fr 62px', gap: 18 }}>
       {/* Dual-ring brushed metallic turbine assembly */}
-      <div style={{ position: 'relative', width: 148, height: 148, display: 'grid', placeItems: 'center' }}>
+      <div style={{ position: 'relative', width: 172, height: 172, display: 'grid', placeItems: 'center' }}>
         <svg
           viewBox="0 0 200 200"
-          style={{ width: 148, height: 148, display: 'block', '--spin-dur': spinDur } as React.CSSProperties}
+          style={{ width: 172, height: 172, display: 'block', '--spin-dur': spinDur } as React.CSSProperties}
           aria-label={`${label} 涡轮风扇可视化`}
         >
           <defs>
@@ -67,9 +67,9 @@ export function FanTurbine({ label, roleColor, rpm, tempC, dutyHint }: FanTurbin
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: roleColor, boxShadow: `0 0 10px ${roleColor}` }} />
           <span style={{ fontSize: 13.5, fontWeight: 650 }}>{label}</span>
         </div>
-        <div className="tabular" style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 700, lineHeight: 1.05 }}>
+        <div className="tabular" style={{ fontFamily: 'var(--font-display)', fontSize: 36, fontWeight: 700, lineHeight: 1.05 }}>
           {rpm != null ? rpm : '--'}
-          <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)', marginLeft: 5 }}>RPM</span>
+          <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-muted)', marginLeft: 5 }}>RPM</span>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <span className="badge tabular">{tempC != null ? `${tempC.toFixed(1)} °C` : '-- °C'}</span>
@@ -78,7 +78,7 @@ export function FanTurbine({ label, roleColor, rpm, tempC, dutyHint }: FanTurbin
       </div>
 
       {/* Vertical segmented 0–7000 RPM level bar */}
-      <div style={{ display: 'flex', alignItems: 'stretch', gap: 6, height: 126 }}>
+      <div style={{ display: 'flex', alignItems: 'stretch', gap: 6, height: 144 }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column-reverse', gap: 3, justifyContent: 'space-between' }}>
           {Array.from({ length: segments }).map((_, i) => {
             const threshold = ((i + 1) / segments) * 100;

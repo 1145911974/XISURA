@@ -92,6 +92,8 @@ export function KeyboardDeckPreview({
                   key={`${ri}-${ki}`}
                   className="kb-key"
                   style={{
+                    height: 32,
+                    fontSize: 10.5,
                     flex: key.w ?? 1,
                     borderColor: active ? keyColor : 'rgba(255,255,255,0.10)',
                     color: active ? '#f8fafc' : 'rgba(255,255,255,0.34)',

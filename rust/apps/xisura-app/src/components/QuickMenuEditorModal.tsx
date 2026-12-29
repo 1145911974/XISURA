@@ -27,8 +27,8 @@ interface QuickMenuEditorModalProps {
 }
 
 /**
- * Interactive 3x3 preview & checklist modal with cursor-offset-preserving drag reorder.
- * Dragging a tile keeps the exact grab offset under the cursor instead of snapping to center.
+ * Interactive 3x3 preview & checklist modal with custom dark-glass checkboxes,
+ * sleek translucent scrollbar (zero white native chrome), and cursor-offset-preserving drag.
  */
 export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenuEditorModalProps) {
   const [selected, setSelected] = useState<QuickSettingKey[]>(visibleKeys);
@@ -98,17 +98,26 @@ export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenu
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="自定义快捷菜单" onMouseDown={onClose}>
       <div className="modal-glass" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="card-head" style={{ marginBottom: 14 }}>
+        <div className="card-head" style={{ marginBottom: 18 }}>
           <div>
-            <h3 className="card-title" style={{ fontSize: 16 }}>自定义快捷菜单</h3>
-            <span className="card-hint">拖动左侧图标调整顺序（最多选择 9 项，当前已选 {selected.length}/9）</span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <h3 className="card-title" style={{ fontSize: 18, fontWeight: 680 }}>自定义快捷菜单</h3>
+              <span className="badge accent">已选 {selected.length} / 9</span>
+            </div>
+            <div className="card-hint" style={{ marginTop: 4 }}>
+              拖动左侧九宫格磁贴可自由排序，右侧勾选控制显示项（最多 9 项）
+            </div>
           </div>
           <button type="button" className="btn btn-sm" onClick={onClose}>关闭</button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '276px 1px 1fr', gap: 20, alignItems: 'start' }}>
-          {/* Left: 3x3 Preview with offset-preserving ghost */}
-          <div>
+        <div style={{ display: 'grid', gridTemplateColumns: '306px 1px 1fr', gap: 22, alignItems: 'stretch' }}>
+          {/* Left: Enlarged 3x3 Preview with offset-preserving ghost */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>预览与排序</span>
+              <span className="badge" style={{ height: 20, fontSize: 10.5 }}>按住拖动排序</span>
+            </div>
             <div
               ref={surfaceRef}
               className="well"
@@ -116,9 +125,9 @@ export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenu
                 position: 'relative',
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, 1fr)',
-                gridTemplateRows: 'repeat(3, 76px)',
-                gap: 8,
-                padding: 12,
+                gridTemplateRows: 'repeat(3, 86px)',
+                gap: 10,
+                padding: 14,
                 userSelect: 'none',
                 touchAction: 'none',
               }}
@@ -134,8 +143,8 @@ export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenu
                     <div
                       key={`empty-${idx}`}
                       style={{
-                        borderRadius: 11,
-                        border: '1px dashed rgba(255,255,255,0.1)',
+                        borderRadius: 12,
+                        border: '1px dashed rgba(255,255,255,0.12)',
                         background: 'rgba(255,255,255,0.02)',
                       }}
                     />
@@ -148,20 +157,22 @@ export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenu
                     key={key}
                     onPointerDown={(e) => handleTileDown(e, key, idx)}
                     style={{
-                      borderRadius: 11,
-                      border: isTarget ? '1.5px solid var(--accent)' : '1px solid rgba(255,255,255,0.14)',
-                      background: isDragging ? 'rgba(255,255,255,0.04)' : 'rgba(var(--accent-rgb), 0.14)',
+                      borderRadius: 12,
+                      border: isTarget ? '1.5px solid var(--accent)' : '1px solid rgba(var(--accent-rgb), 0.28)',
+                      background: isDragging ? 'rgba(255,255,255,0.04)' : 'linear-gradient(155deg, rgba(var(--accent-rgb), 0.20), rgba(var(--accent-rgb), 0.08))',
+                      boxShadow: isDragging ? 'none' : 'inset 0 1px 0 rgba(255,255,255,0.12)',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
+                      gap: 7,
                       cursor: 'grab',
-                      opacity: isDragging ? 0.35 : 1,
+                      opacity: isDragging ? 0.32 : 1,
+                      transition: 'border-color 0.16s ease, background 0.16s ease',
                     }}
                   >
-                    <KineticIcon name={info.icon} size={20} active />
-                    <span style={{ fontSize: 10.5, color: '#fff', whiteSpace: 'nowrap' }}>{info.label}</span>
+                    <KineticIcon name={info.icon} size={24} active />
+                    <span style={{ fontSize: 11.5, fontWeight: 550, color: '#fff', whiteSpace: 'nowrap' }}>{info.label}</span>
                   </div>
                 );
               })}
@@ -172,71 +183,108 @@ export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenu
                     position: 'absolute',
                     left: ghostPos.x,
                     top: ghostPos.y,
-                    width: 78,
-                    height: 76,
-                    borderRadius: 11,
+                    width: 86,
+                    height: 86,
+                    borderRadius: 12,
                     border: '1.5px solid var(--accent)',
-                    background: 'rgba(var(--accent-rgb), 0.34)',
-                    boxShadow: '0 14px 32px rgba(0,0,0,0.65)',
+                    background: 'rgba(var(--accent-rgb), 0.38)',
+                    boxShadow: '0 16px 36px rgba(0,0,0,0.72)',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 6,
+                    gap: 7,
                     pointerEvents: 'none',
                     zIndex: 10,
                   }}
                 >
-                  <KineticIcon name={QUICK_META[dragKey].icon} size={22} active />
-                  <span style={{ fontSize: 10.5, color: '#fff' }}>{QUICK_META[dragKey].label}</span>
+                  <KineticIcon name={QUICK_META[dragKey].icon} size={24} active />
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: '#fff' }}>{QUICK_META[dragKey].label}</span>
                 </div>
               )}
             </div>
           </div>
 
-          <div style={{ width: 1, height: 262, background: 'rgba(255,255,255,0.08)' }} />
+          <div style={{ width: 1, background: 'rgba(255,255,255,0.09)' }} />
 
-          {/* Right: Checklist */}
-          <div style={{ maxHeight: 270, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4, paddingRight: 4 }}>
-            {ALL_QUICK_KEYS.map((key) => {
-              const checked = selected.includes(key);
-              const disabled = !checked && selected.length >= 9;
-              const info = QUICK_META[key];
-              return (
-                <label
-                  key={key}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '20px 24px 1fr',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '7px 10px',
-                    borderRadius: 9,
-                    background: checked ? 'rgba(var(--accent-rgb), 0.12)' : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${checked ? 'rgba(var(--accent-rgb), 0.34)' : 'rgba(255,255,255,0.06)'}`,
-                    cursor: disabled ? 'not-allowed' : 'pointer',
-                    opacity: disabled ? 0.45 : 1,
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
+          {/* Right: Sleek Dark Checklist with Custom Glass Checkboxes */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>全部快捷功能</span>
+              <span className="card-hint">共 {ALL_QUICK_KEYS.length} 项</span>
+            </div>
+            <div
+              className="well"
+              style={{
+                maxHeight: 306,
+                overflowY: 'auto',
+                padding: '8px 10px 8px 8px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              {ALL_QUICK_KEYS.map((key) => {
+                const checked = selected.includes(key);
+                const disabled = !checked && selected.length >= 9;
+                const info = QUICK_META[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
                     disabled={disabled}
-                    onChange={() => toggleKey(key)}
-                    style={{ accentColor: 'var(--accent)', width: 15, height: 15, margin: 0 }}
-                  />
-                  <KineticIcon name={info.icon} size={18} active={checked} />
-                  <span style={{ fontSize: 12.5, lineHeight: 1, color: checked ? '#fff' : 'var(--text-secondary)' }}>
-                    {info.label}
-                  </span>
-                </label>
-              );
-            })}
+                    onClick={() => toggleKey(key)}
+                    style={{
+                      width: '100%',
+                      height: 44,
+                      flexShrink: 0,
+                      display: 'grid',
+                      gridTemplateColumns: '22px 26px 1fr auto',
+                      alignItems: 'center',
+                      gap: 11,
+                      padding: '0 12px',
+                      borderRadius: 10,
+                      background: checked
+                        ? 'linear-gradient(90deg, rgba(var(--accent-rgb), 0.18), rgba(var(--accent-rgb), 0.08))'
+                        : 'rgba(255,255,255,0.03)',
+                      border: `1px solid ${checked ? 'rgba(var(--accent-rgb), 0.42)' : 'rgba(255,255,255,0.07)'}`,
+                      cursor: disabled ? 'not-allowed' : 'pointer',
+                      opacity: disabled ? 0.44 : 1,
+                      textAlign: 'left',
+                      transition: 'background 0.16s ease, border-color 0.16s ease',
+                    }}
+                  >
+                    <span className={`xis-checkbox ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}`}>
+                      {checked && (
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                          <path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="#ffffff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <KineticIcon name={info.icon} size={20} active={checked} />
+                    </span>
+                    <span style={{ fontSize: 13.5, fontWeight: checked ? 580 : 500, lineHeight: 1, color: checked ? '#fff' : 'var(--text-secondary)' }}>
+                      {info.label}
+                    </span>
+                    {checked && (
+                      <span className="card-hint tabular" style={{ fontSize: 10.5 }}>
+                        #{selected.indexOf(key) + 1}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-          <button type="button" className="btn" onClick={() => setSelected(ALL_QUICK_KEYS.slice(0, 9))}>恢复默认 9 项</button>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+          <button type="button" className="btn" onClick={() => setSelected(ALL_QUICK_KEYS.slice(0, 9))}>
+            恢复默认 9 项
+          </button>
           <button type="button" className="btn btn-accent" onClick={() => { onSave(selected); onClose(); }}>
             保存布局
           </button>

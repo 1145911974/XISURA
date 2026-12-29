@@ -173,9 +173,9 @@ export function HomeHero({
       </div>
 
       {/* Wordmark + 2-Line Hardware Info */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-        <img src="./Brand/XisuraWordmark.svg" alt="XISURA" style={{ height: 28, width: 'auto', display: 'block' }} />
-        <div className="hero-hw-lines">
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+        <img src="./Brand/XisuraWordmark.svg" alt="XISURA" style={{ height: 32, width: 'auto', display: 'block' }} />
+        <div className="hero-hw-lines" style={{ fontSize: 15 }}>
           <span>{cpuName || 'AMD Ryzen 7 7745HX'}</span>
           <span>{gpuName || 'NVIDIA GeForce RTX 4070 Laptop GPU'}</span>
         </div>
@@ -195,9 +195,9 @@ export function HomeHero({
           <div style={{ position: 'absolute', right: -8, bottom: -16, width: 118, height: 100, borderRadius: '50%', background: 'radial-gradient(circle, rgba(58,217,216,0.58), transparent 70%)' }} />
         </div>
         <span style={{ position: 'relative', zIndex: 2 }}>
-          <KineticIcon name="automation" size={32} active={automationEnabled} />
+          <KineticIcon name="automation" size={34} active={automationEnabled} />
         </span>
-        <span style={{ position: 'relative', zIndex: 2, fontSize: 14.5, fontWeight: 600 }}>
+        <span style={{ position: 'relative', zIndex: 2, fontSize: 15.5, fontWeight: 620 }}>
           自适应模式
         </span>
       </button>

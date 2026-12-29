@@ -48,8 +48,10 @@ export function FanPage({
   const [autoMaxEnabled, setAutoMaxEnabled] = useState(false);
   const [autoMaxRpm, setAutoMaxRpm] = useState(4600);
   const [fixedRpm, setFixedRpm] = useState(3400);
+  const [responseMode, setResponseMode] = useState<'smooth' | 'agile'>('smooth');
 
   const curve = target === 'cpu' ? plan.cpuCurve : plan.gpuCurve;
+  const avgDuty = Math.round(curve.reduce((sum, p) => sum + p.dutyPercent, 0) / Math.max(1, curve.length));
   const setCurve = (next: FanCurvePoint[]) => {
     setPlan((p) => (target === 'cpu' ? { ...p, mode: 'curve', cpuCurve: next } : { ...p, mode: 'curve', gpuCurve: next }));
   };
@@ -113,7 +115,7 @@ export function FanPage({
             </div>
           </div>
 
-          <div className="well" style={{ padding: '10px 8px 6px' }}>
+          <div className="well" style={{ padding: '14px 10px 8px' }}>
             <FanCurveEditor
               points={curve}
               accentColor={target === 'cpu' ? '#ff4d63' : '#22d3ee'}
@@ -229,6 +231,25 @@ export function FanPage({
                 </div>
               </div>
             )}
+
+            <div className="well" style={{ padding: '10px 13px', display: 'flex', flexDirection: 'column', gap: 9 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 12, fontWeight: 600 }}>温控响应迟滞</span>
+                <div className="seg-group" style={{ padding: 2 }}>
+                  <button type="button" className={`seg-btn ${responseMode === 'smooth' ? 'active' : ''}`} style={{ height: 24, padding: '0 9px', fontSize: 11 }} onClick={() => setResponseMode('smooth')}>平滑静音</button>
+                  <button type="button" className={`seg-btn ${responseMode === 'agile' ? 'active' : ''}`} style={{ height: 24, padding: '0 9px', fontSize: 11 }} onClick={() => setResponseMode('agile')}>灵敏控温</button>
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-secondary)' }}>
+                  <span>风量 / 噪声平衡预估</span>
+                  <strong className="tabular">{avgDuty}% · {avgDuty > 65 ? '强效散热' : avgDuty > 45 ? '均衡' : '安静'}</strong>
+                </div>
+                <div className="storage-bar-track" style={{ height: 7 }}>
+                  <div className="storage-bar-fill" style={{ width: `${avgDuty}%`, background: 'linear-gradient(90deg, #34d399, #fbbf24 65%, #ff4d63)' }} />
+                </div>
+              </div>
+            </div>
 
             <button type="button" className="btn btn-accent" style={{ width: '100%' }} onClick={() => onApplyFan(plan)}>
               应用当前调速策略

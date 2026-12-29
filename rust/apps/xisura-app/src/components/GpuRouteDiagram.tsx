@@ -27,7 +27,7 @@ export function GpuRouteDiagram({ currentMode, configuredMode, onSelectMode }: G
               key={m}
               type="button"
               className={`btn ${configuredMode === m ? 'btn-accent' : ''}`}
-              style={{ width: '100%', height: 38, justifyContent: 'flex-start', paddingLeft: 12 }}
+              style={{ width: '100%', height: 42, justifyContent: 'flex-start', paddingLeft: 12 }}
               onClick={() => onSelectMode(m)}
             >
               <span
@@ -68,7 +68,7 @@ export function GpuRouteDiagram({ currentMode, configuredMode, onSelectMode }: G
           <span className="card-hint">点击左侧按钮切换路由</span>
         </div>
 
-        <svg viewBox="0 0 520 146" style={{ width: '100%', height: 146, display: 'block' }} aria-label="MUX 显示信号流拓扑图">
+        <svg viewBox="0 0 520 146" style={{ width: '100%', height: 168, display: 'block' }} aria-label="MUX 显示信号流拓扑图">
           {/* Paths from GPUs to MUX */}
           <path
             d="M142 38 C184 38, 184 73, 218 73"

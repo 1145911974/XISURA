@@ -75,29 +75,35 @@ export function GpuPage({
 
         <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
               <img
                 src="./Brand/GpuOverviewChip.png"
                 alt=""
-                width={42}
-                height={42}
-                style={{ borderRadius: 10, objectFit: 'contain', filter: 'drop-shadow(0 0 12px rgba(var(--gpu-rgb), 0.35))' }}
+                width={52}
+                height={52}
+                style={{ borderRadius: 12, objectFit: 'contain', filter: 'drop-shadow(0 0 14px rgba(var(--gpu-rgb), 0.42))' }}
               />
               <div>
-                <div style={{ fontSize: 13.5, fontWeight: 650 }}>
+                <div style={{ fontSize: 15, fontWeight: 660 }}>
                   {(telemetry.gpuName || 'RTX 4070 Laptop GPU').replace('NVIDIA GeForce ', '')}
                 </div>
-                <div className="card-hint tabular">
-                  {telemetry.gpuPstate ? `P-State ${telemetry.gpuPstate}` : '实时遥测'} · {telemetry.gpuCoreClockMhz ?? '--'} MHz
+                <div className="card-hint tabular" style={{ marginTop: 2 }}>
+                  {telemetry.gpuPstate ? `P-State ${telemetry.gpuPstate}` : '实时遥测'} · {telemetry.gpuCoreClockMhz ?? '--'} MHz · {telemetry.gpuVoltageMv != null ? `${telemetry.gpuVoltageMv} mV` : '-- mV'}
                 </div>
               </div>
             </div>
             <span className="badge ok">● LIVE</span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '86px 1fr', gap: 14, alignItems: 'center' }}>
-            <div style={{ position: 'relative', width: 82, height: 82 }}>
-              <svg viewBox="0 0 84 84" style={{ width: 82, height: 82, transform: 'rotate(-90deg)' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <span className="badge tabular">频率 {telemetry.gpuCoreClockMhz ?? '--'} MHz</span>
+            <span className="badge tabular">电压 {telemetry.gpuVoltageMv ?? '--'} mV</span>
+            <span className="badge">状态 {telemetry.gpuPstate || '--'}</span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '98px 1fr', gap: 16, alignItems: 'center' }}>
+            <div style={{ position: 'relative', width: 96, height: 96 }}>
+              <svg viewBox="0 0 84 84" style={{ width: 96, height: 96, transform: 'rotate(-90deg)' }}>
                 <circle cx="42" cy="42" r={r} fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="7" />
                 <circle
                   cx="42"
@@ -113,8 +119,8 @@ export function GpuPage({
                 />
               </svg>
               <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontVariantNumeric: 'tabular-nums' }}>
-                <strong style={{ fontSize: 16 }}>{usage.toFixed(0)}%</strong>
-                <span style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>利用率</span>
+                <strong style={{ fontSize: 19 }}>{usage.toFixed(0)}%</strong>
+                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>利用率</span>
               </div>
             </div>
 
@@ -143,11 +149,11 @@ export function GpuPage({
         </div>
       </div>
 
-      {/* Middle Row: 60s Triple-Trace & Operating Point Charts + Precision Tuning */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.32fr) minmax(300px, 1fr)', gap: 14, alignItems: 'start' }}>
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* Middle Row: 60s Triple-Trace & Operating Point Charts + Precision Tuning (stretched evenly!) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.32fr) minmax(320px, 1fr)', gap: 15, alignItems: 'stretch' }}>
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
           <HoverTelemetryChart
-            height={112}
+            height={140}
             series={[
               { id: 'g-t', label: '温度', values: gpuTempHistory, color: '#22d3ee', unit: '°C', min: 30, max: 95 },
               { id: 'g-u', label: '利用率', values: gpuUsageHistory, color: '#34d399', unit: '%', min: 0, max: 100 },
@@ -155,16 +161,16 @@ export function GpuPage({
             ]}
           />
           <HoverTelemetryChart
-            height={88}
+            height={112}
             series={[
               { id: 'g-c', label: '核心频率', values: gpuClockHistory, color: '#a78bfa', unit: ' MHz', min: 200, max: 2800 },
             ]}
           />
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <span className="badge tabular">核心电压 {telemetry.gpuVoltageMv != null ? `${telemetry.gpuVoltageMv} mV` : '--'}</span>
-            <span className="badge tabular">核心频率 {telemetry.gpuCoreClockMhz != null ? `${telemetry.gpuCoreClockMhz} MHz` : '--'}</span>
-            <span className="badge">状态 {telemetry.gpuPstate || '--'}</span>
-            <span className="badge">限制原因 无降频</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+            <div className="well" style={{ padding: '7px 10px' }}><div className="card-hint">核心电压</div><strong className="tabular">{telemetry.gpuVoltageMv ?? '--'} mV</strong></div>
+            <div className="well" style={{ padding: '7px 10px' }}><div className="card-hint">核心频率</div><strong className="tabular">{telemetry.gpuCoreClockMhz ?? '--'} MHz</strong></div>
+            <div className="well" style={{ padding: '7px 10px' }}><div className="card-hint">性能状态</div><strong>{telemetry.gpuPstate || '--'}</strong></div>
+            <div className="well" style={{ padding: '7px 10px' }}><div className="card-hint">限制原因</div><strong style={{ color: 'var(--ok)' }}>无降频</strong></div>
           </div>
         </div>
 

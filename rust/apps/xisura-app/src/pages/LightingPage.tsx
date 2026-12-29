@@ -70,12 +70,12 @@ export function LightingPage({
       />
 
       {/* Bottom: 3-Column Studio Deck */}
-      <div className="grid-3">
+      <div className="grid-3" style={{ alignItems: 'stretch' }}>
         {/* Col 1: Effect & Brightness */}
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+        <div className="glass-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
           <div>
-            <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 10 }}>灯效与亮度</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 7, marginBottom: 14 }}>
+            <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 8 }}>灯效与亮度</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6, marginBottom: 10 }}>
               {([
                 ['static', '静态常亮'],
                 ['breathing', '呼吸律动'],
@@ -85,7 +85,7 @@ export function LightingPage({
                 <button
                   key={id}
                   type="button"
-                  className={`btn ${plan.effect === id ? 'btn-accent' : ''}`}
+                  className={`btn btn-sm ${plan.effect === id ? 'btn-accent' : ''}`}
                   onClick={() => setPlan((p) => ({ ...p, effect: id }))}
                 >
                   {lbl}
@@ -93,14 +93,15 @@ export function LightingPage({
               ))}
             </div>
 
-            <div style={{ marginBottom: 10 }}>
-              <div className="card-hint" style={{ marginBottom: 6 }}>快捷亮度档位</div>
+            <div style={{ marginBottom: 6 }}>
+              <div className="card-hint" style={{ marginBottom: 4 }}>快捷亮度档位</div>
               <div className="seg-group" style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
                 {BRIGHTNESS_PRESETS.map((bp) => (
                   <button
                     key={bp.label}
                     type="button"
                     className={`seg-btn ${Math.abs(plan.brightnessPercent - bp.value) <= 10 ? 'active' : ''}`}
+                    style={{ height: 26 }}
                     onClick={() => setPlan((p) => ({ ...p, brightnessPercent: bp.value }))}
                   >
                     {bp.label}
@@ -108,6 +109,18 @@ export function LightingPage({
                 ))}
               </div>
             </div>
+
+            <ProSlider
+              compact
+              label="精细亮度调节"
+              value={plan.brightnessPercent}
+              min={0}
+              max={100}
+              step={5}
+              unit="%"
+              recommended={80}
+              onChange={(v) => setPlan((p) => ({ ...p, brightnessPercent: v }))}
+            />
 
             <ProSlider
               compact
@@ -129,7 +142,7 @@ export function LightingPage({
         </div>
 
         {/* Col 2: Interactive Color Wheel & Swatches */}
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+        <div className="glass-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
           <div className="card-head" style={{ marginBottom: 0 }}>
             <h2 className="card-title" style={{ fontSize: 14.5 }}>灯光颜色工作室</h2>
             <button
@@ -147,7 +160,7 @@ export function LightingPage({
         </div>
 
         {/* Col 3: A-Lid Logo & Auto-Restore Rules */}
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div className="glass-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 4 }}>
           <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 4 }}>标志与恢复策略</h2>
 
           <div className="setting-row">

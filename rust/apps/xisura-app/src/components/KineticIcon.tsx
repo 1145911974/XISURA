@@ -261,12 +261,22 @@ function renderIconBody(
         </>
       );
     case 'lid-logo':
-      // Simplified XISURA emblem (top wing + center crisp horizon bar + bottom wing)
+      // Simplified New Wave Logo: rounded hexagon + flowing S-wave ribbon
       return (
         <>
-          <path className="k-anim" d="M6.5 7.5L12 4.8L17.5 7.5" opacity={active ? 1 : 0.6} style={{ transform: active ? 'translateY(-0.8px)' : 'translateY(0)' }} />
-          <path className="k-anim" d="M4.5 12H19.5" strokeWidth="2.1" style={{ transform: active ? 'scaleX(1.06)' : 'scaleX(0.92)' }} />
-          <path className="k-anim" d="M6.5 16.5L12 19.2L17.5 16.5" opacity={active ? 1 : 0.6} style={{ transform: active ? 'translateY(0.8px)' : 'translateY(0)' }} />
+          <path
+            className="k-anim"
+            d="M12 3.2L19.4 7.5V16.5L12 20.8L4.6 16.5V7.5L12 3.2Z"
+            fill={softFill}
+            opacity={active ? 1 : 0.72}
+          />
+          <path
+            className="k-anim"
+            d="M5.2 12.2C7.4 13.8 9.2 9.4 11.4 9.8C13.6 10.2 13.8 14.6 16.2 14.2C17.4 14 18.2 12.9 18.8 12.1"
+            stroke={active ? '#FFFFFF' : stroke}
+            strokeWidth="2.1"
+            style={{ transform: active ? 'scale(1.04)' : 'scale(0.96)' }}
+          />
         </>
       );
     case 'mic-mute':

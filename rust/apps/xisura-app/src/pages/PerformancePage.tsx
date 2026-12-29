@@ -75,8 +75,8 @@ export function PerformancePage({
         />
       </div>
 
-      {/* Top 2-column grid (60% Basic Tuning / 40% Boundary + Telemetry) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.48fr) minmax(300px, 1fr)', gap: 14, alignItems: 'start' }}>
+      {/* Top 2-column grid (60% Basic Tuning / 40% Boundary + Telemetry, stretched evenly!) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.48fr) minmax(320px, 1fr)', gap: 15, alignItems: 'stretch', flex: 1 }}>
         <div className="glass-card">
           <div className="card-head">
             <div className="card-title-row">
@@ -245,41 +245,42 @@ export function PerformancePage({
         </div>
 
         {/* Right: CPU Operating Boundary Envelope + Telemetry */}
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="card-head" style={{ marginBottom: 0 }}>
-            <h2 className="card-title" style={{ fontSize: 15 }}>运行边界与实时遥测</h2>
+            <h2 className="card-title" style={{ fontSize: 15.5 }}>运行边界与实时遥测</h2>
             <span className="badge ok">安全闭环</span>
           </div>
 
           {/* Operating Boundary Visualizer */}
-          <div className="well" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <div className="well" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
               <div>
                 <div className="card-hint">热余量</div>
-                <div className="tabular" style={{ fontSize: 20, fontWeight: 700, color: tempHeadroom != null && tempHeadroom < 10 ? 'var(--warn)' : '#fff' }}>
+                <div className="tabular" style={{ fontSize: 22, fontWeight: 700, color: tempHeadroom != null && tempHeadroom < 10 ? 'var(--warn)' : '#fff' }}>
                   {tempHeadroom != null ? `${tempHeadroom.toFixed(0)}°C` : '--'}
                 </div>
               </div>
               <div>
                 <div className="card-hint">SPL / SPPT</div>
-                <div className="tabular" style={{ fontSize: 20, fontWeight: 700 }}>
+                <div className="tabular" style={{ fontSize: 22, fontWeight: 700 }}>
                   {plan.splWatts}/{plan.spptWatts}W
                 </div>
               </div>
               <div>
                 <div className="card-hint">温度墙</div>
-                <div className="tabular" style={{ fontSize: 20, fontWeight: 700, color: 'var(--cpu-accent)' }}>
+                <div className="tabular" style={{ fontSize: 22, fontWeight: 700, color: 'var(--cpu-accent)' }}>
                   {plan.tempLimitC}°C
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: 'var(--text-muted)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted)' }}>
                 <span>实时功耗包络占用</span>
                 <span className="tabular">{telemetry.cpuPackagePowerW != null ? `${telemetry.cpuPackagePowerW.toFixed(1)} W` : '-- W'}</span>
               </div>
-              <div className="storage-bar-track">
+              <div className="storage-bar-track" style={{ height: 9 }}>
                 <div
                   className={`storage-bar-fill ${powerPct > 88 ? 'warn' : ''}`}
                   style={{ width: `${powerPct}%`, background: 'linear-gradient(90deg, var(--accent), var(--cpu-accent))' }}
@@ -289,13 +290,39 @@ export function PerformancePage({
           </div>
 
           <HoverTelemetryChart
-            height={118}
+            height={162}
             series={[
               { id: 'perf-cpu-t', label: 'CPU 温度', values: cpuTempHistory, color: '#ff4d63', unit: '°C', min: 30, max: 100 },
               { id: 'perf-cpu-u', label: 'CPU 负载', values: cpuUsageHistory, color: '#38a8ff', unit: '%', min: 0, max: 100, dashed: true },
             ]}
             emptyLabel="等待 CPU 温度/负载采样"
           />
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7 }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setPlan((p) => ({ ...p, splWatts: 45, spptWatts: 55, tempLimitC: 82, allCoreCurve: -10, boostPolicy: 'disabled' }))}
+            >
+              静音低噪
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setPlan((p) => ({ ...p, splWatts: 85, spptWatts: 105, tempLimitC: 92, allCoreCurve: -12, boostPolicy: 'efficient' }))}
+            >
+              游戏均衡
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setPlan((p) => ({ ...p, splWatts: 120, spptWatts: 140, tempLimitC: 96, allCoreCurve: -15, boostPolicy: 'aggressive' }))}
+            >
+              满血释放
+            </button>
+          </div>
 
           <div className="setting-row" style={{ padding: '6px 0' }}>
             <div className="setting-row-copy">
@@ -325,13 +352,14 @@ export function PerformancePage({
               className="xis-select"
               value={powerPlan}
               onChange={(e) => setPowerPlan(e.target.value)}
-              style={{ minWidth: 126, height: 30 }}
+              style={{ minWidth: 128 }}
             >
               <option value="saver">节能</option>
               <option value="balanced">平衡</option>
               <option value="high">高性能</option>
               <option value="ultimate">卓越性能</option>
             </select>
+          </div>
           </div>
         </div>
       </div>
@@ -355,8 +383,11 @@ export function PerformancePage({
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
             <span style={{ fontSize: 13, transform: advancedOpen ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }}>▸</span>
-            <strong style={{ fontSize: 15 }}>高级 CPU 调校</strong>
-            <span className="card-hint">Ryzen SMU · PBO / 电流边界 / 单向进阶限值 / 核心停泊</span>
+            <strong style={{ fontSize: 15.5 }}>高级 CPU 调校</strong>
+            <span className="badge tabular">TDC {tdcA}A</span>
+            <span className="badge tabular">EDC {edcA}A</span>
+            <span className="badge tabular">PBO {plan.pboScalar}×</span>
+            <span className="badge">8C / {telemetry.cpuLogicalCores ?? 16}T</span>
           </span>
           <span className="badge">{advancedOpen ? '收起' : '展开'}</span>
         </button>

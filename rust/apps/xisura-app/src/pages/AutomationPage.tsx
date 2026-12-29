@@ -179,8 +179,8 @@ export function AutomationPage({
         })}
       </div>
 
-      {/* Mapping & Hysteresis + App Rules */}
-      <div className="grid-2" style={{ alignItems: 'start' }}>
+      {/* Mapping & Hysteresis + App Rules (stretched evenly!) */}
+      <div className="grid-2" style={{ alignItems: 'stretch' }}>
         <div className="glass-card">
           <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 8 }}>供电映射与热滞后参数</h2>
           <div className="setting-row">
@@ -247,8 +247,12 @@ export function AutomationPage({
           />
         </div>
 
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h2 className="card-title" style={{ fontSize: 14.5 }}>前台应用白名单规则</h2>
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 className="card-title" style={{ fontSize: 15 }}>前台应用白名单规则</h2>
+            <span className="badge ok">已启用 {config.appRules.filter((r) => r.enabled).length} 条</span>
+          </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <input
               type="text"
@@ -258,7 +262,7 @@ export function AutomationPage({
               onChange={(e) => setNewExe(e.target.value)}
               style={{ flex: 1, minWidth: 0 }}
             />
-            <select className="xis-select" value={newMode} onChange={(e) => setNewMode(e.target.value as ControlModeId)} style={{ minWidth: 100 }}>
+            <select className="xis-select" value={newMode} onChange={(e) => setNewMode(e.target.value as ControlModeId)} style={{ minWidth: 106 }}>
               {(Object.keys(MODE_META) as ControlModeId[]).map((m) => (
                 <option key={m} value={m}>{MODE_META[m].label}</option>
               ))}
@@ -266,21 +270,26 @@ export function AutomationPage({
             <button type="button" className="btn btn-accent" onClick={addRule}>添加</button>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
             {config.appRules.map((rule, idx) => (
               <div key={`${rule.exeName}-${idx}`} className="well" style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <input
-                    type="checkbox"
-                    checked={rule.enabled}
-                    onChange={() => {
-                      const next = config.appRules.map((r, i) => (i === idx ? { ...r, enabled: !r.enabled } : r));
-                      onUpdateConfig({ ...config, appRules: next });
-                    }}
-                    style={{ accentColor: 'var(--accent)', width: 15, height: 15 }}
-                  />
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>{rule.exeName}</span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = config.appRules.map((r, i) => (i === idx ? { ...r, enabled: !r.enabled } : r));
+                    onUpdateConfig({ ...config, appRules: next });
+                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: '#fff' }}
+                >
+                  <span className={`xis-checkbox ${rule.enabled ? 'checked' : ''}`}>
+                    {rule.enabled && (
+                      <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                        <path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="#ffffff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>{rule.exeName}</span>
+                </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span className="badge accent">{MODE_META[rule.targetMode].label}</span>
                   <button
@@ -293,6 +302,39 @@ export function AutomationPage({
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* 1-Click Popular App Preset Chips */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
+            <span className="card-hint">快捷添加常见应用</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {([
+                ['BlackMythWukong.exe', 'turbo'],
+                ['Blender.exe', 'turbo'],
+                ['PremierePro.exe', 'gaming'],
+                ['LeagueClient.exe', 'gaming'],
+              ] as Array<[string, ControlModeId]>).map(([exe, mode]) => {
+                const exists = config.appRules.some((r) => r.exeName.toLowerCase() === exe.toLowerCase());
+                return (
+                  <button
+                    key={exe}
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={exists}
+                    style={{ opacity: exists ? 0.42 : 1 }}
+                    onClick={() => onUpdateConfig({ ...config, appRules: [...config.appRules, { exeName: exe, targetMode: mode, enabled: true }] })}
+                  >
+                    + {exe.replace('.exe', '')}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          </div>
+
+          <div className="well" style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-secondary)' }}>
+            <span><span className="status-dot" />前台进程监听器就绪</span>
+            <span>匹配优先级 #4</span>
           </div>
         </div>
       </div>

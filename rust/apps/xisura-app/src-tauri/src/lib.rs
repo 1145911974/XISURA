@@ -424,8 +424,8 @@ fn show_or_recreate_main(app: &AppHandle) {
     }
     let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("XISURA 蛟龙控制台")
-        .inner_size(1280.0, 800.0)
-        .min_inner_size(1060.0, 680.0)
+        .inner_size(1360.0, 860.0)
+        .min_inner_size(1120.0, 720.0)
         .decorations(false)
         .center()
         .build();

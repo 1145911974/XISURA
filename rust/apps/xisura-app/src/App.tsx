@@ -87,7 +87,7 @@ export default function App() {
   const [turboTier, setTurboTier] = useState<TurboBranchTier>('extreme');
   const [overrideSceneId, setOverrideSceneId] = useState<string | null>(null);
   const [visibleQuickKeys, setVisibleQuickKeys] = useState<QuickSettingKey[]>(loadQuickKeys);
-  const [globalQuickEditorOpen, setGlobalQuickEditorOpen] = useState(false);
+  const [globalQuickEditorOpen, setGlobalQuickEditorOpen] = useState(() => params.get('modal') === 'quick');
 
   const [hist, setHist] = useState<TelemetryHistories>({
     cpuTemp: [],
