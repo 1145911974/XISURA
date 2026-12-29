@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ColorWheel } from '../components/ColorWheel';
 import { KeyboardDeckPreview } from '../components/KeyboardDeckPreview';
+import { KineticIcon } from '../components/KineticIcon';
 import { PagePresetToolbar } from '../components/PagePresetToolbar';
-import { ProSlider } from '../components/ProSlider';
+import { ParamHelpPopover } from '../components/ParamHelpPopover';
 import {
   MODE_META,
   type ControlModeId,
@@ -21,10 +22,10 @@ interface LightingPageProps {
   onSavePreset: (preset: ModePreset) => void;
 }
 
-const BRIGHTNESS_PRESETS = [
+const BRIGHTNESS_LEVELS = [
   { label: '关闭', value: 0 },
-  { label: '低', value: 30 },
-  { label: '中', value: 65 },
+  { label: '低', value: 33 },
+  { label: '中', value: 66 },
   { label: '高', value: 100 },
 ];
 
@@ -40,13 +41,15 @@ export function LightingPage({
   const [speed, setSpeed] = useState<number>(1.0);
 
   const effectiveHex = plan.followModeAccent ? MODE_META[activeMode].accent : plan.colorHex;
+  const bStep = Math.round(plan.brightnessPercent / 33.3);
 
   return (
     <div className="page-stack">
-      <div className="page-header">
+      {/* Header matching LightingWorkspaceV2.xaml */}
+      <div className="page-header" style={{ minHeight: 74, alignItems: 'center' }}>
         <div>
-          <h1 className="page-title">灯光管理 · RGB</h1>
-          <p className="page-subtitle">全尺寸键盘背光实时模拟、HSV 调色盘与 A 面标志联动</p>
+          <h1 className="page-title">灯光</h1>
+          <p className="page-subtitle">设置键盘与机身灯光效果</p>
         </div>
         <PagePresetToolbar
           activePreset={activePreset}
@@ -60,7 +63,7 @@ export function LightingPage({
         />
       </div>
 
-      {/* Top: Full Interactive Laptop Keyboard Deck Preview */}
+      {/* Row 1: 设备预览 + Full Keyboard Deck */}
       <KeyboardDeckPreview
         colorHex={effectiveHex}
         brightnessPercent={plan.brightnessPercent}
@@ -69,23 +72,28 @@ export function LightingPage({
         lidLogoEnabled={plan.lidLogoEnabled}
       />
 
-      {/* Bottom: 3-Column Studio Deck */}
-      <div className="grid-3" style={{ alignItems: 'stretch' }}>
-        {/* Col 1: Effect & Brightness */}
-        <div className="glass-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
-          <div>
-            <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 8 }}>灯效与亮度</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6, marginBottom: 10 }}>
+      {/* Row 2: Exact 1.02* | 1.7* | 1* Asymmetric 3-Column Grid (LightingWorkspaceV2.xaml) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 1.02fr) minmax(380px, 1.7fr) minmax(240px, 1fr)', gap: 16, alignItems: 'stretch' }}>
+        {/* Col 1: 灯效与亮度 */}
+        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 21, fontWeight: 620 }}>灯效与亮度</h2>
+              <ParamHelpPopover title="灯效规则" effect="设置整把键盘统一灯光效果、亮度档位及变化速度。" safeRange="0–3 档亮度 · 0.5×–2.0× 速度" recommended="日常常亮中档，游戏呼吸或渐变" risk="关闭亮度不会影响键盘功能。" />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
               {([
-                ['static', '静态常亮'],
-                ['breathing', '呼吸律动'],
-                ['wave', '彩虹波浪'],
-                ['off', '关闭背光'],
+                ['static', '常亮'],
+                ['wave', '渐变'],
+                ['breathing', '呼吸'],
+                ['off', '关闭'],
               ] as Array<[KeyboardEffect, string]>).map(([id, lbl]) => (
                 <button
                   key={id}
                   type="button"
-                  className={`btn btn-sm ${plan.effect === id ? 'btn-accent' : ''}`}
+                  className={`btn ${plan.effect === id ? 'btn-accent' : ''}`}
+                  style={{ height: 38 }}
                   onClick={() => setPlan((p) => ({ ...p, effect: id }))}
                 >
                   {lbl}
@@ -93,64 +101,69 @@ export function LightingPage({
               ))}
             </div>
 
-            <div style={{ marginBottom: 6 }}>
-              <div className="card-hint" style={{ marginBottom: 4 }}>快捷亮度档位</div>
-              <div className="seg-group" style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
-                {BRIGHTNESS_PRESETS.map((bp) => (
-                  <button
-                    key={bp.label}
-                    type="button"
-                    className={`seg-btn ${Math.abs(plan.brightnessPercent - bp.value) <= 10 ? 'active' : ''}`}
-                    style={{ height: 26 }}
-                    onClick={() => setPlan((p) => ({ ...p, brightnessPercent: bp.value }))}
-                  >
-                    {bp.label}
-                  </button>
-                ))}
+            {/* 4-Step Brightness Slider (关闭 / 低 / 中 / 高) */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}>
+                <span>亮度</span>
+                <span className="card-hint">{BRIGHTNESS_LEVELS[Math.min(3, bStep)].label}</span>
+              </div>
+              <input
+                type="range"
+                className="pro-range"
+                min={0}
+                max={3}
+                step={1}
+                value={Math.min(3, bStep)}
+                onChange={(e) => {
+                  const idx = Number(e.target.value);
+                  setPlan((p) => ({ ...p, brightnessPercent: BRIGHTNESS_LEVELS[idx].value }));
+                }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'rgba(226,232,244,0.68)' }}>
+                {BRIGHTNESS_LEVELS.map((l) => <span key={l.label}>{l.label}</span>)}
               </div>
             </div>
 
-            <ProSlider
-              compact
-              label="精细亮度调节"
-              value={plan.brightnessPercent}
-              min={0}
-              max={100}
-              step={5}
-              unit="%"
-              recommended={80}
-              onChange={(v) => setPlan((p) => ({ ...p, brightnessPercent: v }))}
-            />
-
-            <ProSlider
-              compact
-              label="灯效速度"
-              value={speed}
-              min={0.5}
-              max={2.0}
-              step={0.1}
-              unit="×"
-              recommended={1.0}
-              formatValue={(v) => `${v.toFixed(1)}×`}
-              onChange={setSpeed}
-            />
+            {/* 变色速度 Slider */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}>
+                <span>变色速度</span>
+                <span className="tabular" style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>{speed.toFixed(2).replace(/\.00$/, '')}×</span>
+              </div>
+              <input
+                type="range"
+                className="pro-range"
+                min={0.5}
+                max={2}
+                step={0.25}
+                value={speed}
+                onChange={(e) => setSpeed(Number(e.target.value))}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted)' }}>
+                <span>慢 · 0.5×</span>
+                <span>快 · 2×</span>
+              </div>
+            </div>
           </div>
 
-          <button type="button" className="btn btn-accent" style={{ width: '100%' }} onClick={() => onApplyLighting({ ...plan, colorHex: effectiveHex })}>
-            应用灯光方案
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span className="card-hint">整把键盘统一变色</span>
+            <button type="button" className="btn btn-accent btn-sm" onClick={() => onApplyLighting({ ...plan, colorHex: effectiveHex })}>
+              应用灯效
+            </button>
+          </div>
         </div>
 
-        {/* Col 2: Interactive Color Wheel & Swatches */}
-        <div className="glass-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
-          <div className="card-head" style={{ marginBottom: 0 }}>
-            <h2 className="card-title" style={{ fontSize: 14.5 }}>灯光颜色工作室</h2>
+        {/* Col 2: 灯光颜色 (Wide 1.7* card — ColorWheel side-by-side with HEX/RGB/Swatches!) */}
+        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ margin: 0, fontSize: 21, fontWeight: 620 }}>灯光颜色</h2>
             <button
               type="button"
               className="btn btn-sm"
               onClick={() => setPlan((p) => ({ ...p, followModeAccent: false, colorHex: MODE_META[activeMode].accent }))}
             >
-              恢复模式色
+              恢复默认
             </button>
           </div>
           <ColorWheel
@@ -159,14 +172,17 @@ export function LightingPage({
           />
         </div>
 
-        {/* Col 3: A-Lid Logo & Auto-Restore Rules */}
-        <div className="glass-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 4 }}>
-          <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 4 }}>标志与恢复策略</h2>
+        {/* Col 3: 标志与恢复 */}
+        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 620 }}>标志与恢复</h2>
 
-          <div className="setting-row">
-            <div className="setting-row-copy">
-              <span className="setting-row-title">A 面背板标志</span>
-              <span className="setting-row-desc">独立控制顶盖 XISURA 灯效</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 0' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
+              <KineticIcon name="lid-logo" size={26} active={plan.lidLogoEnabled} />
+              <div>
+                <div style={{ fontSize: 15.5, fontWeight: 600 }}>A 面标志</div>
+                <div className="card-hint">仅支持开关</div>
+              </div>
             </div>
             <button
               type="button"
@@ -176,33 +192,22 @@ export function LightingPage({
             />
           </div>
 
-          <div className="setting-row">
-            <div className="setting-row-copy">
-              <span className="setting-row-title">跟随模式主题色</span>
-              <span className="setting-row-desc">切换办公 / 游戏 / 狂飙自动同步</span>
+          <div style={{ height: 1, background: 'rgba(255,255,255,0.1)' }} />
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0' }}>
+            <div>
+              <div style={{ fontSize: 15.5, fontWeight: 600 }}>启动时恢复</div>
+              <div className="card-hint">恢复上次成功应用的设置</div>
             </div>
-            <button
-              type="button"
-              className={`toggle ${plan.followModeAccent ? 'on' : ''}`}
-              aria-pressed={plan.followModeAccent}
-              onClick={() => setPlan((p) => ({ ...p, followModeAccent: !p.followModeAccent }))}
-            />
+            <span className="card-hint" style={{ fontSize: 13.5 }}>自动</span>
           </div>
 
-          <div className="setting-row">
-            <div className="setting-row-copy">
-              <span className="setting-row-title">系统启动时恢复</span>
-              <span className="setting-row-desc">开机后自动写入上次灯效配置</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0 4px' }}>
+            <div>
+              <div style={{ fontSize: 15.5, fontWeight: 600 }}>唤醒后恢复</div>
+              <div className="card-hint">唤醒后恢复已使用灯效</div>
             </div>
-            <span className="badge ok">自动</span>
-          </div>
-
-          <div className="setting-row" style={{ borderBottom: 'none' }}>
-            <div className="setting-row-copy">
-              <span className="setting-row-title">睡眠唤醒后恢复</span>
-              <span className="setting-row-desc">防止 EC 复位导致背光熄灭</span>
-            </div>
-            <span className="badge ok">自动</span>
+            <span className="card-hint" style={{ fontSize: 13.5 }}>自动</span>
           </div>
         </div>
       </div>

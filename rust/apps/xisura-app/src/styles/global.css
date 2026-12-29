@@ -77,17 +77,15 @@ select:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
-/* ── App Shell (aligned to v1.0.174 PrototypeWindow proportions) ── */
+/* ── App Shell (full-bleed 1:1 PrototypeWindow.xaml: NO opaque top titlebar!) ── */
 .app-shell {
   position: relative;
   width: 100vw;
   height: 100vh;
   display: grid;
-  grid-template-rows: 44px 1fr;
-  grid-template-columns: 256px 1fr;
-  grid-template-areas:
-    "titlebar titlebar"
-    "sidebar content";
+  grid-template-rows: 1fr;
+  grid-template-columns: 252px 1fr;
+  grid-template-areas: "sidebar content";
   overflow: hidden;
 }
 
@@ -455,14 +453,122 @@ select:focus-visible,
   background: rgba(var(--accent-rgb), 0.5);
 }
 
+/* ── Transparent Floating TitleBar Drag Strip & Minimal Window Buttons ── */
+.titlebar-float {
+  position: fixed;
+  top: 0;
+  left: 252px;
+  right: 0;
+  height: 36px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 6px;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+.titlebar-drag-zone {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 126px;
+  height: 32px;
+  pointer-events: auto;
+}
+
+.titlebar-float .titlebar-controls {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.content {
+  grid-area: content;
+  position: relative;
+  z-index: 5;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 28px 26px 28px;
+  scrollbar-gutter: stable;
+}
+
 .page-stack {
   display: flex;
   flex-direction: column;
-  gap: 15px;
-  max-width: 1440px;
-  min-height: calc(100vh - 86px);
+  gap: 16px;
+  max-width: 1380px;
   margin: 0 auto;
   animation: pageFadeSlide 0.22s var(--ease-spring);
+}
+
+.page-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 640;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+}
+
+.page-subtitle {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  color: rgba(226, 232, 244, 0.68);
+}
+
+/* Custom Sleek Dark-Glass Radio Button */
+.xis-radio {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.8px solid rgba(255, 255, 255, 0.36);
+  background: rgba(6, 10, 18, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.xis-radio.checked {
+  border-color: var(--accent);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.38);
+}
+
+.xis-radio-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: scale(0);
+  transition: transform 0.2s var(--ease-spring);
+}
+
+.xis-radio.checked .xis-radio-dot {
+  transform: scale(1);
+}
+
+/* Vertical Continuous Capsule RPM Bar (FanWorkspaceV2.xaml) */
+.fan-capsule-track {
+  width: 22px;
+  height: 126px;
+  border-radius: 11px;
+  background: rgba(12, 16, 24, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  padding: 2px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.fan-capsule-fill {
+  width: 100%;
+  border-radius: 8px;
+  transition: height 0.35s var(--ease-spring);
 }
 
 @keyframes pageFadeSlide {
@@ -1881,7 +1987,7 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
   grid-template-columns: minmax(340px, 44%) minmax(0, 56%);
   gap: 18px;
   align-items: stretch;
-  min-height: calc(100vh - 88px);
+  min-height: calc(100vh - 56px);
 }
 
 .home-hero-floating {

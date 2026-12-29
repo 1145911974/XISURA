@@ -64,7 +64,7 @@ export function SettingsPage({
       {/* Header matching PrototypePageWorkspace.xaml SettingsPage */}
       <div className="page-header">
         <div>
-          <h1 className="page-title" style={{ fontSize: 26 }}>设置</h1>
+          <h1 className="page-title">设置</h1>
           <p className="page-subtitle">调整日常使用偏好，管理快捷菜单与本机运行状态</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
