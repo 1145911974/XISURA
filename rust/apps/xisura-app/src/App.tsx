@@ -185,9 +185,10 @@ export default function App() {
     document.documentElement.style.setProperty('--accent-rgb', meta.rgb);
   }, [activeMode]);
 
-  // 1s live telemetry polling
+  // 1s live telemetry polling — auto-pauses when window is hidden/minimized
   useEffect(() => {
-    const timer = window.setInterval(() => {
+    const pull = () => {
+      if (document.hidden) return;
       void bridge.getTelemetry().then((snap) => {
         setBoot((prev) => (prev ? { ...prev, telemetry: snap } : prev));
         setHist((h) => ({
@@ -201,8 +202,47 @@ export default function App() {
           gpuFan: pushHist(h.gpuFan, snap.gpuFanRpm),
         }));
       });
-    }, 1000);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(pull, 1000);
+    const onVis = () => {
+      if (!document.hidden) pull();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+
+  // Zero-re-render rAF-throttled cursor specular highlight for .glass-card
+  useEffect(() => {
+    let rafId = 0;
+    let lastCard: HTMLElement | null = null;
+    let lastX = 0;
+    let lastY = 0;
+    const onMove = (e: PointerEvent) => {
+      const target = (e.target as HTMLElement | null)?.closest?.('.glass-card') as HTMLElement | null;
+      if (!target) return;
+      lastCard = target;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          if (!lastCard) return;
+          const r = lastCard.getBoundingClientRect();
+          const sx = r.width > 0 ? lastCard.offsetWidth / r.width : 1;
+          const sy = r.height > 0 ? lastCard.offsetHeight / r.height : 1;
+          lastCard.style.setProperty('--mx', `${((lastX - r.left) * sx).toFixed(1)}px`);
+          lastCard.style.setProperty('--my', `${((lastY - r.top) * sy).toFixed(1)}px`);
+        });
+      }
+    };
+    document.addEventListener('pointermove', onMove, { passive: true });
+    return () => {
+      document.removeEventListener('pointermove', onMove);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   if (!boot) {

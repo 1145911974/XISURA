@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { bridge } from '../api/bridge';
 import type { BackgroundAssetDescriptor, TelemetrySnapshot } from '../types/contracts';
 
@@ -38,11 +38,33 @@ export function SettingsPage({
   const [keepOnExit, setKeepOnExit] = useState(true);
   const [osdEnabled, setOsdEnabled] = useState(true);
   const [trayTheme, setTrayTheme] = useState<'dark' | 'light'>('dark');
-  const [refreshHz, setRefreshHz] = useState<60 | 240>(240);
+  const [refreshHz, setRefreshHz] = useState<number>(telemetry.refreshRateHz ?? 240);
   const [powerMode, setPowerMode] = useState<'efficiency' | 'balanced' | 'performance'>('balanced');
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [deviceOpen, setDeviceOpen] = useState(false);
   const [bgOpen, setBgOpen] = useState(false);
+  const [uptimeSec, setUptimeSec] = useState(0);
+
+  useEffect(() => {
+    const start = Date.now();
+    const t = window.setInterval(() => {
+      setUptimeSec(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (telemetry.refreshRateHz && (telemetry.refreshRateHz === 60 || telemetry.refreshRateHz === 240 || telemetry.refreshRateHz === 165 || telemetry.refreshRateHz === 144)) {
+      setRefreshHz(telemetry.refreshRateHz);
+    }
+  }, [telemetry.refreshRateHz]);
+
+  const formatUptime = (s: number) => {
+    const h = Math.floor(s / 3600).toString().padStart(2, '0');
+    const m = Math.floor((s % 3600) / 60).toString().padStart(2, '0');
+    const sec = (s % 60).toString().padStart(2, '0');
+    return `${h}:${m}:${sec}`;
+  };
 
   const healthPct = telemetry.batteryHealthPercent;
 
@@ -103,7 +125,7 @@ export function SettingsPage({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1px 1fr 1px 1fr 1px 1.35fr 1px 1.15fr', columnGap: 14, alignItems: 'center', padding: '2px 4px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.68)' }}>运行时长</span>
-            <strong style={{ fontSize: 15 }}>隔离运行中</strong>
+            <strong className="tabular" style={{ fontSize: 15 }}>已运行 {formatUptime(uptimeSec)}</strong>
           </div>
           <div style={{ height: 36, background: 'rgba(255,255,255,0.12)' }} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -241,9 +263,11 @@ export function SettingsPage({
               className="xis-select"
               style={{ width: 136, height: 36, borderRadius: 10, fontSize: 13 }}
               value={refreshHz}
-              onChange={(e) => setRefreshHz(Number(e.target.value) as 60 | 240)}
+              onChange={(e) => setRefreshHz(Number(e.target.value))}
             >
               <option value={240}>240 Hz</option>
+              <option value={165}>165 Hz</option>
+              <option value={144}>144 Hz</option>
               <option value={60}>60 Hz</option>
             </select>
           </div>

@@ -20,3 +20,9 @@ jiaolong-contracts = { path = "../../../crates/jiaolong-contracts" }
 jiaolong-hardware = { path = "../../../crates/jiaolong-hardware" }
 jiaolong-automation = { path = "../../../crates/jiaolong-automation" }
 jiaolong-service = { path = "../../../crates/jiaolong-service" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

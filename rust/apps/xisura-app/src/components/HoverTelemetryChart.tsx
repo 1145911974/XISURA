@@ -24,8 +24,69 @@ interface HoverTelemetryChartProps {
 }
 
 /**
- * Borderless multi-series SVG telemetry curve matching v1.0.174 TelemetryCurve.xaml.
- * Zero nested ".well" boxes, smooth area fill, null-gap dashed fallback, interactive hover scrub.
+ * Fritsch-Carlson monotone cubic Bezier interpolation:
+ * guarantees silky-smooth telemetry curves with zero overshoot past data peaks/troughs.
+ */
+function buildMonotoneSpline(points: Array<{ x: number; y: number }>): string {
+  const n = points.length;
+  if (n === 0) return '';
+  if (n === 1) return `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`;
+  if (n === 2) {
+    return `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)} L${points[1].x.toFixed(1)},${points[1].y.toFixed(1)}`;
+  }
+
+  const dx: number[] = new Array(n - 1);
+  const dy: number[] = new Array(n - 1);
+  const m: number[] = new Array(n - 1);
+  for (let i = 0; i < n - 1; i++) {
+    dx[i] = Math.max(0.0001, points[i + 1].x - points[i].x);
+    dy[i] = points[i + 1].y - points[i].y;
+    m[i] = dy[i] / dx[i];
+  }
+
+  const t: number[] = new Array(n);
+  t[0] = m[0];
+  t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (m[i - 1] * m[i] <= 0) {
+      t[i] = 0;
+    } else {
+      t[i] = (m[i - 1] + m[i]) * 0.5;
+    }
+  }
+
+  // Clamp tangents to preserve monotonicity
+  for (let i = 0; i < n - 1; i++) {
+    if (Math.abs(m[i]) < 1e-6) {
+      t[i] = 0;
+      t[i + 1] = 0;
+    } else {
+      const a = t[i] / m[i];
+      const b = t[i + 1] / m[i];
+      const s = a * a + b * b;
+      if (s > 9) {
+        const k = 3 / Math.sqrt(s);
+        t[i] = k * a * m[i];
+        t[i + 1] = k * b * m[i];
+      }
+    }
+  }
+
+  let d = `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    const cp1x = points[i].x + h;
+    const cp1y = points[i].y + t[i] * h;
+    const cp2x = points[i + 1].x - h;
+    const cp2y = points[i + 1].y - t[i + 1] * h;
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${points[i + 1].x.toFixed(1)},${points[i + 1].y.toFixed(1)}`;
+  }
+  return d;
+}
+
+/**
+ * Borderless multi-series monotone cubic spline telemetry curve matching v1.0.174 TelemetryCurve.xaml.
+ * Zero nested ".well" boxes, smooth area fill, null-gap dashed fallback, live tip dot & interactive hover scrub.
  */
 export function HoverTelemetryChart({
   series,
@@ -41,8 +102,8 @@ export function HoverTelemetryChart({
   const uid = useId().replace(/:/g, '');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const w = 420;
-  const padX = 2;
-  const padY = 3;
+  const padX = 3;
+  const padY = 4;
   const innerW = w - padX * 2;
   const innerH = height - padY * 2;
 
@@ -137,18 +198,19 @@ export function HoverTelemetryChart({
           <svg
             viewBox={`0 0 ${w} ${height}`}
             preserveAspectRatio="none"
-            style={{ width: '100%', height: '100%', display: 'block' }}
+            style={{ width: '100%', height: '100%', display: 'block', overflow: 'visible' }}
           >
             <defs>
               {series.map((s) => (
                 <linearGradient key={s.id} id={`area-${uid}-${s.id}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={s.color} stopOpacity="0.32" />
+                  <stop offset="0%" stopColor={s.color} stopOpacity="0.34" />
+                  <stop offset="78%" stopColor={s.color} stopOpacity="0.06" />
                   <stop offset="100%" stopColor={s.color} stopOpacity="0" />
                 </linearGradient>
               ))}
               {series.map((s) => (
                 <linearGradient key={`line-${s.id}`} id={`line-${uid}-${s.id}`} x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor={s.color} stopOpacity="0.45" />
+                  <stop offset="0%" stopColor={s.color} stopOpacity="0.42" />
                   <stop offset="100%" stopColor={s.color} stopOpacity="1" />
                 </linearGradient>
               ))}
@@ -157,7 +219,7 @@ export function HoverTelemetryChart({
             {showGrid && (
               <g stroke="rgba(255,255,255,0.14)" strokeWidth="1" strokeDasharray={strokeDash}>
                 {gridYs.map((gy, gi) => (
-                  <line key={gi} x1="0" y1={gy} x2={w} y2={gy} />
+                  <line key={gi} x1="0" y1={gy} x2={w} y2={gy} vectorEffect="non-scaling-stroke" />
                 ))}
               </g>
             )}
@@ -169,8 +231,9 @@ export function HoverTelemetryChart({
                 x2={w - padX}
                 y2={height * 0.56}
                 stroke="rgba(148,163,184,0.34)"
-                strokeWidth="1.5"
+                strokeWidth="1.4"
                 strokeDasharray="6 6"
+                vectorEffect="non-scaling-stroke"
               />
             )}
 
@@ -193,11 +256,15 @@ export function HoverTelemetryChart({
                 }
               }
 
-              const validSegs: string[] = [];
+              const validSegs: Array<{ d: string; first: { x: number; y: number }; last: { x: number; y: number } }> = [];
               let cur: Array<{ x: number; y: number }> = [];
               const flush = () => {
                 if (cur.length >= 2) {
-                  validSegs.push(cur.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
+                  validSegs.push({
+                    d: buildMonotoneSpline(cur),
+                    first: cur[0],
+                    last: cur[cur.length - 1],
+                  });
                 }
                 cur = [];
               };
@@ -207,27 +274,27 @@ export function HoverTelemetryChart({
               }
               flush();
 
-              const firstValid = pts.find((p) => p.valid);
-              const lastValid = [...pts].reverse().find((p) => p.valid);
-
               return (
                 <g key={s.id}>
-                  {!s.dashed && validSegs.length === 1 && firstValid && lastValid && (
+                  {!s.dashed &&
+                    validSegs.map((seg, k) => (
+                      <path
+                        key={`a-${k}`}
+                        d={`${seg.d} L${seg.last.x.toFixed(1)},${height} L${seg.first.x.toFixed(1)},${height} Z`}
+                        fill={`url(#area-${uid}-${s.id})`}
+                      />
+                    ))}
+                  {validSegs.map((seg, k) => (
                     <path
-                      d={`${validSegs[0]} L${lastValid.x.toFixed(1)},${height} L${firstValid.x.toFixed(1)},${height} Z`}
-                      fill={`url(#area-${uid}-${s.id})`}
-                    />
-                  )}
-                  {validSegs.map((d, k) => (
-                    <path
-                      key={k}
-                      d={d}
+                      key={`l-${k}`}
+                      d={seg.d}
                       fill="none"
                       stroke={`url(#line-${uid}-${s.id})`}
                       strokeWidth={si === 0 ? 2.2 : 1.7}
                       strokeDasharray={s.dashed ? '4 4' : undefined}
                       strokeLinecap="round"
                       strokeLinejoin="round"
+                      vectorEffect="non-scaling-stroke"
                     />
                   ))}
                 </g>
@@ -240,12 +307,46 @@ export function HoverTelemetryChart({
                 y1={0}
                 x2={xOf(hoverIdx, maxLen)}
                 y2={height}
-                stroke="rgba(255,255,255,0.34)"
+                stroke="rgba(255,255,255,0.36)"
                 strokeWidth="1"
                 strokeDasharray="3 3"
+                vectorEffect="non-scaling-stroke"
               />
             )}
           </svg>
+
+          {/* Crisp non-distorted dot overlays (HTML circles never stretch under preserveAspectRatio="none") */}
+          {series.map((s) => {
+            const len = s.values.length;
+            if (len === 0) return null;
+            const { minV, maxV } = rangeOf(s);
+            const activeIdx = hoverIdx != null ? Math.min(len - 1, hoverIdx) : len - 1;
+            const val = s.values[activeIdx];
+            if (val == null || !Number.isFinite(val)) return null;
+            const leftPct = len <= 1 ? 100 : (activeIdx / (len - 1)) * 100;
+            const topPx = yOf(val, minV, maxV);
+            const isHover = hoverIdx != null;
+            return (
+              <span
+                key={`dot-${s.id}`}
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: `${leftPct}%`,
+                  top: topPx,
+                  width: isHover ? 9 : 6,
+                  height: isHover ? 9 : 6,
+                  borderRadius: '50%',
+                  background: isHover ? '#fff' : s.color,
+                  border: isHover ? `2px solid ${s.color}` : '1px solid rgba(255,255,255,0.75)',
+                  transform: 'translate(-50%, -50%)',
+                  boxShadow: `0 0 ${isHover ? 10 : 7}px ${s.color}`,
+                  pointerEvents: 'none',
+                  transition: 'width 0.12s ease, height 0.12s ease, box-shadow 0.12s ease',
+                }}
+              />
+            );
+          })}
 
           {overlayValue && (
             <span
@@ -253,10 +354,10 @@ export function HoverTelemetryChart({
               style={{
                 position: 'absolute',
                 top: 4,
-                right: 4,
+                right: 6,
                 fontSize: 12,
                 fontWeight: 600,
-                color: 'rgba(255,255,255,0.88)',
+                color: 'rgba(255,255,255,0.9)',
                 pointerEvents: 'none',
               }}
             >
@@ -272,28 +373,36 @@ export function HoverTelemetryChart({
 
           {hoverIdx != null && hoverX != null && series.length > 0 && (
             <div
+              className="popover-animate"
               style={{
                 position: 'absolute',
                 top: 2,
-                left: hoverX > 62 ? undefined : `calc(${hoverX}% + 8px)`,
-                right: hoverX > 62 ? `calc(${100 - hoverX}% + 8px)` : undefined,
-                padding: '4px 8px',
-                borderRadius: 6,
-                background: 'rgba(10, 14, 22, 0.92)',
+                left: hoverX > 62 ? undefined : `calc(${hoverX}% + 10px)`,
+                right: hoverX > 62 ? `calc(${100 - hoverX}% + 10px)` : undefined,
+                padding: '5px 9px',
+                borderRadius: 7,
+                background: 'rgba(10, 14, 22, 0.94)',
                 border: '1px solid rgba(255,255,255,0.22)',
+                boxShadow: '0 8px 22px rgba(0,0,0,0.5)',
+                backdropFilter: 'blur(12px)',
                 fontSize: 10.5,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 1,
+                gap: 2,
                 pointerEvents: 'none',
                 zIndex: 10,
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
+              {maxLen > 1 && (
+                <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: 9.5, whiteSpace: 'nowrap' }}>
+                  -{Math.round(((maxLen - 1 - hoverIdx) / Math.max(1, maxLen - 1)) * 60)}s
+                </span>
+              )}
               {series.map((s) => {
                 const v = s.values[hoverIdx];
                 return (
-                  <span key={s.id} style={{ color: s.color, whiteSpace: 'nowrap' }}>
+                  <span key={s.id} style={{ color: s.color, whiteSpace: 'nowrap', fontWeight: 560 }}>
                     {s.label}: {v != null ? `${Number.isInteger(v) ? v : v.toFixed(1)}${s.unit}` : '--'}
                   </span>
                 );

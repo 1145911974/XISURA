@@ -315,23 +315,34 @@ export function KineticIcon({ name, size = 24, active = false, className }: Kine
     case 'mode-turbo-quiet':
       return (
         <svg {...common}>
-          <path d={QUIET_BOLT_D} fill={fillSoft} stroke={stroke} strokeWidth={active ? 1.85 : 1.65} />
-          <path d={QUIET_MOON_D} fill={active ? accent : 'none'} stroke={active ? accent : stroke} strokeWidth={1.4} />
-          {active && <path d="M 13.8,16.8 Q 16.6,15.4 19.6,16.8 M 14.8,19.1 Q 16.6,18.2 18.6,19.1" stroke={accent} strokeWidth={1.45} />}
+          <path d={QUIET_BOLT_D} fill={fillSoft} stroke={stroke} strokeWidth={active ? 1.85 : 1.65} style={gStyle(active ? 'translateY(-0.4px)' : 'translateY(0.5px) scale(0.96)')} />
+          <path d={QUIET_MOON_D} fill={active ? accent : 'none'} stroke={active ? accent : stroke} strokeWidth={1.4} style={gStyle(active ? 'rotate(8deg) scale(1.06)' : 'rotate(-14deg) scale(0.9)', '17px 8px')} />
+          <path
+            d="M 13.8,16.8 Q 16.6,15.4 19.6,16.8 M 14.8,19.1 Q 16.6,18.2 18.6,19.1"
+            stroke={accent}
+            strokeWidth={1.45}
+            style={{ opacity: active ? 1 : 0, transform: active ? 'translateY(0)' : 'translateY(2px)', transition: spring }}
+          />
         </svg>
       );
 
     case 'mode-turbo-extreme':
       return (
         <svg {...common}>
-          <path d={BOLT_D} fill={fillSoft} stroke={stroke} strokeWidth={active ? 2.0 : 1.8} />
-          <path d="M 4.7,6.6 A 8.8,8.8 0 0 0 3.3,14.6 M 19.3,17.4 A 8.8,8.8 0 0 0 20.7,9.4" stroke={active ? accent : stroke} strokeWidth={active ? 1.75 : 1.4} />
-          {active && (
-            <>
-              <path d="M 6.7,8.4 A 6.4,6.4 0 0 0 5.8,13.6 M 17.3,15.6 A 6.4,6.4 0 0 0 18.2,10.4" stroke={stroke} strokeWidth={1.35} />
-              <path d="M 17.2,5.8 L 19.8,3.6 M 6.8,18.2 L 4.2,20.4" stroke={accent} strokeWidth={1.55} />
-            </>
-          )}
+          <path d={BOLT_D} fill={fillSoft} stroke={stroke} strokeWidth={active ? 2.0 : 1.8} style={gStyle(active ? 'scale(1.04) translateY(-0.5px)' : 'scale(0.96)')} />
+          <path d="M 4.7,6.6 A 8.8,8.8 0 0 0 3.3,14.6 M 19.3,17.4 A 8.8,8.8 0 0 0 20.7,9.4" stroke={active ? accent : stroke} strokeWidth={active ? 1.75 : 1.4} style={gStyle(active ? 'scale(1.03)' : 'scale(0.88)', '12px 12px')} />
+          <path
+            d="M 6.7,8.4 A 6.4,6.4 0 0 0 5.8,13.6 M 17.3,15.6 A 6.4,6.4 0 0 0 18.2,10.4"
+            stroke={stroke}
+            strokeWidth={1.35}
+            style={{ opacity: active ? 1 : 0, transition: spring }}
+          />
+          <path
+            d="M 17.2,5.8 L 19.8,3.6 M 6.8,18.2 L 4.2,20.4"
+            stroke={accent}
+            strokeWidth={1.55}
+            style={{ opacity: active ? 1 : 0, transform: active ? 'scale(1)' : 'scale(0.6)', transformOrigin: '12px 12px', transition: spring }}
+          />
         </svg>
       );
 
@@ -344,12 +355,20 @@ export function KineticIcon({ name, size = 24, active = false, className }: Kine
         <svg {...common}>
           {ks.map((k, i) => (
             <g key={i}>
-              <line x1="3.4" y1={ys[i]} x2={Math.max(3.4, k - 2.65)} y2={ys[i]} stroke={stroke} strokeWidth={active ? 1.85 : 1.45} />
-              <line x1={Math.min(20.6, k + 2.65)} y1={ys[i]} x2="20.6" y2={ys[i]} stroke={stroke} strokeWidth={1.35} />
-              <circle cx={k} cy={ys[i]} r="1.8" fill={active ? accent : 'none'} stroke={active ? accent : stroke} strokeWidth={1.55} />
+              <line x1="3.4" y1={ys[i]} x2="20.6" y2={ys[i]} stroke={stroke} strokeOpacity={active ? 0.52 : 0.72} strokeWidth={1.45} />
+              <line x1="3.4" y1={ys[i]} x2={Math.max(3.4, k - 2.0)} y2={ys[i]} stroke={active ? accent : stroke} strokeWidth={active ? 1.9 : 1.45} style={{ transition: smooth }} />
+              <circle
+                cx={0}
+                cy={ys[i]}
+                r="1.95"
+                fill={active ? accent : '#0c111a'}
+                stroke={active ? '#fff' : stroke}
+                strokeWidth={1.55}
+                style={{ transform: `translateX(${k}px)`, transition: 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), fill 0.24s ease' }}
+              />
             </g>
           ))}
-          {name === 'mode-custom3' && active && <circle cx="20.2" cy="3.8" r="1.0" fill={accent} stroke="none" />}
+          <circle cx="20.2" cy="3.8" r="1.1" fill={accent} stroke="none" style={{ opacity: name === 'mode-custom3' && active ? 1 : 0, transition: spring }} />
         </svg>
       );
     }
@@ -365,17 +384,17 @@ export function KineticIcon({ name, size = 24, active = false, className }: Kine
     case 'mux-hybrid':
       return (
         <svg {...common}>
-          <path d={rrect(3.2, 4.8, 11.8, 9.4, 2.6)} stroke={stroke} strokeWidth={active ? 1.9 : 1.7} />
-          <path d={rrect(9.0, 9.8, 11.8, 9.4, 2.6)} fill={fillSoft} stroke={stroke} strokeWidth={active ? 1.9 : 1.7} />
+          <path d={rrect(3.2, 4.8, 11.8, 9.4, 2.6)} stroke={stroke} strokeWidth={active ? 1.9 : 1.7} style={gStyle(active ? 'translate(-0.6px, -0.5px)' : 'translate(0, 0)')} />
+          <path d={rrect(9.0, 9.8, 11.8, 9.4, 2.6)} fill={fillSoft} stroke={stroke} strokeWidth={active ? 1.9 : 1.7} style={gStyle(active ? 'translate(0.6px, 0.5px)' : 'translate(0, 0)')} />
         </svg>
       );
 
     case 'mux-discrete':
       return (
         <svg {...common}>
-          <path d={OFFICE_SCREEN} fill={fillSoft} stroke={stroke} strokeWidth={active ? 1.9 : 1.75} />
+          <path d={OFFICE_SCREEN} fill={fillSoft} stroke={stroke} strokeWidth={active ? 1.9 : 1.75} style={gStyle(active ? 'translateY(-0.4px)' : 'translateY(0)')} />
           <path d="M 8.8,19.8 L 15.2,19.8 M 12,16.8 L 12,19.8" stroke={stroke} strokeWidth={1.85} />
-          <path d="M 12.6,7.4 L 9.6,11.1 H 12.0 L 11.4,14.1 L 14.4,10.4 H 12.0 Z" fill={active ? accent : 'none'} stroke={active ? accent : stroke} strokeWidth={1.2} />
+          <path d="M 12.6,7.4 L 9.6,11.1 H 12.0 L 11.4,14.1 L 14.4,10.4 H 12.0 Z" fill={active ? accent : 'none'} stroke={active ? accent : stroke} strokeWidth={1.2} style={gStyle(active ? 'scale(1.12)' : 'scale(0.92)', '12px 10.8px')} />
         </svg>
       );
 
@@ -415,44 +434,46 @@ export function KineticIcon({ name, size = 24, active = false, className }: Kine
     case 'wifi':
       return (
         <svg {...common}>
-          <circle cx="12" cy="19.1" r={active ? 1.85 : 1.45} fill={active ? accent : stroke} stroke="none" />
-          <path d="M 9.3,16.1 A 4.1,4.1 0 0 1 14.7,16.1" stroke={stroke} strokeWidth={active ? 2.05 : 1.75} />
-          <path d="M 6.3,12.7 A 8.2,8.2 0 0 1 17.7,12.7" stroke={stroke} strokeWidth={active ? 2.05 : 1.75} />
-          <path d="M 3.1,9.1 A 12.8,12.8 0 0 1 20.9,9.1" stroke={stroke} strokeWidth={active ? 2.05 : 1.75} />
+          <circle cx="12" cy="19.1" r={active ? 1.9 : 1.45} fill={active ? accent : stroke} stroke="none" style={{ transition: 'r 0.25s ease, fill 0.25s ease' }} />
+          <path d="M 9.3,16.1 A 4.1,4.1 0 0 1 14.7,16.1" stroke={stroke} strokeWidth={active ? 2.05 : 1.75} style={{ opacity: active ? 1 : 0.72, transform: active ? 'scale(1)' : 'scale(0.94)', transformOrigin: '12px 19px', transition: 'transform 0.28s cubic-bezier(0.22,1,0.36,1) 0ms, opacity 0.22s ease' }} />
+          <path d="M 6.3,12.7 A 8.2,8.2 0 0 1 17.7,12.7" stroke={stroke} strokeWidth={active ? 2.05 : 1.75} style={{ opacity: active ? 1 : 0.6, transform: active ? 'scale(1)' : 'scale(0.92)', transformOrigin: '12px 19px', transition: 'transform 0.32s cubic-bezier(0.22,1,0.36,1) 50ms, opacity 0.24s ease' }} />
+          <path d="M 3.1,9.1 A 12.8,12.8 0 0 1 20.9,9.1" stroke={stroke} strokeWidth={active ? 2.05 : 1.75} style={{ opacity: active ? 1 : 0.48, transform: active ? 'scale(1)' : 'scale(0.9)', transformOrigin: '12px 19px', transition: 'transform 0.36s cubic-bezier(0.22,1,0.36,1) 100ms, opacity 0.26s ease' }} />
         </svg>
       );
 
     case 'bluetooth':
       return (
         <svg {...common}>
-          {active && <circle cx="12" cy="12" r="9.2" fill="rgba(255,255,255,0.14)" stroke={accent} strokeWidth={1.35} />}
-          <path d="M 7.1,7.7 L 16.8,16.3 L 12.0,20.6 V 3.4 L 16.8,7.7 L 7.1,16.3" stroke={stroke} strokeWidth={active ? 2.0 : 1.75} />
+          <circle cx="12" cy="12" r="9.2" fill="rgba(255,255,255,0.14)" stroke={accent} strokeWidth={1.35} style={{ opacity: active ? 1 : 0, transform: active ? 'scale(1)' : 'scale(0.72)', transformOrigin: '12px 12px', transition: spring }} />
+          <path d="M 7.1,7.7 L 16.8,16.3 L 12.0,20.6 V 3.4 L 16.8,7.7 L 7.1,16.3" stroke={stroke} strokeWidth={active ? 2.0 : 1.75} style={gStyle(active ? 'scale(0.92)' : 'scale(1)')} />
         </svg>
       );
 
     case 'fn-lock':
       return (
         <svg {...common}>
-          <path d={rrect(3.4, 5.2, 17.2, 13.6, 3.8)} fill={fillDim} stroke={stroke} strokeWidth={active ? 1.95 : 1.75} />
-          <path d="M 7.5,15.2 V 9.8 Q 7.5,9.0 8.3,9.0 H 11.1 M 7.5,12.2 H 10.2 M 13.4,15.2 V 10.8 A 1.7,1.7 0 0 1 16.8,10.8 V 15.2" stroke={active ? '#fff' : stroke} strokeWidth={active ? 1.9 : 1.7} />
+          <path d={rrect(3.4, 5.2, 17.2, 13.6, 3.8)} fill={fillDim} stroke={active ? accent : stroke} strokeWidth={active ? 1.95 : 1.75} style={gStyle(active ? 'translateY(0.5px) scale(0.96)' : 'translateY(-0.3px)')} />
+          <path d="M 7.5,15.2 V 9.8 Q 7.5,9.0 8.3,9.0 H 11.1 M 7.5,12.2 H 10.2 M 13.4,15.2 V 10.8 A 1.7,1.7 0 0 1 16.8,10.8 V 15.2" stroke={active ? '#fff' : stroke} strokeWidth={active ? 1.9 : 1.7} style={gStyle(active ? 'translateY(0.4px)' : 'translateY(0)')} />
         </svg>
       );
 
     case 'win-lock':
       return (
         <svg {...common}>
-          <path d={rrect(4, 4, 7, 7, 2.1)} fill={fillSoft} stroke={stroke} strokeWidth={1.65} />
-          <path d={rrect(13, 4, 7, 7, 2.1)} fill={fillSoft} stroke={stroke} strokeWidth={1.65} />
-          <path d={rrect(4, 13, 7, 7, 2.1)} fill={fillSoft} stroke={stroke} strokeWidth={1.65} />
-          <path d={rrect(13, 13, 7, 7, 2.1)} fill={fillSoft} stroke={stroke} strokeWidth={1.65} />
+          <g style={gStyle(active ? 'scale(1.04)' : 'scale(0.96)')}>
+            <path d={rrect(4, 4, 7, 7, 2.1)} fill={active ? accent : fillSoft} stroke={active ? accent : stroke} strokeWidth={1.65} style={{ transition: 'fill 0.22s ease, stroke 0.22s ease' }} />
+            <path d={rrect(13, 4, 7, 7, 2.1)} fill={fillSoft} stroke={stroke} strokeWidth={1.65} style={{ transition: 'fill 0.22s ease' }} />
+            <path d={rrect(4, 13, 7, 7, 2.1)} fill={fillSoft} stroke={stroke} strokeWidth={1.65} style={{ transition: 'fill 0.22s ease' }} />
+            <path d={rrect(13, 13, 7, 7, 2.1)} fill={active ? accent : fillSoft} stroke={active ? accent : stroke} strokeWidth={1.65} style={{ transition: 'fill 0.22s ease, stroke 0.22s ease' }} />
+          </g>
         </svg>
       );
 
     case 'touchpad':
       return (
         <svg {...common}>
-          <path d={rrect(3.2, 5.0, 17.6, 14.0, 3.4)} fill={fillDim} stroke={stroke} strokeWidth={active ? 1.9 : 1.75} />
-          <path d="M 3.6,14.2 L 20.4,14.2 M 12.0,14.2 L 12.0,18.8" stroke={stroke} strokeWidth={1.65} />
+          <path d={rrect(3.2, 5.0, 17.6, 14.0, 3.4)} fill={fillDim} stroke={stroke} strokeWidth={active ? 1.9 : 1.75} style={gStyle(active ? 'scale(1.02)' : 'scale(0.97)')} />
+          <path d="M 3.6,14.2 L 20.4,14.2 M 12.0,14.2 L 12.0,18.8" stroke={active ? accent : stroke} strokeWidth={1.65} style={{ transition: 'stroke 0.22s ease' }} />
         </svg>
       );
 
@@ -484,7 +505,13 @@ export function KineticIcon({ name, size = 24, active = false, className }: Kine
         <svg {...common}>
           <path d={rrect(2.0, 3.2, 20.0, 13.2, 2.8)} stroke={stroke} strokeWidth={active ? 1.9 : 1.7} />
           <path d="M 8.4,20.2 L 15.6,20.2 M 12.0,16.4 L 12.0,20.2" stroke={stroke} strokeWidth={1.85} />
-          {active && <path d={rrect(3.5, 6.0, 17.0, 7.6, 2.2)} fill="rgba(var(--accent-rgb), 0.35)" stroke={accent} strokeWidth={1.2} />}
+          <path
+            d={rrect(3.5, 6.0, 17.0, 7.6, 2.2)}
+            fill="rgba(var(--accent-rgb), 0.35)"
+            stroke={accent}
+            strokeWidth={1.2}
+            style={{ opacity: active ? 1 : 0, transform: active ? 'scaleX(1)' : 'scaleX(0.35)', transformOrigin: '12px 9.8px', transition: spring }}
+          />
           <text x="12" y="11.6" textAnchor="middle" fill={stroke} fontSize="5.8" fontWeight="700" stroke="none" fontFamily="Segoe UI, sans-serif">
             OSD
           </text>
@@ -495,10 +522,28 @@ export function KineticIcon({ name, size = 24, active = false, className }: Kine
       return (
         <svg {...common}>
           <path d={rrect(2.0, 4.0, 20.0, 16.0, 3.6)} fill={fillDim} stroke={stroke} strokeWidth={active ? 1.9 : 1.75} />
-          <text x="12" y="13.6" textAnchor="middle" fill={stroke} fontSize={active ? '7.2' : '8.2'} fontWeight="700" stroke="none" fontFamily="Segoe UI, sans-serif">
+          <text
+            x="12"
+            y="13.6"
+            textAnchor="middle"
+            fill={stroke}
+            fontSize={active ? '7.2' : '8.2'}
+            fontWeight="700"
+            stroke="none"
+            fontFamily="Segoe UI, sans-serif"
+            style={{ transform: active ? 'scale(1.04)' : 'scale(0.95)', transformOrigin: '12px 12px', transition: spring }}
+          >
             {active ? '240' : '60'}
           </text>
-          {active && <line x1="6.2" y1="17.2" x2="17.8" y2="17.2" stroke={accent} strokeWidth={1.6} />}
+          <line
+            x1="6.2"
+            y1="17.2"
+            x2="17.8"
+            y2="17.2"
+            stroke={accent}
+            strokeWidth={1.6}
+            style={{ opacity: active ? 1 : 0, transform: active ? 'scaleX(1)' : 'scaleX(0)', transformOrigin: '12px 17.2px', transition: spring }}
+          />
         </svg>
       );
 
@@ -507,7 +552,12 @@ export function KineticIcon({ name, size = 24, active = false, className }: Kine
         <svg {...common}>
           <path d={rrect(3.0, 10.4, 18.0, 9.4, 3.0)} fill={fillDim} stroke={stroke} strokeWidth={active ? 1.9 : 1.75} />
           <path d="M 6.8,13.7 H 7.6 M 10.3,13.7 H 11.1 M 13.8,13.7 H 14.6 M 17.0,13.7 H 17.6 M 8.0,16.8 H 16.0" stroke={stroke} strokeWidth={1.65} />
-          <path d="M 6.4,5.0 L 8.3,7.6 M 12.0,3.4 L 12.0,6.8 M 17.6,5.0 L 15.7,7.6" stroke={active ? accent : stroke} strokeWidth={active ? 1.9 : 1.5} />
+          <path
+            d="M 6.4,5.0 L 8.3,7.6 M 12.0,3.4 L 12.0,6.8 M 17.6,5.0 L 15.7,7.6"
+            stroke={active ? accent : stroke}
+            strokeWidth={active ? 1.9 : 1.5}
+            style={{ opacity: active ? 1 : 0.35, transform: active ? 'translateY(-0.6px) scaleY(1.12)' : 'translateY(1.6px) scaleY(0.65)', transformOrigin: '12px 8.5px', transition: spring }}
+          />
         </svg>
       );
 

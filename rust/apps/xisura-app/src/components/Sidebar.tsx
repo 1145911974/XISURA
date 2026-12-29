@@ -123,10 +123,12 @@ export function Sidebar({
                   fontWeight: isActive ? 600 : 500,
                   color: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.72)',
                   lineHeight: '26px',
+                  transition: 'color 0.2s ease',
                 }}
               >
                 {item.label}
               </span>
+              <span className="nav-shortcut-pill" aria-hidden="true">{item.shortcut}</span>
             </button>
           );
         })}

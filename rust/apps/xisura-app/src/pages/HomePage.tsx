@@ -395,31 +395,40 @@ export function HomePage({
         role="group"
         aria-label="性能模式切换栏"
       >
-        <div className={`mode-cell-v1 ${activeMode === 'office' ? 'active' : ''}`}>
+        <div className={`mode-cell-v1 ${activeMode === 'office' ? 'active' : ''}`} style={{ '--cell-rgb': '28, 147, 255' } as React.CSSProperties}>
           <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('office')}>
-            <KineticIcon name="mode-office" size={36} active={activeMode === 'office'} />
+            <span className="mode-icon-wrap">
+              <span className="mode-icon-aura" aria-hidden="true" />
+              <KineticIcon name="mode-office" size={36} active={activeMode === 'office'} />
+            </span>
             <span style={{ fontSize: 18, fontWeight: 600 }}>办公</span>
             <span className="mode-cell-indicator" style={{ width: 46 }} />
           </button>
         </div>
         <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
 
-        <div className={`mode-cell-v1 ${activeMode === 'gaming' ? 'active' : ''}`}>
+        <div className={`mode-cell-v1 ${activeMode === 'gaming' ? 'active' : ''}`} style={{ '--cell-rgb': '255, 104, 20' } as React.CSSProperties}>
           <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('gaming')}>
-            <KineticIcon name="mode-gaming" size={36} active={activeMode === 'gaming'} />
+            <span className="mode-icon-wrap">
+              <span className="mode-icon-aura" aria-hidden="true" />
+              <KineticIcon name="mode-gaming" size={36} active={activeMode === 'gaming'} />
+            </span>
             <span style={{ fontSize: 18, fontWeight: 600 }}>游戏</span>
             <span className="mode-cell-indicator" style={{ width: 46 }} />
           </button>
         </div>
         <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
 
-        <div className={`mode-cell-v1 has-sub ${activeMode === 'turbo' ? 'active' : ''}`}>
+        <div className={`mode-cell-v1 has-sub ${activeMode === 'turbo' ? 'active' : ''}`} style={{ '--cell-rgb': '255, 36, 79' } as React.CSSProperties}>
           <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('turbo')}>
-            <KineticIcon
-              name={activeMode === 'turbo' ? (turboTier === 'quiet' ? 'mode-turbo-quiet' : 'mode-turbo-extreme') : 'mode-turbo'}
-              size={36}
-              active={activeMode === 'turbo'}
-            />
+            <span className="mode-icon-wrap">
+              <span className="mode-icon-aura" aria-hidden="true" />
+              <KineticIcon
+                name={activeMode === 'turbo' ? (turboTier === 'quiet' ? 'mode-turbo-quiet' : 'mode-turbo-extreme') : 'mode-turbo'}
+                size={36}
+                active={activeMode === 'turbo'}
+              />
+            </span>
             <span style={{ fontSize: 18, fontWeight: 600 }}>狂飙</span>
           </button>
           {activeMode === 'turbo' && (
@@ -447,17 +456,20 @@ export function HomePage({
         </div>
         <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
 
-        <div className={`mode-cell-v1 has-sub ${isCustomActive ? 'active' : ''}`}>
+        <div className={`mode-cell-v1 has-sub ${isCustomActive ? 'active' : ''}`} style={{ '--cell-rgb': '154, 99, 255' } as React.CSSProperties}>
           <button
             type="button"
             className="mode-cell-main-btn"
             onClick={() => onSelectMode(isCustomActive ? activeMode : 'custom1')}
           >
-            <KineticIcon
-              name={activeMode === 'custom2' ? 'mode-custom2' : activeMode === 'custom3' ? 'mode-custom3' : isCustomActive ? 'mode-custom1' : 'mode-custom'}
-              size={36}
-              active={isCustomActive}
-            />
+            <span className="mode-icon-wrap">
+              <span className="mode-icon-aura" aria-hidden="true" />
+              <KineticIcon
+                name={activeMode === 'custom2' ? 'mode-custom2' : activeMode === 'custom3' ? 'mode-custom3' : isCustomActive ? 'mode-custom1' : 'mode-custom'}
+                size={36}
+                active={isCustomActive}
+              />
+            </span>
             <span style={{ fontSize: 18, fontWeight: 600 }}>自定义</span>
           </button>
           {isCustomActive && (

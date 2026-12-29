@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ParamHelpPopover } from './ParamHelpPopover';
 
 interface HelpSpec {
@@ -58,10 +58,26 @@ export function ProSlider({
 }: ProSliderProps) {
   const mode = variant ?? (compact ? 'compact' : 'default');
   const clamp = (v: number) => Math.max(min, Math.min(max, Math.round(v / step) * step));
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   const pct = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
   const recPct = recommended != null && max > min ? Math.max(1, Math.min(99, ((recommended - min) / (max - min)) * 100)) : null;
+  const isRecMatch = recommended != null && value === recommended;
   const display = formatValue ? formatValue(value) : `${value}${unit ? ` ${unit}` : ''}`;
   const boxDisplay = formatBoxValue ? formatBoxValue(value) : `${value}`;
+
+  const commitDraft = () => {
+    setEditing(false);
+    const n = Number(draft.trim());
+    if (draft.trim() !== '' && Number.isFinite(n)) onChange(clamp(n));
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (disabled) return;
+    if (Math.abs(e.deltaY) < 1) return;
+    e.preventDefault();
+    onChange(clamp(value + (e.deltaY < 0 ? step : -step)));
+  };
 
   const renderRail = (withTopLabel: boolean, labelSize = 14) => (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', opacity: disabled ? 0.48 : 1 }}>
@@ -102,7 +118,7 @@ export function ProSlider({
         />
         {recPct != null && (
           <span
-            className="pro-slider-rec-tick v2"
+            className={`pro-slider-rec-tick v2 ${isRecMatch ? 'matched' : ''}`}
             style={{ left: `${recPct}%` }}
             title={`推荐值：${recommended}${unit}`}
           />
@@ -171,12 +187,23 @@ export function ProSlider({
         <input
           type="text"
           className="perf-value-box-v2 tabular"
-          value={boxDisplay}
+          value={editing ? draft : boxDisplay}
           disabled={disabled}
           aria-label={`${label} 数值`}
-          onChange={(e) => {
-            const n = Number(e.target.value);
-            if (Number.isFinite(n)) onChange(clamp(n));
+          onFocus={() => {
+            setDraft(String(value));
+            setEditing(true);
+          }}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commitDraft}
+          onWheel={handleWheel}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.currentTarget.blur();
+            } else if (e.key === 'Escape') {
+              setEditing(false);
+              e.currentTarget.blur();
+            }
           }}
         />
 
@@ -189,7 +216,7 @@ export function ProSlider({
   }
 
   const stepper = (
-    <div className="stepper-box" style={{ width: mode === 'compact' ? 114 : 124, height: 36 }}>
+    <div className="stepper-box" style={{ width: mode === 'compact' ? 114 : 124, height: 36 }} onWheel={handleWheel}>
       <button
         type="button"
         className="stepper-btn"
