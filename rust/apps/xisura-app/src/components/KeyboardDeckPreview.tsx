@@ -76,7 +76,7 @@ export function KeyboardDeckPreview({
               transition: 'all 0.25s ease',
             }}
           >
-            <img src="./Brand/JiaolongMark.svg" alt="" width={13} height={13} style={{ opacity: lidLogoEnabled ? 1 : 0.25 }} />
+            <img src="./Brand/JiaolongWaveApp.svg" alt="XISURA" width={16} height={16} style={{ opacity: lidLogoEnabled ? 1 : 0.28, display: 'block', borderRadius: 3 }} />
           </span>
           A 面标志 {lidLogoEnabled ? '点亮' : '关闭'}
         </div>

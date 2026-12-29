@@ -20,8 +20,14 @@ export function TitleBar({
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="titlebar-brand" data-tauri-drag-region>
-        <img src="./Brand/JiaolongMark.svg" alt="" width={16} height={16} style={{ display: 'block' }} />
-        <span>XISURA 蛟龙控制台</span>
+        <img
+          src="./Brand/JiaolongWaveApp.svg"
+          alt="XISURA"
+          width={18}
+          height={18}
+          style={{ display: 'block', borderRadius: 4 }}
+        />
+        <span>XISURA</span>
         <span className="titlebar-tag">v{version}</span>
         <span className="titlebar-tag accent">
           <span className="titlebar-mini-dot" />
@@ -40,9 +46,7 @@ export function TitleBar({
               <span style={{ color: 'var(--gpu-accent)', fontWeight: 600 }}>GPU</span>{' '}
               {gpuTempC != null ? `${gpuTempC.toFixed(0)}°C` : '--'}
             </span>
-            {cpuFanRpm != null && (
-              <span>{cpuFanRpm} RPM</span>
-            )}
+            {cpuFanRpm != null && <span>{cpuFanRpm} RPM</span>}
           </div>
         )}
         <div className="titlebar-controls">

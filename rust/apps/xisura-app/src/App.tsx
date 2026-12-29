@@ -301,7 +301,10 @@ export default function App() {
         onSelect={setPage}
         backendMode={boot.backendMode}
         strongCooling={boot.strongCoolingActive}
-        deviceModel={boot.telemetry.deviceModel}
+        quickSettings={boot.quickSettings}
+        visibleQuickKeys={visibleQuickKeys}
+        onToggleQuick={handleToggleQuick}
+        onOpenQuickEditor={() => setGlobalQuickEditorOpen(true)}
       />
 
       <main className="content">
@@ -311,7 +314,6 @@ export default function App() {
             turboTier={turboTier}
             strongCooling={boot.strongCoolingActive}
             automationEnabled={boot.automationConfig.enabled}
-            automationReason={boot.automationStatus.lastDecision?.reason ?? (boot.automationConfig.enabled ? '正在监控负载与热余量' : '自动调度未开启')}
             telemetry={boot.telemetry}
             cpuTempHistory={hist.cpuTemp}
             cpuUsageHistory={hist.cpuUsage}
@@ -319,13 +321,9 @@ export default function App() {
             gpuUsageHistory={hist.gpuUsage}
             cpuFanHistory={hist.cpuFan}
             gpuFanHistory={hist.gpuFan}
-            quickSettings={boot.quickSettings}
-            visibleQuickKeys={visibleQuickKeys}
             initialHeroView={initialHeroView}
-            onSaveQuickKeys={handleSaveQuickKeys}
             onSelectMode={handleSelectMode}
             onSelectTurboTier={handleSelectTurboTier}
-            onToggleQuick={handleToggleQuick}
             onToggleAutomation={handleToggleAutomation}
           />
         )}
@@ -439,6 +437,7 @@ export default function App() {
             telemetry={boot.telemetry}
             backgrounds={boot.backgrounds}
             selectedSceneId={activeBg.sceneId}
+            quickMenuCount={visibleQuickKeys.length}
             onSelectBackground={setOverrideSceneId}
             onOpenQuickEditor={() => setGlobalQuickEditorOpen(true)}
             onNotify={notify}

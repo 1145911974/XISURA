@@ -1,25 +1,26 @@
 import { useState } from 'react';
 import { MODE_META, type ControlModeId, type TurboBranchTier } from '../types/contracts';
+import { KineticIcon } from './KineticIcon';
 
 interface HomeHeroProps {
   activeMode: ControlModeId;
   turboTier: TurboBranchTier;
   strongCooling: boolean;
   automationEnabled: boolean;
-  automationReason: string;
   cpuName?: string | null;
   gpuName?: string | null;
   initialView?: 'logo' | 'radar';
   onToggleAutomation: () => void;
 }
 
-const CORE_ASSETS: Record<ControlModeId, string> = {
-  office: './Brand/HeroLogoCoreOffice.png',
-  gaming: './Brand/HeroLogoCoreGaming.png',
-  turbo: './Brand/HeroLogoCoreTurbo.png',
-  custom1: './Brand/HeroLogoCoreCustomProfile1.png',
-  custom2: './Brand/HeroLogoCoreCustomProfile2.png',
-  custom3: './Brand/HeroLogoCoreCustomProfile3.png',
+/** 100% New Wave/Explore Logo SVGs ONLY — zero classic dragon emblem. */
+const WAVE_LOGO_ASSETS: Record<ControlModeId, string> = {
+  office: './Brand/JiaolongCOffice-Home.svg',
+  gaming: './Brand/JiaolongCGaming-Home.svg',
+  turbo: './Brand/JiaolongCTurbo-Home.svg',
+  custom1: './Brand/JiaolongCCustom1-Home.svg',
+  custom2: './Brand/JiaolongCCustom2-Home.svg',
+  custom3: './Brand/JiaolongCCustom3-Home.svg',
 };
 
 const RADAR_AXES = ['CPU', 'GPU', '散热', '响应', '静音'] as const;
@@ -46,7 +47,6 @@ export function HomeHero({
   turboTier,
   strongCooling,
   automationEnabled,
-  automationReason,
   cpuName,
   gpuName,
   initialView = 'logo',
@@ -56,10 +56,10 @@ export function HomeHero({
   const meta = MODE_META[activeMode];
   const scores = getRadarScores(activeMode, turboTier, strongCooling);
 
-  // Pentagon radar geometry
-  const cx = 130;
-  const cy = 104;
-  const maxR = 72;
+  // Pentagon radar geometry matching HomeHero.xaml
+  const cx = 180;
+  const cy = 180;
+  const maxR = 104;
   const angleOf = (i: number) => (-Math.PI / 2) + (i * 2 * Math.PI) / 5;
   const ptOf = (i: number, r: number) => ({
     x: cx + Math.cos(angleOf(i)) * r,
@@ -79,121 +79,126 @@ export function HomeHero({
       .join(' ') + ' Z';
 
   return (
-    <div className="glass-card hero-showcase accent-rim">
-      <div className="hero-aura" />
-
-      {/* Top segmented switch: Logo | 性能雷达 */}
-      <div className="seg-group" role="tablist" aria-label="主视觉切换" style={{ position: 'relative', zIndex: 2 }}>
+    <div className="home-hero-floating">
+      {/* Top Centered Logo | 性能 Toggle Pill */}
+      <div className="hero-seg-v1" role="tablist" aria-label="主视觉切换">
+        <div className={`hero-seg-plate ${view === 'radar' ? 'radar' : ''}`} />
         <button
           type="button"
           role="tab"
           aria-selected={view === 'logo'}
-          className={`seg-btn ${view === 'logo' ? 'active' : ''}`}
+          className={`hero-seg-btn ${view === 'logo' ? 'active' : ''}`}
           onClick={() => setView('logo')}
         >
-          品牌徽标
+          Logo
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={view === 'radar'}
-          className={`seg-btn ${view === 'radar' ? 'active' : ''}`}
+          className={`hero-seg-btn ${view === 'radar' ? 'active' : ''}`}
           onClick={() => setView('radar')}
         >
-          性能雷达
+          性能
         </button>
       </div>
 
-      {/* Stage: Authentic Layered Emblem vs Interactive 5-Axis Radar */}
-      <div className="hero-stage" style={{ position: 'relative', zIndex: 2 }}>
-        {view === 'logo' ? (
-          <div className="hero-emblem-stack" aria-label={`XISURA ${meta.label} 徽标`}>
-            {(Object.keys(CORE_ASSETS) as ControlModeId[]).map((mode) => (
-              <img
-                key={mode}
-                src={CORE_ASSETS[mode]}
-                alt=""
-                draggable={false}
-                className={`hero-emblem-img hero-emblem-core ${activeMode === mode ? 'active' : ''}`}
-              />
-            ))}
+      {/* Floating New Wave Logo vs 5-Axis Radar Pentagon */}
+      <div className="wave-logo-stage">
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            opacity: view === 'logo' ? 1 : 0,
+            transform: view === 'logo' ? 'scale(1)' : 'scale(0.95)',
+            transition: 'opacity 0.34s cubic-bezier(0.22,1,0.36,1), transform 0.34s cubic-bezier(0.22,1,0.36,1)',
+            pointerEvents: view === 'logo' ? 'auto' : 'none',
+          }}
+        >
+          {(Object.keys(WAVE_LOGO_ASSETS) as ControlModeId[]).map((mode) => (
             <img
-              src="./Brand/HeroLogoNeutralShell.png"
-              alt="XISURA"
+              key={mode}
+              src={WAVE_LOGO_ASSETS[mode]}
+              alt={`XISURA ${MODE_META[mode].label} 波纹标志`}
               draggable={false}
-              className="hero-emblem-img"
-              style={{ opacity: 0.94 }}
+              className={`wave-logo-img ${activeMode === mode ? 'active' : ''}`}
             />
-          </div>
-        ) : (
-          <svg viewBox="0 0 260 206" style={{ width: '100%', maxWidth: 268, height: 204, overflow: 'visible' }} aria-label="五维性能雷达图">
-            {[0.33, 0.66, 1].map((frac) => (
-              <path key={frac} d={ringPath(frac)} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
-            ))}
-            {RADAR_AXES.map((_, i) => {
-              const p = ptOf(i, maxR);
-              return <line key={i} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke="rgba(255,255,255,0.10)" strokeWidth="1" />;
-            })}
-            <path
-              d={dataPath}
-              fill={`rgba(${meta.rgb}, 0.28)`}
-              stroke={meta.accent}
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-              style={{ filter: `drop-shadow(0 0 12px rgba(${meta.rgb}, 0.52))`, transition: 'all 0.35s cubic-bezier(0.22,1,0.36,1)' }}
-            />
-            {scores.map((v, i) => {
-              const p = ptOf(i, maxR * (v / 100));
-              const lp = ptOf(i, maxR + 22);
-              return (
-                <g key={RADAR_AXES[i]}>
-                  <circle cx={p.x} cy={p.y} r="3.6" fill="#fff" stroke={meta.accent} strokeWidth="2" />
-                  <text x={lp.x} y={lp.y - 3} textAnchor="middle" fill="rgba(255,255,255,0.88)" fontSize="11" fontWeight="600">
-                    {RADAR_AXES[i]}
-                  </text>
-                  <text x={lp.x} y={lp.y + 10} textAnchor="middle" fill={meta.accent} fontSize="10.5" fontWeight="700" className="tabular">
-                    {v}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        )}
+          ))}
+        </div>
+
+        <svg
+          viewBox="0 0 360 360"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            opacity: view === 'radar' ? 1 : 0,
+            transform: view === 'radar' ? 'scale(1)' : 'scale(0.95)',
+            transition: 'opacity 0.34s cubic-bezier(0.22,1,0.36,1), transform 0.34s cubic-bezier(0.22,1,0.36,1)',
+            pointerEvents: view === 'radar' ? 'auto' : 'none',
+          }}
+          aria-label="五维性能雷达图"
+        >
+          <path d={ringPath(1)} fill="rgba(12,16,26,0.58)" stroke="rgba(255,255,255,0.2)" strokeWidth="2" />
+          <path d={ringPath(0.67)} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+          <path d={ringPath(0.34)} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+          {RADAR_AXES.map((_, i) => {
+            const p = ptOf(i, maxR);
+            return <line key={i} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke="rgba(255,255,255,0.16)" strokeWidth="1" />;
+          })}
+          <path
+            d={dataPath}
+            fill={`rgba(${meta.rgb}, 0.34)`}
+            stroke={meta.accent}
+            strokeWidth="3"
+            strokeLinejoin="round"
+            style={{ filter: `drop-shadow(0 0 14px rgba(${meta.rgb}, 0.55))`, transition: 'all 0.35s cubic-bezier(0.22,1,0.36,1)' }}
+          />
+          {scores.map((v, i) => {
+            const lp = ptOf(i, maxR + 36);
+            return (
+              <g key={RADAR_AXES[i]}>
+                <text x={lp.x} y={lp.y - 6} textAnchor="middle" fill="rgba(255,255,255,0.78)" fontSize="14" fontWeight="500">
+                  {RADAR_AXES[i]}
+                </text>
+                <text x={lp.x} y={lp.y + 15} textAnchor="middle" fill={meta.accent} fontSize="17" fontWeight="700" className="tabular">
+                  {v}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
       </div>
 
-      {/* Wordmark & Hardware Pills */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, position: 'relative', zIndex: 2 }}>
-        <img src="./Brand/XisuraWordmark.svg" alt="XISURA" className="hero-wordmark" />
-        <div className="hero-hw-pills">
-          <span className="badge">{cpuName || 'AMD Ryzen 7 7745HX'}</span>
-          <span className="badge">{(gpuName || 'NVIDIA RTX 4070').replace('NVIDIA GeForce ', '')}</span>
+      {/* Wordmark + 2-Line Hardware Info */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+        <img src="./Brand/XisuraWordmark.svg" alt="XISURA" style={{ height: 28, width: 'auto', display: 'block' }} />
+        <div className="hero-hw-lines">
+          <span>{cpuName || 'AMD Ryzen 7 7745HX'}</span>
+          <span>{gpuName || 'NVIDIA GeForce RTX 4070 Laptop GPU'}</span>
         </div>
       </div>
 
-      {/* Prominent Adaptive Mode Aurora Card CTA */}
+      {/* Square Rounded Adaptive Mode Button with 6-Orb Aurora Halo */}
       <button
         type="button"
-        className={`adaptive-cta ${automationEnabled ? 'active' : ''}`}
+        className={`auto-mode-square ${automationEnabled ? 'active' : ''}`}
+        aria-pressed={automationEnabled}
         onClick={onToggleAutomation}
-        style={{ position: 'relative', zIndex: 2 }}
       >
-        <div style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontSize: 13.5, fontWeight: 680, color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-            <span
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                background: automationEnabled ? '#34d399' : 'rgba(255,255,255,0.35)',
-                boxShadow: automationEnabled ? '0 0 10px rgba(52,211,153,0.85)' : 'none',
-              }}
-            />
-            自适应模式 · {automationEnabled ? '已开启' : '已暂停'}
-          </span>
-          <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{automationReason}</span>
+        <div className="auto-halo-orbs" aria-hidden="true">
+          <div style={{ position: 'absolute', left: -12, top: -12, width: 120, height: 96, borderRadius: '50%', background: 'radial-gradient(circle, rgba(46,124,255,0.68), transparent 70%)' }} />
+          <div style={{ position: 'absolute', right: -16, top: -10, width: 112, height: 92, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,179,59,0.58), transparent 70%)' }} />
+          <div style={{ position: 'absolute', left: 10, bottom: -18, width: 130, height: 96, borderRadius: '50%', background: 'radial-gradient(circle, rgba(69,211,154,0.56), transparent 70%)' }} />
+          <div style={{ position: 'absolute', right: -8, bottom: -16, width: 118, height: 100, borderRadius: '50%', background: 'radial-gradient(circle, rgba(58,217,216,0.58), transparent 70%)' }} />
         </div>
-        <span className={`badge ${automationEnabled ? 'ok' : ''}`}>
-          {automationEnabled ? '智能接管中' : '点击启用'}
+        <span style={{ position: 'relative', zIndex: 2 }}>
+          <KineticIcon name="automation" size={32} active={automationEnabled} />
+        </span>
+        <span style={{ position: 'relative', zIndex: 2, fontSize: 14.5, fontWeight: 600 }}>
+          自适应模式
         </span>
       </button>
     </div>
