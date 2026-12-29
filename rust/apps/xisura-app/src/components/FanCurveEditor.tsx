@@ -4,19 +4,36 @@ import type { FanCurvePoint } from '../types/contracts';
 interface FanCurveEditorProps {
   points: FanCurvePoint[];
   accentColor: string;
+  liveTempC?: number | null;
   onChange: (next: FanCurvePoint[]) => void;
 }
 
 const W = 680;
-const H = 240;
+const H = 248;
 const PAD_L = 44;
 const PAD_R = 20;
-const PAD_T = 20;
+const PAD_T = 22;
 const PAD_B = 32;
 const MIN_T = 30;
 const MAX_T = 95;
 
-export function FanCurveEditor({ points, accentColor, onChange }: FanCurveEditorProps) {
+function sampleDuty(points: FanCurvePoint[], tempC: number): number {
+  if (!points.length) return 40;
+  if (tempC <= points[0].tempC) return points[0].dutyPercent;
+  const last = points[points.length - 1];
+  if (tempC >= last.tempC) return last.dutyPercent;
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (tempC >= a.tempC && tempC <= b.tempC) {
+      const f = (tempC - a.tempC) / Math.max(1, b.tempC - a.tempC);
+      return Math.round(a.dutyPercent + (b.dutyPercent - a.dutyPercent) * f);
+    }
+  }
+  return last.dutyPercent;
+}
+
+export function FanCurveEditor({ points, accentColor, liveTempC, onChange }: FanCurveEditorProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
 
@@ -43,6 +60,9 @@ export function FanCurveEditor({ points, accentColor, onChange }: FanCurveEditor
   const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.tempC)} ${toY(p.dutyPercent)}`).join(' ');
   const areaD = `${pathD} L ${toX(points[points.length - 1].tempC)} ${H - PAD_B} L ${toX(points[0].tempC)} ${H - PAD_B} Z`;
 
+  const clampedLiveT = liveTempC != null ? Math.max(MIN_T, Math.min(MAX_T, liveTempC)) : null;
+  const liveDuty = clampedLiveT != null ? sampleDuty(points, clampedLiveT) : null;
+
   return (
     <svg
       ref={svgRef}
@@ -56,7 +76,7 @@ export function FanCurveEditor({ points, accentColor, onChange }: FanCurveEditor
       aria-label="交互式风扇曲线编辑器"
     >
       <defs>
-        <linearGradient id="fanAreaGrad" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`fanAreaGrad-${accentColor.replace('#', '')}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={accentColor} stopOpacity="0.34" />
           <stop offset="100%" stopColor={accentColor} stopOpacity="0.02" />
         </linearGradient>
@@ -64,23 +84,36 @@ export function FanCurveEditor({ points, accentColor, onChange }: FanCurveEditor
 
       {[0, 25, 50, 75, 100].map((d) => (
         <g key={d}>
-          <line x1={PAD_L} y1={toY(d)} x2={W - PAD_R} y2={toY(d)} stroke="rgba(255,255,255,0.08)" />
-          <text x={PAD_L - 8} y={toY(d) + 4} textAnchor="end" fontSize="11" fill="rgba(226,232,240,0.52)">
+          <line x1={PAD_L} y1={toY(d)} x2={W - PAD_R} y2={toY(d)} stroke="rgba(255,255,255,0.08)" strokeDasharray="3 5" />
+          <text x={PAD_L - 8} y={toY(d) + 4} textAnchor="end" fontSize="11" fill="rgba(226,232,244,0.52)" className="tabular">
             {d}%
           </text>
         </g>
       ))}
       {[30, 45, 60, 75, 90].map((t) => (
         <g key={t}>
-          <line x1={toX(t)} y1={PAD_T} x2={toX(t)} y2={H - PAD_B} stroke="rgba(255,255,255,0.05)" />
-          <text x={toX(t)} y={H - 10} textAnchor="middle" fontSize="11" fill="rgba(226,232,240,0.52)">
+          <line x1={toX(t)} y1={PAD_T} x2={toX(t)} y2={H - PAD_B} stroke="rgba(255,255,255,0.05)" strokeDasharray="3 5" />
+          <text x={toX(t)} y={H - 10} textAnchor="middle" fontSize="11" fill="rgba(226,232,244,0.52)" className="tabular">
             {t}°C
           </text>
         </g>
       ))}
 
-      <path d={areaD} fill="url(#fanAreaGrad)" />
-      <path d={pathD} fill="none" stroke={accentColor} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={areaD} fill={`url(#fanAreaGrad-${accentColor.replace('#', '')})`} />
+      <path d={pathD} fill="none" stroke={accentColor} strokeWidth="2.8" strokeLinejoin="round" strokeLinecap="round" />
+
+      {/* Live operating-point crosshair dot */}
+      {clampedLiveT != null && liveDuty != null && (
+        <g pointerEvents="none">
+          <line x1={toX(clampedLiveT)} y1={PAD_T} x2={toX(clampedLiveT)} y2={H - PAD_B} stroke="#fff" strokeWidth="1" strokeDasharray="4 4" opacity="0.4" />
+          <line x1={PAD_L} y1={toY(liveDuty)} x2={W - PAD_R} y2={toY(liveDuty)} stroke="#fff" strokeWidth="1" strokeDasharray="4 4" opacity="0.28" />
+          <circle cx={toX(clampedLiveT)} cy={toY(liveDuty)} r="9" fill="rgba(52,211,153,0.22)" />
+          <circle cx={toX(clampedLiveT)} cy={toY(liveDuty)} r="4.5" fill="#34d399" stroke="#fff" strokeWidth="1.6" />
+          <text x={toX(clampedLiveT)} y={toY(liveDuty) + 19} textAnchor="middle" fontSize="10.5" fill="#6ee7b7" fontWeight="600" className="tabular">
+            实时 {clampedLiveT.toFixed(0)}°C / {liveDuty}%
+          </text>
+        </g>
+      )}
 
       {points.map((p, idx) => (
         <g
@@ -91,9 +124,9 @@ export function FanCurveEditor({ points, accentColor, onChange }: FanCurveEditor
             setDragIdx(idx);
           }}
         >
-          <circle cx={toX(p.tempC)} cy={toY(p.dutyPercent)} r={dragIdx === idx ? 10 : 7} fill={accentColor} fillOpacity="0.28" />
-          <circle cx={toX(p.tempC)} cy={toY(p.dutyPercent)} r="5" fill="#fff" stroke={accentColor} strokeWidth="2.2" />
-          <text x={toX(p.tempC)} y={toY(p.dutyPercent) - 12} textAnchor="middle" fontSize="10.5" fill="#f1f5f9">
+          <circle cx={toX(p.tempC)} cy={toY(p.dutyPercent)} r={dragIdx === idx ? 12 : 8} fill={accentColor} fillOpacity="0.26" />
+          <circle cx={toX(p.tempC)} cy={toY(p.dutyPercent)} r="5.5" fill="#fff" stroke={accentColor} strokeWidth="2.4" />
+          <text x={toX(p.tempC)} y={toY(p.dutyPercent) - 13} textAnchor="middle" fontSize="10.5" fill="#f1f5f9" className="tabular">
             {p.tempC}° / {p.dutyPercent}%
           </text>
         </g>

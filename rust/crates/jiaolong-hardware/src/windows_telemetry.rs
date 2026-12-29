@@ -37,30 +37,65 @@ impl WindowsReadOnlyTelemetryReader {
     }
 
     pub fn read_snapshot(&self) -> Result<TelemetrySnapshot, HardwareError> {
-        let (cpu_usage, cpu_freq_mhz, ram_used_mb, ram_total_mb) = {
+        let (cpu_usage, cpu_freq_mhz, cpu_name, cpu_logical_cores, ram_used_mb, ram_total_mb) = {
             let mut sys = self.sys.lock().unwrap();
             sys.refresh_cpu_usage();
             sys.refresh_memory();
             let usage = sys.global_cpu_usage() as f64;
-            let freq = sys.cpus().first().map(|c| c.frequency() as u32);
+            let first_cpu = sys.cpus().first();
+            let freq = first_cpu.map(|c| c.frequency() as u32);
+            let name = first_cpu
+                .map(|c| c.brand().trim().to_owned())
+                .filter(|s| !s.is_empty());
+            let logical = sys.cpus().len();
             let used = sys.used_memory() / (1024 * 1024);
             let total = sys.total_memory() / (1024 * 1024);
-            (Some((usage * 10.0).round() / 10.0), freq, Some(used), Some(total))
+            (
+                Some((usage * 10.0).round() / 10.0),
+                freq,
+                name,
+                (logical > 0).then_some(logical as u32),
+                Some(used),
+                Some(total),
+            )
         };
 
-        let disk_usage_percent = {
+        let (
+            disk_usage_percent,
+            system_drive_used_gb,
+            system_drive_total_gb,
+            all_drives_used_gb,
+            all_drives_total_gb,
+        ) = {
             let mut disks = self.disks.lock().unwrap();
             disks.refresh(false);
             let mut total = 0u64;
             let mut avail = 0u64;
+            let mut sys_total = 0u64;
+            let mut sys_avail = 0u64;
             for d in disks.list() {
-                total = total.saturating_add(d.total_space());
-                avail = avail.saturating_add(d.available_space());
+                let t = d.total_space();
+                let a = d.available_space();
+                total = total.saturating_add(t);
+                avail = avail.saturating_add(a);
+                let mount = d.mount_point().to_string_lossy().to_uppercase();
+                if mount.starts_with("C:") {
+                    sys_total = t;
+                    sys_avail = a;
+                }
             }
-            (total > 0).then(|| {
-                let pct = ((total - avail) as f64 / total as f64) * 100.0;
-                (pct * 10.0).round() / 10.0
-            })
+            let gb = |bytes: u64| ((bytes as f64 / 1_073_741_824.0) * 10.0).round() / 10.0;
+            let pct = (total > 0).then(|| {
+                let p = ((total - avail) as f64 / total as f64) * 100.0;
+                (p * 10.0).round() / 10.0
+            });
+            (
+                pct,
+                (sys_total > 0).then(|| gb(sys_total.saturating_sub(sys_avail))),
+                (sys_total > 0).then(|| gb(sys_total)),
+                (total > 0).then(|| gb(total.saturating_sub(avail))),
+                (total > 0).then(|| gb(total)),
+            )
         };
 
         let (ac_power_connected, battery_percent) = read_power_status();
@@ -95,6 +130,16 @@ impl WindowsReadOnlyTelemetryReader {
             active_mode: None,
             strong_cooling_active: None,
             refresh_rate_hz: None,
+            cpu_name,
+            gpu_name: gpu.name,
+            cpu_logical_cores,
+            gpu_voltage_mv: None,
+            gpu_pstate: gpu.pstate,
+            system_drive_used_gb,
+            system_drive_total_gb,
+            all_drives_used_gb,
+            all_drives_total_gb,
+            device_model: Some("MECHREVO 蛟龙 16 Pro".to_owned()),
         })
     }
 
@@ -132,6 +177,8 @@ impl WindowsReadOnlyTelemetryReader {
 
 #[derive(Default, Clone)]
 struct GpuSample {
+    name: Option<String>,
+    pstate: Option<String>,
     temp_c: Option<f64>,
     usage_percent: Option<f64>,
     power_w: Option<f64>,
@@ -143,7 +190,7 @@ struct GpuSample {
 fn read_nvidia_smi() -> GpuSample {
     let mut cmd = Command::new("nvidia-smi");
     cmd.args([
-        "--query-gpu=temperature.gpu,utilization.gpu,power.draw,memory.used,memory.total,clocks.current.graphics",
+        "--query-gpu=temperature.gpu,utilization.gpu,power.draw,memory.used,memory.total,clocks.current.graphics,name,pstate",
         "--format=csv,noheader,nounits",
     ]);
     #[cfg(windows)]
@@ -169,7 +216,11 @@ fn read_nvidia_smi() -> GpuSample {
     }
     let pf = |s: &str| s.parse::<f64>().ok();
     let pu = |s: &str| s.parse::<u64>().ok();
+    let name = parts.get(6).map(|s| (*s).to_owned()).filter(|s| !s.is_empty());
+    let pstate = parts.get(7).map(|s| (*s).to_owned()).filter(|s| !s.is_empty());
     GpuSample {
+        name,
+        pstate,
         temp_c: pf(parts[0]),
         usage_percent: pf(parts[1]),
         power_w: pf(parts[2]),

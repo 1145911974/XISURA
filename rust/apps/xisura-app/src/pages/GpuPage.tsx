@@ -1,174 +1,237 @@
 import { useState } from 'react';
-import type { GpuTuningPlan, ModePreset, MuxMode, TelemetrySnapshot } from '../types/contracts';
-import { KineticIcon } from '../components/KineticIcon';
+import { GpuRouteDiagram } from '../components/GpuRouteDiagram';
+import { GpuVfCurve } from '../components/GpuVfCurve';
+import { HoverTelemetryChart } from '../components/HoverTelemetryChart';
+import { PagePresetToolbar } from '../components/PagePresetToolbar';
+import { ProSlider } from '../components/ProSlider';
+import {
+  type GpuTuningPlan,
+  type ModePreset,
+  type PresetCatalogState,
+  type TelemetrySnapshot,
+} from '../types/contracts';
 
 interface GpuPageProps {
   telemetry: TelemetrySnapshot;
   activePreset: ModePreset;
+  presetCatalog: PresetCatalogState;
+  gpuTempHistory: Array<number | null>;
+  gpuUsageHistory: Array<number | null>;
+  gpuPowerHistory: Array<number | null>;
+  gpuClockHistory: Array<number | null>;
   onApplyGpu: (plan: GpuTuningPlan) => void;
-  onSavePreset: (next: ModePreset) => void;
+  onApplyPreset: (preset: ModePreset) => void;
+  onSavePreset: (preset: ModePreset) => void;
 }
 
-export function GpuPage({ telemetry, activePreset, onApplyGpu, onSavePreset }: GpuPageProps) {
-  const [plan, setPlan] = useState<GpuTuningPlan>(activePreset.gpu);
-  const vramPct =
-    telemetry.gpuVramUsedMb && telemetry.gpuVramTotalMb
-      ? Math.round((telemetry.gpuVramUsedMb / telemetry.gpuVramTotalMb) * 100)
-      : null;
+export function GpuPage({
+  telemetry,
+  activePreset,
+  presetCatalog,
+  gpuTempHistory,
+  gpuUsageHistory,
+  gpuPowerHistory,
+  gpuClockHistory,
+  onApplyGpu,
+  onApplyPreset,
+  onSavePreset,
+}: GpuPageProps) {
+  const [plan, setPlan] = useState<GpuTuningPlan>(() => ({ ...activePreset.gpu }));
 
-  const update = (patch: Partial<GpuTuningPlan>) => setPlan((prev) => ({ ...prev, ...patch }));
+  const vramUsedGb = telemetry.gpuVramUsedMb != null ? telemetry.gpuVramUsedMb / 1024 : null;
+  const vramTotalGb = telemetry.gpuVramTotalMb != null ? telemetry.gpuVramTotalMb / 1024 : null;
+  const vramPct = vramUsedGb != null && vramTotalGb ? (vramUsedGb / vramTotalGb) * 100 : 0;
 
-  const applyAll = () => {
-    onApplyGpu(plan);
-    onSavePreset({ ...activePreset, gpu: plan });
-  };
+  const usage = telemetry.gpuUsagePercent ?? 0;
+  const r = 34;
+  const c = 2 * Math.PI * r;
 
   return (
     <div className="page-stack">
       <div className="page-header">
         <div>
-          <h1 className="page-title">显卡控制</h1>
-          <p className="page-subtitle">输出模式切换 · 功耗释放与频率偏移（已移除冗余进程列表保持简洁）</p>
+          <h1 className="page-title">显卡控制 · GPU</h1>
+          <p className="page-subtitle">MUX 输出链路拓扑、实时功耗频率与 V/F 电压频率曲线工作室</p>
         </div>
-        <button type="button" className="btn primary" onClick={applyAll}>
-          应用显卡设置
-        </button>
+        <PagePresetToolbar
+          activePreset={activePreset}
+          presetCatalog={presetCatalog}
+          onApplyPreset={(p) => {
+            setPlan({ ...p.gpu });
+            onApplyPreset(p);
+          }}
+          onSaveCurrent={() => onSavePreset({ ...activePreset, gpu: { ...plan } })}
+          onRestoreRecommended={() => setPlan({ ...activePreset.gpu })}
+        />
       </div>
 
-      {/* Live RTX Metrics */}
-      <section className="grid-4">
-        <div className="metric-tile">
-          <div className="metric-tile-top">
-            <span>核心温度</span>
-            <KineticIcon name="gpu-chip" size={18} active />
-          </div>
-          <div className="metric-value">
-            {telemetry.gpuTempC?.toFixed(0) ?? '--'}
-            <span className="metric-unit">°C</span>
-          </div>
-        </div>
-        <div className="metric-tile">
-          <div className="metric-tile-top">
-            <span>实时功耗</span>
-            <KineticIcon name="mode-turbo" size={18} active />
-          </div>
-          <div className="metric-value">
-            {telemetry.gpuPowerW?.toFixed(1) ?? '--'}
-            <span className="metric-unit">W</span>
-          </div>
-        </div>
-        <div className="metric-tile">
-          <div className="metric-tile-top">
-            <span>核心频率</span>
-            <KineticIcon name="performance" size={18} active />
-          </div>
-          <div className="metric-value">
-            {telemetry.gpuCoreClockMhz ?? '--'}
-            <span className="metric-unit">MHz</span>
-          </div>
-        </div>
-        <div className="metric-tile">
-          <div className="metric-tile-top">
-            <span>显存占用</span>
-            <KineticIcon name="ram-stick" size={18} active />
-          </div>
-          <div className="metric-value">
-            {vramPct ?? '--'}
-            <span className="metric-unit">%</span>
-          </div>
-          <div className="metric-sub">
-            {telemetry.gpuVramUsedMb ?? '--'} / {telemetry.gpuVramTotalMb ?? '--'} MB
-          </div>
-        </div>
-      </section>
+      {/* Top Row: MUX Route Topology + Sculptural GPU Overview Card */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.38fr) minmax(300px, 1fr)', gap: 14, alignItems: 'stretch' }}>
+        <GpuRouteDiagram
+          currentMode={activePreset.gpu.muxMode}
+          configuredMode={plan.muxMode}
+          onSelectMode={(muxMode) => setPlan((p) => ({ ...p, muxMode }))}
+        />
 
-      {/* MUX Switch */}
-      <section className="glass-card">
-        <div className="setting-row">
-          <div className="setting-row-copy">
-            <span className="setting-row-title">显卡输出模式 (MUX)</span>
-            <span className="setting-row-desc">切换独显直连或混合输出后需重启生效</span>
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <img
+                src="./Brand/GpuOverviewChip.png"
+                alt=""
+                width={42}
+                height={42}
+                style={{ borderRadius: 10, objectFit: 'contain', filter: 'drop-shadow(0 0 12px rgba(var(--gpu-rgb), 0.35))' }}
+              />
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 650 }}>
+                  {(telemetry.gpuName || 'RTX 4070 Laptop GPU').replace('NVIDIA GeForce ', '')}
+                </div>
+                <div className="card-hint tabular">
+                  {telemetry.gpuPstate ? `P-State ${telemetry.gpuPstate}` : '实时遥测'} · {telemetry.gpuCoreClockMhz ?? '--'} MHz
+                </div>
+              </div>
+            </div>
+            <span className="badge ok">● LIVE</span>
           </div>
-          <div className="seg-group" role="group" aria-label="显卡输出模式">
-            {([
-              ['hybrid', '混合输出'],
-              ['discrete', '独显直连'],
-              ['integrated', '集显省电'],
-            ] as Array<[MuxMode, string]>).map(([m, label]) => (
-              <button
-                key={m}
-                type="button"
-                className={`seg-btn ${plan.muxMode === m ? 'active' : ''}`}
-                onClick={() => update({ muxMode: m })}
-              >
-                {label}
-              </button>
-            ))}
+
+          <div style={{ display: 'grid', gridTemplateColumns: '86px 1fr', gap: 14, alignItems: 'center' }}>
+            <div style={{ position: 'relative', width: 82, height: 82 }}>
+              <svg viewBox="0 0 84 84" style={{ width: 82, height: 82, transform: 'rotate(-90deg)' }}>
+                <circle cx="42" cy="42" r={r} fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="7" />
+                <circle
+                  cx="42"
+                  cy="42"
+                  r={r}
+                  fill="none"
+                  stroke="var(--gpu-accent)"
+                  strokeWidth="7"
+                  strokeLinecap="round"
+                  strokeDasharray={c}
+                  strokeDashoffset={c * (1 - Math.max(0, Math.min(100, usage)) / 100)}
+                  style={{ filter: 'drop-shadow(0 0 8px rgba(var(--gpu-rgb), 0.6))', transition: 'stroke-dashoffset 0.35s ease' }}
+                />
+              </svg>
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontVariantNumeric: 'tabular-nums' }}>
+                <strong style={{ fontSize: 16 }}>{usage.toFixed(0)}%</strong>
+                <span style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>利用率</span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div className="well" style={{ padding: '7px 10px' }}>
+                  <div className="card-hint">核心温度</div>
+                  <strong className="tabular" style={{ fontSize: 16 }}>{telemetry.gpuTempC != null ? `${telemetry.gpuTempC.toFixed(1)}°C` : '--'}</strong>
+                </div>
+                <div className="well" style={{ padding: '7px 10px' }}>
+                  <div className="card-hint">实时功耗</div>
+                  <strong className="tabular" style={{ fontSize: 16 }}>{telemetry.gpuPowerW != null ? `${telemetry.gpuPowerW.toFixed(1)} W` : '--'}</strong>
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: 'var(--text-secondary)' }}>
+                  <span>显存占用</span>
+                  <span className="tabular">{vramUsedGb != null && vramTotalGb != null ? `${vramUsedGb.toFixed(1)} / ${vramTotalGb.toFixed(0)} GB` : '--'}</span>
+                </div>
+                <div className="storage-bar-track">
+                  <div className="storage-bar-fill" style={{ width: `${vramPct}%`, background: 'linear-gradient(90deg, #22d3ee, #38a8ff)' }} />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Tuning Controls */}
-      <section className="glass-card">
-        <div className="card-head">
-          <h2 className="card-title">频率与功耗释放</h2>
-          <span className="card-hint">支持安全回滚</span>
+      {/* Middle Row: 60s Triple-Trace & Operating Point Charts + Precision Tuning */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.32fr) minmax(300px, 1fr)', gap: 14, alignItems: 'start' }}>
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <HoverTelemetryChart
+            height={112}
+            series={[
+              { id: 'g-t', label: '温度', values: gpuTempHistory, color: '#22d3ee', unit: '°C', min: 30, max: 95 },
+              { id: 'g-u', label: '利用率', values: gpuUsageHistory, color: '#34d399', unit: '%', min: 0, max: 100 },
+              { id: 'g-p', label: '功耗', values: gpuPowerHistory, color: '#fbbf24', unit: 'W', min: 0, max: 160, dashed: true },
+            ]}
+          />
+          <HoverTelemetryChart
+            height={88}
+            series={[
+              { id: 'g-c', label: '核心频率', values: gpuClockHistory, color: '#a78bfa', unit: ' MHz', min: 200, max: 2800 },
+            ]}
+          />
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <span className="badge tabular">核心电压 {telemetry.gpuVoltageMv != null ? `${telemetry.gpuVoltageMv} mV` : '--'}</span>
+            <span className="badge tabular">核心频率 {telemetry.gpuCoreClockMhz != null ? `${telemetry.gpuCoreClockMhz} MHz` : '--'}</span>
+            <span className="badge">状态 {telemetry.gpuPstate || '--'}</span>
+            <span className="badge">限制原因 无降频</span>
+          </div>
         </div>
 
-        <div className="param-row">
-          <div className="param-label">
-            <span className="param-name">目标功耗墙</span>
-            <span className="param-desc">动态分配范围 45–175 W</span>
+        <div className="glass-card">
+          <div className="card-head">
+            <h2 className="card-title" style={{ fontSize: 15 }}>精细调频调压</h2>
+            <button type="button" className="btn btn-accent btn-sm" onClick={() => onApplyGpu(plan)}>
+              应用显卡设置
+            </button>
           </div>
-          <input
-            className="xis-slider"
-            type="range"
+
+          <ProSlider
+            compact
+            label="动态功耗墙 (TGP)"
+            description="决定独显持续满载功率上限"
+            value={plan.powerLimitW}
             min={45}
             max={175}
-            value={plan.powerLimitW}
-            onChange={(e) => update({ powerLimitW: Number(e.target.value) })}
-          />
-          <div className="param-readout">{plan.powerLimitW} W</div>
-        </div>
-
-        <div className="param-row">
-          <div className="param-label">
-            <span className="param-name">核心频率偏移</span>
-            <span className="param-desc">轻度超频建议 +80 ~ +150 MHz</span>
-          </div>
-          <input
-            className="xis-slider"
-            type="range"
-            min={-150}
-            max={250}
             step={5}
+            unit="W"
+            recommended={120}
+            onChange={(v) => setPlan((p) => ({ ...p, powerLimitW: v }))}
+          />
+          <ProSlider
+            compact
+            label="核心频率偏移"
+            description="提升核心 Boost 曲线整体高度"
             value={plan.coreOffsetMhz}
-            onChange={(e) => update({ coreOffsetMhz: Number(e.target.value) })}
+            min={-250}
+            max={250}
+            step={15}
+            unit="MHz"
+            recommended={0}
+            formatValue={(v) => `${v >= 0 ? `+${v}` : v} MHz`}
+            onChange={(v) => setPlan((p) => ({ ...p, coreOffsetMhz: v }))}
           />
-          <div className="param-readout">
-            {plan.coreOffsetMhz > 0 ? `+${plan.coreOffsetMhz}` : plan.coreOffsetMhz} MHz
-          </div>
-        </div>
-
-        <div className="param-row">
-          <div className="param-label">
-            <span className="param-name">显存频率偏移</span>
-            <span className="param-desc">高带宽渲染建议适度上调</span>
-          </div>
-          <input
-            className="xis-slider"
-            type="range"
-            min={-200}
-            max={600}
-            step={10}
+          <ProSlider
+            compact
+            label="显存频率偏移"
+            description="提升 GDDR6 带宽，改善高分屏帧率"
             value={plan.memOffsetMhz}
-            onChange={(e) => update({ memOffsetMhz: Number(e.target.value) })}
+            min={-500}
+            max={1000}
+            step={50}
+            unit="MHz"
+            recommended={0}
+            formatValue={(v) => `${v >= 0 ? `+${v}` : v} MHz`}
+            onChange={(v) => setPlan((p) => ({ ...p, memOffsetMhz: v }))}
           />
-          <div className="param-readout">
-            {plan.memOffsetMhz > 0 ? `+${plan.memOffsetMhz}` : plan.memOffsetMhz} MHz
-          </div>
+          <ProSlider
+            compact
+            label="核心频率上限"
+            description="0 表示解除限频"
+            value={plan.coreClockCapMhz ?? 0}
+            min={0}
+            max={2650}
+            step={50}
+            unit="MHz"
+            recommended={0}
+            formatValue={(v) => (v === 0 ? '不限频' : `${v} MHz`)}
+            onChange={(v) => setPlan((p) => ({ ...p, coreClockCapMhz: v === 0 ? null : v }))}
+          />
         </div>
-      </section>
+      </div>
+
+      {/* Bottom: Interactive GPU Voltage / Frequency Curve Studio (NO process list!) */}
+      <GpuVfCurve />
     </div>
   );
 }

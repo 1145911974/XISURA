@@ -62,4 +62,24 @@ pub struct TelemetrySnapshot {
     pub active_mode: Option<ControlModeId>,
     pub strong_cooling_active: Option<bool>,
     pub refresh_rate_hz: Option<u32>,
+    #[serde(default)]
+    pub cpu_name: Option<String>,
+    #[serde(default)]
+    pub gpu_name: Option<String>,
+    #[serde(default)]
+    pub cpu_logical_cores: Option<u32>,
+    #[serde(default)]
+    pub gpu_voltage_mv: Option<u32>,
+    #[serde(default)]
+    pub gpu_pstate: Option<String>,
+    #[serde(default)]
+    pub system_drive_used_gb: Option<f64>,
+    #[serde(default)]
+    pub system_drive_total_gb: Option<f64>,
+    #[serde(default)]
+    pub all_drives_used_gb: Option<f64>,
+    #[serde(default)]
+    pub all_drives_total_gb: Option<f64>,
+    #[serde(default)]
+    pub device_model: Option<String>,
 }

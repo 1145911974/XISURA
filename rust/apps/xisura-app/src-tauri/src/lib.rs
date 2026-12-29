@@ -347,6 +347,55 @@ fn set_close_behavior(backend: State<'_, Arc<AppBackend>>, behavior: String) {
     backend.runtime_state.lock().unwrap().close_behavior = normalized.to_owned();
 }
 
+#[tauri::command]
+async fn export_diagnostics_json(backend: State<'_, Arc<AppBackend>>) -> Result<String, String> {
+    let ping = backend
+        .coord
+        .execute(HardwareCommand::Ping {
+            operation_id: "diag-ping".into(),
+        })
+        .await;
+    let presets = backend
+        .coord
+        .execute(HardwareCommand::GetPresetCatalog {
+            operation_id: "diag-presets".into(),
+        })
+        .await
+        .preset_catalog
+        .unwrap_or_else(PresetCatalogState::built_in_defaults);
+    let auto_res = backend
+        .coord
+        .execute(HardwareCommand::GetAutomationConfig {
+            operation_id: "diag-auto".into(),
+        })
+        .await;
+    let telemetry = merged_telemetry(&backend);
+    let (active_mode, turbo_tier, strong_cooling, close_behavior) = {
+        let rt = backend.runtime_state.lock().unwrap();
+        (
+            rt.active_mode,
+            rt.turbo_tier,
+            rt.strong_cooling,
+            rt.close_behavior.clone(),
+        )
+    };
+    let payload = serde_json::json!({
+        "app": "XISURA 蛟龙控制台",
+        "version": env!("CARGO_PKG_VERSION"),
+        "backendMode": "Tauri v2 · 隔离只读遥测",
+        "activeMode": active_mode,
+        "turboTier": turbo_tier,
+        "strongCoolingActive": strong_cooling,
+        "closeBehavior": close_behavior,
+        "recoveryNote": ping.recovery_note,
+        "presetCatalogRevision": presets.revision,
+        "presetCount": presets.presets.len(),
+        "automationStatus": auto_res.automation_status,
+        "telemetry": telemetry,
+    });
+    serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())
+}
+
 /// Applies configured close behavior (`destroy` to release WebView2 RAM, `hide`, or `exit`).
 #[tauri::command]
 fn window_close_to_tray(app: AppHandle, backend: State<'_, Arc<AppBackend>>) {
@@ -505,6 +554,7 @@ pub fn run() {
             update_automation,
             release_manual_override,
             set_close_behavior,
+            export_diagnostics_json,
             window_minimize,
             window_toggle_maximize,
             window_close_to_tray,

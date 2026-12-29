@@ -58,6 +58,16 @@ export interface TelemetrySnapshot {
   activeMode: ControlModeId | null;
   strongCoolingActive: boolean | null;
   refreshRateHz: number | null;
+  cpuName?: string | null;
+  gpuName?: string | null;
+  cpuLogicalCores?: number | null;
+  gpuVoltageMv?: number | null;
+  gpuPstate?: string | null;
+  systemDriveUsedGb?: number | null;
+  systemDriveTotalGb?: number | null;
+  allDrivesUsedGb?: number | null;
+  allDrivesTotalGb?: number | null;
+  deviceModel?: string | null;
 }
 
 export interface FanCurvePoint {

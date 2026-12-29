@@ -147,6 +147,7 @@ impl HardwareProvider for MockHardwareProvider {
             } else {
                 60
             }),
+            ..Default::default()
         })
     }
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { bridge } from './api/bridge';
 import { BackgroundLayer } from './components/BackgroundLayer';
 import { DynamicIsland, type IslandNotice } from './components/DynamicIsland';
+import { ALL_QUICK_KEYS, QuickMenuEditorModal } from './components/QuickMenuEditorModal';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
 import { AutomationPage } from './pages/AutomationPage';
@@ -16,6 +17,7 @@ import {
   type BootstrapPayload,
   type ControlModeId,
   type ControlPageId,
+  type ModePreset,
   type QuickSettingKey,
   type TurboBranchTier,
 } from './types/contracts';
@@ -30,6 +32,43 @@ const VALID_PAGES: ControlPageId[] = [
   'settings',
 ];
 const VALID_MODES: ControlModeId[] = ['office', 'gaming', 'turbo', 'custom1', 'custom2', 'custom3'];
+const QUICK_STORAGE_KEY = 'xisura.quickMenu.visible.v2';
+const MAX_HISTORY = 32;
+
+function loadQuickKeys(): QuickSettingKey[] {
+  try {
+    const raw = window.localStorage.getItem(QUICK_STORAGE_KEY);
+    if (!raw) return ALL_QUICK_KEYS.slice(0, 9);
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return ALL_QUICK_KEYS.slice(0, 9);
+    const valid = parsed.filter((k): k is QuickSettingKey => ALL_QUICK_KEYS.includes(k as QuickSettingKey));
+    return valid.length ? valid.slice(0, 9) : ALL_QUICK_KEYS.slice(0, 9);
+  } catch {
+    return ALL_QUICK_KEYS.slice(0, 9);
+  }
+}
+
+interface TelemetryHistories {
+  cpuTemp: Array<number | null>;
+  cpuUsage: Array<number | null>;
+  gpuTemp: Array<number | null>;
+  gpuUsage: Array<number | null>;
+  gpuPower: Array<number | null>;
+  gpuClock: Array<number | null>;
+  cpuFan: Array<number | null>;
+  gpuFan: Array<number | null>;
+}
+
+const pushHist = (arr: Array<number | null>, val: number | null) =>
+  [...arr.slice(-(MAX_HISTORY - 1)), val];
+
+function seedNullable(val: number | null, count: number, wobble = 0): Array<number | null> {
+  if (val == null) return Array<number | null>(count).fill(null);
+  return Array.from({ length: count }, (_, i) => {
+    const delta = wobble > 0 ? Math.sin(i * 0.55) * wobble : 0;
+    return Math.round((val + delta) * 10) / 10;
+  });
+}
 
 export default function App() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
@@ -39,14 +78,28 @@ export default function App() {
   const urlMode = VALID_MODES.includes(params.get('mode') as ControlModeId)
     ? (params.get('mode') as ControlModeId)
     : null;
+  const initialHeroView = params.get('view') === 'radar' ? 'radar' : 'logo';
+  const initialAdvancedOpen = params.get('advanced') === '1';
 
   const [boot, setBoot] = useState<BootstrapPayload | null>(null);
   const [page, setPage] = useState<ControlPageId>(initialPage);
   const [activeMode, setActiveMode] = useState<ControlModeId>(urlMode ?? 'office');
   const [turboTier, setTurboTier] = useState<TurboBranchTier>('extreme');
   const [overrideSceneId, setOverrideSceneId] = useState<string | null>(null);
-  const [cpuHist, setCpuHist] = useState<Array<number | null>>([]);
-  const [gpuHist, setGpuHist] = useState<Array<number | null>>([]);
+  const [visibleQuickKeys, setVisibleQuickKeys] = useState<QuickSettingKey[]>(loadQuickKeys);
+  const [globalQuickEditorOpen, setGlobalQuickEditorOpen] = useState(false);
+
+  const [hist, setHist] = useState<TelemetryHistories>({
+    cpuTemp: [],
+    cpuUsage: [],
+    gpuTemp: [],
+    gpuUsage: [],
+    gpuPower: [],
+    gpuClock: [],
+    cpuFan: [],
+    gpuFan: [],
+  });
+
   const [notice, setNotice] = useState<IslandNotice | null>(
     params.get('toast') === '1'
       ? { id: 1, title: '强冷散热 · 已开启', detail: '双风扇已拉高至全速散热', tone: 'ok' }
@@ -58,6 +111,21 @@ export default function App() {
     setNotice({ id: nextNoticeId.current++, title, detail, tone });
   }, []);
 
+  // Keyboard shortcuts Ctrl+1..7
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        const idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < VALID_PAGES.length) {
+          e.preventDefault();
+          setPage(VALID_PAGES[idx]);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   useEffect(() => {
     let alive = true;
     void bridge.getBootstrap().then((data) => {
@@ -66,8 +134,18 @@ export default function App() {
       const modeToUse = urlMode ?? data.activeMode;
       setActiveMode(modeToUse);
       setTurboTier(data.turboTier);
-      setCpuHist(Array.from({ length: 18 }, (_, i) => (data.telemetry.cpuTempC ?? 50) + Math.sin(i * 0.6) * 2.2));
-      setGpuHist(Array.from({ length: 18 }, (_, i) => (data.telemetry.gpuTempC ?? 44) + Math.cos(i * 0.5) * 1.4));
+      const t = data.telemetry;
+      // Genuine null-safe seeding: never fabricate 50°C when sensor reports null!
+      setHist({
+        cpuTemp: seedNullable(t.cpuTempC, 18, 1.4),
+        cpuUsage: seedNullable(t.cpuUsagePercent, 18, 3.2),
+        gpuTemp: seedNullable(t.gpuTempC, 18, 1.1),
+        gpuUsage: seedNullable(t.gpuUsagePercent, 18, 2.5),
+        gpuPower: seedNullable(t.gpuPowerW, 18, 2.0),
+        gpuClock: seedNullable(t.gpuCoreClockMhz, 18, 45),
+        cpuFan: seedNullable(t.cpuFanRpm, 18, 40),
+        gpuFan: seedNullable(t.gpuFanRpm, 18, 40),
+      });
       if (data.recoveryNote) {
         notify('已从上次状态自动恢复', data.recoveryNote, 'info');
       }
@@ -89,8 +167,16 @@ export default function App() {
     const timer = window.setInterval(() => {
       void bridge.getTelemetry().then((snap) => {
         setBoot((prev) => (prev ? { ...prev, telemetry: snap } : prev));
-        setCpuHist((h) => [...h.slice(-27), snap.cpuTempC]);
-        setGpuHist((h) => [...h.slice(-27), snap.gpuTempC]);
+        setHist((h) => ({
+          cpuTemp: pushHist(h.cpuTemp, snap.cpuTempC),
+          cpuUsage: pushHist(h.cpuUsage, snap.cpuUsagePercent),
+          gpuTemp: pushHist(h.gpuTemp, snap.gpuTempC),
+          gpuUsage: pushHist(h.gpuUsage, snap.gpuUsagePercent),
+          gpuPower: pushHist(h.gpuPower, snap.gpuPowerW),
+          gpuClock: pushHist(h.gpuClock, snap.gpuCoreClockMhz),
+          cpuFan: pushHist(h.cpuFan, snap.cpuFanRpm),
+          gpuFan: pushHist(h.gpuFan, snap.gpuFanRpm),
+        }));
       });
     }, 1000);
     return () => window.clearInterval(timer);
@@ -114,6 +200,16 @@ export default function App() {
   }`;
   const activePreset = boot.presetCatalog.presets[presetKey] ?? Object.values(boot.presetCatalog.presets)[0];
 
+  const handleSaveQuickKeys = (next: QuickSettingKey[]) => {
+    setVisibleQuickKeys(next);
+    try {
+      window.localStorage.setItem(QUICK_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    notify('快捷菜单已更新', `当前显示 ${next.length} 项快捷控制`, 'ok');
+  };
+
   // Mode switches intentionally suppress Dynamic Island for instant zero-stutter feedback
   const handleSelectMode = (mode: ControlModeId) => {
     setActiveMode(mode);
@@ -128,6 +224,21 @@ export default function App() {
     void bridge.applyTurboBranch(tier);
   };
 
+  const handleApplyPreset = (preset: ModePreset) => {
+    setActiveMode(preset.key.mode);
+    if (preset.turboTier) setTurboTier(preset.turboTier);
+    setOverrideSceneId(null);
+    void bridge.setMode(preset.key.mode);
+    notify('已载入预设', preset.name, 'ok');
+  };
+
+  const handleSavePreset = (preset: ModePreset) => {
+    void bridge.savePreset(preset).then((presetCatalog) => {
+      setBoot((prev) => (prev ? { ...prev, presetCatalog } : prev));
+      notify('预设已保存', `${preset.name} 已写入本地目录`, 'ok');
+    });
+  };
+
   const handleToggleQuick = (key: QuickSettingKey) => {
     const nextVal = !boot.quickSettings.values[key];
     void bridge.setQuickSetting(key, nextVal).then((qs) => {
@@ -137,6 +248,8 @@ export default function App() {
               ...prev,
               quickSettings: qs,
               strongCoolingActive: key === 'strongCooling' ? nextVal : prev.strongCoolingActive,
+              automationConfig: key === 'autoSchedule' ? { ...prev.automationConfig, enabled: nextVal } : prev.automationConfig,
+              automationStatus: key === 'autoSchedule' ? { ...prev.automationStatus, enabled: nextVal } : prev.automationStatus,
             }
           : prev,
       );
@@ -154,10 +267,33 @@ export default function App() {
     });
   };
 
+  const handleToggleAutomation = () => {
+    const nextCfg = { ...boot.automationConfig, enabled: !boot.automationConfig.enabled };
+    void bridge.updateAutomation(nextCfg);
+    setBoot((prev) =>
+      prev
+        ? {
+            ...prev,
+            automationConfig: nextCfg,
+            automationStatus: { ...prev.automationStatus, enabled: nextCfg.enabled },
+            quickSettings: { values: { ...prev.quickSettings.values, autoSchedule: nextCfg.enabled } },
+          }
+        : prev,
+    );
+    notify(nextCfg.enabled ? '自适应模式 · 已开启' : '自适应模式 · 已暂停', undefined, nextCfg.enabled ? 'ok' : 'info');
+  };
+
   return (
     <div className="app-shell">
       <BackgroundLayer asset={activeBg} />
-      <TitleBar version={boot.appVersion} activeModeLabel={MODE_META[activeMode].label} />
+      <TitleBar
+        version={boot.appVersion}
+        activeModeLabel={MODE_META[activeMode].label}
+        showMiniTelemetry={page !== 'home'}
+        cpuTempC={boot.telemetry.cpuTempC}
+        gpuTempC={boot.telemetry.gpuTempC}
+        cpuFanRpm={boot.telemetry.cpuFanRpm}
+      />
       <DynamicIsland notice={notice} onDismiss={() => setNotice(null)} />
 
       <Sidebar
@@ -165,6 +301,7 @@ export default function App() {
         onSelect={setPage}
         backendMode={boot.backendMode}
         strongCooling={boot.strongCoolingActive}
+        deviceModel={boot.telemetry.deviceModel}
       />
 
       <main className="content">
@@ -173,13 +310,23 @@ export default function App() {
             activeMode={activeMode}
             turboTier={turboTier}
             strongCooling={boot.strongCoolingActive}
+            automationEnabled={boot.automationConfig.enabled}
+            automationReason={boot.automationStatus.lastDecision?.reason ?? (boot.automationConfig.enabled ? '正在监控负载与热余量' : '自动调度未开启')}
             telemetry={boot.telemetry}
-            cpuTempHistory={cpuHist}
-            gpuTempHistory={gpuHist}
+            cpuTempHistory={hist.cpuTemp}
+            cpuUsageHistory={hist.cpuUsage}
+            gpuTempHistory={hist.gpuTemp}
+            gpuUsageHistory={hist.gpuUsage}
+            cpuFanHistory={hist.cpuFan}
+            gpuFanHistory={hist.gpuFan}
             quickSettings={boot.quickSettings}
+            visibleQuickKeys={visibleQuickKeys}
+            initialHeroView={initialHeroView}
+            onSaveQuickKeys={handleSaveQuickKeys}
             onSelectMode={handleSelectMode}
             onSelectTurboTier={handleSelectTurboTier}
             onToggleQuick={handleToggleQuick}
+            onToggleAutomation={handleToggleAutomation}
           />
         )}
         {page === 'performance' && (
@@ -187,15 +334,17 @@ export default function App() {
             key={presetKey}
             activeMode={activeMode}
             activePreset={activePreset}
+            presetCatalog={boot.presetCatalog}
+            telemetry={boot.telemetry}
+            cpuTempHistory={hist.cpuTemp}
+            cpuUsageHistory={hist.cpuUsage}
+            initialAdvancedOpen={initialAdvancedOpen}
             onApplyCpu={(plan) => {
               void bridge.applyCpuTuning(plan);
               notify('CPU 参数已应用', `SPL ${plan.splWatts}W / SPPT ${plan.spptWatts}W / ${plan.tempLimitC}°C`, 'ok');
             }}
-            onSavePreset={(preset) => {
-              void bridge.savePreset(preset).then((presetCatalog) => {
-                setBoot((prev) => (prev ? { ...prev, presetCatalog } : prev));
-              });
-            }}
+            onApplyPreset={handleApplyPreset}
+            onSavePreset={handleSavePreset}
           />
         )}
         {page === 'gpu' && (
@@ -203,15 +352,17 @@ export default function App() {
             key={presetKey}
             telemetry={boot.telemetry}
             activePreset={activePreset}
+            presetCatalog={boot.presetCatalog}
+            gpuTempHistory={hist.gpuTemp}
+            gpuUsageHistory={hist.gpuUsage}
+            gpuPowerHistory={hist.gpuPower}
+            gpuClockHistory={hist.gpuClock}
             onApplyGpu={(plan) => {
               void bridge.applyGpuTuning(plan);
               notify('显卡参数已应用', `功耗墙 ${plan.powerLimitW}W`, 'ok');
             }}
-            onSavePreset={(preset) => {
-              void bridge.savePreset(preset).then((presetCatalog) => {
-                setBoot((prev) => (prev ? { ...prev, presetCatalog } : prev));
-              });
-            }}
+            onApplyPreset={handleApplyPreset}
+            onSavePreset={handleSavePreset}
           />
         )}
         {page === 'fan' && (
@@ -219,6 +370,7 @@ export default function App() {
             key={presetKey}
             activeMode={activeMode}
             activePreset={activePreset}
+            presetCatalog={boot.presetCatalog}
             telemetry={boot.telemetry}
             strongCooling={boot.strongCoolingActive}
             onToggleStrongCooling={(enabled) => {
@@ -234,6 +386,8 @@ export default function App() {
               void bridge.applyFanPlan(plan);
               notify('风扇方案已应用', plan.mode === 'curve' ? '自定义曲线已生效' : '模式已更新', 'ok');
             }}
+            onApplyPreset={handleApplyPreset}
+            onSavePreset={handleSavePreset}
           />
         )}
         {page === 'lighting' && (
@@ -241,16 +395,21 @@ export default function App() {
             key={presetKey}
             activeMode={activeMode}
             activePreset={activePreset}
+            presetCatalog={boot.presetCatalog}
             onApplyLighting={(plan) => {
               void bridge.applyLighting(plan);
               notify('灯光已更新', `亮度 ${plan.brightnessPercent}%`, 'ok');
             }}
+            onApplyPreset={handleApplyPreset}
+            onSavePreset={handleSavePreset}
           />
         )}
         {page === 'automation' && (
           <AutomationPage
             config={boot.automationConfig}
             status={boot.automationStatus}
+            activeMode={activeMode}
+            telemetry={boot.telemetry}
             onUpdateConfig={(cfg) => {
               void bridge.updateAutomation(cfg);
               setBoot((prev) =>
@@ -259,6 +418,7 @@ export default function App() {
                       ...prev,
                       automationConfig: cfg,
                       automationStatus: { ...prev.automationStatus, enabled: cfg.enabled, strategy: cfg.strategy },
+                      quickSettings: { values: { ...prev.quickSettings.values, autoSchedule: cfg.enabled } },
                     }
                   : prev,
               );
@@ -280,10 +440,19 @@ export default function App() {
             backgrounds={boot.backgrounds}
             selectedSceneId={activeBg.sceneId}
             onSelectBackground={setOverrideSceneId}
+            onOpenQuickEditor={() => setGlobalQuickEditorOpen(true)}
             onNotify={notify}
           />
         )}
       </main>
+
+      {globalQuickEditorOpen && (
+        <QuickMenuEditorModal
+          visibleKeys={visibleQuickKeys}
+          onSave={handleSaveQuickKeys}
+          onClose={() => setGlobalQuickEditorOpen(false)}
+        />
+      )}
     </div>
   );
 }

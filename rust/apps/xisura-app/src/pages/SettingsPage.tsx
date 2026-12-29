@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { bridge } from '../api/bridge';
-import type { BackgroundAssetDescriptor, TelemetrySnapshot } from '../types/contracts';
+import { type BackgroundAssetDescriptor, type TelemetrySnapshot } from '../types/contracts';
 
 interface SettingsPageProps {
   version: string;
@@ -9,12 +9,10 @@ interface SettingsPageProps {
   backgrounds: BackgroundAssetDescriptor[];
   selectedSceneId: string;
   onSelectBackground: (sceneId: string) => void;
+  onOpenQuickEditor: () => void;
   onNotify: (title: string, detail?: string, tone?: 'info' | 'ok' | 'error') => void;
 }
 
-/**
- * Clean 2-column Bento Settings layout (ZERO card-in-card nesting, right-sized controls).
- */
 export function SettingsPage({
   version,
   backendMode,
@@ -22,161 +20,182 @@ export function SettingsPage({
   backgrounds,
   selectedSceneId,
   onSelectBackground,
+  onOpenQuickEditor,
   onNotify,
 }: SettingsPageProps) {
-  const [trayMode, setTrayMode] = useState<'destroy' | 'hide' | 'exit'>('destroy');
-  const [autoStart, setAutoStart] = useState(true);
-  const [powerLink, setPowerLink] = useState('auto');
-  const [refreshLink, setRefreshLink] = useState('240-60');
+  const [closeMode, setCloseMode] = useState<'destroy' | 'hide' | 'exit'>('destroy');
+  const [refreshHz, setRefreshHz] = useState<240 | 60>(telemetry.refreshRateHz === 60 ? 60 : 240);
+  const [powerPlan, setPowerPlan] = useState('balanced');
+  const [osdEnabled, setOsdEnabled] = useState(true);
+  const [diagPreview, setDiagPreview] = useState<string | null>(null);
+
+  const handleCloseMode = (next: 'destroy' | 'hide' | 'exit') => {
+    setCloseMode(next);
+    void bridge.setCloseBehavior(next);
+    onNotify(
+      '关闭行为已更新',
+      next === 'destroy' ? '关闭窗口销毁 WebView2 驻留托盘' : next === 'hide' ? '关闭窗口隐藏至托盘' : '关闭窗口直接退出',
+      'ok',
+    );
+  };
+
+  const handleExportDiag = async () => {
+    const json = await bridge.exportDiagnosticsJson();
+    setDiagPreview(json);
+    try {
+      await navigator.clipboard.writeText(json);
+      onNotify('诊断 JSON 已复制', '可直接粘贴排查或保存为文件', 'ok');
+    } catch {
+      onNotify('诊断 JSON 已生成', '已在下方展示快照内容', 'info');
+    }
+  };
 
   return (
     <div className="page-stack">
       <div className="page-header">
         <div>
-          <h1 className="page-title">系统设置</h1>
-          <p className="page-subtitle">应用行为 · 显示与电源联动 · 静态背景切换（后期可全量替换为程序化背景）</p>
+          <h1 className="page-title">系统设置 · 诊断</h1>
+          <p className="page-subtitle">扁平 Bento 布局 · 硬件身份、托盘驻留策略、显示联动与静态场景预览</p>
         </div>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => onNotify('诊断信息已就绪', `版本 v${version} · 独立隔离模式`, 'ok')}
-        >
-          测试灵动岛通知
+        <button type="button" className="btn btn-accent" onClick={() => void handleExportDiag()}>
+          导出诊断 JSON
         </button>
       </div>
 
-      {/* Top Row: Runtime Overview & Battery Health (flat bento metrics, no nested cards!) */}
-      <section className="grid-2">
+      {/* Flat Non-Nested 2-Column Bento Grid */}
+      <div className="grid-2" style={{ alignItems: 'start' }}>
         <div className="glass-card">
-          <div className="card-head">
-            <h2 className="card-title">运行总览</h2>
-            <span className="titlebar-tag">v{version}</span>
+          <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 4 }}>硬件身份与服务健康</h2>
+          <div className="setting-row">
+            <span className="setting-row-title">设备型号</span>
+            <span className="badge">{telemetry.deviceModel || 'MECHREVO 蛟龙 16 Pro'}</span>
           </div>
           <div className="setting-row">
-            <span className="setting-row-title">后端架构</span>
-            <span className="card-hint">纯 Rust Service + Tauri v2</span>
-          </div>
-          <div className="setting-row">
-            <span className="setting-row-title">运行模式</span>
-            <span className="card-hint">{backendMode}</span>
-          </div>
-          <div className="setting-row">
-            <span className="setting-row-title">背景渲染层</span>
-            <span className="card-hint">静态 PNG 抽象层（待替换）</span>
-          </div>
-        </div>
-
-        <div className="glass-card">
-          <div className="card-head">
-            <h2 className="card-title">电池与健康状态</h2>
-            <span className="card-hint">{telemetry.acPowerConnected === false ? '电池放电' : '交流供电'}</span>
-          </div>
-          <div className="setting-row">
-            <span className="setting-row-title">当前电量</span>
-            <strong>{telemetry.batteryPercent ?? '--'}%</strong>
-          </div>
-          <div className="setting-row">
-            <span className="setting-row-title">电池健康度 (估测)</span>
-            <strong>
-              {telemetry.batteryHealthPercent ? `${telemetry.batteryHealthPercent.toFixed(1)}%` : '待接 WMI 详读'}
-            </strong>
-          </div>
-          <div className="setting-row">
-            <span className="setting-row-title">满充 / 设计容量</span>
-            <span className="card-hint">
-              {telemetry.batteryFullMwh && telemetry.batteryDesignMwh
-                ? `${(telemetry.batteryFullMwh / 1000).toFixed(1)} / ${(telemetry.batteryDesignMwh / 1000).toFixed(1)} Wh`
-                : '并行只读模式未读取'}
+            <span className="setting-row-title">处理器 / 显卡</span>
+            <span className="card-hint" style={{ textAlign: 'right' }}>
+              {(telemetry.cpuName || 'Ryzen 7 7745HX').replace('AMD ', '')} · {(telemetry.gpuName || 'RTX 4070').replace('NVIDIA GeForce ', '')}
             </span>
           </div>
-        </div>
-      </section>
-
-      {/* Bottom Row: App Behavior + Display/Power Linkage */}
-      <section className="grid-2">
-        <div className="glass-card">
-          <div className="card-head">
-            <h2 className="card-title">应用行为与托盘驻留</h2>
+          <div className="setting-row">
+            <span className="setting-row-title">控制台版本</span>
+            <span className="badge accent">Tauri v2 · v{version}</span>
           </div>
           <div className="setting-row">
-            <div className="setting-row-copy">
-              <span className="setting-row-title">开机自启动</span>
-              <span className="setting-row-desc">静默启动至系统托盘</span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={autoStart}
-              className={`toggle ${autoStart ? 'on' : ''}`}
-              onClick={() => setAutoStart((v) => !v)}
-            />
-          </div>
-          <div className="setting-row">
-            <div className="setting-row-copy">
-              <span className="setting-row-title">关闭窗口时行为</span>
-              <span className="setting-row-desc">销毁窗口可释放 WebView2 内存（常驻约 15 MB）</span>
-            </div>
-            <select
-              className="xis-select"
-              aria-label="托盘驻留规则"
-              value={trayMode}
-              onChange={(e) => {
-                const next = e.target.value as 'destroy' | 'hide' | 'exit';
-                setTrayMode(next);
-                void bridge.setCloseBehavior(next);
-              }}
-            >
-              <option value="destroy">销毁窗口并留托盘</option>
-              <option value="hide">仅隐藏窗口</option>
-              <option value="exit">直接退出</option>
-            </select>
+            <span className="setting-row-title">后端运行模式</span>
+            <span className="badge ok">{backendMode}</span>
           </div>
         </div>
 
         <div className="glass-card">
-          <div className="card-head">
-            <h2 className="card-title">显示与电源联动</h2>
+          <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 4 }}>电池健康与电源诊断</h2>
+          <div className="setting-row">
+            <span className="setting-row-title">当前电量 / 供电</span>
+            <span className="tabular" style={{ fontWeight: 600 }}>
+              {telemetry.batteryPercent != null ? `${telemetry.batteryPercent}%` : '--'} · {telemetry.acPowerConnected ? 'AC 交流供电' : '电池供电'}
+            </span>
           </div>
           <div className="setting-row">
-            <div className="setting-row-copy">
-              <span className="setting-row-title">屏幕刷新率联动</span>
-              <span className="setting-row-desc">按供电或模式切换刷新率</span>
-            </div>
-            <select
-              className="xis-select"
-              aria-label="屏幕刷新率联动"
-              value={refreshLink}
-              onChange={(e) => setRefreshLink(e.target.value)}
-            >
-              <option value="240-60">插电 240Hz / 电池 60Hz</option>
-              <option value="keep">保持系统当前设置</option>
-            </select>
+            <span className="setting-row-title">电池健康度估算</span>
+            <span className="badge ok tabular">
+              {telemetry.batteryHealthPercent != null ? `${telemetry.batteryHealthPercent.toFixed(1)}%` : '隔离只读模式待接入'}
+            </span>
           </div>
           <div className="setting-row">
-            <div className="setting-row-copy">
-              <span className="setting-row-title">Windows 电源管理</span>
-              <span className="setting-row-desc">跟随性能模式调整系统电源计划</span>
-            </div>
-            <select
-              className="xis-select"
-              aria-label="Windows 电源管理"
-              value={powerLink}
-              onChange={(e) => setPowerLink(e.target.value)}
-            >
-              <option value="auto">随模式自动联动</option>
-              <option value="manual">仅手动调节</option>
-            </select>
+            <span className="setting-row-title">设计容量 / 满充容量</span>
+            <span className="card-hint tabular">
+              {telemetry.batteryDesignMwh != null && telemetry.batteryFullMwh != null
+                ? `${(telemetry.batteryDesignMwh / 1000).toFixed(1)} Wh / ${(telemetry.batteryFullMwh / 1000).toFixed(1)} Wh`
+                : '需 WMI 电池报表权限'}
+            </span>
+          </div>
+          <div className="setting-row">
+            <span className="setting-row-title">快捷菜单布局</span>
+            <button type="button" className="btn btn-sm" onClick={onOpenQuickEditor}>
+              自定义快捷项
+            </button>
           </div>
         </div>
-      </section>
 
-      {/* Static Background Plate Picker (Single replacement seam until procedural backgrounds are built) */}
-      <section className="glass-card">
-        <div className="card-head">
-          <div className="card-title-row">
-            <h2 className="card-title">静态背景贴图预览（暂代）</h2>
-            <span className="card-hint">后期完成程序化背景后将统一替换 BackgroundLayer.tsx</span>
+        <div className="glass-card">
+          <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 4 }}>显示与电源联动</h2>
+          <div className="setting-row">
+            <div className="setting-row-copy">
+              <span className="setting-row-title">屏幕刷新率</span>
+              <span className="setting-row-desc">高帧率或续航模式快速切换</span>
+            </div>
+            <div className="seg-group">
+              <button type="button" className={`seg-btn ${refreshHz === 240 ? 'active' : ''}`} onClick={() => setRefreshHz(240)}>240 Hz</button>
+              <button type="button" className={`seg-btn ${refreshHz === 60 ? 'active' : ''}`} onClick={() => setRefreshHz(60)}>60 Hz</button>
+            </div>
           </div>
+          <div className="setting-row">
+            <div className="setting-row-copy">
+              <span className="setting-row-title">Windows 电源计划</span>
+              <span className="setting-row-desc">控制操作系统调度策略</span>
+            </div>
+            <select className="xis-select" value={powerPlan} onChange={(e) => setPowerPlan(e.target.value)} style={{ minWidth: 120 }}>
+              <option value="saver">节能</option>
+              <option value="balanced">平衡</option>
+              <option value="high">高性能</option>
+              <option value="ultimate">卓越性能</option>
+            </select>
+          </div>
+          <div className="setting-row">
+            <div className="setting-row-copy">
+              <span className="setting-row-title">系统 OSD 提示</span>
+              <span className="setting-row-desc">切换 Fn/模式时显示桌面提示</span>
+            </div>
+            <button type="button" className={`toggle ${osdEnabled ? 'on' : ''}`} onClick={() => setOsdEnabled((v) => !v)} />
+          </div>
+        </div>
+
+        <div className="glass-card">
+          <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 4 }}>托盘驻留规则</h2>
+          <p className="card-hint" style={{ margin: '0 0 12px', lineHeight: 1.45 }}>
+            点击关闭按钮时的默认行为。推荐「销毁窗口驻留托盘」以释放 WebView2 内存，Rust 核心进程仅占约 40 MB。
+          </p>
+          <div className="seg-group" style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}>
+            <button type="button" className={`seg-btn ${closeMode === 'destroy' ? 'active' : ''}`} onClick={() => handleCloseMode('destroy')}>
+              销毁驻留 (~40M)
+            </button>
+            <button type="button" className={`seg-btn ${closeMode === 'hide' ? 'active' : ''}`} onClick={() => handleCloseMode('hide')}>
+              隐藏瞬开
+            </button>
+            <button type="button" className={`seg-btn ${closeMode === 'exit' ? 'active' : ''}`} onClick={() => handleCloseMode('exit')}>
+              直接退出
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {diagPreview && (
+        <div className="glass-card">
+          <div className="card-head" style={{ marginBottom: 8 }}>
+            <h2 className="card-title" style={{ fontSize: 14 }}>诊断快照 JSON</h2>
+            <button type="button" className="btn btn-sm" onClick={() => setDiagPreview(null)}>收起</button>
+          </div>
+          <pre
+            className="well"
+            style={{
+              margin: 0,
+              padding: 12,
+              fontSize: 11,
+              fontFamily: 'var(--font-mono)',
+              maxHeight: 200,
+              overflow: 'auto',
+              color: '#cbd5e1',
+            }}
+          >
+            {diagPreview}
+          </pre>
+        </div>
+      )}
+
+      {/* Swappable 9-Plate Static Background Gallery */}
+      <div className="glass-card">
+        <div className="card-head" style={{ marginBottom: 10 }}>
+          <h2 className="card-title" style={{ fontSize: 14.5 }}>静态背景场景预览（9 套原图）</h2>
+          <span className="card-hint">隔离在 BackgroundLayer.tsx · 后续可单文件无缝替换为程序化引擎</span>
         </div>
         <div className="plate-grid">
           {backgrounds.map((bg) => (
@@ -186,12 +205,12 @@ export function SettingsPage({
               className={`plate-thumb ${selectedSceneId === bg.sceneId ? 'active' : ''}`}
               onClick={() => onSelectBackground(bg.sceneId)}
             >
-              <img src={`./${bg.assetPath}`} alt={bg.displayName} loading="lazy" />
+              <img src={`./${bg.assetPath}`} alt={bg.displayName} />
               <span className="plate-thumb-label">{bg.displayName}</span>
             </button>
           ))}
         </div>
-      </section>
+      </div>
     </div>
   );
 }

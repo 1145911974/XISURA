@@ -1,165 +1,198 @@
 import { useState } from 'react';
+import { ColorWheel } from '../components/ColorWheel';
+import { KeyboardDeckPreview } from '../components/KeyboardDeckPreview';
+import { PagePresetToolbar } from '../components/PagePresetToolbar';
+import { ProSlider } from '../components/ProSlider';
 import {
   MODE_META,
   type ControlModeId,
   type KeyboardEffect,
   type KeyboardLightingPlan,
   type ModePreset,
+  type PresetCatalogState,
 } from '../types/contracts';
-import { KineticIcon } from '../components/KineticIcon';
 
 interface LightingPageProps {
   activeMode: ControlModeId;
   activePreset: ModePreset;
+  presetCatalog: PresetCatalogState;
   onApplyLighting: (plan: KeyboardLightingPlan) => void;
+  onApplyPreset: (preset: ModePreset) => void;
+  onSavePreset: (preset: ModePreset) => void;
 }
 
-const SWATCHES = ['#38a8ff', '#ff7a18', '#ff2438', '#2ee89a', '#b666ff', '#e2e8f0'];
+const BRIGHTNESS_PRESETS = [
+  { label: '关闭', value: 0 },
+  { label: '低', value: 30 },
+  { label: '中', value: 65 },
+  { label: '高', value: 100 },
+];
 
-export function LightingPage({ activeMode, activePreset, onApplyLighting }: LightingPageProps) {
-  const [plan, setPlan] = useState<KeyboardLightingPlan>(activePreset.lighting);
-  const accent = plan.followModeAccent ? MODE_META[activeMode].accent : plan.colorHex;
+export function LightingPage({
+  activeMode,
+  activePreset,
+  presetCatalog,
+  onApplyLighting,
+  onApplyPreset,
+  onSavePreset,
+}: LightingPageProps) {
+  const [plan, setPlan] = useState<KeyboardLightingPlan>(() => ({ ...activePreset.lighting }));
+  const [speed, setSpeed] = useState<number>(1.0);
 
-  const update = (patch: Partial<KeyboardLightingPlan>) => {
-    setPlan((prev) => ({ ...prev, ...patch }));
-  };
+  const effectiveHex = plan.followModeAccent ? MODE_META[activeMode].accent : plan.colorHex;
 
   return (
     <div className="page-stack">
       <div className="page-header">
         <div>
-          <h1 className="page-title">灯光管理</h1>
-          <p className="page-subtitle">键盘 RGB 背光 · 蛟龙背板灯（与当前模式主题色联动）</p>
+          <h1 className="page-title">灯光管理 · RGB</h1>
+          <p className="page-subtitle">全尺寸键盘背光实时模拟、HSV 调色盘与 A 面标志联动</p>
         </div>
-        <button type="button" className="btn primary" onClick={() => onApplyLighting({ ...plan, colorHex: accent })}>
-          应用灯光设置
-        </button>
+        <PagePresetToolbar
+          activePreset={activePreset}
+          presetCatalog={presetCatalog}
+          onApplyPreset={(p) => {
+            setPlan({ ...p.lighting });
+            onApplyPreset(p);
+          }}
+          onSaveCurrent={() => onSavePreset({ ...activePreset, lighting: { ...plan } })}
+          onRestoreRecommended={() => setPlan({ ...activePreset.lighting })}
+        />
       </div>
 
-      {/* Live Preview Deck */}
-      <section className="glass-card" style={{ padding: '22px 24px' }}>
-        <div
-          style={{
-            height: 112,
-            borderRadius: 12,
-            border: `1px solid ${plan.effect === 'off' ? 'rgba(255,255,255,0.1)' : accent}`,
-            background:
-              plan.effect === 'off'
-                ? 'rgba(5,7,11,0.8)'
-                : `radial-gradient(ellipse at center, ${accent}44 0%, rgba(7,10,16,0.85) 75%)`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 24,
-            transition: 'all 0.3s ease',
-          }}
-        >
-          <KineticIcon name="kb-backlight" size={32} active={plan.effect !== 'off'} />
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 15, fontWeight: 600 }}>实时灯效预览</div>
-            <div className="card-hint">
-              {plan.effect === 'off' ? '已关闭背光' : `亮度 ${plan.brightnessPercent}% · ${accent.toUpperCase()}`}
+      {/* Top: Full Interactive Laptop Keyboard Deck Preview */}
+      <KeyboardDeckPreview
+        colorHex={effectiveHex}
+        brightnessPercent={plan.brightnessPercent}
+        effect={plan.effect}
+        speed={speed}
+        lidLogoEnabled={plan.lidLogoEnabled}
+      />
+
+      {/* Bottom: 3-Column Studio Deck */}
+      <div className="grid-3">
+        {/* Col 1: Effect & Brightness */}
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+          <div>
+            <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 10 }}>灯效与亮度</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 7, marginBottom: 14 }}>
+              {([
+                ['static', '静态常亮'],
+                ['breathing', '呼吸律动'],
+                ['wave', '彩虹波浪'],
+                ['off', '关闭背光'],
+              ] as Array<[KeyboardEffect, string]>).map(([id, lbl]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`btn ${plan.effect === id ? 'btn-accent' : ''}`}
+                  onClick={() => setPlan((p) => ({ ...p, effect: id }))}
+                >
+                  {lbl}
+                </button>
+              ))}
             </div>
-          </div>
-          <KineticIcon name="lid-logo" size={32} active={plan.lidLogoEnabled} />
-        </div>
-      </section>
 
-      <section className="glass-card">
-        <div className="setting-row">
-          <div className="setting-row-copy">
-            <span className="setting-row-title">键盘灯效模式</span>
-            <span className="setting-row-desc">MI/16 硬件背光控制</span>
+            <div style={{ marginBottom: 10 }}>
+              <div className="card-hint" style={{ marginBottom: 6 }}>快捷亮度档位</div>
+              <div className="seg-group" style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                {BRIGHTNESS_PRESETS.map((bp) => (
+                  <button
+                    key={bp.label}
+                    type="button"
+                    className={`seg-btn ${Math.abs(plan.brightnessPercent - bp.value) <= 10 ? 'active' : ''}`}
+                    onClick={() => setPlan((p) => ({ ...p, brightnessPercent: bp.value }))}
+                  >
+                    {bp.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <ProSlider
+              compact
+              label="灯效速度"
+              value={speed}
+              min={0.5}
+              max={2.0}
+              step={0.1}
+              unit="×"
+              recommended={1.0}
+              formatValue={(v) => `${v.toFixed(1)}×`}
+              onChange={setSpeed}
+            />
           </div>
-          <div className="seg-group">
-            {([
-              ['static', '常亮'],
-              ['breathing', '呼吸'],
-              ['wave', '流光'],
-              ['off', '关闭'],
-            ] as Array<[KeyboardEffect, string]>).map(([eff, label]) => (
-              <button
-                key={eff}
-                type="button"
-                className={`seg-btn ${plan.effect === eff ? 'active' : ''}`}
-                onClick={() => update({ effect: eff })}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+
+          <button type="button" className="btn btn-accent" style={{ width: '100%' }} onClick={() => onApplyLighting({ ...plan, colorHex: effectiveHex })}>
+            应用灯光方案
+          </button>
         </div>
 
-        <div className="setting-row">
-          <div className="setting-row-copy">
-            <span className="setting-row-title">跟随当前模式主题色</span>
-            <span className="setting-row-desc">切换办公/游戏/狂飙/自定义时自动同步颜色</span>
+        {/* Col 2: Interactive Color Wheel & Swatches */}
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+          <div className="card-head" style={{ marginBottom: 0 }}>
+            <h2 className="card-title" style={{ fontSize: 14.5 }}>灯光颜色工作室</h2>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setPlan((p) => ({ ...p, followModeAccent: false, colorHex: MODE_META[activeMode].accent }))}
+            >
+              恢复模式色
+            </button>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={plan.followModeAccent}
-            className={`toggle ${plan.followModeAccent ? 'on' : ''}`}
-            onClick={() => update({ followModeAccent: !plan.followModeAccent })}
+          <ColorWheel
+            colorHex={effectiveHex}
+            onChange={(hex) => setPlan((p) => ({ ...p, followModeAccent: false, colorHex: hex }))}
           />
         </div>
 
-        <div className="setting-row">
-          <div className="setting-row-copy">
-            <span className="setting-row-title">自定义色板</span>
-            <span className="setting-row-desc">关闭跟随模式色后可直接指定主色</span>
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {SWATCHES.map((hex) => (
-              <button
-                key={hex}
-                type="button"
-                aria-label={`选择颜色 ${hex}`}
-                style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: '50%',
-                  background: hex,
-                  border: accent === hex ? '2px solid #fff' : '1px solid rgba(255,255,255,0.2)',
-                  cursor: 'pointer',
-                  boxShadow: accent === hex ? `0 0 10px ${hex}` : 'none',
-                }}
-                onClick={() => update({ colorHex: hex, followModeAccent: false })}
-              />
-            ))}
-          </div>
-        </div>
+        {/* Col 3: A-Lid Logo & Auto-Restore Rules */}
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <h2 className="card-title" style={{ fontSize: 14.5, marginBottom: 4 }}>标志与恢复策略</h2>
 
-        <div className="param-row">
-          <div className="param-label">
-            <span className="param-name">背光亮度</span>
-            <span className="param-desc">MI/18 分级调节</span>
+          <div className="setting-row">
+            <div className="setting-row-copy">
+              <span className="setting-row-title">A 面背板标志</span>
+              <span className="setting-row-desc">独立控制顶盖 XISURA 灯效</span>
+            </div>
+            <button
+              type="button"
+              className={`toggle ${plan.lidLogoEnabled ? 'on' : ''}`}
+              aria-pressed={plan.lidLogoEnabled}
+              onClick={() => setPlan((p) => ({ ...p, lidLogoEnabled: !p.lidLogoEnabled }))}
+            />
           </div>
-          <input
-            className="xis-slider"
-            type="range"
-            min={0}
-            max={100}
-            value={plan.brightnessPercent}
-            onChange={(e) => update({ brightnessPercent: Number(e.target.value) })}
-          />
-          <div className="param-readout">{plan.brightnessPercent}%</div>
-        </div>
 
-        <div className="setting-row">
-          <div className="setting-row-copy">
-            <span className="setting-row-title">A 面背板灯</span>
-            <span className="setting-row-desc">独立控制机身外盖 XISURA 标识灯效</span>
+          <div className="setting-row">
+            <div className="setting-row-copy">
+              <span className="setting-row-title">跟随模式主题色</span>
+              <span className="setting-row-desc">切换办公 / 游戏 / 狂飙自动同步</span>
+            </div>
+            <button
+              type="button"
+              className={`toggle ${plan.followModeAccent ? 'on' : ''}`}
+              aria-pressed={plan.followModeAccent}
+              onClick={() => setPlan((p) => ({ ...p, followModeAccent: !p.followModeAccent }))}
+            />
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={plan.lidLogoEnabled}
-            className={`toggle ${plan.lidLogoEnabled ? 'on' : ''}`}
-            onClick={() => update({ lidLogoEnabled: !plan.lidLogoEnabled })}
-          />
+
+          <div className="setting-row">
+            <div className="setting-row-copy">
+              <span className="setting-row-title">系统启动时恢复</span>
+              <span className="setting-row-desc">开机后自动写入上次灯效配置</span>
+            </div>
+            <span className="badge ok">自动</span>
+          </div>
+
+          <div className="setting-row" style={{ borderBottom: 'none' }}>
+            <div className="setting-row-copy">
+              <span className="setting-row-title">睡眠唤醒后恢复</span>
+              <span className="setting-row-desc">防止 EC 复位导致背光熄灭</span>
+            </div>
+            <span className="badge ok">自动</span>
+          </div>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

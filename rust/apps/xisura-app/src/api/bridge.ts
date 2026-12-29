@@ -147,6 +147,16 @@ function sampleSimTelemetry(): TelemetrySnapshot {
     activeMode: sim.activeMode,
     strongCoolingActive: sim.strongCooling,
     refreshRateHz: sim.quickSettings.values.highRefresh ? 240 : 60,
+    cpuName: 'AMD Ryzen 7 7745HX',
+    gpuName: 'NVIDIA GeForce RTX 4070 Laptop GPU',
+    cpuLogicalCores: 16,
+    gpuVoltageMv: sim.activeMode === 'turbo' ? 995 : sim.activeMode === 'gaming' ? 910 : 725,
+    gpuPstate: sim.activeMode === 'office' ? 'P8' : 'P0',
+    systemDriveUsedGb: 248.6,
+    systemDriveTotalGb: 476.0,
+    allDrivesUsedGb: 834.2,
+    allDrivesTotalGb: 1407.5,
+    deviceModel: 'MECHREVO 蛟龙 16 Pro',
   };
 }
 
@@ -272,5 +282,22 @@ export const bridge = {
   },
   async setCloseBehavior(behavior: 'destroy' | 'hide' | 'exit'): Promise<void> {
     if (isTauri()) await invoke('set_close_behavior', { behavior });
+  },
+  async exportDiagnosticsJson(): Promise<string> {
+    if (isTauri()) return invoke<string>('export_diagnostics_json');
+    return JSON.stringify(
+      {
+        app: 'XISURA 蛟龙控制台',
+        version: '2.0.0-alpha.1',
+        backendMode: '浏览器预览模式（独立隔离）',
+        activeMode: sim.activeMode,
+        turboTier: sim.turboTier,
+        strongCoolingActive: sim.strongCooling,
+        telemetry: sampleSimTelemetry(),
+        presetCatalogRevision: sim.presetCatalog.revision,
+      },
+      null,
+      2,
+    );
   },
 };
