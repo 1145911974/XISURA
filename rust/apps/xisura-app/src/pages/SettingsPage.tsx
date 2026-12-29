@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { bridge } from '../api/bridge';
 import type { BackgroundAssetDescriptor, TelemetrySnapshot } from '../types/contracts';
 
 interface SettingsPageProps {
@@ -119,7 +120,11 @@ export function SettingsPage({
               className="xis-select"
               aria-label="托盘驻留规则"
               value={trayMode}
-              onChange={(e) => setTrayMode(e.target.value as 'destroy' | 'hide' | 'exit')}
+              onChange={(e) => {
+                const next = e.target.value as 'destroy' | 'hide' | 'exit';
+                setTrayMode(next);
+                void bridge.setCloseBehavior(next);
+              }}
             >
               <option value="destroy">销毁窗口并留托盘</option>
               <option value="hide">仅隐藏窗口</option>

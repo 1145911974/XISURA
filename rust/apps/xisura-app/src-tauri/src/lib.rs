@@ -25,6 +25,7 @@ struct UiRuntimeState {
     active_mode: ControlModeId,
     turbo_tier: TurboBranchTier,
     strong_cooling: bool,
+    close_behavior: String,
     recovery_note: Option<String>,
 }
 
@@ -336,11 +337,32 @@ fn window_toggle_maximize(app: AppHandle) {
     }
 }
 
-/// Destroys the WebView2 window to release RAM while keeping the Rust tray alive.
 #[tauri::command]
-fn window_close_to_tray(app: AppHandle) {
-    if let Some(win) = app.get_webview_window("main") {
-        let _ = win.destroy();
+fn set_close_behavior(backend: State<'_, Arc<AppBackend>>, behavior: String) {
+    let normalized = match behavior.as_str() {
+        "hide" => "hide",
+        "exit" => "exit",
+        _ => "destroy",
+    };
+    backend.runtime_state.lock().unwrap().close_behavior = normalized.to_owned();
+}
+
+/// Applies configured close behavior (`destroy` to release WebView2 RAM, `hide`, or `exit`).
+#[tauri::command]
+fn window_close_to_tray(app: AppHandle, backend: State<'_, Arc<AppBackend>>) {
+    let mode = backend.runtime_state.lock().unwrap().close_behavior.clone();
+    match mode.as_str() {
+        "exit" => app.exit(0),
+        "hide" => {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.hide();
+            }
+        }
+        _ => {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.destroy();
+            }
+        }
     }
 }
 
@@ -371,6 +393,7 @@ pub fn run() {
             active_mode: ControlModeId::Office,
             turbo_tier: TurboBranchTier::Extreme,
             strong_cooling: false,
+            close_behavior: "destroy".to_owned(),
             recovery_note: None,
         }),
     });
@@ -447,10 +470,24 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Destroy WebView2 window instead of exiting so tray stays resident at ~15 MB RAM.
+            // Honor configured close behavior (default: destroy WebView2 to release RAM while keeping tray).
             if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.destroy();
+                let mode = window
+                    .app_handle()
+                    .try_state::<Arc<AppBackend>>()
+                    .map(|b| b.runtime_state.lock().unwrap().close_behavior.clone())
+                    .unwrap_or_else(|| "destroy".to_owned());
+                match mode.as_str() {
+                    "exit" => {}
+                    "hide" => {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                    _ => {
+                        api.prevent_close();
+                        let _ = window.destroy();
+                    }
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -467,6 +504,7 @@ pub fn run() {
             save_preset,
             update_automation,
             release_manual_override,
+            set_close_behavior,
             window_minimize,
             window_toggle_maximize,
             window_close_to_tray,

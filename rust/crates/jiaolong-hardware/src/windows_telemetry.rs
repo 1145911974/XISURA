@@ -4,7 +4,7 @@ use jiaolong_contracts::{
 };
 use std::process::Command;
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use sysinfo::{Disks, System};
 
 /// Real, read-only Windows telemetry reader.
@@ -13,6 +13,7 @@ pub struct WindowsReadOnlyTelemetryReader {
     sys: Mutex<System>,
     disks: Mutex<Disks>,
     include_nvidia_smi: bool,
+    gpu_cache: Mutex<(Option<Instant>, GpuSample)>,
 }
 
 impl Default for WindowsReadOnlyTelemetryReader {
@@ -31,6 +32,7 @@ impl WindowsReadOnlyTelemetryReader {
             sys: Mutex::new(sys),
             disks: Mutex::new(disks),
             include_nvidia_smi,
+            gpu_cache: Mutex::new((None, GpuSample::default())),
         }
     }
 
@@ -63,7 +65,7 @@ impl WindowsReadOnlyTelemetryReader {
 
         let (ac_power_connected, battery_percent) = read_power_status();
         let gpu = if self.include_nvidia_smi {
-            read_nvidia_smi()
+            self.read_gpu_cached()
         } else {
             GpuSample::default()
         };
@@ -114,9 +116,21 @@ impl WindowsReadOnlyTelemetryReader {
             ],
         }
     }
+
+    fn read_gpu_cached(&self) -> GpuSample {
+        let mut cache = self.gpu_cache.lock().unwrap();
+        if let Some(ts) = cache.0 {
+            if ts.elapsed() < Duration::from_secs(2) {
+                return cache.1.clone();
+            }
+        }
+        let sample = read_nvidia_smi();
+        *cache = (Some(Instant::now()), sample.clone());
+        sample
+    }
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct GpuSample {
     temp_c: Option<f64>,
     usage_percent: Option<f64>,
@@ -127,12 +141,18 @@ struct GpuSample {
 }
 
 fn read_nvidia_smi() -> GpuSample {
-    let output = Command::new("nvidia-smi")
-        .args([
-            "--query-gpu=temperature.gpu,utilization.gpu,power.draw,memory.used,memory.total,clocks.current.graphics",
-            "--format=csv,noheader,nounits",
-        ])
-        .output();
+    let mut cmd = Command::new("nvidia-smi");
+    cmd.args([
+        "--query-gpu=temperature.gpu,utilization.gpu,power.draw,memory.used,memory.total,clocks.current.graphics",
+        "--format=csv,noheader,nounits",
+    ]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let output = cmd.output();
     let Ok(out) = output else {
         return GpuSample::default();
     };

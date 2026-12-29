@@ -270,4 +270,7 @@ export const bridge = {
   async windowCloseToTray(): Promise<void> {
     if (isTauri()) await invoke('window_close_to_tray');
   },
+  async setCloseBehavior(behavior: 'destroy' | 'hide' | 'exit'): Promise<void> {
+    if (isTauri()) await invoke('set_close_behavior', { behavior });
+  },
 };
