@@ -114,6 +114,19 @@ export function HomeHero({
 
       {/* Wave Logo / 5-Axis Radar (left=144.5, top=108, 320×320) */}
       <div style={{ position: 'absolute', left: 144.5, top: 108, width: 320, height: 320 }}>
+        {/* SoftBackground radial glow behind New Wave Logo */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: -44,
+            borderRadius: '50%',
+            background: `radial-gradient(circle, rgba(${meta.rgb}, 0.24) 0%, rgba(${meta.rgb}, 0.06) 46%, transparent 72%)`,
+            opacity: view === 'logo' ? 1 : 0,
+            transition: 'opacity 0.34s ease, background 0.45s ease',
+            pointerEvents: 'none',
+          }}
+        />
         <div
           style={{
             position: 'relative',

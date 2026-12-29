@@ -415,7 +415,11 @@ export function HomePage({
 
         <div className={`mode-cell-v1 has-sub ${activeMode === 'turbo' ? 'active' : ''}`}>
           <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('turbo')}>
-            <KineticIcon name="mode-turbo" size={36} active={activeMode === 'turbo'} />
+            <KineticIcon
+              name={activeMode === 'turbo' ? (turboTier === 'quiet' ? 'mode-turbo-quiet' : 'mode-turbo-extreme') : 'mode-turbo'}
+              size={36}
+              active={activeMode === 'turbo'}
+            />
             <span style={{ fontSize: 18, fontWeight: 600 }}>狂飙</span>
           </button>
           {activeMode === 'turbo' && (
@@ -449,7 +453,11 @@ export function HomePage({
             className="mode-cell-main-btn"
             onClick={() => onSelectMode(isCustomActive ? activeMode : 'custom1')}
           >
-            <KineticIcon name="mode-custom1" size={36} active={isCustomActive} />
+            <KineticIcon
+              name={activeMode === 'custom2' ? 'mode-custom2' : activeMode === 'custom3' ? 'mode-custom3' : isCustomActive ? 'mode-custom1' : 'mode-custom'}
+              size={36}
+              active={isCustomActive}
+            />
             <span style={{ fontSize: 18, fontWeight: 600 }}>自定义</span>
           </button>
           {isCustomActive && (

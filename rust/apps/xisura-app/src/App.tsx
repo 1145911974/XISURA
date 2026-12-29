@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { bridge } from './api/bridge';
 import { BackgroundLayer } from './components/BackgroundLayer';
 import { DynamicIsland, type IslandNotice } from './components/DynamicIsland';
@@ -96,21 +96,21 @@ export default function App() {
     ),
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const updateScale = () => {
-      const w = viewportRef.current?.clientWidth || document.documentElement.clientWidth || window.innerWidth;
-      const h = viewportRef.current?.clientHeight || document.documentElement.clientHeight || window.innerHeight;
+      const w = document.documentElement.clientWidth || window.innerWidth;
+      const h = document.documentElement.clientHeight || window.innerHeight;
       if (w > 0 && h > 0) setStageScale(Math.min(w / 1672, h / 1045));
     };
     updateScale();
     const ro = new ResizeObserver(updateScale);
-    if (viewportRef.current) ro.observe(viewportRef.current);
+    ro.observe(document.documentElement);
     window.addEventListener('resize', updateScale);
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', updateScale);
     };
-  }, []);
+  }, [boot]);
 
   const [hist, setHist] = useState<TelemetryHistories>({
     cpuTemp: [],

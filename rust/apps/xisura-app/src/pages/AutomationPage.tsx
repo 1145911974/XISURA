@@ -145,7 +145,9 @@ export function AutomationPage({
           </div>
 
           {/* Arrow */}
-          <div style={{ display: 'grid', placeItems: 'center', fontSize: 22, color: 'var(--accent)' }}>→</div>
+          <div style={{ display: 'grid', placeItems: 'center' }}>
+            <img src="./Automation/DecisionArrow.png" alt="" width={36} height={34} style={{ objectFit: 'contain' }} />
+          </div>
 
           {/* Candidate Mode */}
           <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid var(--accent)', padding: '12px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6 }}>
@@ -167,27 +169,27 @@ export function AutomationPage({
 
           {/* Power */}
           <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid rgba(255,255,255,0.16)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 4px' }}>
-            <KineticIcon name="keep-awake" size={24} active={!!telemetry.acPowerConnected} />
+            <img src="./Automation/DecisionPower.png" alt="" width={34} height={36} style={{ objectFit: 'contain' }} />
             <strong style={{ fontSize: 14 }}>{telemetry.acPowerConnected ? '交流电' : '电池'}</strong>
           </div>
 
           {/* CPU */}
           <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid rgba(255,255,255,0.16)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '8px 4px' }} className="tabular">
-            <KineticIcon name="cpu" size={22} active />
+            <img src="./Automation/DecisionCpu.png" alt="" width={34} height={36} style={{ objectFit: 'contain' }} />
             <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)' }}>CPU</span>
             <strong style={{ fontSize: 16.5 }}>{telemetry.cpuUsagePercent != null ? `${telemetry.cpuUsagePercent.toFixed(0)}%` : '--'}</strong>
           </div>
 
           {/* GPU */}
           <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid rgba(255,255,255,0.16)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '8px 4px' }} className="tabular">
-            <KineticIcon name="gpu-chip" size={22} active />
+            <img src="./Automation/DecisionGpu.png" alt="" width={34} height={36} style={{ objectFit: 'contain' }} />
             <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)' }}>GPU</span>
             <strong style={{ fontSize: 16.5 }}>{telemetry.gpuUsagePercent != null ? `${telemetry.gpuUsagePercent.toFixed(0)}%` : '--'}</strong>
           </div>
 
           {/* Thermal */}
           <div style={{ borderRadius: 11, background: 'rgba(11,14,22,0.78)', border: '1.5px solid rgba(255,255,255,0.16)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '8px 4px' }} className="tabular">
-            <KineticIcon name="fan-blade" size={22} active />
+            <img src="./Automation/DecisionThermal.png" alt="" width={34} height={36} style={{ objectFit: 'contain' }} />
             <span style={{ fontSize: 12.5, color: 'rgba(229,233,240,0.72)' }}>EMA 温度</span>
             <strong style={{ fontSize: 16.5 }}>{telemetry.cpuTempC != null ? `${telemetry.cpuTempC.toFixed(0)}°C` : '--'}</strong>
           </div>
@@ -240,8 +242,8 @@ export function AutomationPage({
                 </span>
                 <span style={{ display: 'grid', placeItems: 'center' }}>
                   <KineticIcon
-                    name={s.id === 'quietFirst' ? 'keep-awake' : s.id === 'balanced' ? 'automation' : 'mode-turbo'}
-                    size={38}
+                    name={s.id === 'quietFirst' ? 'strategy-quiet' : s.id === 'balanced' ? 'strategy-balanced' : 'strategy-response'}
+                    size={44}
                     active={active}
                   />
                 </span>
@@ -295,13 +297,13 @@ export function AutomationPage({
           </div>
 
           {([
-            ['office', '办公', 'mode-office', '已引用', true],
-            ['game', '游戏', 'mode-gaming', '已引用', true],
-            ['turbo', '狂飙', 'mode-turbo', '热条件待验证', false],
-          ] as const).map(([key, label, icon, badgeText, ok]) => (
+            ['office', '办公', './Automation/TargetOffice.png', '已引用', true],
+            ['game', '游戏', './Automation/TargetGame.png', '已引用', true],
+            ['turbo', '狂飙', './Automation/TargetTurbo.png', '热条件待验证', false],
+          ] as const).map(([key, label, iconSrc, badgeText, ok]) => (
             <div key={key} style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: 20, height: 64, alignItems: 'center' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '38px 66px 1fr', gap: 10, alignItems: 'center' }}>
-                <KineticIcon name={icon} size={28} active />
+              <div style={{ display: 'grid', gridTemplateColumns: '42px 66px 1fr', gap: 10, alignItems: 'center' }}>
+                <img src={iconSrc} alt="" width={40} height={34} style={{ objectFit: 'contain' }} />
                 <span style={{ fontSize: 17, fontWeight: 600 }}>{label}</span>
                 <select
                   className="xis-select"
@@ -334,22 +336,26 @@ export function AutomationPage({
                   color: ok ? '#68B87D' : 'rgba(229,233,240,0.72)',
                 }}
               >
-                <span
-                  style={{
-                    width: 18,
-                    height: 18,
-                    borderRadius: '50%',
-                    background: ok ? '#68B87D' : 'rgba(255,255,255,0.16)',
-                    color: ok ? '#18271B' : '#fff',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    display: 'grid',
-                    placeItems: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  {ok ? '✓' : 'i'}
-                </span>
+                {ok ? (
+                  <span
+                    style={{
+                      width: 18,
+                      height: 18,
+                      borderRadius: '50%',
+                      background: '#68B87D',
+                      color: '#18271B',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      display: 'grid',
+                      placeItems: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    ✓
+                  </span>
+                ) : (
+                  <img src="./Automation/InlineInfo.png" alt="" width={22} height={22} style={{ objectFit: 'contain', flexShrink: 0 }} />
+                )}
                 <span>{badgeText}</span>
               </div>
             </div>
@@ -381,18 +387,18 @@ export function AutomationPage({
             </div>
           ) : (
             <>
-              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '32px 104px 1fr', gap: 12, alignItems: 'center' }}>
-                <KineticIcon name="mode-gaming" size={24} active />
+              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 104px 1fr', gap: 12, alignItems: 'center' }}>
+                <img src="./Automation/TargetGame.png" alt="" width={36} height={30} style={{ objectFit: 'contain' }} />
                 <span style={{ fontSize: 16.5, fontWeight: 600 }}>进入游戏</span>
                 <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>GPU ≥ 45% 或温度 ≥ {downTemp}°C 持续 {holdSec}s</span>
               </div>
-              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '32px 104px 1fr', gap: 12, alignItems: 'center' }}>
-                <KineticIcon name="mode-turbo" size={24} active />
+              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 104px 1fr', gap: 12, alignItems: 'center' }}>
+                <img src="./Automation/TargetTurbo.png" alt="" width={36} height={30} style={{ objectFit: 'contain' }} />
                 <span style={{ fontSize: 16.5, fontWeight: 600 }}>进入狂飙</span>
                 <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>CPU ≥ {upTemp}°C 且交流电供电持续 {holdSec}s</span>
               </div>
-              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '32px 104px 1fr', gap: 12, alignItems: 'center' }}>
-                <KineticIcon name="mode-office" size={24} active />
+              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 104px 1fr', gap: 12, alignItems: 'center' }}>
+                <img src="./Automation/ConditionReturn.png" alt="" width={34} height={34} style={{ objectFit: 'contain' }} />
                 <span style={{ fontSize: 16.5, fontWeight: 600 }}>回到办公</span>
                 <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>双核心负载低于 20% 且温度 &lt; {downTemp}°C</span>
               </div>
@@ -405,8 +411,14 @@ export function AutomationPage({
             style={{ width: '100%', height: 48, borderRadius: 10, padding: '0 14px', justifyContent: 'space-between', fontSize: 16 }}
             onClick={() => setRulesExpanded((v) => !v)}
           >
-            <span>应用规则与决策记录</span>
-            <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>{rulesExpanded ? '收起 ⌃' : '展开 ⌄'}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
+              <img src="./Automation/RulesDocument.png" alt="" width={26} height={28} style={{ objectFit: 'contain' }} />
+              应用规则与决策记录
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>
+              {rulesExpanded ? '收起' : '展开'}
+              <img src="./Automation/SelectorChevron.png" alt="" width={20} height={18} style={{ objectFit: 'contain', transform: rulesExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+            </span>
           </button>
 
           {rulesExpanded && (

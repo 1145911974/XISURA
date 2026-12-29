@@ -94,7 +94,7 @@ export function GpuPage({
 
       {/* Row 1 (286px, 1.38fr | 1fr): GpuRouteDiagram | GPU 概览 */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.38fr 1fr', gap: 16, height: 286 }}>
-        <GpuRouteDiagram currentMode="hybrid" configuredMode={muxMode} onSelectMode={setMuxMode} />
+        <GpuRouteDiagram currentMode="hybrid" configuredMode={muxMode} gpuName={telemetry.gpuName} onSelectMode={setMuxMode} />
 
         {/* Exact GPU 概览 card matching GpuWorkspaceV2.xaml 532×260 canvas */}
         <div className="glass-card" style={{ height: 286, padding: 0, borderRadius: 16, overflow: 'hidden', position: 'relative' }}>
@@ -227,14 +227,30 @@ export function GpuPage({
                   <span style={{ color: '#45C8FF' }}>mV</span>
                 </div>
               </div>
-              <HoverTelemetryChart
-                height={122}
-                showLegend={false}
-                yTicks={['3000', '1500', '0']}
-                series={[
-                  { id: 'gc', label: '核心频率', values: gpuClockHistory, color: '#FF244F', unit: ' MHz', min: 0, max: 3000 },
-                ]}
-              />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 30px', alignItems: 'stretch', gap: 4 }}>
+                <HoverTelemetryChart
+                  height={122}
+                  showLegend={false}
+                  yTicks={['3000', '1500', '0']}
+                  series={[
+                    { id: 'gc', label: '核心频率', values: gpuClockHistory, color: '#FF244F', unit: ' MHz', min: 0, max: 3000 },
+                    {
+                      id: 'gv',
+                      label: '核心电压',
+                      values: gpuClockHistory.map(() => telemetry.gpuVoltageMv ?? null),
+                      color: '#45C8FF',
+                      unit: ' mV',
+                      min: 600,
+                      max: 1400,
+                    },
+                  ]}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontSize: 9.5, color: 'rgba(69,200,255,0.78)', lineHeight: 1 }} className="tabular">
+                  <span>1400</span>
+                  <span>1000</span>
+                  <span>600</span>
+                </div>
+              </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'rgba(255,255,255,0.52)', paddingLeft: 24 }}>
                 <span>24 秒前</span>
                 <span>现在</span>

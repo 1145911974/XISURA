@@ -4,6 +4,7 @@ import { KineticIcon } from './KineticIcon';
 interface GpuRouteDiagramProps {
   currentMode: MuxMode;
   configuredMode: MuxMode;
+  gpuName?: string | null;
   onSelectMode: (mode: MuxMode) => void;
 }
 
@@ -13,15 +14,39 @@ const MODE_LABEL: Record<MuxMode, string> = {
   integrated: '核显模式',
 };
 
+const GREEN = '#5BED63';
+const RED = '#FF5058';
+const CYAN = '#2FE0F5';
+
+function routeGeometry(sourceY: number, targetY: number, endpointX: number, singleHybrid: boolean): string {
+  const trunkY = singleHybrid ? targetY : sourceY;
+  return `M 144,${sourceY} L 190,${sourceY} C 226,${sourceY} 254,${trunkY} 286,${trunkY} C 320,${trunkY} 344,${targetY} 378,${targetY} L ${endpointX},${targetY}`;
+}
+
+function transferGeometry(mergeY: number): string {
+  return `M 144,36.5 L 190,36.5 C 226,36.5 254,${mergeY} 286,${mergeY}`;
+}
+
+function compactGpuName(name?: string | null): string {
+  if (!name) return 'NVIDIA';
+  return name.replace(/NVIDIA GeForce /i, '').replace(/ Laptop GPU/i, '').trim();
+}
+
 /**
- * 1:1 GpuRouteDiagram.xaml (height 286px, 150px | 1px | 1fr, padding 18px, ZERO nested ".well" boxes):
- * - Left: ONLY 2 buttons (混合输出, 独显直连, each 49px height) + 当前生效模式 / 已设置模式
- * - Right: Top active display strip (105px) + 1px divider + bottom SVG routing topology (131px)
+ * Exact 1:1 port of release108 GpuRouteDiagram.xaml + GpuRouteDiagram.xaml.cs (763 × 286):
+ * - Left 150px: 混合输出 (49px) / 独显直连 (49px) + 当前生效模式 / 已设置模式
+ * - Right top 105px: ActiveDisplaysHost with real LaptopNeutralFrame.png + WallpaperForest.png clipped screen
+ * - Right bottom 131px: TopologyHost with real NvidiaEyeWhite.svg / AmdArrow.svg source nodes & S-curve Bezier route
  */
-export function GpuRouteDiagram({ currentMode, configuredMode, onSelectMode }: GpuRouteDiagramProps) {
+export function GpuRouteDiagram({ currentMode, configuredMode, gpuName, onSelectMode }: GpuRouteDiagramProps) {
   const pending = currentMode !== configuredMode;
-  const igpuActive = configuredMode === 'hybrid' || configuredMode === 'integrated';
-  const dgpuActive = configuredMode === 'hybrid' || configuredMode === 'discrete';
+  const isHybrid = currentMode === 'hybrid';
+  const activeColor = isHybrid ? RED : GREEN;
+  const sourceY = isHybrid ? 94.5 : 36.5;
+  const targetY = 65.5;
+  const endpointX = 409.5;
+  const routePath = routeGeometry(sourceY, targetY, endpointX, isHybrid);
+  const transferPath = transferGeometry(targetY);
 
   return (
     <div
@@ -32,7 +57,7 @@ export function GpuRouteDiagram({ currentMode, configuredMode, onSelectMode }: G
         borderRadius: 16,
         display: 'grid',
         gridTemplateColumns: '150px 1px 1fr',
-        columnGap: 14,
+        columnGap: 11,
         alignItems: 'stretch',
       }}
     >
@@ -47,13 +72,12 @@ export function GpuRouteDiagram({ currentMode, configuredMode, onSelectMode }: G
             borderRadius: 8,
             fontSize: 16,
             fontWeight: 600,
-            justifyContent: 'flex-start',
-            paddingLeft: 14,
+            justifyContent: 'center',
             gap: 10,
           }}
           onClick={() => onSelectMode('hybrid')}
         >
-          <KineticIcon name="gpu" size={20} active={configuredMode === 'hybrid'} />
+          <KineticIcon name="mux-hybrid" size={22} active={configuredMode === 'hybrid'} />
           混合输出
         </button>
 
@@ -66,27 +90,26 @@ export function GpuRouteDiagram({ currentMode, configuredMode, onSelectMode }: G
             borderRadius: 8,
             fontSize: 16,
             fontWeight: 600,
-            justifyContent: 'flex-start',
-            paddingLeft: 14,
+            justifyContent: 'center',
             gap: 10,
           }}
           onClick={() => onSelectMode('discrete')}
         >
-          <KineticIcon name="gpu-chip" size={20} active={configuredMode === 'discrete'} />
+          <KineticIcon name="mux-discrete" size={22} active={configuredMode === 'discrete'} />
           独显直连
         </button>
 
-        <div style={{ display: 'grid', gridTemplateRows: '1fr 1px 1fr', padding: '0 8px' }}>
+        <div style={{ display: 'grid', gridTemplateRows: '1fr 1px 1fr', margin: '0 11px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 }}>
-            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.72)' }}>当前生效模式</span>
-            <strong style={{ fontSize: 16, fontWeight: 700, color: currentMode === 'hybrid' ? '#FF5058' : '#5BED63' }}>
+            <span style={{ fontSize: 11, opacity: 0.84 }}>当前生效模式</span>
+            <strong style={{ fontSize: 16, fontWeight: 700, color: activeColor }}>
               {MODE_LABEL[currentMode]}
             </strong>
           </div>
           <div style={{ background: 'rgba(255,255,255,0.14)' }} />
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 }}>
-            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.72)' }}>已设置模式</span>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontSize: 11, opacity: 0.84 }}>已设置模式</span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <strong style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent)' }}>
                 {MODE_LABEL[configuredMode]}
               </strong>
@@ -98,96 +121,101 @@ export function GpuRouteDiagram({ currentMode, configuredMode, onSelectMode }: G
 
       <div style={{ background: 'rgba(255,255,255,0.14)' }} />
 
-      {/* Right: Top Active Display Strip + 1px divider + Bottom Routing Topology (ZERO nested .well!) */}
-      <div style={{ display: 'grid', gridTemplateRows: '100px 1px 1fr', rowGap: 6, alignItems: 'center' }}>
-        {/* Active Display Cards Strip */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '0 6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div
-              style={{
-                width: 82,
-                height: 54,
-                borderRadius: 6,
-                border: '2px solid #2FE0F5',
-                background: 'linear-gradient(135deg, rgba(47,224,245,0.22), rgba(10,16,28,0.85))',
-                display: 'grid',
-                placeItems: 'center',
-                fontSize: 10,
-                fontWeight: 600,
-                color: '#fff',
-              }}
-            >
-              16&quot; 内屏
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span style={{ fontSize: 13.5, fontWeight: 600, color: '#fff' }}>内置显示器 · 主屏</span>
-              <span className="tabular" style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.72)' }}>2560 × 1600 · 240 Hz</span>
-              <span style={{ fontSize: 10.5, color: '#6ee7b7' }}>
-                {dgpuActive && !igpuActive ? '由 RTX 独显直出' : '由核显合成输出'}
-              </span>
-            </div>
-          </div>
+      {/* Right: Top ActiveDisplaysHost (105px) + 1px divider + Bottom TopologyHost (131px) */}
+      <div style={{ display: 'grid', gridTemplateRows: '105px 11px 131px', paddingLeft: 3 }}>
+        {/* Active Display Card matching BuildDisplayCard */}
+        <div
+          style={{
+            height: 99,
+            margin: '3px 0',
+            borderRadius: 10,
+            border: `1.5px solid ${isHybrid ? 'rgba(255,80,88,0.63)' : 'rgba(91,237,99,0.63)'}`,
+            background: 'rgba(11, 14, 22, 0.82)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '5px 16px',
+            gap: 16,
+          }}
+        >
+          {/* Authentic LaptopNeutralFrame.png with clipped WallpaperForest.png */}
+          <svg viewBox="0 0 120 80" width="132" height="86" style={{ display: 'block', flexShrink: 0 }}>
+            <defs>
+              <clipPath id="laptop-screen-cut">
+                <rect x="20.2" y="9.3" width="79.5" height="43.1" />
+              </clipPath>
+            </defs>
+            <image href="./GpuRoute/LaptopNeutralFrame.png" x="0" y="0" width="120" height="80" preserveAspectRatio="none" />
+            <image href="./GpuRoute/WallpaperForest.png" x="20.2" y="9.3" width="79.5" height="43.1" preserveAspectRatio="xMidYMid slice" clipPath="url(#laptop-screen-cut)" />
+          </svg>
 
-          <div style={{ height: 48, width: 1, background: 'rgba(255,255,255,0.1)' }} />
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.62)' }}>外接 HDMI / Type-C</span>
-            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.45)' }}>未检测到外接显示器</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+            <span style={{ fontSize: 13.5, fontWeight: 600, color: '#fff' }}>主屏 · 笔记本内屏</span>
+            <span style={{ fontSize: 11, fontWeight: 500, color: activeColor }}>
+              {isHybrid ? '混合输出 · dGPU ↝ iGPU' : 'dGPU 扫描输出'}
+            </span>
+            <span className="tabular" style={{ fontSize: 14.5, fontWeight: 600, color: '#fff' }}>2560 × 1600</span>
+            <span style={{ fontSize: 10.5, opacity: 0.72 }}>内接显示 · 内置屏幕</span>
           </div>
         </div>
 
-        <div style={{ background: 'rgba(255,255,255,0.14)' }} />
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <div style={{ width: '100%', height: 1, background: 'rgba(255,255,255,0.14)' }} />
+        </div>
 
-        {/* Routing Topology SVG directly on the card surface */}
-        <svg viewBox="0 0 544 131" style={{ width: '100%', height: 131, display: 'block' }} aria-label="MUX 显示输出链路拓扑">
-          <path
-            d="M150 32 C192 32, 192 66, 228 66"
-            fill="none"
-            stroke={igpuActive ? '#FF5058' : 'rgba(255,255,255,0.14)'}
-            strokeWidth={igpuActive ? 2.6 : 1.5}
-            className={igpuActive ? 'mux-flow-active' : undefined}
-          />
-          <path
-            d="M150 98 C192 98, 192 66, 228 66"
-            fill="none"
-            stroke={dgpuActive ? '#5BED63' : 'rgba(255,255,255,0.14)'}
-            strokeWidth={dgpuActive ? 2.6 : 1.5}
-            className={dgpuActive ? 'mux-flow-active' : undefined}
-          />
-          <path
-            d="M316 66 C352 66, 352 34, 388 34"
-            fill="none"
-            stroke="#2FE0F5"
-            strokeWidth="2.6"
-            className="mux-flow-active"
-          />
-          <path
-            d="M316 66 C352 66, 352 98, 388 98"
-            fill="none"
-            stroke="rgba(255,255,255,0.18)"
-            strokeWidth="1.5"
-            strokeDasharray="4 4"
-          />
+        {/* Exact TopologyHost (541 × 131) */}
+        <svg viewBox="0 0 541 131" style={{ width: '100%', height: 131, display: 'block', overflow: 'visible' }} aria-label="GPU 输出路径拓扑">
+          <defs>
+            <linearGradient id="mux-transfer-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={GREEN} />
+              <stop offset="100%" stopColor={RED} />
+            </linearGradient>
+            <clipPath id="route-clip">
+              <rect x="144" y="0" width={endpointX - 144} height="131" />
+            </clipPath>
+          </defs>
 
-          <rect x="8" y="10" width="142" height="44" rx="9" fill="rgba(16,20,28,0.82)" stroke={igpuActive ? '#FF5058' : 'rgba(255,255,255,0.14)'} strokeWidth="1.4" />
-          <text x="22" y="29" fill="#fff" fontSize="11.5" fontWeight="600">AMD Radeon 核显</text>
-          <text x="22" y="45" fill={igpuActive ? '#FF9096' : 'rgba(255,255,255,0.4)'} fontSize="10">{igpuActive ? '低功耗输出通道' : '已旁路'}</text>
+          {/* Soft glow + crisp S-curve route */}
+          <path d={routePath} fill="none" stroke={activeColor} strokeWidth="10" opacity="0.17" clipPath="url(#route-clip)" />
+          <path d={routePath} fill="none" stroke={activeColor} strokeWidth="2.7" />
 
-          <rect x="8" y="76" width="142" height="44" rx="9" fill="rgba(16,20,28,0.82)" stroke={dgpuActive ? '#5BED63' : 'rgba(255,255,255,0.14)'} strokeWidth="1.4" />
-          <text x="22" y="95" fill="#fff" fontSize="11.5" fontWeight="600">NVIDIA RTX 独显</text>
-          <text x="22" y="111" fill={dgpuActive ? '#8EFF95' : 'rgba(255,255,255,0.4)'} fontSize="10">{dgpuActive ? (configuredMode === 'discrete' ? '直连 · 零损耗' : '按需渲染加速') : '已休眠'}</text>
+          {/* Hybrid transfer capability hint arc */}
+          {isHybrid && (
+            <path d={transferPath} fill="none" stroke="url(#mux-transfer-grad)" strokeWidth="2.7" strokeLinecap="round" />
+          )}
 
-          <rect x="228" y="40" width="88" height="52" rx="10" fill="rgba(var(--accent-rgb), 0.16)" stroke="var(--accent)" strokeWidth="1.6" />
-          <text x="272" y="63" textAnchor="middle" fill="#fff" fontSize="13" fontWeight="700">MUX</text>
-          <text x="272" y="80" textAnchor="middle" fill="rgba(255,255,255,0.75)" fontSize="9.5">{MODE_LABEL[configuredMode]}</text>
+          {/* dGPU Source Node (18, 15.5, 126×42) */}
+          <g transform="translate(18, 15.5)">
+            <rect width="126" height="42" rx="9" fill="rgba(14,20,24,0.72)" stroke={GREEN} strokeOpacity={isHybrid ? 0.55 : 0.72} strokeWidth="1" />
+            <path d="M 9,1 H 40 V 41 H 9 A 8,8 0 0 1 1,33 V 9 A 8,8 0 0 1 9,1 Z" fill={GREEN} fillOpacity="0.22" />
+            <image href="./GpuRoute/NvidiaEyeWhite.svg" x="8" y="9" width="24" height="24" />
+            <line x1="40" y1="7.5" x2="40" y2="34.5" stroke={GREEN} strokeOpacity="0.55" strokeWidth="1" />
+            <text x="48" y="18" fill="#fff" fontSize="11.5" fontWeight="600">dGPU</text>
+            <text x="48" y="32" fill="rgba(255,255,255,0.82)" fontSize="9.8">{compactGpuName(gpuName)}</text>
+          </g>
 
-          <rect x="388" y="12" width="148" height="44" rx="9" fill="rgba(16,20,28,0.82)" stroke="#2FE0F5" strokeWidth="1.4" />
-          <text x="402" y="31" fill="#fff" fontSize="11.5" fontWeight="600">内置 16&quot; 屏幕</text>
-          <text x="402" y="47" fill="#8BF0FC" fontSize="10">2560×1600 · 240Hz</text>
+          {/* iGPU Source Node (18, 73.5, 126×42) */}
+          <g transform="translate(18, 73.5)">
+            <rect width="126" height="42" rx="9" fill="rgba(14,20,24,0.72)" stroke={RED} strokeOpacity={isHybrid ? 0.72 : 0.4} strokeWidth="1" />
+            <path d="M 9,1 H 40 V 41 H 9 A 8,8 0 0 1 1,33 V 9 A 8,8 0 0 1 9,1 Z" fill={RED} fillOpacity={isHybrid ? 0.22 : 0.14} />
+            <image href="./GpuRoute/AmdArrow.svg" x="10" y="11" width="20" height="20" />
+            <line x1="40" y1="7.5" x2="40" y2="34.5" stroke={RED} strokeOpacity="0.55" strokeWidth="1" />
+            <text x="48" y="18" fill="#fff" fontSize="11.5" fontWeight="600">iGPU</text>
+            <text x="48" y="32" fill="rgba(255,255,255,0.82)" fontSize="9.8">AMD</text>
+          </g>
 
-          <rect x="388" y="76" width="148" height="44" rx="9" fill="rgba(16,20,28,0.48)" stroke="rgba(255,255,255,0.18)" strokeWidth="1.2" strokeDasharray="4 3" />
-          <text x="402" y="95" fill="rgba(255,255,255,0.72)" fontSize="11.5" fontWeight="600">HDMI / Type-C</text>
-          <text x="402" y="111" fill="rgba(255,255,255,0.42)" fontSize="10">未接入显示设备</text>
+          {/* Glowing white internal laptop endpoint icon at (408, 56.5) */}
+          <g transform="translate(408, 56.5)">
+            <rect x="-2" y="-2" width="21" height="17" rx="3" fill="none" stroke={CYAN} strokeOpacity="0.22" strokeWidth="1.5" />
+            <rect x="1.5" y="1" width="15" height="11" rx="1" fill="none" stroke="#F5F7F9" strokeWidth="1.4" />
+            <line x1="1" y1="13" x2="17" y2="13" stroke="#F5F7F9" strokeWidth="1.4" strokeLinecap="round" />
+            <line x1="3" y1="11.5" x2="1" y2="13" stroke="#F5F7F9" strokeWidth="1.4" strokeLinecap="round" />
+            <line x1="15" y1="11.5" x2="17" y2="13" stroke="#F5F7F9" strokeWidth="1.4" strokeLinecap="round" />
+          </g>
+
+          {/* Endpoint Label at (431, 52.5) */}
+          <text x="431" y="63" fill="#fff" fontSize="11" fontWeight="600">主屏 · 内屏</text>
+          <text x="431" y="77" fill="rgba(255,255,255,0.74)" fontSize="10" className="tabular">内接显示 2560×1600</text>
         </svg>
       </div>
     </div>

@@ -334,9 +334,16 @@ export function PerformancePage({
           />
 
           <div style={{ borderTop: '1px solid rgba(255,255,255,0.12)', padding: '8px 0 6px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11.5 }}>
+              <span style={{ fontWeight: 600, color: 'rgba(229,233,240,0.72)' }}>最近 60 秒</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12, color: 'rgba(229,233,240,0.72)' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: '#FF244F' }} />温度 (°C)</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: '#FF7A1A' }} />负载 (%)</span>
+              </div>
+            </div>
             <HoverTelemetryChart
               height={54}
-              showLegend
+              showLegend={false}
               gridLines={2}
               series={[
                 { id: 'pt', label: '温度 (°C)', values: cpuTempHistory, color: '#FF244F', unit: '°C', min: 25, max: 105 },
@@ -374,14 +381,23 @@ export function PerformancePage({
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.12)' }}>
               <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>当前电源状态</span>
-              <span style={{ fontSize: 14, color: '#FFFFFF', fontWeight: 560 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#FFFFFF', fontWeight: 560 }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+                </svg>
                 {telemetry.acPowerConnected ? '交流电供电' : '电池供电'}
               </span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.12)' }}>
               <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.72)' }}>当前控制来源</span>
-              <span style={{ fontSize: 14, color: '#FFFFFF', fontWeight: 560 }}>XISURA Rust 隔离服务</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#FFFFFF', fontWeight: 560 }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="3" width="20" height="14" rx="2" />
+                  <path d="M8 21h8M12 17v4" />
+                </svg>
+                XISURA Rust 隔离服务
+              </span>
             </div>
           </div>
         </div>

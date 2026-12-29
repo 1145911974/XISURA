@@ -6,92 +6,146 @@ interface FanTurbineProps {
 }
 
 const MAX_RPM = 7000;
-const BLADES = 11;
+const BLADE_COUNT = 9;
+// Exact blade geometry from release108 FanAssembly.xaml.cs
+const BLADE_PATH =
+  'M 230,195 C 185,155 169,83 193,51 A 216,216 0 0 1 305,47 C 278,91 298,154 281,195 C 263,191 245,191 230,195 Z';
 
 /**
- * Dual-ring metallic turbine + continuous vertical capsule RPM bar matching FanWorkspaceV2.xaml 1:1.
+ * Exact 1:1 port of release108 FanAssembly.xaml + FanAssembly.xaml.cs:
+ * - 5 concentric metallic bezel rings + ambient halo + colored GlowRing
+ * - 9 sculpted Bezier+Arc aerodynamic blades (#494E56 -> #1F232A -> #090B0F)
+ * - 5-layer metallic CenterCap
+ * - Continuous 24×125px vertical capsule RPM bar with crisp tick lines & 7000..0 labels
  */
 export function FanTurbine({ label, roleColor, rpm, tempC }: FanTurbineProps) {
   const safeRpm = rpm ?? 0;
   const pct = Math.max(0, Math.min(100, (safeRpm / MAX_RPM) * 100));
   const spinDur = safeRpm <= 100 ? '0s' : `${Math.max(0.32, Math.min(4.2, 5200 / safeRpm)).toFixed(2)}s`;
+  const idSafe = label.replace(/\s+/g, '-');
+
+  const ticks = [
+    { y: 7, text: '7000' },
+    { y: 32, text: '5600' },
+    { y: 57, text: '4200' },
+    { y: 82, text: '2800' },
+    { y: 107, text: '1400' },
+    { y: 132, text: '0' },
+  ];
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '176px 1fr 74px', gap: 18, alignItems: 'center', padding: '0 8px' }}>
-      {/* Metallic SVG turbine assembly */}
-      <div style={{ position: 'relative', width: 176, height: 176, display: 'grid', placeItems: 'center' }}>
-        <svg
-          viewBox="0 0 200 200"
-          style={{ width: 176, height: 176, display: 'block', '--spin-dur': spinDur } as React.CSSProperties}
-          aria-label={`${label} 涡轮风扇`}
-        >
-          <defs>
-            <radialGradient id={`halo-${label}`} cx="50%" cy="50%" r="50%">
-              <stop offset="55%" stopColor={roleColor} stopOpacity="0.24" />
-              <stop offset="100%" stopColor={roleColor} stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id={`hub-${label}`} cx="38%" cy="32%" r="68%">
-              <stop offset="0%" stopColor="#64748b" />
-              <stop offset="55%" stopColor="#1e293b" />
-              <stop offset="100%" stopColor="#090d14" />
-            </radialGradient>
-          </defs>
-          <circle cx="100" cy="100" r="96" fill={`url(#halo-${label})`} />
-          <circle cx="100" cy="100" r="84" fill="#070a0f" stroke="#334155" strokeWidth="6" />
-          <circle cx="100" cy="100" r="76" fill="#0c1119" stroke={roleColor} strokeWidth="2.5" style={{ filter: `drop-shadow(0 0 8px ${roleColor})` }} />
-          <circle cx="100" cy="100" r="70" fill="#05070b" stroke="#475569" strokeWidth="1" />
+    <div style={{ display: 'grid', gridTemplateColumns: '188px 1fr 74px', columnGap: 18, alignItems: 'center', width: 530, margin: '0 auto', padding: '0 12px' }}>
+      {/* 188×188 FanAssembly */}
+      <svg
+        width={188}
+        height={188}
+        viewBox="0 0 512 512"
+        style={{ display: 'block', '--spin-dur': spinDur } as React.CSSProperties}
+        aria-label={`${label} 涡轮风扇`}
+      >
+        <defs>
+          <radialGradient id={`fan-halo-${idSafe}`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={roleColor} stopOpacity="0" />
+            <stop offset="72%" stopColor={roleColor} stopOpacity="0" />
+            <stop offset="81%" stopColor={roleColor} stopOpacity="0.58" />
+            <stop offset="88%" stopColor={roleColor} stopOpacity="0.27" />
+            <stop offset="95%" stopColor={roleColor} stopOpacity="0.07" />
+            <stop offset="100%" stopColor={roleColor} stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={`blade-grad-${idSafe}`} x1="18%" y1="0%" x2="86%" y2="100%">
+            <stop offset="0%" stopColor="#494E56" />
+            <stop offset="46%" stopColor="#1F232A" />
+            <stop offset="100%" stopColor="#090B0F" />
+          </linearGradient>
+        </defs>
 
+        {/* Ambient Halo */}
+        <circle cx="256" cy="256" r="256" fill={`url(#fan-halo-${idSafe})`} opacity="0.72" />
+
+        {/* Concentric Metallic Housing Rings (exact radii from FanAssembly.xaml) */}
+        <circle cx="256" cy="256" r="222" fill="#090B0F" stroke="#3E434B" strokeWidth="8" />
+        <circle cx="256" cy="256" r="212" fill="#11141A" stroke="#747A83" strokeWidth="3" />
+        <circle cx="256" cy="256" r="196" fill="#07090D" stroke="#252A31" strokeWidth="12" />
+        <circle cx="256" cy="256" r="190" fill="none" stroke={roleColor} strokeWidth="8" opacity="0.78" />
+        <circle cx="256" cy="256" r="183" fill="#05070A" stroke="#565C65" strokeWidth="2" />
+
+        {/* 9 Sculpted Aerodynamic Blades (scaled 426/512 centered) */}
+        <g transform="translate(256,256) scale(0.832) translate(-256,-256)">
           <g className={safeRpm > 100 ? 'turbine-rotor' : undefined}>
-            {Array.from({ length: BLADES }).map((_, i) => (
+            {Array.from({ length: BLADE_COUNT }).map((_, i) => (
               <path
                 key={i}
-                d="M100 100 C104 72, 118 46, 134 38 C122 58, 114 78, 108 100 Z"
-                fill="rgba(148,163,184,0.34)"
-                stroke="rgba(226,232,240,0.45)"
-                strokeWidth="0.7"
-                transform={`rotate(${(i * 360) / BLADES} 100 100)`}
+                d={BLADE_PATH}
+                fill={`url(#blade-grad-${idSafe})`}
+                stroke="#05070A"
+                strokeWidth="3"
+                transform={`rotate(${(i * 360) / BLADE_COUNT} 256 256)`}
               />
             ))}
           </g>
+        </g>
 
-          <circle cx="100" cy="100" r="24" fill={`url(#hub-${label})`} stroke="#94a3b8" strokeWidth="1.5" />
-          <circle cx="100" cy="100" r="10" fill="#0f172a" stroke={roleColor} strokeWidth="1.6" />
-        </svg>
-      </div>
+        <circle cx="256" cy="256" r="183" fill="none" stroke="#686E77" strokeWidth="3" />
 
-      {/* Telemetry readout matching FanWorkspaceV2.xaml */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span style={{ fontSize: 17, fontWeight: 620 }}>{label}</span>
-        <div className="tabular" style={{ fontSize: 29, fontWeight: 660, lineHeight: 1.05 }}>
-          {rpm != null ? rpm : '--'} <span style={{ fontSize: 15, fontWeight: 500, color: 'rgba(226,232,244,0.7)' }}>RPM</span>
+        {/* 5-Layer Metallic CenterCap */}
+        <circle cx="256" cy="256" r="80" fill="#07090C" />
+        <circle cx="256" cy="256" r="74" fill="#2D3137" stroke="#777D85" strokeWidth="2" />
+        <circle cx="256" cy="256" r="56" fill="#171A1F" stroke="#555B63" strokeWidth="2" />
+        <circle cx="256" cy="256" r="42" fill="#2B3036" opacity="0.72" />
+        <circle cx="256" cy="256" r="32" fill="rgba(255,255,255,0.20)" />
+      </svg>
+
+      {/* Center Readout Stack */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <span style={{ fontSize: 17, fontWeight: 600, color: '#fff' }}>{label}</span>
+        <div className="tabular" style={{ fontSize: 27, fontWeight: 600, color: '#fff', lineHeight: 1.05, whiteSpace: 'nowrap' }}>
+          {rpm != null ? `${rpm} RPM` : '-- RPM'}
         </div>
-        <span className="card-hint tabular" style={{ fontSize: 13 }}>
+        <span className="tabular" style={{ fontSize: 13.5, color: 'rgba(229,233,240,0.72)' }}>
           {tempC != null ? `${tempC.toFixed(1)} °C` : '-- °C'}
         </span>
       </div>
 
-      {/* Continuous Vertical Capsule Bar + Scale Ticks (7000..0) */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
-        <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>RPM</span>
-        <div style={{ display: 'flex', alignItems: 'stretch', gap: 8, height: 126 }}>
-          <div className="fan-capsule-track">
+      {/* Right Capsule Bar + Tick Lines (7000..0) */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <span style={{ fontSize: 11, color: '#fff' }}>RPM</span>
+        <div style={{ position: 'relative', width: 74, height: 139 }}>
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 7,
+              width: 24,
+              height: 125,
+              borderRadius: 10,
+              background: '#111318',
+              border: '1px solid #747980',
+              padding: 2,
+              display: 'flex',
+              alignItems: 'flex-end',
+              overflow: 'hidden',
+            }}
+          >
             <div
-              className="fan-capsule-fill"
               style={{
+                width: '100%',
                 height: `${pct}%`,
+                borderRadius: 7,
                 background: roleColor,
-                boxShadow: `0 0 12px ${roleColor}`,
+                transition: 'height 0.35s cubic-bezier(0.22,1,0.36,1)',
               }}
             />
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontSize: 9.5, color: 'rgba(226,232,244,0.6)', fontVariantNumeric: 'tabular-nums' }}>
-            <span>7000</span>
-            <span>5600</span>
-            <span>4200</span>
-            <span>2800</span>
-            <span>1400</span>
-            <span>0</span>
-          </div>
+          <svg width="74" height="139" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+            {ticks.map((t) => (
+              <g key={t.text}>
+                <line x1="30" x2="36" y1={t.y} y2={t.y} stroke="#90949A" strokeWidth="1" />
+                <text x="42" y={t.y + 3.5} fontSize="10" fill="rgba(229,233,240,0.72)" className="tabular">
+                  {t.text}
+                </text>
+              </g>
+            ))}
+          </svg>
         </div>
       </div>
     </div>

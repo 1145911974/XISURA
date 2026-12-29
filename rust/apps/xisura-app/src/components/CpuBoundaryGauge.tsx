@@ -95,10 +95,24 @@ export function CpuBoundaryGauge({
         <circle cx={cx} cy={cy} r={105} fill="none" stroke="rgba(255,255,255,0.095)" strokeWidth="1" />
 
         {/* Base Tracks (strokeWidth=22, round cap) */}
-        <path d={describeArc(cx, cy, r, 188, sweepMax)} fill="none" stroke="rgba(255,49,86,0.28)" strokeWidth="22" strokeLinecap="round" />
-        <path d={describeArc(cx, cy, r, 278, sweepMax)} fill="none" stroke="rgba(159,159,47,0.28)" strokeWidth="22" strokeLinecap="round" />
-        <path d={describeArc(cx, cy, r, 8, sweepMax)} fill="none" stroke="rgba(186,67,255,0.32)" strokeWidth="22" strokeLinecap="round" />
-        <path d={describeArc(cx, cy, r, 98, sweepMax)} fill="none" stroke="rgba(41,200,255,0.32)" strokeWidth="22" strokeLinecap="round" />
+        <path d={describeArc(cx, cy, r, 188, sweepMax)} fill="none" stroke="rgba(255,49,86,0.31)" strokeWidth="22" strokeLinecap="round" />
+        <path d={describeArc(cx, cy, r, 278, sweepMax)} fill="none" stroke="rgba(159,159,47,0.31)" strokeWidth="22" strokeLinecap="round" />
+        <path d={describeArc(cx, cy, r, 8, sweepMax)} fill="none" stroke="rgba(186,67,255,0.34)" strokeWidth="22" strokeLinecap="round" />
+        <path d={describeArc(cx, cy, r, 98, sweepMax)} fill="none" stroke="rgba(41,200,255,0.34)" strokeWidth="22" strokeLinecap="round" />
+
+        {/* Intermediate Tinted Inner Arcs (#88 layer matching CpuOperatingBoundaryV2.xaml) */}
+        {tempFrac > 0 && (
+          <path d={describeArc(cx, cy, r, 188, sweepMax * tempFrac)} fill="none" stroke="rgba(255,49,86,0.53)" strokeWidth="22" strokeLinecap="round" />
+        )}
+        {powerFrac > 0 && (
+          <path d={describeArc(cx, cy, r, 278, sweepMax * powerFrac)} fill="none" stroke="rgba(159,159,47,0.53)" strokeWidth="22" strokeLinecap="round" />
+        )}
+        {voltFrac > 0 && (
+          <path d={describeArc(cx, cy, r, 8, sweepMax * voltFrac)} fill="none" stroke="rgba(186,67,255,0.53)" strokeWidth="22" strokeLinecap="round" />
+        )}
+        {freqFrac > 0 && (
+          <path d={describeArc(cx, cy, r, 98, sweepMax * freqFrac)} fill="none" stroke="rgba(41,200,255,0.53)" strokeWidth="22" strokeLinecap="round" />
+        )}
 
         {/* Active Inner Progress Arcs (strokeWidth=11, round cap) */}
         {tempFrac > 0 && (
