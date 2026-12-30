@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HomeHero } from '../components/HomeHero';
 import { HoverTelemetryChart } from '../components/HoverTelemetryChart';
-import { KineticIcon } from '../components/KineticIcon';
+import { KineticIcon, type KineticIconName } from '../components/KineticIcon';
 import {
   MODE_META,
   type ControlModeId,
@@ -43,7 +43,7 @@ function tempStatusLabel(t: number | null): string {
  */
 function MonitorPanelV174({
   title,
-  iconSrc,
+  iconName,
   tempC,
   refTempC,
   usagePercent,
@@ -55,7 +55,7 @@ function MonitorPanelV174({
   detail2Value,
 }: {
   title: string;
-  iconSrc: string;
+  iconName: KineticIconName;
   tempC: number | null;
   refTempC: number;
   usagePercent: number | null;
@@ -84,7 +84,7 @@ function MonitorPanelV174({
       {/* Row 0: 38px Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
-          <img src={iconSrc} alt="" width={22} height={22} style={{ display: 'block', objectFit: 'contain' }} />
+          <KineticIcon name={iconName} size={22} active brightDefault />
         </div>
         <span style={{ fontSize: 20, fontWeight: 600, color: '#fff' }}>{title}</span>
       </div>
@@ -240,7 +240,7 @@ export function HomePage({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 16 }}>
           <MonitorPanelV174
             title="处理器 CPU"
-            iconSrc="./Icons/HomeMonitorCpuFilled.svg"
+            iconName="cpu"
             tempC={telemetry.cpuTempC}
             refTempC={cpuRef}
             usagePercent={telemetry.cpuUsagePercent}
@@ -253,7 +253,7 @@ export function HomePage({
           />
           <MonitorPanelV174
             title="显卡 GPU"
-            iconSrc="./Icons/HomeMonitorGpuFilled.svg"
+            iconName="gpu-chip"
             tempC={telemetry.gpuTempC}
             refTempC={gpuRef}
             usagePercent={telemetry.gpuUsagePercent}
@@ -286,7 +286,7 @@ export function HomePage({
           {/* Memory */}
           <div style={{ display: 'grid', gridTemplateRows: '38px 1fr' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <img src="./Icons/HomeMonitorMemoryFilled.svg" alt="" width={22} height={22} style={{ display: 'block' }} />
+              <KineticIcon name="ram-stick" size={22} active brightDefault />
               <span style={{ fontSize: 18, fontWeight: 600, color: '#fff' }}>内存</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
@@ -314,7 +314,7 @@ export function HomePage({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <img src="./Icons/HomeMonitorStorageFilled.svg" alt="" width={22} height={22} style={{ display: 'block' }} />
+              <KineticIcon name="storage-drive" size={22} active brightDefault />
               <span style={{ fontSize: 18, fontWeight: 600, color: '#fff' }}>存储</span>
             </div>
 
@@ -359,7 +359,7 @@ export function HomePage({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <img src="./Icons/HomeMonitorFanFilled.svg" alt="" width={22} height={22} style={{ display: 'block' }} />
+              <KineticIcon name="fan-blade" size={22} active brightDefault />
               <span style={{ fontSize: 18, fontWeight: 600, color: '#fff' }}>风扇</span>
             </div>
 

@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import { GpuRouteDiagram } from '../components/GpuRouteDiagram';
 import { GpuVfCurve } from '../components/GpuVfCurve';
 import { HoverTelemetryChart } from '../components/HoverTelemetryChart';
+import { KineticIcon } from '../components/KineticIcon';
 import { PagePresetToolbar } from '../components/PagePresetToolbar';
 import { ParamHelpPopover } from '../components/ParamHelpPopover';
 import { ProSlider } from '../components/ProSlider';
@@ -181,10 +182,7 @@ const GpuOverviewCard = memo(function GpuOverviewCard({
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0Z" />
-                  <line x1="12" y1="9" x2="12" y2="17" />
-                </svg>
+                <KineticIcon name="perf-temp" size={16} active brightDefault />
                 GPU 温度
               </span>
               <span style={{ fontSize: 22, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
@@ -202,9 +200,7 @@ const GpuOverviewCard = memo(function GpuOverviewCard({
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
-                </svg>
+                <KineticIcon name="perf-spl" size={16} active brightDefault />
                 GPU 功耗
               </span>
               <span style={{ fontSize: 22, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
@@ -223,10 +219,7 @@ const GpuOverviewCard = memo(function GpuOverviewCard({
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="7" width="18" height="10" rx="2" />
-                  <path d="M7 10.5v3M11 10.5v3M15 10.5v3M18 10.5v3M6 17v2.5M10 17v2.5M14 17v2.5M18 17v2.5" />
-                </svg>
+                <KineticIcon name="ram-stick" size={16} active brightDefault />
                 显存占用
               </span>
               <span style={{ fontSize: 19, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>

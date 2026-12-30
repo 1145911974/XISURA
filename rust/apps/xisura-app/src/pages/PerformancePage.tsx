@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AdvancedCpuTuningWorkspaceV2 } from '../components/AdvancedCpuTuningWorkspaceV2';
 import { CpuBoundaryGauge } from '../components/CpuBoundaryGauge';
 import { HoverTelemetryChart } from '../components/HoverTelemetryChart';
+import { KineticIcon } from '../components/KineticIcon';
 import { PagePresetToolbar } from '../components/PagePresetToolbar';
 import { ParamHelpPopover } from '../components/ParamHelpPopover';
 import { ProSlider } from '../components/ProSlider';
@@ -141,7 +142,7 @@ export function PerformancePage({
             {/* Row 1: 曲线优化 */}
             <ProSlider
               variant="row-v2"
-              icon={<img src="./Icons/PerfCurveOptimizer.svg" alt="" width={34} height={34} style={{ display: 'block' }} />}
+              icon={<KineticIcon name="perf-curve" size={26} active brightDefault />}
               label="曲线优化"
               description={coMode === 'bios' ? '沿用 BIOS' : coMode === 'all' ? '全核统一负偏移' : '逐核心独立偏移'}
               value={coAll}
@@ -186,7 +187,7 @@ export function PerformancePage({
             {/* Row 2: 频率上限 */}
             <ProSlider
               variant="row-v2"
-              icon={<img src="./Icons/PerfFrequencyLimit.svg" alt="" width={34} height={34} style={{ display: 'block' }} />}
+              icon={<KineticIcon name="perf-clock" size={26} active brightDefault />}
               label="频率上限"
               description="最高频率"
               value={activeFreq}
@@ -232,7 +233,7 @@ export function PerformancePage({
             {/* Row 3: 温度墙 */}
             <ProSlider
               variant="row-v2"
-              icon={<img src="./Icons/PerfTemperatureWall.svg" alt="" width={34} height={34} style={{ display: 'block' }} />}
+              icon={<KineticIcon name="perf-temp" size={26} active brightDefault />}
               label="温度墙"
               description="CPU 最高温度限制"
               value={plan.tempLimitC}
@@ -257,7 +258,7 @@ export function PerformancePage({
             {/* Row 4: 持续功耗 SPL */}
             <ProSlider
               variant="row-v2"
-              icon={<img src="./Icons/PerfSustainedPower.svg" alt="" width={34} height={34} style={{ display: 'block' }} />}
+              icon={<KineticIcon name="perf-spl" size={26} active brightDefault />}
               label="持续功耗"
               description="长时间稳定运行功耗 · SPL"
               value={plan.splWatts}
@@ -282,7 +283,7 @@ export function PerformancePage({
             {/* Row 5: 短时功耗 SPPT */}
             <ProSlider
               variant="row-v2"
-              icon={<img src="./Icons/PerfBurstPower.svg" alt="" width={34} height={34} style={{ display: 'block' }} />}
+              icon={<KineticIcon name="perf-sppt" size={26} active brightDefault />}
               label="短时功耗"
               description="短时加速最大功耗 · SPPT"
               value={plan.spptWatts}
