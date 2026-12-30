@@ -11,8 +11,10 @@ import {
   Gamepad,
   Gamepad2,
   Gauge,
+  Gem,
   Gpu,
   HardDrive,
+  Hexagon,
   House,
   HousePlug,
   Keyboard,
@@ -109,36 +111,6 @@ interface KineticIconProps {
 }
 
 /* ── Custom Lucide-spec IconNode definitions (24×24 rounded-linear stroke) ── */
-
-const XISURA_LOGO_IDLE: IconNode = [
-  [
-    'path',
-    {
-      d: 'M12 3 19.5 7.3v9.4L12 21l-7.5-4.3V7.3Z',
-    },
-  ],
-  [
-    'path',
-    {
-      d: 'M4.8 12.2c2.2 1.2 4-3.2 6.6-3.2s3.8 5.8 6.4 5.8c1.1 0 1.9-1.1 2.4-2.1',
-    },
-  ],
-];
-
-const XISURA_LOGO_ACTIVE: IconNode = [
-  [
-    'path',
-    {
-      d: 'M12 2.2 20.5 7v10L12 21.8 3.5 17V7Z',
-    },
-  ],
-  [
-    'path',
-    {
-      d: 'M3.8 12c2.4 1.8 4.4-4 7.2-4s4.2 7 7.1 7c1.2 0 2.1-1.3 2.8-2.6',
-    },
-  ],
-];
 
 function makeFaderNode(k1: number, k2: number, k3: number, spark = false): IconNode {
   const segs: Array<IconNode[number]> = [
@@ -330,7 +302,7 @@ export function KineticIcon({
       iconNode = active ? Touchpad : TouchpadOff;
       break;
     case 'lid-logo':
-      iconNode = active ? XISURA_LOGO_ACTIVE : XISURA_LOGO_IDLE;
+      iconNode = active ? Gem : Hexagon;
       break;
     case 'strong-cooling':
       iconNode = active ? Snowflake : Fan;

@@ -916,20 +916,39 @@ select:focus-visible,
   transform: translateX(16px);
 }
 
-/* ── Unified Motion System (matches release108 Motion.xaml 180–280ms spring) ── */
-@keyframes pageEnter {
+/* ── Unified Motion System (blur-safe leaf animations: ZERO ancestor Backdrop Root!) ── */
+@keyframes cardSlideSettle {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(7px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
 
+@keyframes contentReveal {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .page-transition-stage {
-  animation: pageEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Intentionally NO opacity/transform animation here so child .glass-card
+     backdrop-filter: blur(32px) never drops out for even 1ms on page switch! */
+}
+
+.page-transition-stage .glass-card,
+.page-transition-stage .mode-bar-v1 {
+  animation: cardSlideSettle 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-transition-stage .glass-card > *,
+.page-transition-stage h1,
+.page-transition-stage h1 + p {
+  animation: contentReveal 0.18s ease-out;
 }
 
 .page-transition-abs {
