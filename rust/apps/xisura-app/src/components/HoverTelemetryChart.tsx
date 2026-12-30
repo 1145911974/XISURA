@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 export interface ChartSeries {
   id: string;
@@ -55,7 +55,6 @@ function buildMonotoneSpline(points: Array<{ x: number; y: number }>): string {
     }
   }
 
-  // Clamp tangents to preserve monotonicity
   for (let i = 0; i < n - 1; i++) {
     if (Math.abs(m[i]) < 1e-6) {
       t[i] = 0;
@@ -85,9 +84,9 @@ function buildMonotoneSpline(points: Array<{ x: number; y: number }>): string {
 }
 
 /**
- * Borderless multi-series monotone cubic spline telemetry curve with a
- * 30 FPS (33.3ms throttled rAF) continuous horizontal scroll & Y-easing engine.
- * Auto-pauses when hidden, hovered, or under prefers-reduced-motion so idle CPU stays ~0%.
+ * True zero-re-render constant-velocity 30 FPS oscilloscope telemetry chart.
+ * Uses an (N+1)-point extended ribbon translated via direct DOM SVG transform in useLayoutEffect
+ * so each incoming 1 Hz telemetry sample glides across without any 1-frame snap or React re-render.
  */
 export function HoverTelemetryChart({
   series,
@@ -102,74 +101,13 @@ export function HoverTelemetryChart({
 }: HoverTelemetryChartProps) {
   const uid = useId().replace(/:/g, '');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const [animProgress, setAnimProgress] = useState(1);
 
-  const prevSigRef = useRef<string>('');
+  const trackGRef = useRef<SVGGElement | null>(null);
+  const dotRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
+  const prevValuesRef = useRef<Record<string, Array<number | null>>>({});
   const prevTailRef = useRef<Record<string, number>>({});
   const rafRef = useRef<number>(0);
 
-  const primary = series[0];
-  const primarySig = `${primary?.values.length ?? 0}:${primary?.values[primary.values.length - 1] ?? 'n'}:${primary?.values[primary.values.length - 2] ?? 'n'}`;
-
-  useEffect(() => {
-    const firstRun = prevSigRef.current === '';
-    const changed = !firstRun && prevSigRef.current !== primarySig;
-    prevSigRef.current = primarySig;
-
-    const reduceMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-    if (!changed || document.hidden || reduceMotion || hoverIdx !== null) {
-      series.forEach((s) => {
-        const last = s.values[s.values.length - 1];
-        if (last != null && Number.isFinite(last)) prevTailRef.current[s.id] = last;
-      });
-      setAnimProgress(1);
-      return;
-    }
-
-    const start = performance.now();
-    const durationMs = 920;
-    const frameIntervalMs = 33.3; // 30 FPS cap
-    let lastTick = start;
-
-    if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
-    setAnimProgress(0);
-
-    const tick = (now: number) => {
-      if (document.hidden) {
-        setAnimProgress(1);
-        rafRef.current = 0;
-        return;
-      }
-      if (now - lastTick >= frameIntervalMs) {
-        lastTick = now;
-        const p = Math.min(1, (now - start) / durationMs);
-        setAnimProgress(p);
-        if (p >= 1) {
-          series.forEach((s) => {
-            const last = s.values[s.values.length - 1];
-            if (last != null && Number.isFinite(last)) prevTailRef.current[s.id] = last;
-          });
-          rafRef.current = 0;
-          return;
-        }
-      }
-      rafRef.current = window.requestAnimationFrame(tick);
-    };
-
-    rafRef.current = window.requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = 0;
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [primarySig, hoverIdx]);
-
-  const eased = 1 - Math.pow(1 - animProgress, 3);
   const w = 420;
   const padX = 3;
   const padY = 4;
@@ -178,9 +116,7 @@ export function HoverTelemetryChart({
 
   const maxLen = Math.max(0, ...series.map((s) => s.values.length));
   const hasAnyValid = series.some((s) => s.values.some((v) => v != null && Number.isFinite(v)));
-
   const stepX = maxLen > 1 ? innerW / (maxLen - 1) : 0;
-  const slideOffsetX = animProgress < 1 && hoverIdx === null ? (1 - eased) * stepX : 0;
 
   const xOf = (i: number, len: number) =>
     len <= 1 ? padX + innerW : padX + (i / (len - 1)) * innerW;
@@ -197,17 +133,108 @@ export function HoverTelemetryChart({
     return padY + innerH - t * innerH;
   };
 
-  const easedValAt = (s: ChartSeries, i: number, len: number): number | null => {
-    const raw = s.values[i];
-    if (raw == null || !Number.isFinite(raw)) return null;
-    if (i === len - 1 && animProgress < 1 && hoverIdx === null) {
-      const prev = prevTailRef.current[s.id];
-      if (prev != null && Number.isFinite(prev)) {
-        return prev + (raw - prev) * eased;
-      }
+  const primary = series[0];
+  const prevPrimary = primary ? prevValuesRef.current[primary.id] : undefined;
+  const canScroll =
+    hoverIdx === null &&
+    maxLen >= 2 &&
+    Boolean(prevPrimary) &&
+    prevPrimary!.length >= 2 &&
+    (prevPrimary!.length === primary.values.length || prevPrimary!.length + 1 === primary.values.length) &&
+    (prevPrimary![prevPrimary!.length - 1] !== primary.values[primary.values.length - 1] ||
+      prevPrimary![0] !== primary.values[0]);
+
+  useLayoutEffect(() => {
+    const g = trackGRef.current;
+    if (rafRef.current) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
     }
-    return raw;
-  };
+
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const recordNow = () => {
+      series.forEach((s) => {
+        prevValuesRef.current[s.id] = s.values;
+        const last = s.values[s.values.length - 1];
+        if (last != null && Number.isFinite(last)) prevTailRef.current[s.id] = last;
+      });
+    };
+
+    if (!g || !canScroll || document.hidden || reduceMotion) {
+      if (g) g.setAttribute('transform', 'translate(0, 0)');
+      series.forEach((s) => {
+        const dot = dotRefs.current.get(s.id);
+        const len = s.values.length;
+        const idx = hoverIdx != null ? Math.min(len - 1, hoverIdx) : len - 1;
+        const v = len > 0 ? s.values[idx] : null;
+        if (dot && v != null && Number.isFinite(v)) {
+          const { minV, maxV } = rangeOf(s);
+          dot.style.top = `${yOf(v, minV, maxV).toFixed(1)}px`;
+        }
+      });
+      recordNow();
+      return;
+    }
+
+    // Synchronous frame-0 snap BEFORE browser paint: extended ribbon starts at translate(0, 0)
+    // showing the exact previous viewport, then scrolls linearly left by stepX over 980ms at 30 FPS.
+    g.setAttribute('transform', 'translate(0, 0)');
+    const tailPairs = series.map((s) => {
+      const { minV, maxV } = rangeOf(s);
+      const nextRaw = s.values[s.values.length - 1];
+      const nextY = nextRaw != null && Number.isFinite(nextRaw) ? yOf(nextRaw, minV, maxV) : null;
+      const prevRaw = prevTailRef.current[s.id];
+      const prevY = prevRaw != null && Number.isFinite(prevRaw) ? yOf(prevRaw, minV, maxV) : nextY;
+      const dot = dotRefs.current.get(s.id);
+      if (dot && prevY != null) dot.style.top = `${prevY.toFixed(1)}px`;
+      return { dot, prevY, nextY };
+    });
+
+    const start = performance.now();
+    const durationMs = 980;
+    const frameIntervalMs = 33.3; // 30 FPS constant velocity
+    let lastTick = start;
+
+    const tick = (now: number) => {
+      if (document.hidden) {
+        g.setAttribute('transform', `translate(${(-stepX).toFixed(2)}, 0)`);
+        tailPairs.forEach(({ dot, nextY }) => {
+          if (dot && nextY != null) dot.style.top = `${nextY.toFixed(1)}px`;
+        });
+        recordNow();
+        rafRef.current = 0;
+        return;
+      }
+      if (now - lastTick >= frameIntervalMs) {
+        lastTick = now;
+        const p = Math.min(1, (now - start) / durationMs);
+        g.setAttribute('transform', `translate(${(-p * stepX).toFixed(2)}, 0)`);
+        for (let i = 0; i < tailPairs.length; i++) {
+          const { dot, prevY, nextY } = tailPairs[i];
+          if (dot && prevY != null && nextY != null) {
+            dot.style.top = `${(prevY + (nextY - prevY) * p).toFixed(1)}px`;
+          }
+        }
+        if (p >= 1) {
+          recordNow();
+          rafRef.current = 0;
+          return;
+        }
+      }
+      rafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    rafRef.current = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
+    };
+  });
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (maxLen < 2) return;
@@ -325,7 +352,7 @@ export function HoverTelemetryChart({
             )}
 
             <g clipPath={`url(#clip-${uid})`}>
-              <g transform={slideOffsetX > 0.05 ? `translate(${slideOffsetX.toFixed(2)}, 0)` : undefined}>
+              <g ref={trackGRef}>
                 {series.map((s, si) => {
                   const { minV, maxV } = rangeOf(s);
                   const pts: Array<{ x: number; y: number; valid: boolean }> = [];
@@ -333,9 +360,15 @@ export function HoverTelemetryChart({
                   const len = s.values.length;
                   if (len === 0) return null;
 
-                  for (let i = 0; i < len; i++) {
-                    const v = easedValAt(s, i, len);
-                    const x = xOf(i, len);
+                  const prevArr = prevValuesRef.current[s.id];
+                  const ribbon =
+                    canScroll && prevArr && prevArr.length > 0
+                      ? [prevArr[0], ...s.values]
+                      : s.values;
+
+                  for (let i = 0; i < ribbon.length; i++) {
+                    const v = ribbon[i];
+                    const x = canScroll ? padX + i * stepX : xOf(i, len);
                     if (v != null && Number.isFinite(v)) {
                       const y = yOf(v, minV, maxV);
                       lastY = y;
@@ -406,13 +439,13 @@ export function HoverTelemetryChart({
             )}
           </svg>
 
-          {/* Crisp non-distorted dot overlays */}
+          {/* Crisp non-distorted dot overlays animated directly via ref at 30 FPS */}
           {series.map((s) => {
             const len = s.values.length;
             if (len === 0) return null;
             const { minV, maxV } = rangeOf(s);
             const activeIdx = hoverIdx != null ? Math.min(len - 1, hoverIdx) : len - 1;
-            const val = easedValAt(s, activeIdx, len);
+            const val = s.values[activeIdx];
             if (val == null || !Number.isFinite(val)) return null;
             const leftPct = len <= 1 ? 100 : (activeIdx / (len - 1)) * 100;
             const topPx = yOf(val, minV, maxV);
@@ -420,6 +453,10 @@ export function HoverTelemetryChart({
             return (
               <span
                 key={`dot-${s.id}`}
+                ref={(el) => {
+                  if (el) dotRefs.current.set(s.id, el);
+                  else dotRefs.current.delete(s.id);
+                }}
                 aria-hidden="true"
                 style={{
                   position: 'absolute',
@@ -433,7 +470,6 @@ export function HoverTelemetryChart({
                   transform: 'translate(-50%, -50%)',
                   boxShadow: `0 0 ${isHover ? 10 : 7}px ${s.color}`,
                   pointerEvents: 'none',
-                  transition: 'width 0.12s ease, height 0.12s ease, box-shadow 0.12s ease',
                 }}
               />
             );

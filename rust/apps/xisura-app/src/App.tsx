@@ -410,12 +410,11 @@ function MainConsoleApp() {
 
   return (
     <div className="viewport-root" ref={viewportRef}>
-      <BackgroundLayer asset={activeBg} />
-
       <div
         className="prototype-stage"
         style={{ transform: `translate(-50%, -50%) scale(${stageScale})` }}
       >
+        <BackgroundLayer asset={activeBg} />
         <Sidebar
           activePage={page}
           onSelect={setPage}

@@ -36,6 +36,19 @@ function sampleDuty(points: FanCurvePoint[], tempC: number): number {
   return last.dutyPercent;
 }
 
+function expandFullSpan(pts: FanCurvePoint[]): FanCurvePoint[] {
+  if (!pts.length) return [];
+  const out = [...pts];
+  if (out[0].tempC > MIN_T) {
+    out.unshift({ tempC: MIN_T, dutyPercent: out[0].dutyPercent });
+  }
+  const last = out[out.length - 1];
+  if (last.tempC < MAX_T) {
+    out.push({ tempC: MAX_T, dutyPercent: last.dutyPercent });
+  }
+  return out;
+}
+
 /**
  * Full-width responsive interactive fan curve plot matching FanCurveWorkspaceV2.xaml.
  * Uses ResizeObserver so the SVG viewBox matches its exact container width with zero side whitespace.
@@ -110,9 +123,17 @@ export function FanCurveEditor({
     }
   };
 
-  const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.tempC).toFixed(1)} ${toY(p.dutyPercent).toFixed(1)}`).join(' ');
-  const areaD = `${pathD} L ${toX(points[points.length - 1].tempC).toFixed(1)} ${H - PAD_B} L ${toX(points[0].tempC).toFixed(1)} ${H - PAD_B} Z`;
-  const recD = recommendedPoints?.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.tempC).toFixed(1)} ${toY(p.dutyPercent).toFixed(1)}`).join(' ');
+  const fullPts = expandFullSpan(points);
+  const fullRecPts = recommendedPoints ? expandFullSpan(recommendedPoints) : [];
+  const pathD = fullPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.tempC).toFixed(1)} ${toY(p.dutyPercent).toFixed(1)}`).join(' ');
+  const areaD = fullPts.length
+    ? `${pathD} L ${toX(fullPts[fullPts.length - 1].tempC).toFixed(1)} ${H - PAD_B} L ${toX(fullPts[0].tempC).toFixed(1)} ${H - PAD_B} Z`
+    : '';
+  const recD = fullRecPts.length
+    ? fullRecPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${toX(p.tempC).toFixed(1)} ${toY(p.dutyPercent).toFixed(1)}`).join(' ')
+    : undefined;
+  const hasMinEdgeAnchor = points.length > 0 && points[0].tempC > MIN_T;
+  const hasMaxEdgeAnchor = points.length > 0 && points[points.length - 1].tempC < MAX_T;
 
   const clampedLiveT = liveTempC != null ? Math.max(MIN_T, Math.min(MAX_T, liveTempC)) : null;
   const liveDuty = clampedLiveT != null ? sampleDuty(points, clampedLiveT) : null;
@@ -177,6 +198,13 @@ export function FanCurveEditor({
         )}
         <path d={areaD} fill={`url(#${gradId})`} pointerEvents="none" style={{ transition: 'd 0.14s ease' }} />
         <path d={pathD} fill="none" stroke={accentColor} strokeWidth="2.8" strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
+
+        {hasMinEdgeAnchor && (
+          <circle cx={toX(MIN_T)} cy={toY(points[0].dutyPercent)} r="3.2" fill="rgba(255,255,255,0.42)" stroke={accentColor} strokeWidth="1.2" pointerEvents="none" />
+        )}
+        {hasMaxEdgeAnchor && (
+          <circle cx={toX(MAX_T)} cy={toY(points[points.length - 1].dutyPercent)} r="3.2" fill="rgba(255,255,255,0.42)" stroke={accentColor} strokeWidth="1.2" pointerEvents="none" />
+        )}
 
         {clampedLiveT != null && liveDuty != null && (
           <g pointerEvents="none">

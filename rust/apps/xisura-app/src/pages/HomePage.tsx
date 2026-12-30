@@ -262,8 +262,8 @@ export function HomePage({
             detail1Label="显存"
             detail1Value={
               telemetry.gpuVramUsedMb != null && telemetry.gpuVramTotalMb != null
-                ? `${(telemetry.gpuVramUsedMb / 1024).toFixed(1)}/${(telemetry.gpuVramTotalMb / 1024).toFixed(0)} GB`
-                : '--'
+                ? `${(telemetry.gpuVramUsedMb / 1024).toFixed(1)} / ${(telemetry.gpuVramTotalMb / 1024).toFixed(1)} GB`
+                : '-- / -- GB'
             }
             detail2Label="功耗"
             detail2Value={telemetry.gpuPowerW != null ? `${telemetry.gpuPowerW.toFixed(0)} W` : '--'}
@@ -290,8 +290,8 @@ export function HomePage({
               <span style={{ fontSize: 18, fontWeight: 600, color: '#fff' }}>内存</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-              <span className="tabular" style={{ fontSize: 22, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap' }}>
-                {memUsedGb != null && memTotalGb != null ? `${memUsedGb.toFixed(1)}/${memTotalGb.toFixed(0)} GB` : '--/-- GB'}
+              <span className="tabular" style={{ fontSize: 21, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap' }}>
+                {memUsedGb != null && memTotalGb != null ? `${memUsedGb.toFixed(1)} / ${memTotalGb.toFixed(1)} GB` : '-- / -- GB'}
               </span>
               <div className="mem-eq-v1" style={{ width: 145, height: 62 }} aria-label="内存占用阶梯柱">
                 {MEM_BAR_HEIGHTS.map((h, i) => (
@@ -322,7 +322,7 @@ export function HomePage({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
                 <span style={{ color: 'rgba(255,255,255,0.84)' }}>C 盘</span>
                 <strong className="tabular" style={{ fontWeight: 600, color: '#fff' }}>
-                  {sysUsed != null && sysTotal != null ? `${sysUsed.toFixed(0)}/${sysTotal.toFixed(0)} GB` : `${sysPct.toFixed(0)}%`}
+                  {sysUsed != null && sysTotal != null ? `${sysUsed.toFixed(0)} / ${sysTotal.toFixed(0)} GB` : `${sysPct.toFixed(0)}%`}
                 </strong>
               </div>
               <div className="storage-bar-track" style={{ height: 16, borderRadius: 5, border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(255,255,255,0.09)' }}>
@@ -337,7 +337,7 @@ export function HomePage({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
                 <span style={{ color: 'rgba(255,255,255,0.84)' }}>所有盘</span>
                 <strong className="tabular" style={{ fontWeight: 600, color: '#fff' }}>
-                  {allUsed != null && allTotal != null ? `${allUsed.toFixed(0)}/${allTotal.toFixed(0)} GB` : `${allPct.toFixed(0)}%`}
+                  {allUsed != null && allTotal != null ? `${allUsed.toFixed(0)} / ${allTotal.toFixed(0)} GB` : `${allPct.toFixed(0)}%`}
                 </strong>
               </div>
               <div className="storage-bar-track" style={{ height: 16, borderRadius: 5, border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(255,255,255,0.09)' }}>
@@ -398,7 +398,7 @@ export function HomePage({
         </div>
       </div>
 
-      {/* HomeModeBar (left=901, top=832, 729×168, radius 20) with Sliding Mode Plate + 3-Tier Turbo */}
+      {/* HomeModeBar (left=901, top=832, 729×168, radius 20) — exact C++ 终版 layout & side-by-side expansion */}
       <div
         className="mode-bar-v1"
         style={{
@@ -415,11 +415,14 @@ export function HomePage({
       >
         <div className="mode-bar-sliding-plate" aria-hidden="true" />
 
+        {/* Office */}
         <div className={`mode-cell-v1 ${activeMode === 'office' ? 'active' : ''}`} style={{ '--cell-rgb': '28, 147, 255' } as React.CSSProperties}>
           <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('office')}>
             <span className="mode-icon-wrap">
-              <span className="mode-icon-aura" aria-hidden="true" />
-              <KineticIcon name="mode-office" size={36} active={activeMode === 'office'} />
+              <span className="mode-silhouette-glow mode-glow-office" aria-hidden="true" />
+              <span className="mode-icon-scale">
+                <KineticIcon name="mode-office" size={36} active={activeMode === 'office'} />
+              </span>
             </span>
             <span style={{ fontSize: 18, fontWeight: 600 }}>办公</span>
             <span className="mode-cell-indicator" style={{ width: 46 }} />
@@ -427,11 +430,14 @@ export function HomePage({
         </div>
         <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
 
+        {/* Gaming */}
         <div className={`mode-cell-v1 ${activeMode === 'gaming' ? 'active' : ''}`} style={{ '--cell-rgb': '255, 104, 20' } as React.CSSProperties}>
           <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('gaming')}>
             <span className="mode-icon-wrap">
-              <span className="mode-icon-aura" aria-hidden="true" />
-              <KineticIcon name="mode-gaming" size={36} active={activeMode === 'gaming'} />
+              <span className="mode-silhouette-glow mode-glow-gaming" aria-hidden="true" />
+              <span className="mode-icon-scale">
+                <KineticIcon name="mode-gaming" size={36} active={activeMode === 'gaming'} />
+              </span>
             </span>
             <span style={{ fontSize: 18, fontWeight: 600 }}>游戏</span>
             <span className="mode-cell-indicator" style={{ width: 46 }} />
@@ -439,14 +445,25 @@ export function HomePage({
         </div>
         <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
 
-        <div className={`mode-cell-v1 has-sub ${activeMode === 'turbo' ? 'active' : ''}`} style={{ '--cell-rgb': '255, 36, 79' } as React.CSSProperties}>
+        {/* Turbo — exact HomeModeBar.xaml: side-by-side [⚡] 狂飙 header + bottom 2-col 静音狂飙 | 极限狂飙 */}
+        <div className={`mode-cell-v1 turbo ${activeMode === 'turbo' ? 'active' : ''}`} style={{ '--cell-rgb': '255, 36, 79' } as React.CSSProperties}>
           <button
             type="button"
-            className="mode-cell-main-btn"
+            className="mode-cell-hit"
+            aria-label="狂飙模式"
             onClick={() => (activeMode === 'turbo' ? onSelectTurboTier('standard') : onSelectMode('turbo'))}
-          >
-            <span className="mode-icon-wrap">
-              <span className="mode-icon-aura" aria-hidden="true" />
+          />
+          {activeMode === 'turbo' && (
+            <button
+              type="button"
+              className="mode-turbo-header-hit"
+              aria-label="默认狂飙"
+              onClick={() => onSelectTurboTier('standard')}
+            />
+          )}
+          <div className="mode-exp-icon-host" aria-hidden="true">
+            <span className="mode-silhouette-glow mode-glow-turbo" />
+            <span className="mode-icon-scale">
               <KineticIcon
                 name={
                   activeMode === 'turbo'
@@ -461,48 +478,40 @@ export function HomePage({
                 active={activeMode === 'turbo'}
               />
             </span>
-            <span style={{ fontSize: 18, fontWeight: 600 }}>狂飙</span>
+          </div>
+          <div className="mode-exp-label-host" aria-hidden="true">
+            <span style={{ fontSize: 18, fontWeight: 600, lineHeight: '22px' }}>狂飙</span>
             <span
               className={`mode-turbo-std-indicator ${activeMode === 'turbo' && turboTier === 'standard' ? 'active' : ''}`}
-              aria-hidden="true"
             />
-          </button>
-          {activeMode === 'turbo' && (
-            <div
-              className="mode-sub-tray"
-              style={{
-                '--sub-count': 2,
-                '--sub-idx': turboTier === 'extreme' ? 1 : 0,
-              } as React.CSSProperties}
-            >
-              {([['quiet', '静音狂飙'], ['extreme', '极限狂飙']] as const).map(([tid, lbl]) => (
-                <button
-                  key={tid}
-                  type="button"
-                  className={`mode-sub-btn ${turboTier === tid ? 'active' : ''}`}
-                  style={{ fontSize: 12, paddingBottom: 7 }}
-                  onClick={() => onSelectTurboTier(tid)}
-                >
-                  <span>{lbl}</span>
-                </button>
-              ))}
-              <div
-                className={`mode-sub-indicator ${turboTier === 'standard' ? 'hidden' : ''}`}
-                aria-hidden="true"
-              />
-            </div>
-          )}
+          </div>
+          <div className="mode-exp-options" style={{ '--sub-count': 2 } as React.CSSProperties}>
+            {([['quiet', '静音狂飙'], ['extreme', '极限狂飙']] as const).map(([tid, lbl]) => (
+              <button
+                key={tid}
+                type="button"
+                className={`mode-exp-opt-btn ${activeMode === 'turbo' && turboTier === tid ? 'active' : ''}`}
+                onClick={() => onSelectTurboTier(tid)}
+              >
+                <span>{lbl}</span>
+                <span className="mode-exp-opt-bar" style={{ width: 32 }} />
+              </button>
+            ))}
+          </div>
         </div>
         <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
 
-        <div className={`mode-cell-v1 has-sub ${isCustomActive ? 'active' : ''}`} style={{ '--cell-rgb': customCellRgb } as React.CSSProperties}>
+        {/* Custom — exact HomeModeBar.xaml: side-by-side [≡] 自定义 header + bottom 3-col 预设一 | 预设二 | 预设三 */}
+        <div className={`mode-cell-v1 custom ${isCustomActive ? 'active' : ''}`} style={{ '--cell-rgb': customCellRgb } as React.CSSProperties}>
           <button
             type="button"
-            className="mode-cell-main-btn"
+            className="mode-cell-hit"
+            aria-label="自定义模式"
             onClick={() => onSelectMode(effectiveCustomMode)}
-          >
-            <span className="mode-icon-wrap">
-              <span className="mode-icon-aura" aria-hidden="true" />
+          />
+          <div className="mode-exp-icon-host" aria-hidden="true">
+            <span className="mode-silhouette-glow mode-glow-custom" />
+            <span className="mode-icon-scale">
               <KineticIcon
                 name={
                   isCustomActive
@@ -517,30 +526,23 @@ export function HomePage({
                 active={isCustomActive}
               />
             </span>
-            <span style={{ fontSize: 18, fontWeight: 600 }}>自定义</span>
-          </button>
-          {isCustomActive && (
-            <div
-              className="mode-sub-tray"
-              style={{
-                '--sub-count': 3,
-                '--sub-idx': activeMode === 'custom1' ? 0 : activeMode === 'custom2' ? 1 : 2,
-              } as React.CSSProperties}
-            >
-              {([['custom1', '预设一'], ['custom2', '预设二'], ['custom3', '预设三']] as const).map(([cid, lbl]) => (
-                <button
-                  key={cid}
-                  type="button"
-                  className={`mode-sub-btn ${activeMode === cid ? 'active' : ''}`}
-                  style={{ fontSize: 12, paddingBottom: 7 }}
-                  onClick={() => onSelectMode(cid)}
-                >
-                  <span>{lbl}</span>
-                </button>
-              ))}
-              <div className="mode-sub-indicator" aria-hidden="true" />
-            </div>
-          )}
+          </div>
+          <div className="mode-exp-label-host" aria-hidden="true">
+            <span style={{ fontSize: 18, fontWeight: 600, lineHeight: '22px' }}>自定义</span>
+          </div>
+          <div className="mode-exp-options" style={{ '--sub-count': 3, left: 5, right: 5 } as React.CSSProperties}>
+            {([['custom1', '预设一'], ['custom2', '预设二'], ['custom3', '预设三']] as const).map(([cid, lbl]) => (
+              <button
+                key={cid}
+                type="button"
+                className={`mode-exp-opt-btn ${activeMode === cid ? 'active' : ''}`}
+                onClick={() => onSelectMode(cid)}
+              >
+                <span>{lbl}</span>
+                <span className="mode-exp-opt-bar" style={{ width: 28 }} />
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </>

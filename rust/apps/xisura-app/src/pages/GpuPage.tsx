@@ -5,6 +5,7 @@ import { HoverTelemetryChart } from '../components/HoverTelemetryChart';
 import { PagePresetToolbar } from '../components/PagePresetToolbar';
 import { ParamHelpPopover } from '../components/ParamHelpPopover';
 import { ProSlider } from '../components/ProSlider';
+import { useSmoothedValues } from '../hooks/useSmoothedValues';
 import type {
   GpuTuningPlan,
   ModePreset,
@@ -58,17 +59,25 @@ export function GpuPage({
     setIsDirty(true);
   };
 
-  const gpuLoad = Math.max(0, Math.min(100, telemetry.gpuUsagePercent ?? 0));
-  const gpuTemp = telemetry.gpuTempC ?? null;
-  const gpuPower = telemetry.gpuPowerW ?? null;
-  const vramUsedGb = telemetry.gpuVramUsedMb != null ? (telemetry.gpuVramUsedMb / 1024).toFixed(1) : '--';
-  const vramTotalGb = telemetry.gpuVramTotalMb != null ? (telemetry.gpuVramTotalMb / 1024).toFixed(0) : '--';
-  const tempPct = gpuTemp != null ? Math.max(4, Math.min(100, ((gpuTemp - 30) / 70) * 100)) : 0;
-  const powerPct = gpuPower != null ? Math.max(2, Math.min(100, (gpuPower / Math.max(1, plan.powerLimitW)) * 100)) : 0;
-  const vramPct =
+  const rawGpuLoad = Math.max(0, Math.min(100, telemetry.gpuUsagePercent ?? 0));
+  const rawGpuTemp = telemetry.gpuTempC ?? null;
+  const rawGpuPower = telemetry.gpuPowerW ?? null;
+  const rawVramPct =
     telemetry.gpuVramUsedMb != null && telemetry.gpuVramTotalMb != null && telemetry.gpuVramTotalMb > 0
       ? Math.max(2, Math.min(100, (telemetry.gpuVramUsedMb / telemetry.gpuVramTotalMb) * 100))
       : 0;
+  const sg = useSmoothedValues(
+    { gpuLoad: rawGpuLoad, gpuTemp: rawGpuTemp, gpuPower: rawGpuPower, vramPct: rawVramPct },
+    260,
+  );
+  const gpuLoad = Math.max(0, Math.min(100, sg.gpuLoad ?? 0));
+  const gpuTemp = sg.gpuTemp;
+  const gpuPower = sg.gpuPower;
+  const vramUsedGb = telemetry.gpuVramUsedMb != null ? (telemetry.gpuVramUsedMb / 1024).toFixed(1) : '--';
+  const vramTotalGb = telemetry.gpuVramTotalMb != null ? (telemetry.gpuVramTotalMb / 1024).toFixed(1) : '--';
+  const tempPct = gpuTemp != null ? Math.max(4, Math.min(100, ((gpuTemp - 30) / 70) * 100)) : 0;
+  const powerPct = gpuPower != null ? Math.max(2, Math.min(100, (gpuPower / Math.max(1, plan.powerLimitW)) * 100)) : 0;
+  const vramPct = Math.max(0, Math.min(100, sg.vramPct ?? 0));
 
   // Precision 270° open horseshoe utilization gauge (r=74, center 100,100)
   const arcR = 74;
@@ -222,7 +231,6 @@ export function GpuPage({
                   strokeLinecap="round"
                   strokeDasharray={`${arcDash} 500`}
                   transform="rotate(135 100 100)"
-                  style={{ transition: 'stroke-dasharray 0.35s ease' }}
                 />
                 {/* Crisp Gradient Active Arc */}
                 <circle
@@ -235,7 +243,6 @@ export function GpuPage({
                   strokeLinecap="round"
                   strokeDasharray={`${arcDash} 500`}
                   transform="rotate(135 100 100)"
-                  style={{ transition: 'stroke-dasharray 0.35s ease' }}
                 />
                 {gpuLoad > 0 && <circle cx={tipX} cy={tipY} r="4.5" fill="#FFFFFF" stroke="#FF3B6B" strokeWidth="2" />}
 
@@ -252,7 +259,7 @@ export function GpuPage({
                   <rect x="55" y="55" width="90" height="90" rx="18" fill="url(#gpu-die-sub)" stroke="rgba(255,255,255,0.24)" strokeWidth="1.2" />
                   <rect x="65" y="65" width="70" height="70" rx="12" fill="url(#gpu-die-core)" stroke="rgba(255,255,255,0.34)" strokeWidth="1" />
                   <text x="100" y="99" textAnchor="middle" fill="#FFFFFF" fontSize="28" fontWeight="650">
-                    {telemetry.gpuUsagePercent != null ? telemetry.gpuUsagePercent.toFixed(0) : '--'}
+                    {telemetry.gpuUsagePercent != null ? gpuLoad.toFixed(0) : '--'}
                     <tspan fontSize="13" fontWeight="600" fill="rgba(255,255,255,0.72)"> %</tspan>
                   </text>
                   <text x="100" y="120" textAnchor="middle" fill="rgba(255,255,255,0.66)" fontSize="10.5" fontWeight="560" letterSpacing="0.5">
@@ -284,7 +291,7 @@ export function GpuPage({
                 <div className="thermal-spectrum-bar" style={{ height: 5, borderRadius: 999 }}>
                   <div
                     className="thermal-dot"
-                    style={{ left: `${tempPct}%`, width: 10, height: 10, borderWidth: 1.5 }}
+                    style={{ left: `${tempPct}%`, width: 10, height: 10, borderWidth: 1.5, transition: 'none' }}
                   />
                 </div>
               </div>
@@ -313,7 +320,6 @@ export function GpuPage({
                       height: '100%',
                       borderRadius: 999,
                       background: 'linear-gradient(90deg, #FF7A1A 0%, #FFB22F 100%)',
-                      transition: 'width 0.35s ease',
                     }}
                   />
                 </div>
@@ -343,7 +349,6 @@ export function GpuPage({
                       height: '100%',
                       borderRadius: 999,
                       background: 'linear-gradient(90deg, #38BDF8 0%, #818CF8 100%)',
-                      transition: 'width 0.35s ease',
                     }}
                   />
                 </div>

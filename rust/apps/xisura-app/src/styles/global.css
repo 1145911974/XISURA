@@ -96,10 +96,13 @@ select:focus-visible,
   overflow: hidden;
 }
 
-/* ── L0 Atmospheric Swappable Background Layer ── */
+/* ── L0 Atmospheric Swappable Background Layer (inside stage transform root for true GPU backdrop-filter blur) ── */
 .bg-layer {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  left: -360px;
+  top: -240px;
+  width: calc(100% + 720px);
+  height: calc(100% + 480px);
   z-index: 0;
   background: var(--bg-void);
   overflow: hidden;
@@ -627,15 +630,15 @@ select:focus-visible,
 .glass-card {
   position: relative;
   border-radius: var(--r-lg);
-  background: linear-gradient(162deg, rgba(255, 255, 255, 0.068) 0%, rgba(14, 19, 29, 0.64) 28%, rgba(9, 12, 20, 0.72) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-top-color: rgba(255, 255, 255, 0.34);
-  backdrop-filter: blur(44px) saturate(1.42);
-  -webkit-backdrop-filter: blur(44px) saturate(1.42);
+  background: linear-gradient(162deg, rgba(255, 255, 255, 0.085) 0%, rgba(14, 19, 30, 0.44) 28%, rgba(8, 12, 20, 0.54) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  border-top-color: rgba(255, 255, 255, 0.36);
+  backdrop-filter: blur(32px) saturate(1.45);
+  -webkit-backdrop-filter: blur(32px) saturate(1.45);
   box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.42),
+    0 14px 36px rgba(0, 0, 0, 0.40),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.38),
     0 0 0 1px rgba(var(--accent-rgb), calc(var(--glow-alpha, 0) * 0.22));
   padding: 16px 18px;
   transition: border-color 0.22s ease, box-shadow 0.24s ease;
@@ -917,17 +920,16 @@ select:focus-visible,
 @keyframes pageEnter {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.994);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
 .page-transition-stage {
-  animation: pageEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: opacity, transform;
+  animation: pageEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .page-transition-abs {
@@ -2407,20 +2409,20 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
   opacity: 1;
 }
 
-/* ── 4-Column Expandable HomeModeBar with Sliding Mode Plate (HomeModeBar.xaml) ── */
+/* ── 4-Column Expandable HomeModeBar — exact C++ 终版 HomeModeBar.xaml + .xaml.cs ── */
 .mode-bar-v1 {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1px 1fr 1px 1fr 1px 1fr;
-  height: 154px;
-  border-radius: 18px;
-  background: linear-gradient(162deg, rgba(255, 255, 255, 0.062) 0%, rgba(14, 18, 28, 0.65) 28%, rgba(10, 13, 21, 0.74) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-top-color: rgba(255, 255, 255, 0.32);
-  backdrop-filter: blur(44px) saturate(1.42);
-  -webkit-backdrop-filter: blur(44px) saturate(1.42);
+  height: 168px;
+  border-radius: 20px;
+  background: linear-gradient(162deg, rgba(255, 255, 255, 0.085) 0%, rgba(14, 19, 30, 0.44) 28%, rgba(8, 12, 20, 0.54) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  border-top-color: rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(32px) saturate(1.45);
+  -webkit-backdrop-filter: blur(32px) saturate(1.45);
   box-shadow: var(--l1-shadow), 0 0 0 1px rgba(var(--accent-rgb), calc(var(--glow-alpha, 0) * 0.22));
-  padding: 5px;
+  padding: 4px;
   align-items: stretch;
   overflow: hidden;
 }
@@ -2444,22 +2446,22 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
 
 .mode-bar-sliding-plate {
   position: absolute;
-  top: 5px;
-  bottom: 5px;
-  left: 5px;
-  width: calc((100% - 13px) / 4);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.25) 0%, rgba(var(--accent-rgb), 0.08) 100%);
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 11px) / 4);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.26) 0%, rgba(var(--accent-rgb), 0.09) 100%);
   border: 1px solid var(--accent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 22px rgba(var(--accent-rgb), 0.18);
   pointer-events: none;
   z-index: 1;
   transform: translateX(calc(var(--active-col, 0) * (100% + 1px)));
   transition:
-    transform 0.38s cubic-bezier(0.22, 1.08, 0.36, 1),
-    background 0.3s ease,
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+    transform 0.34s cubic-bezier(0.22, 1.08, 0.36, 1),
+    background 0.28s ease,
+    border-color 0.28s ease,
+    box-shadow 0.28s ease;
   will-change: transform;
 }
 
@@ -2494,22 +2496,207 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
   height: 100%;
   border: none;
   background: transparent;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.80);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  cursor: pointer;
-  transition: transform 0.28s var(--ease-spring), color 0.2s ease;
+  cursor: default;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
 }
 
 .mode-cell-v1.active .mode-cell-main-btn {
   color: #fff;
 }
 
-.mode-cell-v1.has-sub.active .mode-cell-main-btn {
-  transform: translateY(-17px);
+.mode-cell-main-btn:active .mode-icon-scale {
+  transform: scale(0.94);
+}
+
+.mode-cell-hit {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: transparent;
+  cursor: default;
+  z-index: 2;
+}
+
+.mode-turbo-header-hit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 98px;
+  border: none;
+  background: transparent;
+  cursor: default;
+  z-index: 4;
+}
+
+.mode-exp-icon-host {
+  position: absolute;
+  left: 50%;
+  top: 38px;
+  width: 42px;
+  height: 42px;
+  margin-left: -21px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 3;
+  transform: translate(0px, 0px);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mode-cell-v1.turbo.active .mode-exp-icon-host {
+  transform: translate(-32px, -16px);
+}
+
+.mode-cell-v1.custom.active .mode-exp-icon-host {
+  transform: translate(-36px, -16px);
+}
+
+.mode-exp-label-host {
+  position: absolute;
+  left: 50%;
+  top: 92px;
+  transform: translate(-50%, 0px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+  z-index: 3;
+  color: rgba(255, 255, 255, 0.80);
+  white-space: nowrap;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+}
+
+.mode-cell-v1.active .mode-exp-label-host {
+  color: #fff;
+}
+
+.mode-cell-v1.turbo.active .mode-exp-label-host {
+  transform: translate(calc(-50% + 18px), -58px);
+}
+
+.mode-cell-v1.custom.active .mode-exp-label-host {
+  transform: translate(calc(-50% + 24px), -55px);
+}
+
+.mode-exp-options {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 108px;
+  height: 50px;
+  display: grid;
+  grid-template-columns: repeat(var(--sub-count, 2), 1fr);
+  align-items: center;
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+  transition:
+    opacity 0.24s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mode-cell-v1.active .mode-exp-options {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.mode-exp-opt-btn {
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 560;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: default;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+
+.mode-exp-opt-btn:hover,
+.mode-exp-opt-btn.active {
+  color: #fff;
+}
+
+.mode-exp-opt-btn.active {
+  font-weight: 650;
+}
+
+.mode-exp-opt-bar {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.65);
+  transform: scaleX(0);
+  opacity: 0;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.mode-exp-opt-btn.active .mode-exp-opt-bar {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.mode-icon-scale {
+  display: grid;
+  place-items: center;
+  transition: transform 0.11s ease;
+}
+
+.mode-silhouette-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.mode-cell-v1:hover .mode-silhouette-glow {
+  opacity: 0.7;
+}
+
+.mode-cell-v1.active .mode-silhouette-glow {
+  opacity: 0.94;
+}
+
+.mode-glow-office {
+  width: 52px;
+  height: 36px;
+  background: radial-gradient(ellipse at 50% 48%, rgba(22, 119, 255, 0.46) 0%, rgba(22, 119, 255, 0.16) 55%, transparent 100%);
+}
+
+.mode-glow-gaming {
+  width: 54px;
+  height: 34px;
+  background: radial-gradient(ellipse at 50% 52%, rgba(255, 138, 31, 0.48) 0%, rgba(255, 138, 31, 0.17) 55%, transparent 100%);
+}
+
+.mode-glow-turbo {
+  width: 34px;
+  height: 48px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(255, 49, 65, 0.52) 0%, rgba(255, 49, 65, 0.18) 55%, transparent 100%);
+}
+
+.mode-glow-custom {
+  width: 48px;
+  height: 38px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(var(--cell-rgb, 154, 99, 255), 0.46) 0%, rgba(var(--cell-rgb, 154, 99, 255), 0.16) 55%, transparent 100%);
 }
 
 .mode-cell-indicator {
@@ -2747,8 +2934,9 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
   top: 0;
   width: 292px;
   height: 1045px;
-  background: rgba(13, 17, 26, 0.80);
-  backdrop-filter: blur(28px) saturate(1.2);
+  background: rgba(11, 15, 24, 0.58);
+  backdrop-filter: blur(32px) saturate(1.38);
+  -webkit-backdrop-filter: blur(32px) saturate(1.38);
   border-right: 1px solid rgba(255, 255, 255, 0.14);
   user-select: none;
   z-index: 20;

@@ -101,7 +101,7 @@ export function TrayQuickConsole() {
   const meta = MODE_META[boot.activeMode];
   const t = boot.telemetry;
   const memUsed = t.ramUsedMb != null ? (t.ramUsedMb / 1024).toFixed(1) : '--';
-  const memTotal = t.ramTotalMb != null ? (t.ramTotalMb / 1024).toFixed(0) : '--';
+  const memTotal = t.ramTotalMb != null ? (t.ramTotalMb / 1024).toFixed(1) : '--';
   const isHighHz = (t.refreshRateHz ?? 240) > 100;
   const hzText = t.refreshRateHz != null ? `${t.refreshRateHz} Hz` : isHighHz ? '240 Hz' : '60 Hz';
 
