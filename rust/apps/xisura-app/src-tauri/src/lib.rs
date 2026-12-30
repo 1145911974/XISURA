@@ -398,6 +398,101 @@ fn set_close_behavior(backend: State<'_, Arc<AppBackend>>, behavior: String) {
     backend.runtime_state.lock().unwrap().close_behavior = normalized.to_owned();
 }
 
+fn detect_image_mime(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
+        Some("image/png")
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if bytes.starts_with(b"BM") {
+        Some("image/bmp")
+    } else {
+        None
+    }
+}
+
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((n >> 6) & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(n & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+#[cfg(target_os = "windows")]
+fn read_windows_wallpaper_data_url() -> Option<String> {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SystemParametersInfoW(
+            ui_action: u32,
+            ui_param: u32,
+            pv_param: *mut u16,
+            f_win_ini: u32,
+        ) -> i32;
+    }
+
+    const SPI_GETDESKWALLPAPER: u32 = 0x0073;
+    let mut candidates: Vec<(PathBuf, usize)> = Vec::new();
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        candidates.push((
+            PathBuf::from(appdata).join("Microsoft/Windows/Themes/TranscodedWallpaper"),
+            4_194_304,
+        ));
+    }
+    let mut wide = [0u16; 260];
+    let ok = unsafe { SystemParametersInfoW(SPI_GETDESKWALLPAPER, 260, wide.as_mut_ptr(), 0) };
+    if ok != 0 {
+        let len = wide.iter().position(|&c| c == 0).unwrap_or(wide.len());
+        if len > 0 {
+            candidates.push((PathBuf::from(String::from_utf16_lossy(&wide[..len])), 8_388_608));
+        }
+    }
+
+    for (path, max_bytes) in candidates {
+        let Ok(meta) = std::fs::metadata(&path) else {
+            continue;
+        };
+        let sz = meta.len() as usize;
+        if !(1_024..=max_bytes).contains(&sz) {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        if let Some(mime) = detect_image_mime(&bytes) {
+            return Some(format!("data:{mime};base64,{}", encode_base64(&bytes)));
+        }
+    }
+    None
+}
+
+#[cfg(not(target_os = "windows"))]
+fn read_windows_wallpaper_data_url() -> Option<String> {
+    None
+}
+
+#[tauri::command]
+fn get_desktop_wallpaper_data_url() -> Option<String> {
+    read_windows_wallpaper_data_url()
+}
+
 #[tauri::command]
 async fn export_diagnostics_json(backend: State<'_, Arc<AppBackend>>) -> Result<String, String> {
     let ping = backend
@@ -697,6 +792,7 @@ pub fn run() {
             update_automation,
             release_manual_override,
             set_close_behavior,
+            get_desktop_wallpaper_data_url,
             open_main_page,
             hide_quick_console,
             export_diagnostics_json,
@@ -706,4 +802,39 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running XISURA Tauri v2 application");
+}
+
+#[cfg(test)]
+mod wallpaper_tests {
+    use super::*;
+
+    #[test]
+    fn encodes_base64_rfc4648() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"f"), "Zg==");
+        assert_eq!(encode_base64(b"fo"), "Zm8=");
+        assert_eq!(encode_base64(b"foo"), "Zm9v");
+        assert_eq!(encode_base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn detects_image_mimes() {
+        assert_eq!(detect_image_mime(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg"));
+        assert_eq!(
+            detect_image_mime(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0]),
+            Some("image/png")
+        );
+        assert_eq!(detect_image_mime(b"RIFF\x00\x00\x00\x00WEBP"), Some("image/webp"));
+        assert_eq!(detect_image_mime(b"BM\x00\x00"), Some("image/bmp"));
+        assert_eq!(detect_image_mime(b"GIF89a"), None);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn reads_windows_wallpaper_without_panicking() {
+        if let Some(url) = read_windows_wallpaper_data_url() {
+            assert!(url.starts_with("data:image/"));
+            assert!(url.contains(";base64,"));
+        }
+    }
 }

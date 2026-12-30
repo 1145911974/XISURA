@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { HomeHero } from '../components/HomeHero';
 import { HoverTelemetryChart } from '../components/HoverTelemetryChart';
 import { KineticIcon } from '../components/KineticIcon';
 import {
+  MODE_META,
   type ControlModeId,
   type TelemetrySnapshot,
   type TurboBranchTier,
@@ -181,6 +183,14 @@ export function HomePage({
   onToggleAutomation,
 }: HomePageProps) {
   const isCustomActive = activeMode === 'custom1' || activeMode === 'custom2' || activeMode === 'custom3';
+  const [lastCustomMode, setLastCustomMode] = useState<'custom1' | 'custom2' | 'custom3'>('custom1');
+
+  useEffect(() => {
+    if (isCustomActive) setLastCustomMode(activeMode);
+  }, [activeMode, isCustomActive]);
+
+  const effectiveCustomMode = isCustomActive ? activeMode : lastCustomMode;
+  const customCellRgb = MODE_META[effectiveCustomMode].rgb;
 
   const memUsedGb = telemetry.ramUsedMb != null ? telemetry.ramUsedMb / 1024 : null;
   const memTotalGb = telemetry.ramTotalMb != null ? telemetry.ramTotalMb / 1024 : null;
@@ -430,7 +440,11 @@ export function HomePage({
         <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
 
         <div className={`mode-cell-v1 has-sub ${activeMode === 'turbo' ? 'active' : ''}`} style={{ '--cell-rgb': '255, 36, 79' } as React.CSSProperties}>
-          <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('turbo')}>
+          <button
+            type="button"
+            className="mode-cell-main-btn"
+            onClick={() => (activeMode === 'turbo' ? onSelectTurboTier('standard') : onSelectMode('turbo'))}
+          >
             <span className="mode-icon-wrap">
               <span className="mode-icon-aura" aria-hidden="true" />
               <KineticIcon
@@ -448,42 +462,57 @@ export function HomePage({
               />
             </span>
             <span style={{ fontSize: 18, fontWeight: 600 }}>狂飙</span>
+            <span
+              className={`mode-turbo-std-indicator ${activeMode === 'turbo' && turboTier === 'standard' ? 'active' : ''}`}
+              aria-hidden="true"
+            />
           </button>
           {activeMode === 'turbo' && (
             <div
               className="mode-sub-tray"
               style={{
-                '--sub-count': 3,
-                '--sub-idx': turboTier === 'quiet' ? 0 : turboTier === 'standard' ? 1 : 2,
+                '--sub-count': 2,
+                '--sub-idx': turboTier === 'extreme' ? 1 : 0,
               } as React.CSSProperties}
             >
-              {([['quiet', '静音狂飙'], ['standard', '狂飙'], ['extreme', '极限狂飙']] as const).map(([tid, lbl]) => (
+              {([['quiet', '静音狂飙'], ['extreme', '极限狂飙']] as const).map(([tid, lbl]) => (
                 <button
                   key={tid}
                   type="button"
                   className={`mode-sub-btn ${turboTier === tid ? 'active' : ''}`}
-                  style={{ fontSize: 11.5, paddingBottom: 7 }}
+                  style={{ fontSize: 12, paddingBottom: 7 }}
                   onClick={() => onSelectTurboTier(tid)}
                 >
                   <span>{lbl}</span>
                 </button>
               ))}
-              <div className="mode-sub-indicator" aria-hidden="true" />
+              <div
+                className={`mode-sub-indicator ${turboTier === 'standard' ? 'hidden' : ''}`}
+                aria-hidden="true"
+              />
             </div>
           )}
         </div>
         <div className="mode-bar-divider" style={{ margin: '18px 0' }} />
 
-        <div className={`mode-cell-v1 has-sub ${isCustomActive ? 'active' : ''}`} style={{ '--cell-rgb': '154, 99, 255' } as React.CSSProperties}>
+        <div className={`mode-cell-v1 has-sub ${isCustomActive ? 'active' : ''}`} style={{ '--cell-rgb': customCellRgb } as React.CSSProperties}>
           <button
             type="button"
             className="mode-cell-main-btn"
-            onClick={() => onSelectMode(isCustomActive ? activeMode : 'custom1')}
+            onClick={() => onSelectMode(effectiveCustomMode)}
           >
             <span className="mode-icon-wrap">
               <span className="mode-icon-aura" aria-hidden="true" />
               <KineticIcon
-                name={activeMode === 'custom2' ? 'mode-custom2' : activeMode === 'custom3' ? 'mode-custom3' : isCustomActive ? 'mode-custom1' : 'mode-custom'}
+                name={
+                  isCustomActive
+                    ? activeMode === 'custom2'
+                      ? 'mode-custom2'
+                      : activeMode === 'custom3'
+                      ? 'mode-custom3'
+                      : 'mode-custom1'
+                    : 'mode-custom'
+                }
                 size={36}
                 active={isCustomActive}
               />

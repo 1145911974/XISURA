@@ -17,6 +17,7 @@ import {
 } from '../types/contracts';
 
 const isTauri = (): boolean => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+let wallpaperPromise: Promise<string | null> | null = null;
 
 const STATIC_BACKGROUNDS: BackgroundAssetDescriptor[] = [
   { sceneId: 'office_orbital_focus', displayName: '星轨聚焦', mode: 'office', variant: 0, accentHex: '#38a8ff', kind: 'staticPlate', assetPath: 'ModeScenes/office_orbital_focus/plate-16x10.png' },
@@ -289,6 +290,13 @@ export const bridge = {
   },
   async hideQuickConsole(): Promise<void> {
     if (isTauri()) await invoke('hide_quick_console');
+  },
+  getDesktopWallpaperDataUrl(): Promise<string | null> {
+    if (!isTauri()) return Promise.resolve(null);
+    if (!wallpaperPromise) {
+      wallpaperPromise = invoke<string | null>('get_desktop_wallpaper_data_url').catch(() => null);
+    }
+    return wallpaperPromise;
   },
   async exportDiagnosticsJson(): Promise<string> {
     if (isTauri()) return invoke<string>('export_diagnostics_json');

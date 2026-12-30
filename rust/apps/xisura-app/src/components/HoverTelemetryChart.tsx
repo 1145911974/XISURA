@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 export interface ChartSeries {
   id: string;
@@ -85,8 +85,9 @@ function buildMonotoneSpline(points: Array<{ x: number; y: number }>): string {
 }
 
 /**
- * Borderless multi-series monotone cubic spline telemetry curve matching v1.0.174 TelemetryCurve.xaml.
- * Zero nested ".well" boxes, smooth area fill, null-gap dashed fallback, live tip dot & interactive hover scrub.
+ * Borderless multi-series monotone cubic spline telemetry curve with a
+ * 30 FPS (33.3ms throttled rAF) continuous horizontal scroll & Y-easing engine.
+ * Auto-pauses when hidden, hovered, or under prefers-reduced-motion so idle CPU stays ~0%.
  */
 export function HoverTelemetryChart({
   series,
@@ -101,6 +102,74 @@ export function HoverTelemetryChart({
 }: HoverTelemetryChartProps) {
   const uid = useId().replace(/:/g, '');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [animProgress, setAnimProgress] = useState(1);
+
+  const prevSigRef = useRef<string>('');
+  const prevTailRef = useRef<Record<string, number>>({});
+  const rafRef = useRef<number>(0);
+
+  const primary = series[0];
+  const primarySig = `${primary?.values.length ?? 0}:${primary?.values[primary.values.length - 1] ?? 'n'}:${primary?.values[primary.values.length - 2] ?? 'n'}`;
+
+  useEffect(() => {
+    const firstRun = prevSigRef.current === '';
+    const changed = !firstRun && prevSigRef.current !== primarySig;
+    prevSigRef.current = primarySig;
+
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (!changed || document.hidden || reduceMotion || hoverIdx !== null) {
+      series.forEach((s) => {
+        const last = s.values[s.values.length - 1];
+        if (last != null && Number.isFinite(last)) prevTailRef.current[s.id] = last;
+      });
+      setAnimProgress(1);
+      return;
+    }
+
+    const start = performance.now();
+    const durationMs = 920;
+    const frameIntervalMs = 33.3; // 30 FPS cap
+    let lastTick = start;
+
+    if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    setAnimProgress(0);
+
+    const tick = (now: number) => {
+      if (document.hidden) {
+        setAnimProgress(1);
+        rafRef.current = 0;
+        return;
+      }
+      if (now - lastTick >= frameIntervalMs) {
+        lastTick = now;
+        const p = Math.min(1, (now - start) / durationMs);
+        setAnimProgress(p);
+        if (p >= 1) {
+          series.forEach((s) => {
+            const last = s.values[s.values.length - 1];
+            if (last != null && Number.isFinite(last)) prevTailRef.current[s.id] = last;
+          });
+          rafRef.current = 0;
+          return;
+        }
+      }
+      rafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    rafRef.current = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primarySig, hoverIdx]);
+
+  const eased = 1 - Math.pow(1 - animProgress, 3);
   const w = 420;
   const padX = 3;
   const padY = 4;
@@ -109,6 +178,9 @@ export function HoverTelemetryChart({
 
   const maxLen = Math.max(0, ...series.map((s) => s.values.length));
   const hasAnyValid = series.some((s) => s.values.some((v) => v != null && Number.isFinite(v)));
+
+  const stepX = maxLen > 1 ? innerW / (maxLen - 1) : 0;
+  const slideOffsetX = animProgress < 1 && hoverIdx === null ? (1 - eased) * stepX : 0;
 
   const xOf = (i: number, len: number) =>
     len <= 1 ? padX + innerW : padX + (i / (len - 1)) * innerW;
@@ -123,6 +195,18 @@ export function HoverTelemetryChart({
   const yOf = (v: number, minV: number, maxV: number) => {
     const t = Math.max(0, Math.min(1, (v - minV) / (maxV - minV)));
     return padY + innerH - t * innerH;
+  };
+
+  const easedValAt = (s: ChartSeries, i: number, len: number): number | null => {
+    const raw = s.values[i];
+    if (raw == null || !Number.isFinite(raw)) return null;
+    if (i === len - 1 && animProgress < 1 && hoverIdx === null) {
+      const prev = prevTailRef.current[s.id];
+      if (prev != null && Number.isFinite(prev)) {
+        return prev + (raw - prev) * eased;
+      }
+    }
+    return raw;
   };
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -201,6 +285,9 @@ export function HoverTelemetryChart({
             style={{ width: '100%', height: '100%', display: 'block', overflow: 'visible' }}
           >
             <defs>
+              <clipPath id={`clip-${uid}`}>
+                <rect x={padX} y={0} width={innerW} height={height} />
+              </clipPath>
               {series.map((s) => (
                 <linearGradient key={s.id} id={`area-${uid}-${s.id}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={s.color} stopOpacity="0.34" />
@@ -237,69 +324,73 @@ export function HoverTelemetryChart({
               />
             )}
 
-            {series.map((s, si) => {
-              const { minV, maxV } = rangeOf(s);
-              const pts: Array<{ x: number; y: number; valid: boolean }> = [];
-              let lastY = height * 0.56;
-              const len = s.values.length;
-              if (len === 0) return null;
+            <g clipPath={`url(#clip-${uid})`}>
+              <g transform={slideOffsetX > 0.05 ? `translate(${slideOffsetX.toFixed(2)}, 0)` : undefined}>
+                {series.map((s, si) => {
+                  const { minV, maxV } = rangeOf(s);
+                  const pts: Array<{ x: number; y: number; valid: boolean }> = [];
+                  let lastY = height * 0.56;
+                  const len = s.values.length;
+                  if (len === 0) return null;
 
-              for (let i = 0; i < len; i++) {
-                const v = s.values[i];
-                const x = xOf(i, len);
-                if (v != null && Number.isFinite(v)) {
-                  const y = yOf(v, minV, maxV);
-                  lastY = y;
-                  pts.push({ x, y, valid: true });
-                } else {
-                  pts.push({ x, y: lastY, valid: false });
-                }
-              }
+                  for (let i = 0; i < len; i++) {
+                    const v = easedValAt(s, i, len);
+                    const x = xOf(i, len);
+                    if (v != null && Number.isFinite(v)) {
+                      const y = yOf(v, minV, maxV);
+                      lastY = y;
+                      pts.push({ x, y, valid: true });
+                    } else {
+                      pts.push({ x, y: lastY, valid: false });
+                    }
+                  }
 
-              const validSegs: Array<{ d: string; first: { x: number; y: number }; last: { x: number; y: number } }> = [];
-              let cur: Array<{ x: number; y: number }> = [];
-              const flush = () => {
-                if (cur.length >= 2) {
-                  validSegs.push({
-                    d: buildMonotoneSpline(cur),
-                    first: cur[0],
-                    last: cur[cur.length - 1],
-                  });
-                }
-                cur = [];
-              };
-              for (const p of pts) {
-                if (p.valid) cur.push(p);
-                else flush();
-              }
-              flush();
+                  const validSegs: Array<{ d: string; first: { x: number; y: number }; last: { x: number; y: number } }> = [];
+                  let cur: Array<{ x: number; y: number }> = [];
+                  const flush = () => {
+                    if (cur.length >= 2) {
+                      validSegs.push({
+                        d: buildMonotoneSpline(cur),
+                        first: cur[0],
+                        last: cur[cur.length - 1],
+                      });
+                    }
+                    cur = [];
+                  };
+                  for (const p of pts) {
+                    if (p.valid) cur.push(p);
+                    else flush();
+                  }
+                  flush();
 
-              return (
-                <g key={s.id}>
-                  {!s.dashed &&
-                    validSegs.map((seg, k) => (
-                      <path
-                        key={`a-${k}`}
-                        d={`${seg.d} L${seg.last.x.toFixed(1)},${height} L${seg.first.x.toFixed(1)},${height} Z`}
-                        fill={`url(#area-${uid}-${s.id})`}
-                      />
-                    ))}
-                  {validSegs.map((seg, k) => (
-                    <path
-                      key={`l-${k}`}
-                      d={seg.d}
-                      fill="none"
-                      stroke={`url(#line-${uid}-${s.id})`}
-                      strokeWidth={si === 0 ? 2.2 : 1.7}
-                      strokeDasharray={s.dashed ? '4 4' : undefined}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  ))}
-                </g>
-              );
-            })}
+                  return (
+                    <g key={s.id}>
+                      {!s.dashed &&
+                        validSegs.map((seg, k) => (
+                          <path
+                            key={`a-${k}`}
+                            d={`${seg.d} L${seg.last.x.toFixed(1)},${height} L${seg.first.x.toFixed(1)},${height} Z`}
+                            fill={`url(#area-${uid}-${s.id})`}
+                          />
+                        ))}
+                      {validSegs.map((seg, k) => (
+                        <path
+                          key={`l-${k}`}
+                          d={seg.d}
+                          fill="none"
+                          stroke={`url(#line-${uid}-${s.id})`}
+                          strokeWidth={si === 0 ? 2.2 : 1.7}
+                          strokeDasharray={s.dashed ? '4 4' : undefined}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      ))}
+                    </g>
+                  );
+                })}
+              </g>
+            </g>
 
             {hoverIdx != null && maxLen > 1 && (
               <line
@@ -315,13 +406,13 @@ export function HoverTelemetryChart({
             )}
           </svg>
 
-          {/* Crisp non-distorted dot overlays (HTML circles never stretch under preserveAspectRatio="none") */}
+          {/* Crisp non-distorted dot overlays */}
           {series.map((s) => {
             const len = s.values.length;
             if (len === 0) return null;
             const { minV, maxV } = rangeOf(s);
             const activeIdx = hoverIdx != null ? Math.min(len - 1, hoverIdx) : len - 1;
-            const val = s.values[activeIdx];
+            const val = easedValAt(s, activeIdx, len);
             if (val == null || !Number.isFinite(val)) return null;
             const leftPct = len <= 1 ? 100 : (activeIdx / (len - 1)) * 100;
             const topPx = yOf(val, minV, maxV);

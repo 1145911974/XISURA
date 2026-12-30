@@ -225,38 +225,51 @@ function MainConsoleApp() {
     };
   }, []);
 
-  // Zero-re-render rAF-throttled continuous viewport + card specular light
+  // Zero-re-render rAF-throttled card-only proximity spillover Reveal lighting
   useEffect(() => {
     let rafId = 0;
-    let lastCard: HTMLElement | null = null;
     let lastX = -600;
     let lastY = -600;
-    let active = 0;
+    const R = 230;
+    const resetAll = () => {
+      document.querySelectorAll<HTMLElement>('[data-glow-on="1"]').forEach((el) => {
+        el.style.setProperty('--glow-alpha', '0');
+        delete el.dataset.glowOn;
+      });
+    };
+    const update = () => {
+      rafId = 0;
+      const cards = document.querySelectorAll<HTMLElement>('.glass-card, .mode-bar-v1');
+      for (let i = 0; i < cards.length; i++) {
+        const el = cards[i];
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const dx = Math.max(r.left - lastX, 0, lastX - r.right);
+        const dy = Math.max(r.top - lastY, 0, lastY - r.bottom);
+        const dist = Math.hypot(dx, dy);
+        if (dist < R) {
+          const sx = el.offsetWidth / r.width;
+          const sy = el.offsetHeight / r.height;
+          el.style.setProperty('--mx', `${((lastX - r.left) * sx).toFixed(1)}px`);
+          el.style.setProperty('--my', `${((lastY - r.top) * sy).toFixed(1)}px`);
+          const alpha = Math.pow(1 - dist / R, 1.35);
+          el.style.setProperty('--glow-alpha', alpha.toFixed(3));
+          el.dataset.glowOn = '1';
+        } else if (el.dataset.glowOn === '1') {
+          el.style.setProperty('--glow-alpha', '0');
+          delete el.dataset.glowOn;
+        }
+      }
+    };
     const onMove = (e: PointerEvent) => {
       lastX = e.clientX;
       lastY = e.clientY;
-      active = 1;
-      lastCard = (e.target as HTMLElement | null)?.closest?.('.glass-card') as HTMLElement | null;
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(() => {
-          rafId = 0;
-          const root = document.documentElement;
-          root.style.setProperty('--gx', `${lastX.toFixed(1)}px`);
-          root.style.setProperty('--gy', `${lastY.toFixed(1)}px`);
-          root.style.setProperty('--cursor-on', String(active));
-          if (lastCard) {
-            const r = lastCard.getBoundingClientRect();
-            const sx = r.width > 0 ? lastCard.offsetWidth / r.width : 1;
-            const sy = r.height > 0 ? lastCard.offsetHeight / r.height : 1;
-            lastCard.style.setProperty('--mx', `${((lastX - r.left) * sx).toFixed(1)}px`);
-            lastCard.style.setProperty('--my', `${((lastY - r.top) * sy).toFixed(1)}px`);
-          }
-        });
-      }
+      if (!rafId) rafId = window.requestAnimationFrame(update);
     };
     const onLeave = () => {
-      active = 0;
-      document.documentElement.style.setProperty('--cursor-on', '0');
+      lastX = -600;
+      lastY = -600;
+      resetAll();
     };
     document.addEventListener('pointermove', onMove, { passive: true });
     document.addEventListener('pointerleave', onLeave);
@@ -264,6 +277,7 @@ function MainConsoleApp() {
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerleave', onLeave);
       if (rafId) window.cancelAnimationFrame(rafId);
+      resetAll();
     };
   }, []);
 
@@ -397,7 +411,6 @@ function MainConsoleApp() {
   return (
     <div className="viewport-root" ref={viewportRef}>
       <BackgroundLayer asset={activeBg} />
-      <div className="cursor-ambient-field" aria-hidden="true" />
 
       <div
         className="prototype-stage"
