@@ -3236,3 +3236,70 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
     transition-duration: 0.1s;
   }
 }
+
+/* ── View Transitions circular ripple for Quick Console dark/light toggle ── */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* ── Quick Console Adaptive Dark/Light Control Polish ── */
+.tray-icon-btn {
+  transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+.tray-icon-btn:active {
+  transform: scale(0.92);
+}
+.tray-dark .tray-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.10) !important;
+}
+.tray-light .tray-icon-btn:hover {
+  background: rgba(15, 23, 42, 0.08) !important;
+}
+
+.tray-pill-btn {
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.tray-pill-btn:active {
+  transform: scale(0.95);
+}
+.tray-dark .tray-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+.tray-light .tray-pill-btn:hover {
+  background: #FFFFFF !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+}
+
+.tray-quick-tile {
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.12s ease;
+}
+.tray-quick-tile:active {
+  transform: scale(0.96);
+}
+.tray-dark .tray-quick-tile:not(.is-on):hover {
+  background: rgba(255, 255, 255, 0.11) !important;
+}
+.tray-light .tray-quick-tile:not(.is-on):hover {
+  background: #FFFFFF !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+}
+
+.tray-light .toggle {
+  background: rgba(15, 23, 42, 0.16);
+  border-color: rgba(15, 23, 42, 0.20);
+}
+.tray-light .toggle::after {
+  background: #FFFFFF;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+}
+.tray-light .toggle.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 2px 10px rgba(var(--accent-rgb), 0.34);
+}

@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { listen } from '@tauri-apps/api/event';
+import { MorphIcon } from 'morphicons/react';
+import { ExternalLink, MonitorOff, Moon, Settings, Sun } from 'lucide';
 import { bridge } from '../api/bridge';
 import {
   MODE_META,
@@ -20,6 +23,16 @@ const WAVE_LOGO_BY_MODE: Record<ControlModeId, string> = {
   custom3: './Brand/JiaolongCCustom3-Home.svg',
 };
 
+// High-contrast saturated mode accents tailored for Light Mode surfaces
+const LIGHT_ACCENT: Record<ControlModeId, { hex: string; deep: string; rgb: string }> = {
+  office: { hex: '#1A73E8', deep: '#1558B0', rgb: '26, 115, 232' },
+  gaming: { hex: '#EA580C', deep: '#C2410C', rgb: '234, 88, 12' },
+  turbo: { hex: '#E11D48', deep: '#BE123C', rgb: '225, 29, 72' },
+  custom1: { hex: '#475569', deep: '#334155', rgb: '71, 85, 105' },
+  custom2: { hex: '#059669', deep: '#047857', rgb: '5, 150, 105' },
+  custom3: { hex: '#7C3AED', deep: '#6D28D9', rgb: '124, 58, 237' },
+};
+
 const QUICK_KEYS_DEFAULT: QuickSettingKey[] = [
   'wifi',
   'bluetooth',
@@ -30,6 +43,7 @@ const QUICK_KEYS_DEFAULT: QuickSettingKey[] = [
 ];
 
 const QUICK_STORAGE_KEY = 'xisura.quickMenu.visible.v2';
+const THEME_STORAGE_KEY = 'xisura.trayConsole.theme';
 
 function loadQuickKeys(): QuickSettingKey[] {
   try {
@@ -44,17 +58,36 @@ function loadQuickKeys(): QuickSettingKey[] {
   }
 }
 
+function loadInitialLightTheme(): boolean {
+  try {
+    const qp = new URLSearchParams(window.location.search).get('theme');
+    if (qp === 'light') return true;
+    if (qp === 'dark') return false;
+    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'light';
+  } catch {
+    return false;
+  }
+}
+
 /**
- * 1:1 port of release108 Prototype/TrayQuickConsoleWindow.xaml (380 × 504)
- * with optical micro-frosted glass, light/dark toggle, 6 modes + 3-tier turbo picker,
- * live CPU/GPU telemetry, quick control grid & bottom fan/display/open actions.
+ * Tray Quick Console (380 × 504):
+ * - Native Windows 11 DWM hardware rounded corners (flush edge-to-edge inside Tauri, zero double border/corner gap).
+ * - Circular View Transition ripple expanding outward from the Sun/Moon toggle button.
+ * - Full high-contrast Dark & Light Mode control/icon palette powered by morphicons + lucide.
  */
 export function TrayQuickConsole() {
   const [boot, setBoot] = useState<BootstrapPayload | null>(null);
-  const [lightTheme, setLightTheme] = useState(false);
+  const [lightTheme, setLightTheme] = useState<boolean>(loadInitialLightTheme);
   const [powerLabel, setPowerLabel] = useState<'能效' | '平衡' | '性能'>('平衡');
   const [overlay, setOverlay] = useState<'none' | 'modes' | 'fan'>('none');
   const [quickKeys] = useState<QuickSettingKey[]>(loadQuickKeys);
+  const themeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const syncAccentVars = (mode: ControlModeId, isLight: boolean) => {
+    const acc = isLight ? LIGHT_ACCENT[mode] : { hex: MODE_META[mode].accent, rgb: MODE_META[mode].rgb };
+    document.documentElement.style.setProperty('--accent', acc.hex);
+    document.documentElement.style.setProperty('--accent-rgb', acc.rgb);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -62,9 +95,7 @@ export function TrayQuickConsole() {
       void bridge.getBootstrap().then((data) => {
         if (!alive) return;
         setBoot(data);
-        const meta = MODE_META[data.activeMode];
-        document.documentElement.style.setProperty('--accent', meta.accent);
-        document.documentElement.style.setProperty('--accent-rgb', meta.rgb);
+        syncAccentVars(data.activeMode, lightTheme);
       });
     };
     load();
@@ -88,41 +119,113 @@ export function TrayQuickConsole() {
       window.clearInterval(timer);
       unlisten?.();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (boot) syncAccentVars(boot.activeMode, lightTheme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, lightTheme ? 'light' : 'dark');
+    } catch {
+      // ignore storage errors
+    }
+  }, [lightTheme, boot?.activeMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleToggleTheme = () => {
+    const next = !lightTheme;
+    const btn = themeBtnRef.current;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const startVT = (document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    }).startViewTransition;
+
+    if (!startVT || !btn || reduceMotion) {
+      setLightTheme(next);
+      return;
+    }
+
+    const r = btn.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+    const vt = startVT.call(document, () => {
+      flushSync(() => {
+        setLightTheme(next);
+        if (boot) syncAccentVars(boot.activeMode, next);
+      });
+    });
+
+    void vt.ready.then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+            `circle(${maxR.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+          ],
+        },
+        {
+          duration: 440,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          pseudoElement: '::view-transition-new(root)',
+        },
+      );
+    });
+  };
 
   if (!boot) {
     return (
-      <div style={{ width: '100vw', height: '100vh', display: 'grid', placeItems: 'center', background: '#0e131d', color: '#94a3b8', fontSize: 12 }}>
+      <div
+        style={{
+          width: '100vw',
+          height: '100vh',
+          display: 'grid',
+          placeItems: 'center',
+          background: lightTheme ? '#F1F5F9' : '#0E131D',
+          color: lightTheme ? '#475569' : '#94A3B8',
+          fontSize: 12,
+        }}
+      >
         正在连接…
       </div>
     );
   }
 
   const meta = MODE_META[boot.activeMode];
+  const lAcc = LIGHT_ACCENT[boot.activeMode];
   const t = boot.telemetry;
   const memUsed = t.ramUsedMb != null ? (t.ramUsedMb / 1024).toFixed(1) : '--';
   const memTotal = t.ramTotalMb != null ? (t.ramTotalMb / 1024).toFixed(1) : '--';
   const isHighHz = (t.refreshRateHz ?? 240) > 100;
   const hzText = t.refreshRateHz != null ? `${t.refreshRateHz} Hz` : isHighHz ? '240 Hz' : '60 Hz';
+  const inTauri = bridge.isTauri();
 
-  const bgPanel = lightTheme ? 'rgba(244, 247, 252, 0.96)' : 'linear-gradient(160deg, #161e2c 0%, #0e131d 100%)';
-  const bgCard = lightTheme ? 'rgba(255, 255, 255, 0.88)' : 'rgba(28, 36, 51, 0.82)';
-  const borderCol = lightTheme ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.14)';
-  const fgPrimary = lightTheme ? '#0f172a' : '#f0f3f9';
-  const fgMuted = lightTheme ? '#526277' : '#98a6bc';
+  const bgPanel = lightTheme
+    ? 'linear-gradient(160deg, #F5F8FC 0%, #E7EEF7 100%)'
+    : 'linear-gradient(160deg, #161E2C 0%, #0E131D 100%)';
+  const bgCard = lightTheme ? 'rgba(255, 255, 255, 0.90)' : 'rgba(28, 36, 51, 0.80)';
+  const cardShadow = lightTheme
+    ? '0 2px 8px rgba(15, 23, 42, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.9)'
+    : 'inset 0 1px 0 rgba(255, 255, 255, 0.08)';
+  const borderCol = lightTheme ? 'rgba(15, 23, 42, 0.09)' : 'rgba(255, 255, 255, 0.13)';
+  const fgPrimary = lightTheme ? '#0F172A' : '#F1F5F9';
+  const fgMuted = lightTheme ? '#475569' : '#94A3B8';
+  const iconInactiveColor = lightTheme ? '#334155' : 'rgba(255, 255, 255, 0.80)';
+  const activeColor = lightTheme ? lAcc.hex : meta.accent;
+  const activeRgb = lightTheme ? lAcc.rgb : meta.rgb;
 
   const selectMode = (mode: ControlModeId) => {
     setBoot((prev) => (prev ? { ...prev, activeMode: mode } : prev));
-    document.documentElement.style.setProperty('--accent', MODE_META[mode].accent);
-    document.documentElement.style.setProperty('--accent-rgb', MODE_META[mode].rgb);
+    syncAccentVars(mode, lightTheme);
     void bridge.setMode(mode);
     setOverlay('none');
   };
 
   const selectTurboTier = (tier: TurboBranchTier) => {
     setBoot((prev) => (prev ? { ...prev, activeMode: 'turbo', turboTier: tier } : prev));
-    document.documentElement.style.setProperty('--accent', MODE_META.turbo.accent);
-    document.documentElement.style.setProperty('--accent-rgb', MODE_META.turbo.rgb);
+    syncAccentVars('turbo', lightTheme);
     void bridge.applyTurboBranch(tier);
     setOverlay('none');
   };
@@ -166,6 +269,7 @@ export function TrayQuickConsole() {
 
   return (
     <div
+      className={`tray-console-root ${lightTheme ? 'tray-light' : 'tray-dark'}`}
       style={{
         position: 'relative',
         width: '100vw',
@@ -174,8 +278,9 @@ export function TrayQuickConsole() {
         color: fgPrimary,
         overflow: 'hidden',
         userSelect: 'none',
-        border: `1px solid ${borderCol}`,
-        borderRadius: 16,
+        // Inside Tauri, native DWM Win11 hardware rounded corners clip cleanly with zero double border!
+        border: inTauri ? 'none' : `1px solid ${borderCol}`,
+        borderRadius: inTauri ? 0 : 12,
         boxSizing: 'border-box',
       }}
     >
@@ -185,7 +290,7 @@ export function TrayQuickConsole() {
         style={{
           position: 'absolute',
           inset: 0,
-          background: `linear-gradient(135deg, rgba(${meta.rgb}, ${lightTheme ? 0.14 : 0.18}) 0%, rgba(${meta.rgb}, 0.04) 48%, transparent 100%)`,
+          background: `linear-gradient(135deg, rgba(${activeRgb}, ${lightTheme ? 0.12 : 0.19}) 0%, rgba(${activeRgb}, ${lightTheme ? 0.03 : 0.04}) 48%, transparent 100%)`,
           pointerEvents: 'none',
         }}
       />
@@ -211,13 +316,15 @@ export function TrayQuickConsole() {
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <button
               type="button"
+              className="tray-pill-btn"
               onClick={() => setPowerLabel((p) => (p === '能效' ? '平衡' : p === '平衡' ? '性能' : '能效'))}
               style={{
                 height: 26,
-                padding: '0 8px',
+                padding: '0 9px',
                 borderRadius: 8,
                 background: bgCard,
                 border: `1px solid ${borderCol}`,
+                boxShadow: cardShadow,
                 color: fgPrimary,
                 fontSize: 10.5,
                 fontWeight: 600,
@@ -229,13 +336,15 @@ export function TrayQuickConsole() {
             </button>
             <button
               type="button"
+              className="tray-pill-btn"
               onClick={() => toggleQuick('highRefresh')}
               style={{
                 height: 26,
-                padding: '0 8px',
+                padding: '0 9px',
                 borderRadius: 8,
                 background: bgCard,
                 border: `1px solid ${borderCol}`,
+                boxShadow: cardShadow,
                 color: fgPrimary,
                 fontSize: 10.5,
                 fontWeight: 600,
@@ -246,8 +355,10 @@ export function TrayQuickConsole() {
               {hzText}
             </button>
             <button
+              ref={themeBtnRef}
               type="button"
-              onClick={() => setLightTheme((v) => !v)}
+              className="tray-icon-btn"
+              onClick={handleToggleTheme}
               title={lightTheme ? '切换深色主题' : '切换浅色主题'}
               style={{
                 width: 28,
@@ -261,19 +372,18 @@ export function TrayQuickConsole() {
                 cursor: 'default',
               }}
             >
-              {lightTheme ? (
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                </svg>
-              ) : (
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-                </svg>
-              )}
+              <MorphIcon
+                icon={lightTheme ? Moon : Sun}
+                size={16}
+                color={fgPrimary}
+                strokeWidth={1.95}
+                spring="snappy"
+                reducedMotion="user"
+              />
             </button>
             <button
               type="button"
+              className="tray-icon-btn"
               onClick={() => void bridge.openMainPage('settings')}
               title="打开设置"
               style={{
@@ -288,10 +398,14 @@ export function TrayQuickConsole() {
                 cursor: 'default',
               }}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
+              <MorphIcon
+                icon={Settings}
+                size={16}
+                color={fgPrimary}
+                strokeWidth={1.9}
+                spring="snappy"
+                reducedMotion="user"
+              />
             </button>
           </div>
         </div>
@@ -316,7 +430,17 @@ export function TrayQuickConsole() {
               }}
             >
               <span style={{ fontSize: 25, fontWeight: 700, lineHeight: 1.1 }}>{modeDisplayName}</span>
-              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ transform: overlay === 'modes' ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }}>
+              <svg
+                width="11"
+                height="11"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ transform: overlay === 'modes' ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }}
+              >
                 <path d="M2.5 4.5L6 8L9.5 4.5" />
               </svg>
             </button>
@@ -335,7 +459,19 @@ export function TrayQuickConsole() {
 
         {/* Row 3: Dual Telemetry Cards */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 8 }}>
-          <div style={{ borderRadius: 12, background: bgCard, border: `1px solid ${borderCol}`, padding: '10px 11px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }} className="tabular">
+          <div
+            style={{
+              borderRadius: 12,
+              background: bgCard,
+              border: `1px solid ${borderCol}`,
+              boxShadow: cardShadow,
+              padding: '10px 11px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+            }}
+            className="tabular"
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5 }}>
               <strong>CPU</strong>
               <span style={{ color: fgMuted }}>{t.cpuUsagePercent != null ? `${t.cpuUsagePercent.toFixed(0)}% 负载` : '-- 负载'}</span>
@@ -350,7 +486,19 @@ export function TrayQuickConsole() {
             </div>
           </div>
 
-          <div style={{ borderRadius: 12, background: bgCard, border: `1px solid ${borderCol}`, padding: '10px 11px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }} className="tabular">
+          <div
+            style={{
+              borderRadius: 12,
+              background: bgCard,
+              border: `1px solid ${borderCol}`,
+              boxShadow: cardShadow,
+              padding: '10px 11px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+            }}
+            className="tabular"
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5 }}>
               <strong>GPU</strong>
               <span style={{ color: fgMuted }}>{t.gpuUsagePercent != null ? `${t.gpuUsagePercent.toFixed(0)}% 负载` : '-- 负载'}</span>
@@ -367,34 +515,49 @@ export function TrayQuickConsole() {
         </div>
 
         {/* Row 4: Section label */}
-        <span style={{ fontSize: 10.5, color: fgMuted, alignSelf: 'center' }}>快捷控制</span>
+        <span style={{ fontSize: 10.5, color: fgMuted, alignSelf: 'center', fontWeight: 560 }}>快捷控制</span>
 
-        {/* Row 5: 3×2 Quick Toggle Grid */}
+        {/* Row 5: 3×2 Quick Toggle Grid (high-contrast Light Mode + crisp Dark Mode) */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: 'repeat(2, 62px)', gap: 9, alignContent: 'center' }}>
           {quickKeys.slice(0, 6).map((key) => {
             const info = QUICK_META[key];
             const isOn = !!boot.quickSettings.values[key] || (key === 'strongCooling' && boot.strongCoolingActive);
+            const tileBg = isOn
+              ? lightTheme
+                ? `linear-gradient(145deg, ${lAcc.hex} 0%, ${lAcc.deep} 100%)`
+                : `rgba(${meta.rgb}, 0.26)`
+              : bgCard;
+            const tileBorder = isOn ? activeColor : borderCol;
+            const tileFg = isOn ? '#FFFFFF' : fgPrimary;
+            const tileIconColor = isOn ? '#FFFFFF' : iconInactiveColor;
+            const tileShadow = isOn
+              ? lightTheme
+                ? `0 4px 12px rgba(${lAcc.rgb}, 0.28)`
+                : `inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 14px rgba(${meta.rgb}, 0.20)`
+              : cardShadow;
+
             return (
               <button
                 key={key}
                 type="button"
+                className={`tray-quick-tile ${isOn ? 'is-on' : ''}`}
                 onClick={() => toggleQuick(key)}
                 style={{
                   borderRadius: 11,
-                  border: `1px solid ${isOn ? meta.accent : borderCol}`,
-                  background: isOn ? `rgba(${meta.rgb}, ${lightTheme ? 0.2 : 0.24})` : bgCard,
-                  color: fgPrimary,
+                  border: `1px solid ${tileBorder}`,
+                  background: tileBg,
+                  boxShadow: tileShadow,
+                  color: tileFg,
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 4,
                   cursor: 'default',
-                  transition: 'border-color 0.2s ease, background 0.2s ease',
                 }}
               >
-                <KineticIcon name={info.icon} size={20} active={isOn} />
-                <span style={{ fontSize: 10.5, fontWeight: isOn ? 600 : 480 }}>{info.label}</span>
+                <KineticIcon name={info.icon} size={20} active={isOn} colorOverride={tileIconColor} />
+                <span style={{ fontSize: 10.5, fontWeight: isOn ? 620 : 520 }}>{info.label}</span>
               </button>
             );
           })}
@@ -406,32 +569,32 @@ export function TrayQuickConsole() {
             <button
               type="button"
               onClick={() => setOverlay((v) => (v === 'fan' ? 'none' : 'fan'))}
-              style={{ background: 'transparent', border: 'none', color: fgMuted, display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, cursor: 'default' }}
+              style={{ background: 'transparent', border: 'none', color: fgMuted, display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, cursor: 'default', fontWeight: 520 }}
             >
-              <KineticIcon name="strong-cooling" size={14} active={boot.strongCoolingActive} />
+              <KineticIcon
+                name="strong-cooling"
+                size={14}
+                active={boot.strongCoolingActive}
+                colorOverride={boot.strongCoolingActive ? (lightTheme ? '#E11D48' : '#FF3B5C') : fgMuted}
+              />
               <span>风扇控制</span>
             </button>
             <button
               type="button"
               onClick={() => void bridge.setQuickSetting('keepAwake', false)}
-              style={{ background: 'transparent', border: 'none', color: fgMuted, display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, cursor: 'default' }}
+              style={{ background: 'transparent', border: 'none', color: fgMuted, display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, cursor: 'default', fontWeight: 520 }}
             >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="3" width="20" height="14" rx="2" />
-                <path d="M8 21h8M12 17v4" />
-              </svg>
+              <MorphIcon icon={MonitorOff} size={13.5} color={fgMuted} strokeWidth={1.9} reducedMotion="user" />
               <span>息屏</span>
             </button>
           </div>
           <button
             type="button"
             onClick={() => void bridge.openMainPage('home')}
-            style={{ background: 'transparent', border: 'none', color: fgPrimary, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, cursor: 'default' }}
+            style={{ background: 'transparent', border: 'none', color: fgPrimary, fontWeight: 620, display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, cursor: 'default' }}
           >
             <span>开启控制台</span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" />
-            </svg>
+            <MorphIcon icon={ExternalLink} size={12.5} color={fgPrimary} strokeWidth={2} reducedMotion="user" />
           </button>
         </div>
       </div>
@@ -444,7 +607,7 @@ export function TrayQuickConsole() {
             position: 'absolute',
             inset: 0,
             zIndex: 20,
-            background: 'rgba(0, 0, 0, 0.35)',
+            background: lightTheme ? 'rgba(15, 23, 42, 0.20)' : 'rgba(0, 0, 0, 0.38)',
             backdropFilter: 'blur(4px)',
           }}
         >
@@ -455,9 +618,9 @@ export function TrayQuickConsole() {
               margin: '120px 16px 0',
               padding: 12,
               borderRadius: 12,
-              background: lightTheme ? '#f8fafc' : '#121824',
+              background: lightTheme ? 'rgba(255, 255, 255, 0.97)' : '#121824',
               border: `1px solid ${borderCol}`,
-              boxShadow: '0 16px 36px rgba(0,0,0,0.5)',
+              boxShadow: lightTheme ? '0 16px 36px rgba(15, 23, 42, 0.16)' : '0 16px 36px rgba(0, 0, 0, 0.50)',
               display: 'flex',
               flexDirection: 'column',
               gap: 10,
@@ -465,10 +628,11 @@ export function TrayQuickConsole() {
           >
             {overlay === 'modes' ? (
               <>
-                <span style={{ fontSize: 11.5, fontWeight: 600 }}>切换性能模式</span>
+                <span style={{ fontSize: 11.5, fontWeight: 620, color: fgPrimary }}>切换性能模式</span>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
                   {(['office', 'gaming', 'turbo', 'custom1', 'custom2', 'custom3'] as ControlModeId[]).map((mid) => {
                     const m = MODE_META[mid];
+                    const ma = lightTheme ? LIGHT_ACCENT[mid] : { hex: m.accent, rgb: m.rgb };
                     const active = boot.activeMode === mid;
                     return (
                       <button
@@ -478,8 +642,12 @@ export function TrayQuickConsole() {
                         style={{
                           height: 54,
                           borderRadius: 9,
-                          border: `1px solid ${active ? m.accent : borderCol}`,
-                          background: active ? `rgba(${m.rgb}, 0.22)` : bgCard,
+                          border: `1px solid ${active ? ma.hex : borderCol}`,
+                          background: active
+                            ? lightTheme
+                              ? `rgba(${ma.rgb}, 0.14)`
+                              : `rgba(${ma.rgb}, 0.22)`
+                            : bgCard,
                           color: fgPrimary,
                           fontSize: 12,
                           fontWeight: 600,
@@ -491,7 +659,7 @@ export function TrayQuickConsole() {
                           cursor: 'default',
                         }}
                       >
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: m.accent }} />
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: ma.hex }} />
                         {m.label}
                       </button>
                     );
@@ -508,11 +676,11 @@ export function TrayQuickConsole() {
                         style={{
                           height: 30,
                           borderRadius: 7,
-                          border: `1px solid ${active ? '#ff2438' : borderCol}`,
-                          background: active ? 'rgba(255, 36, 56, 0.22)' : 'transparent',
-                          color: fgPrimary,
+                          border: `1px solid ${active ? '#E11D48' : borderCol}`,
+                          background: active ? (lightTheme ? 'rgba(225, 29, 72, 0.12)' : 'rgba(255, 36, 56, 0.22)') : 'transparent',
+                          color: active ? (lightTheme ? '#BE123C' : '#FFFFFF') : fgPrimary,
                           fontSize: 11,
-                          fontWeight: active ? 650 : 500,
+                          fontWeight: active ? 650 : 520,
                           cursor: 'default',
                         }}
                       >
@@ -524,7 +692,7 @@ export function TrayQuickConsole() {
               </>
             ) : (
               <>
-                <span style={{ fontSize: 11.5, fontWeight: 600 }}>快捷风扇控制</span>
+                <span style={{ fontSize: 11.5, fontWeight: 620, color: fgPrimary }}>快捷风扇控制</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -535,9 +703,13 @@ export function TrayQuickConsole() {
                   style={{
                     height: 38,
                     borderRadius: 9,
-                    border: `1px solid ${boot.strongCoolingActive ? '#ff244f' : borderCol}`,
-                    background: boot.strongCoolingActive ? 'rgba(255, 36, 79, 0.28)' : bgCard,
-                    color: fgPrimary,
+                    border: `1px solid ${boot.strongCoolingActive ? '#E11D48' : borderCol}`,
+                    background: boot.strongCoolingActive
+                      ? lightTheme
+                        ? 'linear-gradient(145deg, #E11D48 0%, #BE123C 100%)'
+                        : 'rgba(255, 36, 79, 0.28)'
+                      : bgCard,
+                    color: boot.strongCoolingActive ? '#FFFFFF' : fgPrimary,
                     fontSize: 12.5,
                     fontWeight: 600,
                     cursor: 'default',
@@ -547,9 +719,7 @@ export function TrayQuickConsole() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    void bridge.openMainPage('fan');
-                  }}
+                  onClick={() => void bridge.openMainPage('fan')}
                   style={{
                     height: 34,
                     borderRadius: 9,

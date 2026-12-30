@@ -589,6 +589,36 @@ fn show_or_recreate_main(app: &AppHandle) {
     }
 }
 
+#[cfg(target_os = "windows")]
+fn apply_win11_rounded_corners(win: &tauri::WebviewWindow) {
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: *mut std::ffi::c_void,
+            dw_attribute: u32,
+            pv_attribute: *const std::ffi::c_void,
+            cb_attribute: u32,
+        ) -> i32;
+    }
+
+    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWCP_ROUND: u32 = 2;
+    if let Ok(hwnd) = win.hwnd() {
+        let pref = DWMWCP_ROUND;
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                hwnd.0 as *mut std::ffi::c_void,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &pref as *const u32 as *const std::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn apply_win11_rounded_corners(_win: &tauri::WebviewWindow) {}
+
 fn position_quick_console(win: &tauri::WebviewWindow) {
     const LOGICAL_W: f64 = 380.0;
     const LOGICAL_H: f64 = 504.0;
@@ -631,6 +661,7 @@ fn toggle_quick_console(app: &AppHandle) {
     .build()
     {
         position_quick_console(&qc);
+        apply_win11_rounded_corners(&qc);
         let qc_clone = qc.clone();
         qc.on_window_event(move |ev| {
             if let WindowEvent::Focused(false) = ev {

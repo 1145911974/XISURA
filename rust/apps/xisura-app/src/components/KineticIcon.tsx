@@ -107,6 +107,7 @@ interface KineticIconProps {
   size?: number;
   active?: boolean;
   brightDefault?: boolean;
+  colorOverride?: string;
   className?: string;
 }
 
@@ -147,9 +148,10 @@ export function KineticIcon({
   size = 24,
   active = false,
   brightDefault = false,
+  colorOverride,
   className,
 }: KineticIconProps) {
-  const color = active || brightDefault ? '#FFFFFF' : 'rgba(255, 255, 255, 0.78)';
+  const color = colorOverride ?? (active || brightDefault ? '#FFFFFF' : 'rgba(255, 255, 255, 0.78)');
   const strokeWidth = active ? 2.0 : 1.78;
 
   // Special OSD display overlay preserving instant "OSD" readability while morphing Monitor <-> MonitorOff
@@ -188,7 +190,7 @@ export function KineticIcon({
         style={{ display: 'block', flexShrink: 0, overflow: 'visible' }}
         aria-hidden="true"
       >
-        <rect x="2.5" y="4" width="19" height="16" rx="3.5" fill={active ? 'rgba(255,255,255,0.14)' : 'none'} />
+        <rect x="2.5" y="4" width="19" height="16" rx="3.5" fill={active && !colorOverride ? 'rgba(255,255,255,0.14)' : 'none'} />
         <text
           x="12"
           y={active ? '14.3' : '14.7'}
