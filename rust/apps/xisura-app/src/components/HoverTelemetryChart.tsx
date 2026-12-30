@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useId, useLayoutEffect, useRef, useState } from 'react';
 
 export interface ChartSeries {
   id: string;
@@ -88,7 +88,7 @@ function buildMonotoneSpline(points: Array<{ x: number; y: number }>): string {
  * Uses an (N+1)-point extended ribbon translated via direct DOM SVG transform in useLayoutEffect
  * so each incoming 1 Hz telemetry sample glides across without any 1-frame snap or React re-render.
  */
-export function HoverTelemetryChart({
+export const HoverTelemetryChart = memo(function HoverTelemetryChart({
   series,
   height = 85,
   showLegend = false,
@@ -134,15 +134,15 @@ export function HoverTelemetryChart({
   };
 
   const primary = series[0];
+  const primaryValuesRef = primary?.values;
   const prevPrimary = primary ? prevValuesRef.current[primary.id] : undefined;
   const canScroll =
     hoverIdx === null &&
     maxLen >= 2 &&
     Boolean(prevPrimary) &&
+    prevPrimary !== primaryValuesRef &&
     prevPrimary!.length >= 2 &&
-    (prevPrimary!.length === primary.values.length || prevPrimary!.length + 1 === primary.values.length) &&
-    (prevPrimary![prevPrimary!.length - 1] !== primary.values[primary.values.length - 1] ||
-      prevPrimary![0] !== primary.values[0]);
+    (prevPrimary!.length === primary.values.length || prevPrimary!.length + 1 === primary.values.length);
 
   useLayoutEffect(() => {
     const g = trackGRef.current;
@@ -180,7 +180,7 @@ export function HoverTelemetryChart({
     }
 
     // Synchronous frame-0 snap BEFORE browser paint: extended ribbon starts at translate(0, 0)
-    // showing the exact previous viewport, then scrolls linearly left by stepX over 980ms at 30 FPS.
+    // and scrolls left at constant linear velocity (60 FPS smooth DOM transform, 0 React re-renders).
     g.setAttribute('transform', 'translate(0, 0)');
     const tailPairs = series.map((s) => {
       const { minV, maxV } = rangeOf(s);
@@ -194,9 +194,7 @@ export function HoverTelemetryChart({
     });
 
     const start = performance.now();
-    const durationMs = 980;
-    const frameIntervalMs = 33.3; // 30 FPS constant velocity
-    let lastTick = start;
+    const durationMs = 990;
 
     const tick = (now: number) => {
       if (document.hidden) {
@@ -208,21 +206,18 @@ export function HoverTelemetryChart({
         rafRef.current = 0;
         return;
       }
-      if (now - lastTick >= frameIntervalMs) {
-        lastTick = now;
-        const p = Math.min(1, (now - start) / durationMs);
-        g.setAttribute('transform', `translate(${(-p * stepX).toFixed(2)}, 0)`);
-        for (let i = 0; i < tailPairs.length; i++) {
-          const { dot, prevY, nextY } = tailPairs[i];
-          if (dot && prevY != null && nextY != null) {
-            dot.style.top = `${(prevY + (nextY - prevY) * p).toFixed(1)}px`;
-          }
+      const p = Math.min(1, (now - start) / durationMs);
+      g.setAttribute('transform', `translate(${(-p * stepX).toFixed(2)}, 0)`);
+      for (let i = 0; i < tailPairs.length; i++) {
+        const { dot, prevY, nextY } = tailPairs[i];
+        if (dot && prevY != null && nextY != null) {
+          dot.style.top = `${(prevY + (nextY - prevY) * p).toFixed(1)}px`;
         }
-        if (p >= 1) {
-          recordNow();
-          rafRef.current = 0;
-          return;
-        }
+      }
+      if (p >= 1) {
+        recordNow();
+        rafRef.current = 0;
+        return;
       }
       rafRef.current = window.requestAnimationFrame(tick);
     };
@@ -234,7 +229,8 @@ export function HoverTelemetryChart({
         rafRef.current = 0;
       }
     };
-  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primaryValuesRef, hoverIdx]);
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (maxLen < 2) return;
@@ -540,4 +536,4 @@ export function HoverTelemetryChart({
       </div>
     </div>
   );
-}
+});

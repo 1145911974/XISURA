@@ -421,7 +421,7 @@ export function HomePage({
             <span className="mode-icon-wrap">
               <span className="mode-silhouette-glow mode-glow-office" aria-hidden="true" />
               <span className="mode-icon-scale">
-                <KineticIcon name="mode-office" size={36} active={activeMode === 'office'} />
+                <KineticIcon name="mode-office" size={36} active={activeMode === 'office'} brightDefault />
               </span>
             </span>
             <span style={{ fontSize: 18, fontWeight: 600 }}>办公</span>
@@ -436,7 +436,7 @@ export function HomePage({
             <span className="mode-icon-wrap">
               <span className="mode-silhouette-glow mode-glow-gaming" aria-hidden="true" />
               <span className="mode-icon-scale">
-                <KineticIcon name="mode-gaming" size={36} active={activeMode === 'gaming'} />
+                <KineticIcon name="mode-gaming" size={36} active={activeMode === 'gaming'} brightDefault />
               </span>
             </span>
             <span style={{ fontSize: 18, fontWeight: 600 }}>游戏</span>
@@ -476,6 +476,7 @@ export function HomePage({
                 }
                 size={36}
                 active={activeMode === 'turbo'}
+                brightDefault
               />
             </span>
           </div>
@@ -524,6 +525,7 @@ export function HomePage({
                 }
                 size={36}
                 active={isCustomActive}
+                brightDefault
               />
             </span>
           </div>

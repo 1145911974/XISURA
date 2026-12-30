@@ -57,6 +57,7 @@ interface TelemetryHistories {
   gpuUsage: Array<number | null>;
   gpuPower: Array<number | null>;
   gpuClock: Array<number | null>;
+  gpuVoltage: Array<number | null>;
   cpuFan: Array<number | null>;
   gpuFan: Array<number | null>;
 }
@@ -130,6 +131,7 @@ function MainConsoleApp() {
     gpuUsage: [],
     gpuPower: [],
     gpuClock: [],
+    gpuVoltage: [],
     cpuFan: [],
     gpuFan: [],
   });
@@ -177,6 +179,7 @@ function MainConsoleApp() {
         gpuUsage: seedNullable(t.gpuUsagePercent, 18, 2.5),
         gpuPower: seedNullable(t.gpuPowerW, 18, 2.0),
         gpuClock: seedNullable(t.gpuCoreClockMhz, 18, 45),
+        gpuVoltage: seedNullable(t.gpuVoltageMv ?? null, 18, 8),
         cpuFan: seedNullable(t.cpuFanRpm, 18, 40),
         gpuFan: seedNullable(t.gpuFanRpm, 18, 40),
       });
@@ -209,6 +212,7 @@ function MainConsoleApp() {
           gpuUsage: pushHist(h.gpuUsage, snap.gpuUsagePercent),
           gpuPower: pushHist(h.gpuPower, snap.gpuPowerW),
           gpuClock: pushHist(h.gpuClock, snap.gpuCoreClockMhz),
+          gpuVoltage: pushHist(h.gpuVoltage, snap.gpuVoltageMv ?? null),
           cpuFan: pushHist(h.cpuFan, snap.cpuFanRpm),
           gpuFan: pushHist(h.gpuFan, snap.gpuFanRpm),
         }));
@@ -479,6 +483,7 @@ function MainConsoleApp() {
                   gpuUsageHistory={hist.gpuUsage}
                   gpuPowerHistory={hist.gpuPower}
                   gpuClockHistory={hist.gpuClock}
+                  gpuVoltageHistory={hist.gpuVoltage}
                   onApplyGpu={(plan) => {
                     void bridge.applyGpuTuning(plan);
                     notify('显卡参数已应用', `功耗墙 ${plan.powerLimitW}W`, 'ok');

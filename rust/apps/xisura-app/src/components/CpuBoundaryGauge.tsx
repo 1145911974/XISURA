@@ -11,60 +11,24 @@ interface CpuBoundaryGaugeProps {
   curveNote?: string;
 }
 
-function hexPoints(cx: number, cy: number, r: number): Array<[number, number]> {
-  // Flat-left/right pointy-top hexagon matching the XISURA logo silhouette
-  return Array.from({ length: 6 }, (_, i) => {
-    const rad = ((i * 60 - 90) * Math.PI) / 180;
-    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
-  });
+function semiPt(cx: number, cy: number, r: number, frac: number): { x: number; y: number } {
+  // 180° (left) -> 360° (right)
+  const rad = ((180 + Math.max(0, Math.min(1, frac)) * 180) * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
 }
 
-function roundedHexPath(cx: number, cy: number, r: number, corner = 10): string {
-  const pts = hexPoints(cx, cy, r);
-  const segs: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const prev = pts[(i + 5) % 6];
-    const curr = pts[i];
-    const next = pts[(i + 1) % 6];
-    const v1x = prev[0] - curr[0];
-    const v1y = prev[1] - curr[1];
-    const l1 = Math.hypot(v1x, v1y);
-    const v2x = next[0] - curr[0];
-    const v2y = next[1] - curr[1];
-    const l2 = Math.hypot(v2x, v2y);
-    const c = Math.min(corner, l1 * 0.35, l2 * 0.35);
-    const p1x = curr[0] + (v1x / l1) * c;
-    const p1y = curr[1] + (v1y / l1) * c;
-    const p2x = curr[0] + (v2x / l2) * c;
-    const p2y = curr[1] + (v2y / l2) * c;
-    segs.push(
-      `${i === 0 ? 'M' : 'L'} ${p1x.toFixed(2)},${p1y.toFixed(2)} Q ${curr[0].toFixed(2)},${curr[1].toFixed(2)} ${p2x.toFixed(2)},${p2y.toFixed(2)}`,
-    );
-  }
-  return `${segs.join(' ')} Z`;
-}
-
-function hexSegmentArc(
-  cx: number,
-  cy: number,
-  r: number,
-  startDeg: number,
-  endDeg: number,
-): string {
-  const toPt = (deg: number) => {
-    const rad = (deg * Math.PI) / 180;
-    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
-  };
-  const s = toPt(startDeg);
-  const e = toPt(endDeg);
-  const sweep = Math.abs(endDeg - startDeg);
-  return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${r} ${r} 0 ${sweep > 180 ? 1 : 0} ${endDeg >= startDeg ? 1 : 0} ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
+function semiArcPath(cx: number, cy: number, r: number, startFrac: number, endFrac: number): string {
+  const s = semiPt(cx, cy, r, startFrac);
+  const e = semiPt(cx, cy, r, endFrac);
+  return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${r} ${r} 0 0 1 ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
 }
 
 /**
- * XISURA Hex-Wave Obsidian CPU Operating Boundary Instrument (430 × 342px).
- * Matches the XISURA hexagonal wave brand language with 30 FPS exponentially smoothed
- * boundary arcs, luminous tip pips, and an embossed metallic hex-silicon core.
+ * Flagship OEM-grade CPU Operating Boundary Instrument (430 × 342px).
+ * - Top Zone (188px): Precision 180° dual-arc Thermal × Power cockpit dial with 40 calibration ticks,
+ *   wall notch marker, luminous live tip pip, hero temperature readout & headroom status badge.
+ * - Bottom Zone (142px): Flat 2×2 architectural telemetry rail matrix separated by 1px hairlines.
+ * - Isolated 30 FPS exponential smoothing so PerformancePage never re-renders mid-tween.
  */
 export function CpuBoundaryGauge({
   tempC,
@@ -77,222 +41,227 @@ export function CpuBoundaryGauge({
   curveNote = '沿用 BIOS',
 }: CpuBoundaryGaugeProps) {
   const sv = useSmoothedValues({ tempC, powerW, freqMhz, voltageMv }, 260);
+
   const cx = 215;
-  const cy = 171;
-  const arcR = 88;
+  const cy = 158;
+  const outerR = 126;
+  const innerR = 108;
 
-  const tempFrac = sv.tempC != null ? Math.max(0.05, Math.min(1, sv.tempC / Math.max(1, tempLimitC))) : 0;
-  const powerFrac = sv.powerW != null ? Math.max(0.05, Math.min(1, sv.powerW / Math.max(1, powerLimitW))) : 0;
+  const tempMin = 30;
+  const tempMax = 105;
+  const tempFrac = sv.tempC != null ? Math.max(0.02, Math.min(1, (sv.tempC - tempMin) / (tempMax - tempMin))) : 0;
+  const wallFrac = Math.max(0.05, Math.min(1, (tempLimitC - tempMin) / (tempMax - tempMin)));
+  const powerFrac = sv.powerW != null ? Math.max(0.02, Math.min(1, sv.powerW / Math.max(1, powerLimitW))) : 0;
   const freqCap = freqLimitMhz > 0 ? freqLimitMhz : 5400;
-  const freqFrac = sv.freqMhz != null ? Math.max(0.05, Math.min(1, sv.freqMhz / freqCap)) : 0;
-  const voltFrac = sv.voltageMv != null ? Math.max(0.05, Math.min(1, (sv.voltageMv - 450) / 1050)) : 0.34;
+  const freqFrac = sv.freqMhz != null ? Math.max(0.02, Math.min(1, sv.freqMhz / freqCap)) : 0;
+  const voltFrac = sv.voltageMv != null ? Math.max(0.02, Math.min(1, (sv.voltageMv - 500) / 1000)) : 0;
 
-  const outerHexVerts = hexPoints(cx, cy, 118);
+  const headroom = sv.tempC != null ? Math.round(tempLimitC - sv.tempC) : null;
+  const statusColor =
+    headroom == null ? '#64748b' : headroom >= 20 ? '#34d399' : headroom >= 8 ? '#fbbf24' : '#f87171';
+  const statusText =
+    headroom == null
+      ? '等待遥测读回'
+      : headroom >= 20
+      ? `热余量 ${headroom}°C · 充裕`
+      : headroom >= 8
+      ? `热余量 ${headroom}°C · 均衡`
+      : `热余量 ${Math.max(0, headroom)}°C · 接近温墙`;
 
-  const quads = [
-    { id: 'temp', start: 194, span: 62, frac: tempFrac, color: '#FF3B5C', grad: 'url(#xh-temp)', track: 'rgba(255,59,92,0.16)' },
-    { id: 'pwr',  start: 284, span: 62, frac: powerFrac, color: '#FF8A2B', grad: 'url(#xh-pwr)', track: 'rgba(255,138,43,0.16)' },
-    { id: 'freq', start: 14,  span: 62, frac: freqFrac, color: '#38BDF8', grad: 'url(#xh-freq)', track: 'rgba(56,189,248,0.16)' },
-    { id: 'volt', start: 104, span: 62, frac: voltFrac, color: '#A86BFF', grad: 'url(#xh-volt)', track: 'rgba(168,107,255,0.16)' },
-  ];
+  const tempTip = semiPt(cx, cy, outerR, tempFrac);
+  const wallIn = semiPt(cx, cy, outerR - 8, wallFrac);
+  const wallOut = semiPt(cx, cy, outerR + 9, wallFrac);
 
-  const leaders = [
-    { x1: 128, y1: 112, x2: 108, y2: 78, x3: 88, y3: 78, color: '#FF3B5C' },
-    { x1: 302, y1: 112, x2: 322, y2: 78, x3: 342, y3: 78, color: '#FF8A2B' },
-    { x1: 128, y1: 230, x2: 108, y2: 266, x3: 88, y3: 266, color: '#A86BFF' },
-    { x1: 302, y1: 230, x2: 322, y2: 266, x3: 342, y3: 266, color: '#38BDF8' },
-  ];
+  const ticks = Array.from({ length: 41 }, (_, i) => {
+    const f = i / 40;
+    const isMajor = i % 10 === 0;
+    const isMid = i % 5 === 0 && !isMajor;
+    const p1 = semiPt(cx, cy, outerR + 13, f);
+    const p2 = semiPt(cx, cy, outerR + (isMajor ? 22 : isMid ? 18.5 : 16), f);
+    return { p1, p2, isMajor, isMid };
+  });
+
+  const freqLabel =
+    sv.freqMhz != null ? `${(sv.freqMhz / 1000).toFixed(2)} GHz` : '-- GHz';
+  const freqCapLabel =
+    freqLimitMhz > 0 ? `上限 ${(freqLimitMhz / 1000).toFixed(1)} GHz` : '上限 不限制';
 
   return (
-    <div style={{ position: 'relative', width: 430, height: 342, margin: '0 auto', userSelect: 'none' }} className="tabular">
+    <div
+      className="tabular"
+      style={{
+        width: '100%',
+        height: 342,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        userSelect: 'none',
+      }}
+    >
+      {/* Top Zone: Precision 180° Dual-Arc Thermal × Power Cockpit */}
       <svg
-        width={430}
-        height={342}
-        viewBox="0 0 430 342"
-        style={{ position: 'absolute', inset: 0, display: 'block' }}
-        aria-label="XISURA CPU 运行边界"
+        width="100%"
+        height={188}
+        viewBox="0 0 430 188"
+        style={{ display: 'block', overflow: 'visible' }}
+        aria-label="CPU 运行边界双弧仪表"
       >
         <defs>
-          <radialGradient id="xh-glow" cx="50%" cy="50%" r="50%">
+          <linearGradient id="cockpit-thermal" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#38BDF8" />
+            <stop offset="52%" stopColor="#FBBF24" />
+            <stop offset="100%" stopColor="#FF3B5C" />
+          </linearGradient>
+          <linearGradient id="cockpit-power" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#FF8A2B" />
+            <stop offset="100%" stopColor="#FBBF24" />
+          </linearGradient>
+          <radialGradient id="cockpit-aura" cx="50%" cy="84%" r="54%">
             <stop offset="0%" stopColor="rgba(var(--accent-rgb), 0.16)" />
-            <stop offset="65%" stopColor="rgba(var(--accent-rgb), 0.04)" />
+            <stop offset="68%" stopColor="rgba(var(--accent-rgb), 0.03)" />
             <stop offset="100%" stopColor="rgba(0,0,0,0)" />
           </radialGradient>
-          <linearGradient id="xh-core-fill" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#1e2736" />
-            <stop offset="50%" stopColor="#0d121c" />
-            <stop offset="100%" stopColor="#161d2b" />
-          </linearGradient>
-          <linearGradient id="xh-temp" x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0%" stopColor="#E11D48" />
-            <stop offset="100%" stopColor="#FF6B81" />
-          </linearGradient>
-          <linearGradient id="xh-pwr" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FBBF24" />
-            <stop offset="100%" stopColor="#FF7A1A" />
-          </linearGradient>
-          <linearGradient id="xh-freq" x1="1" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#7DD3FC" />
-            <stop offset="100%" stopColor="#0EA5E9" />
-          </linearGradient>
-          <linearGradient id="xh-volt" x1="1" y1="1" x2="0" y2="0">
-            <stop offset="0%" stopColor="#C084FC" />
-            <stop offset="100%" stopColor="#7C3AED" />
-          </linearGradient>
-          <clipPath id="xh-core-clip">
-            <path d={roundedHexPath(cx, cy, 52, 12)} />
-          </clipPath>
         </defs>
 
-        {/* Soft mode-accent radial aura behind hex */}
-        <circle cx={cx} cy={cy} r={126} fill="url(#xh-glow)" />
+        {/* Subtle ambient dome wash inside cockpit */}
+        <path d={semiArcPath(cx, cy, outerR, 0, 1) + ` L ${cx} ${cy} Z`} fill="url(#cockpit-aura)" />
 
-        {/* Outer XISURA Hex Wireframe */}
-        <path
-          d={roundedHexPath(cx, cy, 118, 18)}
-          fill="rgba(8,12,20,0.22)"
-          stroke="rgba(255,255,255,0.13)"
-          strokeWidth="1.2"
-        />
-        <path
-          d={roundedHexPath(cx, cy, 108, 16)}
-          fill="none"
-          stroke="rgba(255,255,255,0.06)"
-          strokeWidth="1"
-          strokeDasharray="3 6"
-        />
-
-        {/* Vertex accent micro-dots echoing precision engineering */}
-        {outerHexVerts.map(([vx, vy], i) => (
-          <circle key={i} cx={vx} cy={vy} r="2.2" fill="rgba(var(--accent-rgb), 0.72)" />
-        ))}
-
-        {/* Leader lines */}
-        {leaders.map((l, idx) => (
-          <g key={idx}>
-            <polyline
-              points={`${l.x1},${l.y1} ${l.x2},${l.y2} ${l.x3},${l.y3}`}
-              fill="none"
-              stroke="rgba(255,255,255,0.18)"
-              strokeWidth="1"
-              strokeLinejoin="round"
-            />
-            <circle cx={l.x1} cy={l.y1} r="2.2" fill={l.color} />
-          </g>
-        ))}
-
-        {/* 4 Smoothed Quadrant Boundary Arcs */}
-        {quads.map((q) => {
-          const endDeg = q.start + q.span * q.frac;
-          const rad = (endDeg * Math.PI) / 180;
-          const tx = cx + arcR * Math.cos(rad);
-          const ty = cy + arcR * Math.sin(rad);
-          return (
-            <g key={q.id}>
-              <path
-                d={hexSegmentArc(cx, cy, arcR, q.start, q.start + q.span)}
-                fill="none"
-                stroke={q.track}
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-              {q.frac > 0 && (
-                <>
-                  <path
-                    d={hexSegmentArc(cx, cy, arcR, q.start, endDeg)}
-                    fill="none"
-                    stroke={q.color}
-                    strokeOpacity="0.24"
-                    strokeWidth="13"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d={hexSegmentArc(cx, cy, arcR, q.start, endDeg)}
-                    fill="none"
-                    stroke={q.grad}
-                    strokeWidth="7"
-                    strokeLinecap="round"
-                  />
-                  <circle cx={tx} cy={ty} r="4.2" fill="#FFFFFF" stroke={q.color} strokeWidth="2" />
-                </>
-              )}
-            </g>
-          );
-        })}
-
-        {/* Central XISURA Hex-Silicon Core with subtle embossed Wave watermark */}
-        <path
-          d={roundedHexPath(cx, cy, 56, 13)}
-          fill="url(#xh-core-fill)"
-          stroke="rgba(var(--accent-rgb), 0.52)"
-          strokeWidth="1.5"
-        />
-        <g clipPath="url(#xh-core-clip)" opacity="0.24">
-          <path
-            d={`M ${cx - 56},${cy + 6} C ${cx - 34},${cy + 20} ${cx - 22},${cy - 22} ${cx - 2},${cy - 20} C ${cx + 18},${cy - 18} ${cx + 28},${cy + 24} ${cx + 56},${cy + 10}`}
-            fill="none"
-            stroke="var(--accent)"
-            strokeWidth="11"
+        {/* 40 Outer Calibration Ticks */}
+        {ticks.map((tk, i) => (
+          <line
+            key={i}
+            x1={tk.p1.x}
+            y1={tk.p1.y}
+            x2={tk.p2.x}
+            y2={tk.p2.y}
+            stroke={tk.isMajor ? 'rgba(255,255,255,0.52)' : tk.isMid ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)'}
+            strokeWidth={tk.isMajor ? 1.5 : 1}
             strokeLinecap="round"
           />
-          <path
-            d={`M ${cx - 56},${cy + 6} C ${cx - 34},${cy + 20} ${cx - 22},${cy - 22} ${cx - 2},${cy - 20} C ${cx + 18},${cy - 18} ${cx + 28},${cy + 24} ${cx + 56},${cy + 10}`}
-            fill="none"
-            stroke="#FFFFFF"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-          />
+        ))}
+
+        {/* Scale Endpoint Micro Labels */}
+        <text x={cx - outerR - 14} y={cy + 16} textAnchor="middle" fill="rgba(255,255,255,0.40)" fontSize="9.5">30°</text>
+        <text x={cx + outerR + 14} y={cy + 16} textAnchor="middle" fill="rgba(255,255,255,0.40)" fontSize="9.5">105°</text>
+
+        {/* Primary Thermal Track + Active Spectrum Arc */}
+        <path d={semiArcPath(cx, cy, outerR, 0, 1)} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="10" strokeLinecap="round" />
+        {tempFrac > 0 && (
+          <>
+            <path d={semiArcPath(cx, cy, outerR, 0, tempFrac)} fill="none" stroke="url(#cockpit-thermal)" strokeWidth="16" strokeOpacity="0.20" strokeLinecap="round" />
+            <path d={semiArcPath(cx, cy, outerR, 0, tempFrac)} fill="none" stroke="url(#cockpit-thermal)" strokeWidth="10" strokeLinecap="round" />
+            <circle cx={tempTip.x} cy={tempTip.y} r="5.2" fill="#FFFFFF" stroke="#0d1320" strokeWidth="2" />
+          </>
+        )}
+
+        {/* Crisp Radial Temperature Wall Notch */}
+        <line
+          x1={wallIn.x}
+          y1={wallIn.y}
+          x2={wallOut.x}
+          y2={wallOut.y}
+          stroke="#FFFFFF"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+
+        {/* Secondary Inner Power Envelope Arc */}
+        <path d={semiArcPath(cx, cy, innerR, 0, 1)} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="4.5" strokeLinecap="round" />
+        {powerFrac > 0 && (
+          <path d={semiArcPath(cx, cy, innerR, 0, powerFrac)} fill="none" stroke="url(#cockpit-power)" strokeWidth="4.5" strokeLinecap="round" />
+        )}
+
+        {/* Center Hero Readout */}
+        <text x={cx} y={cy - 58} textAnchor="middle" fill="rgba(255,255,255,0.58)" fontSize="11" fontWeight="560" letterSpacing="1.2">
+          CPU 核心温度
+        </text>
+        <text x={cx} y={cy - 12} textAnchor="middle" fill="#FFFFFF" fontSize="42" fontWeight="680" letterSpacing="-0.8">
+          {sv.tempC != null ? sv.tempC.toFixed(0) : '--'}
+          <tspan fontSize="20" fontWeight="560" fill="rgba(255,255,255,0.72)"> °C</tspan>
+        </text>
+
+        {/* Subtle Status Pill */}
+        <g transform={`translate(${cx}, ${cy + 11})`}>
+          <rect x="-78" y="-11" width="156" height="22" rx="11" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+          <circle cx="-63" cy="0" r="3.4" fill={statusColor} />
+          <text x="6" y="3.8" textAnchor="middle" fill="rgba(255,255,255,0.84)" fontSize="10.8" fontWeight="550">
+            {statusText}
+          </text>
         </g>
-        <path
-          d={roundedHexPath(cx, cy, 48, 11)}
-          fill="none"
-          stroke="rgba(255,255,255,0.22)"
-          strokeWidth="1"
-        />
-        <text x={cx} y={cy - 10} textAnchor="middle" fill="rgba(255,255,255,0.68)" fontSize="9.5" fontWeight="600" letterSpacing="1.8">
-          CPU
-        </text>
-        <text x={cx} y={cy + 14} textAnchor="middle" fill="#FFFFFF" fontSize="22" fontWeight="650">
-          {sv.tempC != null ? `${sv.tempC.toFixed(0)}°` : '--'}
-        </text>
       </svg>
 
-      {/* Top-Left: 温度墙 */}
-      <div style={{ position: 'absolute', left: 0, top: 34, display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.68)' }}>温度墙</span>
-        <span style={{ fontSize: 24, fontWeight: 650, color: '#FF4D6A', lineHeight: '29px', whiteSpace: 'nowrap' }}>
-          {sv.tempC != null ? `${sv.tempC.toFixed(0)}°C` : '--°C'}
-        </span>
-        <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.52)' }}>上限 {tempLimitC}°C</span>
-      </div>
+      {/* Bottom Zone: 2×2 Architectural Telemetry Rail Matrix (1px cross-hairlines, ZERO box-in-box) */}
+      <div
+        style={{
+          height: 142,
+          display: 'grid',
+          gridTemplateColumns: '1fr 1px 1fr',
+          gridTemplateRows: '1fr 1px 1fr',
+          borderTop: '1px solid rgba(255,255,255,0.10)',
+        }}
+      >
+        {/* Cell 1: 温度边界 */}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 7, padding: '0 16px 0 4px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.62)' }}>温度边界</span>
+            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.46)' }}>上限 {tempLimitC} °C</span>
+          </div>
+          <span style={{ fontSize: 20, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
+            {sv.tempC != null ? `${sv.tempC.toFixed(0)} °C` : '-- °C'}
+          </span>
+          <div className="thermal-spectrum-bar" style={{ height: 4, borderRadius: 999 }}>
+            <div className="thermal-dot" style={{ left: `${(tempFrac * 100).toFixed(1)}%`, width: 9, height: 9, borderWidth: 1.5, transition: 'none' }} />
+            <div className="thermal-wall-tick" style={{ left: `${(wallFrac * 100).toFixed(1)}%`, width: 2.5, top: -3, bottom: -3 }} />
+          </div>
+        </div>
 
-      {/* Top-Right: 持续功耗 */}
-      <div style={{ position: 'absolute', right: 0, top: 34, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
-        <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.68)' }}>持续功耗</span>
-        <span style={{ fontSize: 24, fontWeight: 650, color: '#FF9B42', lineHeight: '29px', whiteSpace: 'nowrap' }}>
-          {sv.powerW != null ? `${sv.powerW.toFixed(0)} W` : '-- W'}
-        </span>
-        <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.52)' }}>上限 {powerLimitW} W</span>
-      </div>
+        <div style={{ background: 'rgba(255,255,255,0.10)', margin: '10px 0' }} />
 
-      {/* Bottom-Left: 曲线优化 */}
-      <div style={{ position: 'absolute', left: 0, bottom: 26, display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.68)' }}>曲线优化</span>
-        <span style={{ fontSize: 20, fontWeight: 650, color: '#C084FC', lineHeight: '26px', whiteSpace: 'nowrap' }}>
-          {sv.voltageMv != null ? `${sv.voltageMv.toFixed(0)} mV` : '-- mV'}
-        </span>
-        <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.52)' }}>{curveNote}</span>
-      </div>
+        {/* Cell 2: 封装功耗 SPL */}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 7, padding: '0 4px 0 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.62)' }}>封装功耗</span>
+            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.46)' }}>上限 {powerLimitW} W</span>
+          </div>
+          <span style={{ fontSize: 20, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
+            {sv.powerW != null ? `${sv.powerW.toFixed(0)} W` : '-- W'}
+          </span>
+          <div style={{ height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.10)', overflow: 'hidden' }}>
+            <div style={{ width: `${(powerFrac * 100).toFixed(1)}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #FF7A1A 0%, #FBBF24 100%)' }} />
+          </div>
+        </div>
 
-      {/* Bottom-Right: 频率上限 */}
-      <div style={{ position: 'absolute', right: 0, bottom: 26, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
-        <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.68)' }}>频率上限</span>
-        <span style={{ fontSize: 20, fontWeight: 650, color: '#38BDF8', lineHeight: '26px', whiteSpace: 'nowrap' }}>
-          {sv.freqMhz != null ? `${sv.freqMhz.toFixed(0)} MHz` : '-- MHz'}
-        </span>
-        <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.52)' }}>
-          {freqLimitMhz > 0 ? `上限 ${freqLimitMhz} MHz` : '不限制'}
-        </span>
+        <div style={{ background: 'rgba(255,255,255,0.10)' }} />
+        <div style={{ background: 'rgba(255,255,255,0.10)' }} />
+        <div style={{ background: 'rgba(255,255,255,0.10)' }} />
+
+        {/* Cell 3: 核心频率 */}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 7, padding: '0 16px 0 4px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.62)' }}>核心频率</span>
+            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.46)' }}>{freqCapLabel}</span>
+          </div>
+          <span style={{ fontSize: 20, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>{freqLabel}</span>
+          <div style={{ height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.10)', overflow: 'hidden' }}>
+            <div style={{ width: `${(freqFrac * 100).toFixed(1)}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #0EA5E9 0%, #7DD3FC 100%)' }} />
+          </div>
+        </div>
+
+        <div style={{ background: 'rgba(255,255,255,0.10)', margin: '10px 0' }} />
+
+        {/* Cell 4: 电压 / 曲线 */}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 7, padding: '0 4px 0 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.62)' }}>核心电压</span>
+            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.46)' }}>{curveNote}</span>
+          </div>
+          <span style={{ fontSize: 20, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
+            {sv.voltageMv != null ? `${sv.voltageMv.toFixed(0)} mV` : '-- mV'}
+          </span>
+          <div style={{ height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.10)', overflow: 'hidden' }}>
+            <div style={{ width: `${(voltFrac * 100).toFixed(1)}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #7C3AED 0%, #C084FC 100%)' }} />
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { GpuRouteDiagram } from '../components/GpuRouteDiagram';
 import { GpuVfCurve } from '../components/GpuVfCurve';
 import { HoverTelemetryChart } from '../components/HoverTelemetryChart';
@@ -22,43 +22,19 @@ interface GpuPageProps {
   gpuUsageHistory: Array<number | null>;
   gpuPowerHistory: Array<number | null>;
   gpuClockHistory: Array<number | null>;
+  gpuVoltageHistory: Array<number | null>;
   onApplyGpu: (plan: GpuTuningPlan) => void;
   onApplyPreset: (preset: ModePreset) => void;
   onSavePreset: (preset: ModePreset) => void;
 }
 
-/**
- * 1:1 GpuWorkspaceV2.xaml (1380px width, padding 30px 18px 30px, row-gap 16px):
- * - Header (126px)
- * - Row 1 (286px, 1.38fr | 1fr): GpuRouteDiagram | GPU 概览 (exact 532×260 canvas proportions)
- * - Row 2 (512px, SINGLE card, 1.38fr | 1px | 1fr): 最近 60 秒 + 实时工作点 | 频率调节
- * - Row 3 (486px): GpuVfCurve
- * - Row 4: Dual Voltage Boost / Voltage Lock card (zero GPU process list!)
- */
-export function GpuPage({
+const GpuOverviewCard = memo(function GpuOverviewCard({
   telemetry,
-  activePreset,
-  presetCatalog,
-  gpuTempHistory,
-  gpuUsageHistory,
-  gpuPowerHistory,
-  gpuClockHistory,
-  onApplyGpu,
-  onApplyPreset,
-  onSavePreset,
-}: GpuPageProps) {
-  const [plan, setPlan] = useState<GpuTuningPlan>(activePreset.gpu);
-  const [isDirty, setIsDirty] = useState(false);
-  const [muxMode, setMuxMode] = useState<MuxMode>('hybrid');
-  const [coreLimitMhz, setCoreLimitMhz] = useState(2280);
-  const [voltBoostPct, setVoltBoostPct] = useState(0);
-  const [voltLockMv, setVoltLockMv] = useState(800);
-
-  const patchPlan = (fn: (p: GpuTuningPlan) => GpuTuningPlan) => {
-    setPlan((p) => fn(p));
-    setIsDirty(true);
-  };
-
+  powerLimitW,
+}: {
+  telemetry: TelemetrySnapshot;
+  powerLimitW: number;
+}) {
   const rawGpuLoad = Math.max(0, Math.min(100, telemetry.gpuUsagePercent ?? 0));
   const rawGpuTemp = telemetry.gpuTempC ?? null;
   const rawGpuPower = telemetry.gpuPowerW ?? null;
@@ -76,10 +52,9 @@ export function GpuPage({
   const vramUsedGb = telemetry.gpuVramUsedMb != null ? (telemetry.gpuVramUsedMb / 1024).toFixed(1) : '--';
   const vramTotalGb = telemetry.gpuVramTotalMb != null ? (telemetry.gpuVramTotalMb / 1024).toFixed(1) : '--';
   const tempPct = gpuTemp != null ? Math.max(4, Math.min(100, ((gpuTemp - 30) / 70) * 100)) : 0;
-  const powerPct = gpuPower != null ? Math.max(2, Math.min(100, (gpuPower / Math.max(1, plan.powerLimitW)) * 100)) : 0;
+  const powerPct = gpuPower != null ? Math.max(2, Math.min(100, (gpuPower / Math.max(1, powerLimitW)) * 100)) : 0;
   const vramPct = Math.max(0, Math.min(100, sg.vramPct ?? 0));
 
-  // Precision 270° open horseshoe utilization gauge (r=74, center 100,100)
   const arcR = 74;
   const arcLen = 2 * Math.PI * arcR * 0.75;
   const arcDash = (gpuLoad / 100) * arcLen;
@@ -101,6 +76,206 @@ export function GpuPage({
       isMajor,
     };
   });
+
+  return (
+    <div
+      className="glass-card tabular"
+      style={{
+        height: 286,
+        padding: 0,
+        borderRadius: 16,
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px 8px' }}>
+        <span style={{ fontSize: 20, fontWeight: 600, color: '#FFFFFF' }}>GPU 概览</span>
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            height: 24,
+            padding: '0 10px',
+            borderRadius: 999,
+            border: `1px solid ${gpuTemp != null ? 'rgba(0,240,138,0.34)' : 'rgba(255,255,255,0.14)'}`,
+            background: gpuTemp != null ? 'rgba(0,240,138,0.10)' : 'rgba(255,255,255,0.05)',
+            fontSize: 11.5,
+            fontWeight: 600,
+            color: gpuTemp != null ? '#00F08A' : 'rgba(255,255,255,0.58)',
+          }}
+        >
+          <span
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: '50%',
+              background: gpuTemp != null ? '#00F08A' : '#64748b',
+              boxShadow: gpuTemp != null ? '0 0 8px rgba(0,240,138,0.8)' : 'none',
+            }}
+          />
+          {gpuTemp != null ? '实时遥测' : '等待遥测'}
+        </span>
+      </div>
+
+      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '216px 1px 1fr', alignItems: 'stretch', padding: '0 18px 16px 10px' }}>
+        <div style={{ display: 'grid', placeItems: 'center' }}>
+          <svg viewBox="0 0 200 200" width="194" height="194" style={{ display: 'block' }} aria-label="GPU 利用率仪表">
+            <defs>
+              <linearGradient id="gpu-util-grad" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stopColor="#FF2560" />
+                <stop offset="100%" stopColor="#FF6B4A" />
+              </linearGradient>
+              <linearGradient id="gpu-die-sub" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#202837" />
+                <stop offset="50%" stopColor="#0f141e" />
+                <stop offset="100%" stopColor="#181f2c" />
+              </linearGradient>
+              <linearGradient id="gpu-die-core" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#353f52" />
+                <stop offset="100%" stopColor="#1d2432" />
+              </linearGradient>
+            </defs>
+            {gaugeTicks.map((tk, i) => (
+              <line
+                key={i}
+                x1={tk.x1}
+                y1={tk.y1}
+                x2={tk.x2}
+                y2={tk.y2}
+                stroke={tk.isMajor ? 'rgba(255,255,255,0.44)' : 'rgba(255,255,255,0.16)'}
+                strokeWidth={tk.isMajor ? 1.5 : 1}
+                strokeLinecap="round"
+              />
+            ))}
+            <circle cx="100" cy="100" r={arcR} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${arcLen} 500`} transform="rotate(135 100 100)" />
+            <circle cx="100" cy="100" r={arcR} fill="none" stroke="#FF2560" strokeOpacity="0.22" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${arcDash} 500`} transform="rotate(135 100 100)" />
+            <circle cx="100" cy="100" r={arcR} fill="none" stroke="url(#gpu-util-grad)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${arcDash} 500`} transform="rotate(135 100 100)" />
+            {gpuLoad > 0 && <circle cx={tipX} cy={tipY} r="4.5" fill="#FFFFFF" stroke="#FF3B6B" strokeWidth="2" />}
+            <g>
+              {[-28, -17, -6, 6, 17, 28].map((o) => (
+                <g key={o} stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" strokeLinecap="round">
+                  <line x1={100 + o} y1={50} x2={100 + o} y2={55} />
+                  <line x1={100 + o} y1={145} x2={100 + o} y2={150} />
+                  <line x1={50} y1={100 + o} x2={55} y2={100 + o} />
+                  <line x1={145} y1={100 + o} x2={150} y2={100 + o} />
+                </g>
+              ))}
+              <rect x="55" y="55" width="90" height="90" rx="18" fill="url(#gpu-die-sub)" stroke="rgba(255,255,255,0.24)" strokeWidth="1.2" />
+              <rect x="65" y="65" width="70" height="70" rx="12" fill="url(#gpu-die-core)" stroke="rgba(255,255,255,0.34)" strokeWidth="1" />
+              <text x="100" y="99" textAnchor="middle" fill="#FFFFFF" fontSize="28" fontWeight="650">
+                {telemetry.gpuUsagePercent != null ? gpuLoad.toFixed(0) : '--'}
+                <tspan fontSize="13" fontWeight="600" fill="rgba(255,255,255,0.72)"> %</tspan>
+              </text>
+              <text x="100" y="120" textAnchor="middle" fill="rgba(255,255,255,0.66)" fontSize="10.5" fontWeight="560" letterSpacing="0.5">
+                GPU 利用率
+              </text>
+            </g>
+          </svg>
+        </div>
+
+        <div style={{ background: 'rgba(255,255,255,0.12)', margin: '10px 0' }} />
+
+        <div style={{ display: 'grid', gridTemplateRows: '1fr 1px 1fr 1px 1fr', paddingLeft: 18 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0Z" />
+                  <line x1="12" y1="9" x2="12" y2="17" />
+                </svg>
+                GPU 温度
+              </span>
+              <span style={{ fontSize: 22, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
+                {gpuTemp != null ? gpuTemp.toFixed(0) : '--'}
+                <span style={{ fontSize: 13, fontWeight: 560, color: 'rgba(255,255,255,0.68)', marginLeft: 3 }}>°C</span>
+              </span>
+            </div>
+            <div className="thermal-spectrum-bar" style={{ height: 5, borderRadius: 999 }}>
+              <div className="thermal-dot" style={{ left: `${tempPct}%`, width: 10, height: 10, borderWidth: 1.5, transition: 'none' }} />
+            </div>
+          </div>
+
+          <div style={{ background: 'rgba(255,255,255,0.10)' }} />
+
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+                </svg>
+                GPU 功耗
+              </span>
+              <span style={{ fontSize: 22, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
+                {gpuPower != null ? gpuPower.toFixed(0) : '--'}
+                <span style={{ fontSize: 13, fontWeight: 560, color: 'rgba(255,255,255,0.68)', marginLeft: 3 }}>W</span>
+                <span style={{ fontSize: 11, fontWeight: 500, color: 'rgba(255,255,255,0.46)', marginLeft: 6 }}>/ {powerLimitW}W</span>
+              </span>
+            </div>
+            <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.10)', overflow: 'hidden' }}>
+              <div style={{ width: `${powerPct}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #FF7A1A 0%, #FFB22F 100%)' }} />
+            </div>
+          </div>
+
+          <div style={{ background: 'rgba(255,255,255,0.10)' }} />
+
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="7" width="18" height="10" rx="2" />
+                  <path d="M7 10.5v3M11 10.5v3M15 10.5v3M18 10.5v3M6 17v2.5M10 17v2.5M14 17v2.5M18 17v2.5" />
+                </svg>
+                显存占用
+              </span>
+              <span style={{ fontSize: 19, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
+                {vramUsedGb} / {vramTotalGb}
+                <span style={{ fontSize: 12, fontWeight: 560, color: 'rgba(255,255,255,0.68)', marginLeft: 4 }}>GB</span>
+              </span>
+            </div>
+            <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.10)', overflow: 'hidden' }}>
+              <div style={{ width: `${vramPct}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #38BDF8 0%, #818CF8 100%)' }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+/**
+ * 1:1 GpuWorkspaceV2.xaml (1380px width, padding 30px 18px 30px, row-gap 16px):
+ * - Header (126px)
+ * - Row 1 (286px, 1.38fr | 1fr): GpuRouteDiagram | isolated memo GpuOverviewCard
+ * - Row 2 (512px, SINGLE card, 1.38fr | 1px | 1fr): 最近 60 秒 + 实时工作点 | 频率调节
+ * - Row 3 (486px): GpuVfCurve
+ * - Row 4: Dual Voltage Boost / Voltage Lock card (zero GPU process list!)
+ */
+export function GpuPage({
+  telemetry,
+  activePreset,
+  presetCatalog,
+  gpuTempHistory,
+  gpuUsageHistory,
+  gpuPowerHistory,
+  gpuClockHistory,
+  gpuVoltageHistory,
+  onApplyGpu,
+  onApplyPreset,
+  onSavePreset,
+}: GpuPageProps) {
+  const [plan, setPlan] = useState<GpuTuningPlan>(activePreset.gpu);
+  const [isDirty, setIsDirty] = useState(false);
+  const [muxMode, setMuxMode] = useState<MuxMode>('hybrid');
+  const [coreLimitMhz, setCoreLimitMhz] = useState(2280);
+  const [voltBoostPct, setVoltBoostPct] = useState(0);
+  const [voltLockMv, setVoltLockMv] = useState(800);
+
+  const patchPlan = (fn: (p: GpuTuningPlan) => GpuTuningPlan) => {
+    setPlan((p) => fn(p));
+    setIsDirty(true);
+  };
 
   return (
     <div style={{ width: '100%', padding: '30px 18px 30px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -128,234 +303,10 @@ export function GpuPage({
         />
       </div>
 
-      {/* Row 1 (286px, 1.38fr | 1fr): GpuRouteDiagram | Modern Vector GPU 概览 */}
+      {/* Row 1 (286px, 1.38fr | 1fr): GpuRouteDiagram | isolated memo GpuOverviewCard */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.38fr 1fr', gap: 16, height: 286 }}>
         <GpuRouteDiagram currentMode="hybrid" configuredMode={muxMode} gpuName={telemetry.gpuName} onSelectMode={setMuxMode} />
-
-        <div
-          className="glass-card tabular"
-          style={{
-            height: 286,
-            padding: 0,
-            borderRadius: 16,
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
-          }}
-        >
-          {/* Header Row */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px 8px' }}>
-            <span style={{ fontSize: 20, fontWeight: 600, color: '#FFFFFF' }}>GPU 概览</span>
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                height: 24,
-                padding: '0 10px',
-                borderRadius: 999,
-                border: `1px solid ${gpuTemp != null ? 'rgba(0,240,138,0.34)' : 'rgba(255,255,255,0.14)'}`,
-                background: gpuTemp != null ? 'rgba(0,240,138,0.10)' : 'rgba(255,255,255,0.05)',
-                fontSize: 11.5,
-                fontWeight: 600,
-                color: gpuTemp != null ? '#00F08A' : 'rgba(255,255,255,0.58)',
-              }}
-            >
-              <span
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  background: gpuTemp != null ? '#00F08A' : '#64748b',
-                  boxShadow: gpuTemp != null ? '0 0 8px rgba(0,240,138,0.8)' : 'none',
-                }}
-              />
-              {gpuTemp != null ? '实时遥测' : '等待遥测'}
-            </span>
-          </div>
-
-          {/* 2-Column Body: Left 270° GPU Silicon Die Gauge | Hairline | Right 3-row Telemetry Bars */}
-          <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '216px 1px 1fr', alignItems: 'stretch', padding: '0 18px 16px 10px' }}>
-            <div style={{ display: 'grid', placeItems: 'center' }}>
-              <svg viewBox="0 0 200 200" width="194" height="194" style={{ display: 'block' }} aria-label="GPU 利用率仪表">
-                <defs>
-                  <linearGradient id="gpu-util-grad" x1="0" y1="1" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#FF2560" />
-                    <stop offset="100%" stopColor="#FF6B4A" />
-                  </linearGradient>
-                  <linearGradient id="gpu-die-sub" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#202837" />
-                    <stop offset="50%" stopColor="#0f141e" />
-                    <stop offset="100%" stopColor="#181f2c" />
-                  </linearGradient>
-                  <linearGradient id="gpu-die-core" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#353f52" />
-                    <stop offset="100%" stopColor="#1d2432" />
-                  </linearGradient>
-                </defs>
-
-                {gaugeTicks.map((tk, i) => (
-                  <line
-                    key={i}
-                    x1={tk.x1}
-                    y1={tk.y1}
-                    x2={tk.x2}
-                    y2={tk.y2}
-                    stroke={tk.isMajor ? 'rgba(255,255,255,0.44)' : 'rgba(255,255,255,0.16)'}
-                    strokeWidth={tk.isMajor ? 1.5 : 1}
-                    strokeLinecap="round"
-                  />
-                ))}
-
-                {/* 270° Recessed Track */}
-                <circle
-                  cx="100"
-                  cy="100"
-                  r={arcR}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.10)"
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  strokeDasharray={`${arcLen} 500`}
-                  transform="rotate(135 100 100)"
-                />
-                {/* Soft Glow Underlay */}
-                <circle
-                  cx="100"
-                  cy="100"
-                  r={arcR}
-                  fill="none"
-                  stroke="#FF2560"
-                  strokeOpacity="0.22"
-                  strokeWidth="14"
-                  strokeLinecap="round"
-                  strokeDasharray={`${arcDash} 500`}
-                  transform="rotate(135 100 100)"
-                />
-                {/* Crisp Gradient Active Arc */}
-                <circle
-                  cx="100"
-                  cy="100"
-                  r={arcR}
-                  fill="none"
-                  stroke="url(#gpu-util-grad)"
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  strokeDasharray={`${arcDash} 500`}
-                  transform="rotate(135 100 100)"
-                />
-                {gpuLoad > 0 && <circle cx={tipX} cy={tipY} r="4.5" fill="#FFFFFF" stroke="#FF3B6B" strokeWidth="2" />}
-
-                {/* Central Vector Metallic GPU Silicon Die */}
-                <g>
-                  {[-28, -17, -6, 6, 17, 28].map((o) => (
-                    <g key={o} stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" strokeLinecap="round">
-                      <line x1={100 + o} y1={50} x2={100 + o} y2={55} />
-                      <line x1={100 + o} y1={145} x2={100 + o} y2={150} />
-                      <line x1={50} y1={100 + o} x2={55} y2={100 + o} />
-                      <line x1={145} y1={100 + o} x2={150} y2={100 + o} />
-                    </g>
-                  ))}
-                  <rect x="55" y="55" width="90" height="90" rx="18" fill="url(#gpu-die-sub)" stroke="rgba(255,255,255,0.24)" strokeWidth="1.2" />
-                  <rect x="65" y="65" width="70" height="70" rx="12" fill="url(#gpu-die-core)" stroke="rgba(255,255,255,0.34)" strokeWidth="1" />
-                  <text x="100" y="99" textAnchor="middle" fill="#FFFFFF" fontSize="28" fontWeight="650">
-                    {telemetry.gpuUsagePercent != null ? gpuLoad.toFixed(0) : '--'}
-                    <tspan fontSize="13" fontWeight="600" fill="rgba(255,255,255,0.72)"> %</tspan>
-                  </text>
-                  <text x="100" y="120" textAnchor="middle" fill="rgba(255,255,255,0.66)" fontSize="10.5" fontWeight="560" letterSpacing="0.5">
-                    GPU 利用率
-                  </text>
-                </g>
-              </svg>
-            </div>
-
-            <div style={{ background: 'rgba(255,255,255,0.12)', margin: '10px 0' }} />
-
-            {/* Right: 3 Clean Hairline-Separated Telemetry Rows */}
-            <div style={{ display: 'grid', gridTemplateRows: '1fr 1px 1fr 1px 1fr', paddingLeft: 18 }}>
-              {/* Row 1: GPU 温度 */}
-              <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0Z" />
-                      <line x1="12" y1="9" x2="12" y2="17" />
-                    </svg>
-                    GPU 温度
-                  </span>
-                  <span style={{ fontSize: 22, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
-                    {gpuTemp != null ? gpuTemp.toFixed(0) : '--'}
-                    <span style={{ fontSize: 13, fontWeight: 560, color: 'rgba(255,255,255,0.68)', marginLeft: 3 }}>°C</span>
-                  </span>
-                </div>
-                <div className="thermal-spectrum-bar" style={{ height: 5, borderRadius: 999 }}>
-                  <div
-                    className="thermal-dot"
-                    style={{ left: `${tempPct}%`, width: 10, height: 10, borderWidth: 1.5, transition: 'none' }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ background: 'rgba(255,255,255,0.10)' }} />
-
-              {/* Row 2: GPU 功耗 */}
-              <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
-                    </svg>
-                    GPU 功耗
-                  </span>
-                  <span style={{ fontSize: 22, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
-                    {gpuPower != null ? gpuPower.toFixed(0) : '--'}
-                    <span style={{ fontSize: 13, fontWeight: 560, color: 'rgba(255,255,255,0.68)', marginLeft: 3 }}>W</span>
-                    <span style={{ fontSize: 11, fontWeight: 500, color: 'rgba(255,255,255,0.46)', marginLeft: 6 }}>/ {plan.powerLimitW}W</span>
-                  </span>
-                </div>
-                <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.10)', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      width: `${powerPct}%`,
-                      height: '100%',
-                      borderRadius: 999,
-                      background: 'linear-gradient(90deg, #FF7A1A 0%, #FFB22F 100%)',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ background: 'rgba(255,255,255,0.10)' }} />
-
-              {/* Row 3: 显存占用 */}
-              <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="3" y="7" width="18" height="10" rx="2" />
-                      <path d="M7 10.5v3M11 10.5v3M15 10.5v3M18 10.5v3M6 17v2.5M10 17v2.5M14 17v2.5M18 17v2.5" />
-                    </svg>
-                    显存占用
-                  </span>
-                  <span style={{ fontSize: 19, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
-                    {vramUsedGb} / {vramTotalGb}
-                    <span style={{ fontSize: 12, fontWeight: 560, color: 'rgba(255,255,255,0.68)', marginLeft: 4 }}>GB</span>
-                  </span>
-                </div>
-                <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.10)', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      width: `${vramPct}%`,
-                      height: '100%',
-                      borderRadius: 999,
-                      background: 'linear-gradient(90deg, #38BDF8 0%, #818CF8 100%)',
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <GpuOverviewCard telemetry={telemetry} powerLimitW={plan.powerLimitW} />
       </div>
 
       {/* Row 2 (512px, SINGLE GpuMonitoringWorkspace card, 1.38fr | 1px | 1fr) */}
@@ -432,7 +383,7 @@ export function GpuPage({
                     {
                       id: 'gv',
                       label: '核心电压',
-                      values: gpuClockHistory.map(() => telemetry.gpuVoltageMv ?? null),
+                      values: gpuVoltageHistory,
                       color: '#45C8FF',
                       unit: ' mV',
                       min: 600,
