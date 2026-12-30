@@ -559,6 +559,8 @@ mod tests {
                 plan: FanPlan {
                     mode: jiaolong_contracts::FanControlMode::Curve,
                     fixed_duty_percent: 60,
+                    max_rpm: None,
+                    fixed_rpm: None,
                     cpu_curve: FanPlan::recommended_curve(5),
                     gpu_curve: FanPlan::recommended_curve(5),
                 },

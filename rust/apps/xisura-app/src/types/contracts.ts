@@ -78,6 +78,8 @@ export interface FanCurvePoint {
 export interface FanPlan {
   mode: FanControlMode;
   fixedDutyPercent: number;
+  maxRpm?: number | null;
+  fixedRpm?: number | null;
   cpuCurve: FanCurvePoint[];
   gpuCurve: FanCurvePoint[];
 }
@@ -168,8 +170,10 @@ export interface AutomationStatus {
 
 export interface BootstrapPayload {
   activeMode: ControlModeId;
+  activePresetSlot?: number;
   turboTier: TurboBranchTier;
   strongCoolingActive: boolean;
+  activeFanPlan?: FanPlan;
   telemetry: TelemetrySnapshot;
   quickSettings: QuickSettingsState;
   presetCatalog: PresetCatalogState;

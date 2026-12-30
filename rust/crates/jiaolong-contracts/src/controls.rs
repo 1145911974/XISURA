@@ -12,6 +12,8 @@ pub enum ValidationError {
     FanTempNotMonotonic,
     #[error("fan duty {0}% out of range 0..=100")]
     FanDutyOutOfRange(u8),
+    #[error("fan RPM {0} out of range 1800..=5800")]
+    FanRpmOutOfRange(u16),
     #[error("CPU power limit {0}W out of safe range {1}..={2}")]
     CpuPowerOutOfRange(u16, u16, u16),
     #[error("CPU temperature limit {0}C out of safe range 65..=100")]
@@ -47,6 +49,10 @@ pub enum FanControlMode {
 pub struct FanPlan {
     pub mode: FanControlMode,
     pub fixed_duty_percent: u8,
+    #[serde(default)]
+    pub max_rpm: Option<u16>,
+    #[serde(default)]
+    pub fixed_rpm: Option<u16>,
     pub cpu_curve: Vec<FanCurvePoint>,
     pub gpu_curve: Vec<FanCurvePoint>,
 }
@@ -66,6 +72,16 @@ impl FanPlan {
     pub fn validate(&self) -> Result<(), ValidationError> {
         if self.fixed_duty_percent > 100 {
             return Err(ValidationError::FanDutyOutOfRange(self.fixed_duty_percent));
+        }
+        if let Some(rpm) = self.max_rpm {
+            if !(1800..=5800).contains(&rpm) {
+                return Err(ValidationError::FanRpmOutOfRange(rpm));
+            }
+        }
+        if let Some(rpm) = self.fixed_rpm {
+            if !(1800..=5800).contains(&rpm) {
+                return Err(ValidationError::FanRpmOutOfRange(rpm));
+            }
         }
         Self::validate_curve(&self.cpu_curve)?;
         Self::validate_curve(&self.gpu_curve)?;

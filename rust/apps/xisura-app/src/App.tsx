@@ -96,6 +96,14 @@ function MainConsoleApp() {
   const [boot, setBoot] = useState<BootstrapPayload | null>(null);
   const [page, setPage] = useState<ControlPageId>(initialPage);
   const [activeMode, setActiveMode] = useState<ControlModeId>(urlMode ?? 'office');
+  const [activeSlots, setActiveSlots] = useState<Record<ControlModeId, number>>({
+    office: MODE_META.office.defaultSlot,
+    gaming: MODE_META.gaming.defaultSlot,
+    turbo: MODE_META.turbo.defaultSlot,
+    custom1: MODE_META.custom1.defaultSlot,
+    custom2: MODE_META.custom2.defaultSlot,
+    custom3: MODE_META.custom3.defaultSlot,
+  });
   const [turboTier, setTurboTier] = useState<TurboBranchTier>('standard');
   const [overrideSceneId, setOverrideSceneId] = useState<string | null>(null);
   const [visibleQuickKeys, setVisibleQuickKeys] = useState<QuickSettingKey[]>(loadQuickKeys);
@@ -170,6 +178,10 @@ function MainConsoleApp() {
       const modeToUse = urlMode ?? data.activeMode;
       setActiveMode(modeToUse);
       setTurboTier(data.turboTier);
+      if (data.activePresetSlot != null) {
+        const clamped = Math.max(1, Math.min(3, data.activePresetSlot));
+        setActiveSlots((prev) => ({ ...prev, [data.activeMode]: clamped }));
+      }
       const t = data.telemetry;
       // Genuine null-safe seeding: never fabricate 50°C when sensor reports null!
       setHist({
@@ -295,6 +307,10 @@ function MainConsoleApp() {
         setBoot(data);
         setActiveMode(data.activeMode);
         setTurboTier(data.turboTier);
+        if (data.activePresetSlot != null) {
+          const clamped = Math.max(1, Math.min(3, data.activePresetSlot));
+          setActiveSlots((prev) => ({ ...prev, [data.activeMode]: clamped }));
+        }
       });
     }).then((fn) => {
       unState = fn;
@@ -324,9 +340,15 @@ function MainConsoleApp() {
     boot.backgrounds.find((b) => b.mode === activeMode) ??
     boot.backgrounds[0];
 
-  const presetKey = `${activeMode[0].toUpperCase()}${activeMode.slice(1)}:${
-    activeMode === 'turbo' ? (turboTier === 'quiet' ? 1 : turboTier === 'standard' ? 2 : 3) : MODE_META[activeMode].defaultSlot
-  }`;
+  const activeSlotForMode =
+    activeMode === 'turbo'
+      ? turboTier === 'quiet'
+        ? 1
+        : turboTier === 'extreme'
+        ? 3
+        : 2
+      : activeSlots[activeMode] ?? MODE_META[activeMode].defaultSlot;
+  const presetKey = `${activeMode[0].toUpperCase()}${activeMode.slice(1)}:${activeSlotForMode}`;
   const activePreset = boot.presetCatalog.presets[presetKey] ?? Object.values(boot.presetCatalog.presets)[0];
 
   const handleSaveQuickKeys = (next: QuickSettingKey[]) => {
@@ -347,18 +369,24 @@ function MainConsoleApp() {
   };
 
   const handleSelectTurboTier = (tier: TurboBranchTier) => {
+    const slot = tier === 'quiet' ? 1 : tier === 'extreme' ? 3 : 2;
     setActiveMode('turbo');
     setTurboTier(tier);
+    setActiveSlots((prev) => ({ ...prev, turbo: slot }));
     setOverrideSceneId(null);
     void bridge.applyTurboBranch(tier);
   };
 
   const handleApplyPreset = (preset: ModePreset) => {
     setActiveMode(preset.key.mode);
+    setActiveSlots((prev) => ({ ...prev, [preset.key.mode]: preset.key.slot }));
     if (preset.turboTier) setTurboTier(preset.turboTier);
+    else if (preset.key.mode === 'turbo') {
+      setTurboTier(preset.key.slot === 1 ? 'quiet' : preset.key.slot === 3 ? 'extreme' : 'standard');
+    }
     setOverrideSceneId(null);
-    void bridge.setMode(preset.key.mode);
-    notify('已载入预设', preset.name, 'ok');
+    void bridge.applyPresetSlot(preset.key.mode, preset.key.slot);
+    notify('已载入预设', `${MODE_META[preset.key.mode].label} · ${preset.name}`, 'ok');
   };
 
   const handleSavePreset = (preset: ModePreset) => {

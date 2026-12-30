@@ -63,28 +63,47 @@ function makeDefaultPresets(): PresetCatalogState {
     turboTier: tier,
     cpu: { splWatts: spl, spptWatts: sppt, tempLimitC, boostPolicy, pboScalar: 1, allCoreCurve: co, perCoreCurve: Array(8).fill(co) },
     gpu: { muxMode: mux, coreOffsetMhz: 0, memOffsetMhz: 0, powerLimitW: gpuW, coreClockCapMhz: null },
-    fan: { mode: tier === 'extreme' ? 'curve' : 'auto', fixedDutyPercent: 60, cpuCurve: recommendedCurve(bias), gpuCurve: recommendedCurve(bias) },
+    fan: { mode: tier === 'extreme' ? 'curve' : 'auto', fixedDutyPercent: 60, maxRpm: null, fixedRpm: null, cpuCurve: recommendedCurve(bias), gpuCurve: recommendedCurve(bias) },
     lighting: { effect: 'static', colorHex, brightnessPercent: 80, lidLogoEnabled: true, followModeAccent: true },
     preferHighRefresh: highRefresh,
   });
 
   const presets: Record<string, ModePreset> = {
+    'Office:1': mk('office', 1, '极静续航', 'quiet', null, 35, 45, 78, 'disabled', 0, 50, 'hybrid', -18, '#38a8ff', false),
     'Office:2': mk('office', 2, '办公静音', 'quiet', null, 45, 55, 82, 'disabled', 0, 55, 'hybrid', -12, '#38a8ff', false),
+    'Office:3': mk('office', 3, '轻快办公', 'quiet', null, 55, 65, 85, 'efficient', 0, 75, 'hybrid', -6, '#38a8ff', true),
+    'Gaming:1': mk('gaming', 1, '低温游戏', 'balanced', null, 70, 90, 88, 'efficient', -8, 105, 'hybrid', -4, '#ff7a18', true),
     'Gaming:2': mk('gaming', 2, '游戏均衡', 'balanced', null, 85, 105, 92, 'efficient', -10, 120, 'hybrid', 0, '#ff7a18', true),
+    'Gaming:3': mk('gaming', 3, '满血游戏', 'balanced', null, 100, 120, 94, 'aggressive', -12, 135, 'hybrid', 6, '#ff7a18', true),
     'Turbo:1': mk('turbo', 1, '静音狂飙', 'turbo', 'quiet', 95, 115, 94, 'efficient', -12, 130, 'hybrid', -4, '#ff3b4a', true),
     'Turbo:2': mk('turbo', 2, '默认狂飙', 'turbo', 'standard', 108, 128, 95, 'aggressive', -13, 140, 'hybrid', 4, '#ff2438', true),
     'Turbo:3': mk('turbo', 3, '极限狂飙', 'turbo', 'extreme', 120, 140, 96, 'aggressive', -15, 150, 'discrete', 12, '#ff1a2e', true),
-    'Custom1:1': mk('custom1', 1, '自定义 1 · 静音创作者', 'quiet', null, 55, 70, 86, 'efficient', -8, 75, 'hybrid', -8, '#cbd5e1', false),
-    'Custom2:2': mk('custom2', 2, '自定义 2 · 平衡高能', 'balanced', null, 90, 110, 92, 'efficient', -12, 125, 'hybrid', 0, '#2ee89a', true),
-    'Custom3:3': mk('custom3', 3, '自定义 3 · 极客释放', 'turbo', null, 115, 135, 95, 'aggressive', -15, 145, 'discrete', 8, '#b666ff', true),
+    'Custom1:1': mk('custom1', 1, '静音创作者', 'quiet', null, 55, 70, 86, 'efficient', -8, 75, 'hybrid', -8, '#cbd5e1', false),
+    'Custom1:2': mk('custom1', 2, '影像剪辑', 'quiet', null, 75, 95, 90, 'efficient', -10, 105, 'hybrid', -2, '#cbd5e1', true),
+    'Custom1:3': mk('custom1', 3, '低温长续航', 'quiet', null, 42, 52, 80, 'disabled', -4, 55, 'hybrid', -14, '#cbd5e1', false),
+    'Custom2:1': mk('custom2', 1, '轻载均衡', 'balanced', null, 70, 90, 88, 'efficient', -10, 100, 'hybrid', -4, '#2ee89a', true),
+    'Custom2:2': mk('custom2', 2, '平衡高能', 'balanced', null, 90, 110, 92, 'efficient', -12, 125, 'hybrid', 0, '#2ee89a', true),
+    'Custom2:3': mk('custom2', 3, '渲染加速', 'balanced', null, 105, 125, 94, 'aggressive', -14, 140, 'hybrid', 6, '#2ee89a', true),
+    'Custom3:1': mk('custom3', 1, '电竞低延迟', 'turbo', null, 95, 115, 93, 'aggressive', -12, 130, 'hybrid', 2, '#b666ff', true),
+    'Custom3:2': mk('custom3', 2, '强效散热', 'turbo', null, 108, 128, 92, 'aggressive', -14, 140, 'hybrid', 8, '#b666ff', true),
+    'Custom3:3': mk('custom3', 3, '极客释放', 'turbo', null, 115, 135, 95, 'aggressive', -15, 145, 'discrete', 8, '#b666ff', true),
   };
   return { revision: 1, presets };
 }
 
 const sim = {
   activeMode: 'office' as ControlModeId,
+  activePresetSlot: 2,
   turboTier: 'standard' as TurboBranchTier,
   strongCooling: false,
+  activeFanPlan: {
+    mode: 'auto',
+    fixedDutyPercent: 60,
+    maxRpm: null,
+    fixedRpm: 3000,
+    cpuCurve: recommendedCurve(0),
+    gpuCurve: recommendedCurve(0),
+  } as FanPlan,
   tick: 0,
   quickSettings: {
     values: {
@@ -168,8 +187,10 @@ export const bridge = {
     if (isTauri()) return invoke<BootstrapPayload>('get_bootstrap');
     return {
       activeMode: sim.activeMode,
+      activePresetSlot: sim.activePresetSlot,
       turboTier: sim.turboTier,
       strongCoolingActive: sim.strongCooling,
+      activeFanPlan: sim.activeFanPlan,
       telemetry: sampleSimTelemetry(),
       quickSettings: { values: { ...sim.quickSettings.values } },
       presetCatalog: sim.presetCatalog,
@@ -202,6 +223,19 @@ export const bridge = {
       return;
     }
     sim.activeMode = mode;
+    sim.activePresetSlot = mode === 'turbo' ? (sim.turboTier === 'quiet' ? 1 : sim.turboTier === 'extreme' ? 3 : 2) : mode === 'custom1' ? 1 : mode === 'custom3' ? 3 : 2;
+    sim.manualOverride = true;
+  },
+  async applyPresetSlot(mode: ControlModeId, slot: number): Promise<void> {
+    if (isTauri()) {
+      await invoke('apply_preset_slot', { mode, slot });
+      return;
+    }
+    sim.activeMode = mode;
+    sim.activePresetSlot = Math.max(1, Math.min(3, slot));
+    if (mode === 'turbo') {
+      sim.turboTier = slot === 1 ? 'quiet' : slot === 3 ? 'extreme' : 'standard';
+    }
     sim.manualOverride = true;
   },
   async applyTurboBranch(tier: TurboBranchTier): Promise<void> {
@@ -211,6 +245,7 @@ export const bridge = {
     }
     sim.activeMode = 'turbo';
     sim.turboTier = tier;
+    sim.activePresetSlot = tier === 'quiet' ? 1 : tier === 'extreme' ? 3 : 2;
     sim.manualOverride = true;
   },
   async setStrongCooling(enabled: boolean): Promise<void> {
@@ -219,6 +254,7 @@ export const bridge = {
       return;
     }
     sim.strongCooling = enabled;
+    sim.activeFanPlan = { ...sim.activeFanPlan, mode: enabled ? 'strongCooling' : 'auto' };
     sim.quickSettings.values.strongCooling = enabled;
     sim.manualOverride = enabled;
   },
@@ -227,7 +263,9 @@ export const bridge = {
       await invoke('apply_fan_plan', { plan });
       return;
     }
+    sim.activeFanPlan = plan;
     sim.strongCooling = plan.mode === 'strongCooling';
+    sim.quickSettings.values.strongCooling = sim.strongCooling;
   },
   async applyCpuTuning(plan: CpuTuningPlan): Promise<void> {
     if (isTauri()) await invoke('apply_cpu_tuning', { plan });

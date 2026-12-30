@@ -1,8 +1,8 @@
 use jiaolong_contracts::{
     AutomationConfig, AutomationStatus, BackgroundAssetDescriptor, ControlModeId, CpuTuningPlan,
-    FanPlan, GpuTuningPlan, HardwareCommand, KeyboardLightingPlan, ModePreset, PresetCatalogState,
-    QuickSettingKey, QuickSettingsState, StaticBackgroundCatalog, TelemetrySnapshot,
-    TurboBranchTier,
+    FanControlMode, FanPlan, GpuTuningPlan, HardwareCommand, KeyboardLightingPlan, ModePreset,
+    PresetCatalogState, QuickSettingKey, QuickSettingsState, StaticBackgroundCatalog,
+    TelemetrySnapshot, TurboBranchTier,
 };
 use jiaolong_hardware::{MockHardwareProvider, WindowsReadOnlyTelemetryReader};
 use jiaolong_service::ServiceCoordinator;
@@ -60,8 +60,10 @@ struct AppBackend {
 
 struct UiRuntimeState {
     active_mode: ControlModeId,
+    active_preset_slot: u8,
     turbo_tier: TurboBranchTier,
     strong_cooling: bool,
+    active_fan_plan: FanPlan,
     close_behavior: String,
     recovery_note: Option<String>,
 }
@@ -70,8 +72,10 @@ struct UiRuntimeState {
 #[serde(rename_all = "camelCase")]
 struct BootstrapPayload {
     active_mode: ControlModeId,
+    active_preset_slot: u8,
     turbo_tier: TurboBranchTier,
     strong_cooling_active: bool,
+    active_fan_plan: FanPlan,
     telemetry: TelemetrySnapshot,
     quick_settings: QuickSettingsState,
     preset_catalog: PresetCatalogState,
@@ -101,6 +105,13 @@ fn merged_telemetry(backend: &AppBackend) -> TelemetrySnapshot {
     if rt.strong_cooling {
         snap.cpu_fan_rpm = Some(5200);
         snap.gpu_fan_rpm = Some(5280);
+    } else if rt.active_fan_plan.mode == FanControlMode::Fixed && snap.cpu_fan_rpm.is_none() {
+        if let Some(rpm) = rt.active_fan_plan.fixed_rpm {
+            snap.cpu_fan_rpm = Some(rpm.into());
+            if snap.gpu_fan_rpm.is_none() {
+                snap.gpu_fan_rpm = Some(rpm.into());
+            }
+        }
     }
     snap
 }
@@ -121,7 +132,7 @@ async fn get_bootstrap(backend: State<'_, Arc<AppBackend>>) -> Result<BootstrapP
         .await
         .quick_settings
         .unwrap_or_else(QuickSettingsState::default_state);
-    let presets = backend
+    let mut presets = backend
         .coord
         .execute(HardwareCommand::GetPresetCatalog {
             operation_id: "boot-presets".into(),
@@ -129,21 +140,34 @@ async fn get_bootstrap(backend: State<'_, Arc<AppBackend>>) -> Result<BootstrapP
         .await
         .preset_catalog
         .unwrap_or_else(PresetCatalogState::built_in_defaults);
+    let built_in = PresetCatalogState::built_in_defaults();
+    for (k, v) in built_in.presets {
+        presets.presets.entry(k).or_insert(v);
+    }
     let auto_res = backend
         .coord
         .execute(HardwareCommand::GetAutomationConfig {
             operation_id: "boot-auto".into(),
         })
         .await;
-    let rt = backend.runtime_state.lock().unwrap();
+    let (active_mode, active_preset_slot, turbo_tier, strong_cooling_active, active_fan_plan, rt_recovery) = {
+        let rt = backend.runtime_state.lock().unwrap();
+        (
+            rt.active_mode,
+            rt.active_preset_slot,
+            rt.turbo_tier,
+            rt.strong_cooling,
+            rt.active_fan_plan.clone(),
+            rt.recovery_note.clone(),
+        )
+    };
     Ok(BootstrapPayload {
-        active_mode: rt.active_mode,
-        turbo_tier: rt.turbo_tier,
-        strong_cooling_active: rt.strong_cooling,
-        telemetry: {
-            drop(rt);
-            merged_telemetry(&backend)
-        },
+        active_mode,
+        active_preset_slot,
+        turbo_tier,
+        strong_cooling_active,
+        active_fan_plan,
+        telemetry: merged_telemetry(&backend),
         quick_settings: qs,
         preset_catalog: presets,
         automation_config: auto_res.automation_config.unwrap_or_default(),
@@ -154,9 +178,7 @@ async fn get_bootstrap(backend: State<'_, Arc<AppBackend>>) -> Result<BootstrapP
             last_decision: None,
         }),
         backgrounds: StaticBackgroundCatalog::all(),
-        recovery_note: ping.recovery_note.or_else(|| {
-            backend.runtime_state.lock().unwrap().recovery_note.clone()
-        }),
+        recovery_note: ping.recovery_note.or(rt_recovery),
         app_version: env!("CARGO_PKG_VERSION").to_owned(),
         backend_mode: "Tauri v2 · 隔离只读遥测".to_owned(),
     })
@@ -182,8 +204,63 @@ async fn set_mode(
             mode: hw,
         })
         .await;
-    backend.runtime_state.lock().unwrap().active_mode = logical_mode;
+    {
+        let mut rt = backend.runtime_state.lock().unwrap();
+        rt.active_mode = logical_mode;
+        rt.active_preset_slot = match logical_mode {
+            ControlModeId::Turbo => match rt.turbo_tier {
+                TurboBranchTier::Quiet => 1,
+                TurboBranchTier::Standard => 2,
+                TurboBranchTier::Extreme => 3,
+            },
+            other => other.default_slot(),
+        };
+    }
     apply_mode_icon(&app, logical_mode);
+    notify_state_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+async fn apply_preset_slot(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+    mode: ControlModeId,
+    slot: u8,
+) -> Result<(), String> {
+    let clamped_slot = slot.clamp(1, 3);
+    if mode == ControlModeId::Turbo {
+        let tier = match clamped_slot {
+            1 => TurboBranchTier::Quiet,
+            3 => TurboBranchTier::Extreme,
+            _ => TurboBranchTier::Standard,
+        };
+        let _ = backend
+            .coord
+            .execute(HardwareCommand::ApplyTurboBranch {
+                operation_id: format!("preset-turbo-{clamped_slot}"),
+                tier,
+            })
+            .await;
+        let mut rt = backend.runtime_state.lock().unwrap();
+        rt.active_mode = ControlModeId::Turbo;
+        rt.active_preset_slot = clamped_slot;
+        rt.turbo_tier = tier;
+    } else {
+        let hw = mode.default_hardware_mode();
+        let _ = backend
+            .coord
+            .execute(HardwareCommand::SetPerformanceMode {
+                operation_id: format!("preset-{mode:?}-{clamped_slot}"),
+                logical_mode: mode,
+                mode: hw,
+            })
+            .await;
+        let mut rt = backend.runtime_state.lock().unwrap();
+        rt.active_mode = mode;
+        rt.active_preset_slot = clamped_slot;
+    }
+    apply_mode_icon(&app, mode);
     notify_state_changed(&app);
     Ok(())
 }
@@ -205,6 +282,11 @@ async fn apply_turbo_branch(
         let mut rt = backend.runtime_state.lock().unwrap();
         rt.active_mode = ControlModeId::Turbo;
         rt.turbo_tier = tier;
+        rt.active_preset_slot = match tier {
+            TurboBranchTier::Quiet => 1,
+            TurboBranchTier::Standard => 2,
+            TurboBranchTier::Extreme => 3,
+        };
     }
     apply_mode_icon(&app, ControlModeId::Turbo);
     notify_state_changed(&app);
@@ -224,23 +306,41 @@ async fn set_strong_cooling(
             enabled,
         })
         .await;
-    backend.runtime_state.lock().unwrap().strong_cooling = enabled;
+    {
+        let mut rt = backend.runtime_state.lock().unwrap();
+        rt.strong_cooling = enabled;
+        rt.active_fan_plan.mode = if enabled {
+            FanControlMode::StrongCooling
+        } else {
+            FanControlMode::Auto
+        };
+    }
     notify_state_changed(&app);
     Ok(())
 }
 
 #[tauri::command]
-async fn apply_fan_plan(backend: State<'_, Arc<AppBackend>>, plan: FanPlan) -> Result<(), String> {
+async fn apply_fan_plan(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+    plan: FanPlan,
+) -> Result<(), String> {
     let res = backend
         .coord
         .execute(HardwareCommand::ApplyFanPlan {
             operation_id: "fan-plan".into(),
-            plan,
+            plan: plan.clone(),
         })
         .await;
     if let Some(err) = res.error {
         return Err(format!("{:?}", err.code));
     }
+    {
+        let mut rt = backend.runtime_state.lock().unwrap();
+        rt.strong_cooling = plan.mode == FanControlMode::StrongCooling;
+        rt.active_fan_plan = plan;
+    }
+    notify_state_changed(&app);
     Ok(())
 }
 
@@ -306,7 +406,13 @@ async fn set_quick_setting(
     enabled: bool,
 ) -> Result<QuickSettingsState, String> {
     if key == QuickSettingKey::StrongCooling {
-        backend.runtime_state.lock().unwrap().strong_cooling = enabled;
+        let mut rt = backend.runtime_state.lock().unwrap();
+        rt.strong_cooling = enabled;
+        rt.active_fan_plan.mode = if enabled {
+            FanControlMode::StrongCooling
+        } else {
+            FanControlMode::Auto
+        };
     }
     let res = backend
         .coord
@@ -620,8 +726,8 @@ fn apply_win11_rounded_corners(win: &tauri::WebviewWindow) {
 fn apply_win11_rounded_corners(_win: &tauri::WebviewWindow) {}
 
 fn position_quick_console(win: &tauri::WebviewWindow) {
-    const LOGICAL_W: f64 = 380.0;
-    const LOGICAL_H: f64 = 504.0;
+    const LOGICAL_W: f64 = 400.0;
+    const LOGICAL_H: f64 = 632.0;
     const MARGIN: f64 = 12.0;
     if let Ok(Some(mon)) = win.primary_monitor() {
         let scale = mon.scale_factor();
@@ -652,7 +758,7 @@ fn toggle_quick_console(app: &AppHandle) {
         WebviewUrl::App("index.html?surface=tray-console".into()),
     )
     .title("XISURA 快捷控制台")
-    .inner_size(380.0, 504.0)
+    .inner_size(400.0, 632.0)
     .decorations(false)
     .resizable(false)
     .always_on_top(true)
@@ -696,8 +802,17 @@ pub fn run() {
         live_ro,
         runtime_state: Mutex::new(UiRuntimeState {
             active_mode: ControlModeId::Office,
+            active_preset_slot: ControlModeId::Office.default_slot(),
             turbo_tier: TurboBranchTier::Standard,
             strong_cooling: false,
+            active_fan_plan: FanPlan {
+                mode: FanControlMode::Auto,
+                fixed_duty_percent: 60,
+                max_rpm: None,
+                fixed_rpm: Some(3000),
+                cpu_curve: FanPlan::recommended_curve(0),
+                gpu_curve: FanPlan::recommended_curve(0),
+            },
             close_behavior: "destroy".to_owned(),
             recovery_note: None,
         }),
@@ -812,6 +927,7 @@ pub fn run() {
             get_bootstrap,
             get_telemetry,
             set_mode,
+            apply_preset_slot,
             apply_turbo_branch,
             set_strong_cooling,
             apply_fan_plan,

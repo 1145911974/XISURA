@@ -106,6 +106,8 @@ async fn run_self_test() -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         plan: FanPlan {
             mode: FanControlMode::Curve,
             fixed_duty_percent: 60,
+            max_rpm: None,
+            fixed_rpm: None,
             cpu_curve: FanPlan::recommended_curve(4),
             gpu_curve: FanPlan::recommended_curve(4),
         },
