@@ -388,13 +388,23 @@ export function HomePage({
         </div>
       </div>
 
-      {/* HomeModeBar (left=901, top=832, 729×168, radius 20) */}
+      {/* HomeModeBar (left=901, top=832, 729×168, radius 20) with Sliding Mode Plate + 3-Tier Turbo */}
       <div
         className="mode-bar-v1"
-        style={{ position: 'absolute', left: 901, top: 832, width: 729, height: 168, borderRadius: 20 }}
+        style={{
+          position: 'absolute',
+          left: 901,
+          top: 832,
+          width: 729,
+          height: 168,
+          borderRadius: 20,
+          '--active-col': activeMode === 'office' ? 0 : activeMode === 'gaming' ? 1 : activeMode === 'turbo' ? 2 : 3,
+        } as React.CSSProperties}
         role="group"
         aria-label="性能模式切换栏"
       >
+        <div className="mode-bar-sliding-plate" aria-hidden="true" />
+
         <div className={`mode-cell-v1 ${activeMode === 'office' ? 'active' : ''}`} style={{ '--cell-rgb': '28, 147, 255' } as React.CSSProperties}>
           <button type="button" className="mode-cell-main-btn" onClick={() => onSelectMode('office')}>
             <span className="mode-icon-wrap">
@@ -424,7 +434,15 @@ export function HomePage({
             <span className="mode-icon-wrap">
               <span className="mode-icon-aura" aria-hidden="true" />
               <KineticIcon
-                name={activeMode === 'turbo' ? (turboTier === 'quiet' ? 'mode-turbo-quiet' : 'mode-turbo-extreme') : 'mode-turbo'}
+                name={
+                  activeMode === 'turbo'
+                    ? turboTier === 'quiet'
+                      ? 'mode-turbo-quiet'
+                      : turboTier === 'extreme'
+                      ? 'mode-turbo-extreme'
+                      : 'mode-turbo'
+                    : 'mode-turbo'
+                }
                 size={36}
                 active={activeMode === 'turbo'}
               />
@@ -432,25 +450,25 @@ export function HomePage({
             <span style={{ fontSize: 18, fontWeight: 600 }}>狂飙</span>
           </button>
           {activeMode === 'turbo' && (
-            <div className="mode-sub-tray">
-              <button
-                type="button"
-                className={`mode-sub-btn ${turboTier === 'quiet' ? 'active' : ''}`}
-                style={{ fontSize: 13 }}
-                onClick={() => onSelectTurboTier('quiet')}
-              >
-                <span>静音狂飙</span>
-                <span className="mode-sub-line" style={{ width: 32 }} />
-              </button>
-              <button
-                type="button"
-                className={`mode-sub-btn ${turboTier === 'extreme' ? 'active' : ''}`}
-                style={{ fontSize: 13 }}
-                onClick={() => onSelectTurboTier('extreme')}
-              >
-                <span>极限狂飙</span>
-                <span className="mode-sub-line" style={{ width: 32 }} />
-              </button>
+            <div
+              className="mode-sub-tray"
+              style={{
+                '--sub-count': 3,
+                '--sub-idx': turboTier === 'quiet' ? 0 : turboTier === 'standard' ? 1 : 2,
+              } as React.CSSProperties}
+            >
+              {([['quiet', '静音狂飙'], ['standard', '狂飙'], ['extreme', '极限狂飙']] as const).map(([tid, lbl]) => (
+                <button
+                  key={tid}
+                  type="button"
+                  className={`mode-sub-btn ${turboTier === tid ? 'active' : ''}`}
+                  style={{ fontSize: 11.5, paddingBottom: 7 }}
+                  onClick={() => onSelectTurboTier(tid)}
+                >
+                  <span>{lbl}</span>
+                </button>
+              ))}
+              <div className="mode-sub-indicator" aria-hidden="true" />
             </div>
           )}
         </div>
@@ -473,19 +491,25 @@ export function HomePage({
             <span style={{ fontSize: 18, fontWeight: 600 }}>自定义</span>
           </button>
           {isCustomActive && (
-            <div className="mode-sub-tray">
+            <div
+              className="mode-sub-tray"
+              style={{
+                '--sub-count': 3,
+                '--sub-idx': activeMode === 'custom1' ? 0 : activeMode === 'custom2' ? 1 : 2,
+              } as React.CSSProperties}
+            >
               {([['custom1', '预设一'], ['custom2', '预设二'], ['custom3', '预设三']] as const).map(([cid, lbl]) => (
                 <button
                   key={cid}
                   type="button"
                   className={`mode-sub-btn ${activeMode === cid ? 'active' : ''}`}
-                  style={{ fontSize: 12.5 }}
+                  style={{ fontSize: 12, paddingBottom: 7 }}
                   onClick={() => onSelectMode(cid)}
                 >
                   <span>{lbl}</span>
-                  <span className="mode-sub-line" style={{ width: 28 }} />
                 </button>
               ))}
+              <div className="mode-sub-indicator" aria-hidden="true" />
             </div>
           )}
         </div>

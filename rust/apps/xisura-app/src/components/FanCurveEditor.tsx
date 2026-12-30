@@ -168,7 +168,7 @@ export function FanCurveEditor({
           width={plotWidth - PAD_L - PAD_R}
           height={H - PAD_T - PAD_B}
           fill="transparent"
-          style={{ cursor: points.length < MAX_POINTS ? 'crosshair' : 'default' }}
+          style={{ cursor: 'default' }}
           onPointerDown={handleCanvasDown}
         />
 
@@ -196,7 +196,7 @@ export function FanCurveEditor({
           return (
             <g
               key={idx}
-              style={{ cursor: dragIdx === idx ? 'grabbing' : 'grab' }}
+              style={{ cursor: 'default' }}
               onPointerEnter={() => setHoverIdx(idx)}
               onPointerLeave={() => setHoverIdx((cur) => (cur === idx ? null : cur))}
               onPointerDown={(e) => {

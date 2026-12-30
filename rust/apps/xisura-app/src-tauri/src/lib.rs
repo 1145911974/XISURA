@@ -10,10 +10,47 @@ use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::{
+    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
+    WindowEvent,
 };
+
+const ICON_OFFICE: &[u8] = include_bytes!("../icons/mode-office.png");
+const ICON_GAMING: &[u8] = include_bytes!("../icons/mode-gaming.png");
+const ICON_TURBO: &[u8] = include_bytes!("../icons/mode-turbo.png");
+const ICON_CUSTOM1: &[u8] = include_bytes!("../icons/mode-custom1.png");
+const ICON_CUSTOM2: &[u8] = include_bytes!("../icons/mode-custom2.png");
+const ICON_CUSTOM3: &[u8] = include_bytes!("../icons/mode-custom3.png");
+
+fn mode_icon_bytes(mode: ControlModeId) -> &'static [u8] {
+    match mode {
+        ControlModeId::Office => ICON_OFFICE,
+        ControlModeId::Gaming => ICON_GAMING,
+        ControlModeId::Turbo => ICON_TURBO,
+        ControlModeId::Custom1 => ICON_CUSTOM1,
+        ControlModeId::Custom2 => ICON_CUSTOM2,
+        ControlModeId::Custom3 => ICON_CUSTOM3,
+    }
+}
+
+fn apply_mode_icon(app: &AppHandle, mode: ControlModeId) {
+    let Ok(img) = Image::from_bytes(mode_icon_bytes(mode)) else {
+        return;
+    };
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_icon(img.clone());
+    }
+    if let Some(tray) = app.tray_by_id("xisura-tray") {
+        let _ = tray.set_icon(Some(img));
+        let _ = tray.set_tooltip(Some(format!("XISURA 蛟龙控制台 · {}", mode.display_name())));
+    }
+}
+
+fn notify_state_changed(app: &AppHandle) {
+    let _ = app.emit("xisura-state-changed", ());
+}
 
 struct AppBackend {
     coord: Arc<ServiceCoordinator<MockHardwareProvider>>,
@@ -132,6 +169,7 @@ async fn get_telemetry(backend: State<'_, Arc<AppBackend>>) -> Result<TelemetryS
 
 #[tauri::command]
 async fn set_mode(
+    app: AppHandle,
     backend: State<'_, Arc<AppBackend>>,
     logical_mode: ControlModeId,
 ) -> Result<(), String> {
@@ -145,11 +183,14 @@ async fn set_mode(
         })
         .await;
     backend.runtime_state.lock().unwrap().active_mode = logical_mode;
+    apply_mode_icon(&app, logical_mode);
+    notify_state_changed(&app);
     Ok(())
 }
 
 #[tauri::command]
 async fn apply_turbo_branch(
+    app: AppHandle,
     backend: State<'_, Arc<AppBackend>>,
     tier: TurboBranchTier,
 ) -> Result<(), String> {
@@ -160,14 +201,19 @@ async fn apply_turbo_branch(
             tier,
         })
         .await;
-    let mut rt = backend.runtime_state.lock().unwrap();
-    rt.active_mode = ControlModeId::Turbo;
-    rt.turbo_tier = tier;
+    {
+        let mut rt = backend.runtime_state.lock().unwrap();
+        rt.active_mode = ControlModeId::Turbo;
+        rt.turbo_tier = tier;
+    }
+    apply_mode_icon(&app, ControlModeId::Turbo);
+    notify_state_changed(&app);
     Ok(())
 }
 
 #[tauri::command]
 async fn set_strong_cooling(
+    app: AppHandle,
     backend: State<'_, Arc<AppBackend>>,
     enabled: bool,
 ) -> Result<(), String> {
@@ -179,6 +225,7 @@ async fn set_strong_cooling(
         })
         .await;
     backend.runtime_state.lock().unwrap().strong_cooling = enabled;
+    notify_state_changed(&app);
     Ok(())
 }
 
@@ -253,6 +300,7 @@ async fn apply_lighting(
 
 #[tauri::command]
 async fn set_quick_setting(
+    app: AppHandle,
     backend: State<'_, Arc<AppBackend>>,
     key: QuickSettingKey,
     enabled: bool,
@@ -268,6 +316,7 @@ async fn set_quick_setting(
             enabled,
         })
         .await;
+    notify_state_changed(&app);
     Ok(res
         .quick_settings
         .unwrap_or_else(QuickSettingsState::default_state))
@@ -295,6 +344,7 @@ async fn save_preset(
 
 #[tauri::command]
 async fn update_automation(
+    app: AppHandle,
     backend: State<'_, Arc<AppBackend>>,
     config: AutomationConfig,
 ) -> Result<(), String> {
@@ -305,6 +355,7 @@ async fn update_automation(
             config,
         })
         .await;
+    notify_state_changed(&app);
     Ok(())
 }
 
@@ -420,15 +471,94 @@ fn show_or_recreate_main(app: &AppHandle) {
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
+        if let Some(b) = app.try_state::<Arc<AppBackend>>() {
+            let mode = b.runtime_state.lock().unwrap().active_mode;
+            apply_mode_icon(app, mode);
+        }
         return;
     }
-    let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    if let Ok(win) = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("XISURA 蛟龙控制台")
         .inner_size(1360.0, 850.0)
         .min_inner_size(1120.0, 700.0)
         .decorations(false)
         .center()
-        .build();
+        .build()
+    {
+        if let Some(b) = app.try_state::<Arc<AppBackend>>() {
+            let mode = b.runtime_state.lock().unwrap().active_mode;
+            if let Ok(img) = Image::from_bytes(mode_icon_bytes(mode)) {
+                let _ = win.set_icon(img);
+            }
+        }
+    }
+}
+
+fn position_quick_console(win: &tauri::WebviewWindow) {
+    const LOGICAL_W: f64 = 380.0;
+    const LOGICAL_H: f64 = 504.0;
+    const MARGIN: f64 = 12.0;
+    if let Ok(Some(mon)) = win.primary_monitor() {
+        let scale = mon.scale_factor();
+        let wa = mon.work_area();
+        let pw = (LOGICAL_W * scale).round() as i32;
+        let ph = (LOGICAL_H * scale).round() as i32;
+        let pm = (MARGIN * scale).round() as i32;
+        let x = wa.position.x + wa.size.width as i32 - pw - pm;
+        let y = wa.position.y + wa.size.height as i32 - ph - pm;
+        let _ = win.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
+fn toggle_quick_console(app: &AppHandle) {
+    if let Some(qc) = app.get_webview_window("quick-console") {
+        if qc.is_visible().unwrap_or(false) {
+            let _ = qc.hide();
+        } else {
+            position_quick_console(&qc);
+            let _ = qc.show();
+            let _ = qc.set_focus();
+        }
+        return;
+    }
+    if let Ok(qc) = WebviewWindowBuilder::new(
+        app,
+        "quick-console",
+        WebviewUrl::App("index.html?surface=tray-console".into()),
+    )
+    .title("XISURA 快捷控制台")
+    .inner_size(380.0, 504.0)
+    .decorations(false)
+    .resizable(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .focused(true)
+    .build()
+    {
+        position_quick_console(&qc);
+        let qc_clone = qc.clone();
+        qc.on_window_event(move |ev| {
+            if let WindowEvent::Focused(false) = ev {
+                let _ = qc_clone.hide();
+            }
+        });
+    }
+}
+
+#[tauri::command]
+fn open_main_page(app: AppHandle, page: String) {
+    if let Some(qc) = app.get_webview_window("quick-console") {
+        let _ = qc.hide();
+    }
+    show_or_recreate_main(&app);
+    let _ = app.emit("xisura-navigate", page);
+}
+
+#[tauri::command]
+fn hide_quick_console(app: AppHandle) {
+    if let Some(qc) = app.get_webview_window("quick-console") {
+        let _ = qc.hide();
+    }
 }
 
 pub fn run() {
@@ -440,7 +570,7 @@ pub fn run() {
         live_ro,
         runtime_state: Mutex::new(UiRuntimeState {
             active_mode: ControlModeId::Office,
-            turbo_tier: TurboBranchTier::Extreme,
+            turbo_tier: TurboBranchTier::Standard,
             strong_cooling: false,
             close_behavior: "destroy".to_owned(),
             recovery_note: None,
@@ -481,22 +611,29 @@ pub fn run() {
                         if let Some(b) = app.try_state::<Arc<AppBackend>>() {
                             b.runtime_state.lock().unwrap().active_mode = ControlModeId::Office;
                         }
+                        apply_mode_icon(app, ControlModeId::Office);
+                        notify_state_changed(app);
                     }
                     "mode_gaming" => {
                         if let Some(b) = app.try_state::<Arc<AppBackend>>() {
                             b.runtime_state.lock().unwrap().active_mode = ControlModeId::Gaming;
                         }
+                        apply_mode_icon(app, ControlModeId::Gaming);
+                        notify_state_changed(app);
                     }
                     "mode_turbo" => {
                         if let Some(b) = app.try_state::<Arc<AppBackend>>() {
                             b.runtime_state.lock().unwrap().active_mode = ControlModeId::Turbo;
                         }
+                        apply_mode_icon(app, ControlModeId::Turbo);
+                        notify_state_changed(app);
                     }
                     "toggle_cool" => {
                         if let Some(b) = app.try_state::<Arc<AppBackend>>() {
                             let mut rt = b.runtime_state.lock().unwrap();
                             rt.strong_cooling = !rt.strong_cooling;
                         }
+                        notify_state_changed(app);
                     }
                     "quit" => app.exit(0),
                     _ => {}
@@ -508,17 +645,23 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        show_or_recreate_main(tray.app_handle());
+                        toggle_quick_console(tray.app_handle());
                     }
                 });
 
-            if let Some(icon) = app.default_window_icon() {
+            if let Ok(img) = Image::from_bytes(ICON_OFFICE) {
+                tray = tray.icon(img);
+            } else if let Some(icon) = app.default_window_icon() {
                 tray = tray.icon(icon.clone());
             }
             let _ = tray.build(app)?;
+            apply_mode_icon(app.handle(), ControlModeId::Office);
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == "quick-console" {
+                return;
+            }
             // Honor configured close behavior (default: destroy WebView2 to release RAM while keeping tray).
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let mode = window
@@ -554,6 +697,8 @@ pub fn run() {
             update_automation,
             release_manual_override,
             set_close_behavior,
+            open_main_page,
+            hide_quick_console,
             export_diagnostics_json,
             window_minimize,
             window_toggle_maximize,

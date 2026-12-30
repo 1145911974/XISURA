@@ -174,7 +174,7 @@ export function ColorWheel({ colorHex, size = 216, onChange }: ColorWheelProps) 
     <canvas
       ref={canvasRef}
       aria-label="色环与饱和度明度选区"
-      style={{ width: size, height: size, display: 'block', cursor: 'crosshair', touchAction: 'none' }}
+      style={{ width: size, height: size, display: 'block', cursor: 'default', touchAction: 'none' }}
       onPointerDown={(e) => {
         const [px, py] = toLogical(e);
         const rad = Math.hypot(px - 110, py - 110);

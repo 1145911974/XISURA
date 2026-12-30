@@ -65,6 +65,7 @@ impl ControlModeId {
 #[serde(rename_all = "camelCase")]
 pub enum TurboBranchTier {
     Quiet,
+    Standard,
     Extreme,
 }
 

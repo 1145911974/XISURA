@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { listen } from '@tauri-apps/api/event';
 import { bridge } from './api/bridge';
 import { BackgroundLayer } from './components/BackgroundLayer';
 import { DynamicIsland, type IslandNotice } from './components/DynamicIsland';
 import { ALL_QUICK_KEYS, QuickMenuEditorModal } from './components/QuickMenuEditorModal';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
+import { TrayQuickConsole } from './components/TrayQuickConsole';
 import { AutomationPage } from './pages/AutomationPage';
 import { FanPage } from './pages/FanPage';
 import { GpuPage } from './pages/GpuPage';
@@ -71,6 +73,15 @@ function seedNullable(val: number | null, count: number, wobble = 0): Array<numb
 }
 
 export default function App() {
+  const isTrayConsole = useMemo(
+    () => new URLSearchParams(window.location.search).get('surface') === 'tray-console',
+    [],
+  );
+  if (isTrayConsole) return <TrayQuickConsole />;
+  return <MainConsoleApp />;
+}
+
+function MainConsoleApp() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const initialPage = VALID_PAGES.includes(params.get('page') as ControlPageId)
     ? (params.get('page') as ControlPageId)
@@ -84,7 +95,7 @@ export default function App() {
   const [boot, setBoot] = useState<BootstrapPayload | null>(null);
   const [page, setPage] = useState<ControlPageId>(initialPage);
   const [activeMode, setActiveMode] = useState<ControlModeId>(urlMode ?? 'office');
-  const [turboTier, setTurboTier] = useState<TurboBranchTier>('extreme');
+  const [turboTier, setTurboTier] = useState<TurboBranchTier>('standard');
   const [overrideSceneId, setOverrideSceneId] = useState<string | null>(null);
   const [visibleQuickKeys, setVisibleQuickKeys] = useState<QuickSettingKey[]>(loadQuickKeys);
   const [globalQuickEditorOpen, setGlobalQuickEditorOpen] = useState(() => params.get('modal') === 'quick');
@@ -214,34 +225,71 @@ export default function App() {
     };
   }, []);
 
-  // Zero-re-render rAF-throttled cursor specular highlight for .glass-card
+  // Zero-re-render rAF-throttled continuous viewport + card specular light
   useEffect(() => {
     let rafId = 0;
     let lastCard: HTMLElement | null = null;
-    let lastX = 0;
-    let lastY = 0;
+    let lastX = -600;
+    let lastY = -600;
+    let active = 0;
     const onMove = (e: PointerEvent) => {
-      const target = (e.target as HTMLElement | null)?.closest?.('.glass-card') as HTMLElement | null;
-      if (!target) return;
-      lastCard = target;
       lastX = e.clientX;
       lastY = e.clientY;
+      active = 1;
+      lastCard = (e.target as HTMLElement | null)?.closest?.('.glass-card') as HTMLElement | null;
       if (!rafId) {
         rafId = window.requestAnimationFrame(() => {
           rafId = 0;
-          if (!lastCard) return;
-          const r = lastCard.getBoundingClientRect();
-          const sx = r.width > 0 ? lastCard.offsetWidth / r.width : 1;
-          const sy = r.height > 0 ? lastCard.offsetHeight / r.height : 1;
-          lastCard.style.setProperty('--mx', `${((lastX - r.left) * sx).toFixed(1)}px`);
-          lastCard.style.setProperty('--my', `${((lastY - r.top) * sy).toFixed(1)}px`);
+          const root = document.documentElement;
+          root.style.setProperty('--gx', `${lastX.toFixed(1)}px`);
+          root.style.setProperty('--gy', `${lastY.toFixed(1)}px`);
+          root.style.setProperty('--cursor-on', String(active));
+          if (lastCard) {
+            const r = lastCard.getBoundingClientRect();
+            const sx = r.width > 0 ? lastCard.offsetWidth / r.width : 1;
+            const sy = r.height > 0 ? lastCard.offsetHeight / r.height : 1;
+            lastCard.style.setProperty('--mx', `${((lastX - r.left) * sx).toFixed(1)}px`);
+            lastCard.style.setProperty('--my', `${((lastY - r.top) * sy).toFixed(1)}px`);
+          }
         });
       }
     };
+    const onLeave = () => {
+      active = 0;
+      document.documentElement.style.setProperty('--cursor-on', '0');
+    };
     document.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
     return () => {
       document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
       if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  // Bidirectional sync from TrayQuickConsole window
+  useEffect(() => {
+    if (!bridge.isTauri()) return;
+    let unState: (() => void) | undefined;
+    let unNav: (() => void) | undefined;
+    void listen('xisura-state-changed', () => {
+      void bridge.getBootstrap().then((data) => {
+        setBoot(data);
+        setActiveMode(data.activeMode);
+        setTurboTier(data.turboTier);
+      });
+    }).then((fn) => {
+      unState = fn;
+    });
+    void listen<string>('xisura-navigate', (ev) => {
+      const target = ev.payload as ControlPageId;
+      if (VALID_PAGES.includes(target)) setPage(target);
+    }).then((fn) => {
+      unNav = fn;
+    });
+    return () => {
+      unState?.();
+      unNav?.();
     };
   }, []);
 
@@ -259,7 +307,7 @@ export default function App() {
     boot.backgrounds[0];
 
   const presetKey = `${activeMode[0].toUpperCase()}${activeMode.slice(1)}:${
-    activeMode === 'turbo' ? (turboTier === 'quiet' ? 1 : 2) : MODE_META[activeMode].defaultSlot
+    activeMode === 'turbo' ? (turboTier === 'quiet' ? 1 : turboTier === 'standard' ? 2 : 3) : MODE_META[activeMode].defaultSlot
   }`;
   const activePreset = boot.presetCatalog.presets[presetKey] ?? Object.values(boot.presetCatalog.presets)[0];
 
@@ -349,6 +397,7 @@ export default function App() {
   return (
     <div className="viewport-root" ref={viewportRef}>
       <BackgroundLayer asset={activeBg} />
+      <div className="cursor-ambient-field" aria-hidden="true" />
 
       <div
         className="prototype-stage"

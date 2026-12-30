@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capability for XISURA main window",
-  "windows": ["main"],
+  "description": "Default capability for XISURA main and quick-console windows",
+  "windows": ["main", "quick-console"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

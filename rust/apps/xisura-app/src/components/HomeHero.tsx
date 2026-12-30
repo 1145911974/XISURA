@@ -29,7 +29,12 @@ function getRadarScores(mode: ControlModeId, tier: TurboBranchTier, strongCoolin
   const base: Record<ControlModeId, number[]> = {
     office: [58, 42, 68, 76, 94],
     gaming: [84, 86, 80, 88, 62],
-    turbo: tier === 'quiet' ? [90, 90, 84, 92, 54] : [98, 97, 94, 96, 36],
+    turbo:
+      tier === 'quiet'
+        ? [90, 90, 84, 92, 54]
+        : tier === 'standard'
+        ? [94, 94, 89, 94, 46]
+        : [98, 97, 94, 96, 36],
     custom1: [66, 56, 74, 80, 88],
     custom2: [86, 84, 82, 88, 64],
     custom3: [95, 94, 90, 94, 46],

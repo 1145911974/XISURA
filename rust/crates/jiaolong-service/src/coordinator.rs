@@ -159,7 +159,8 @@ impl<P: HardwareProvider> ServiceCoordinator<P> {
                 let mut s = self.state.lock().await;
                 let slot = match tier {
                     TurboBranchTier::Quiet => 1,
-                    TurboBranchTier::Extreme => 2,
+                    TurboBranchTier::Standard => 2,
+                    TurboBranchTier::Extreme => 3,
                 };
                 if let Some(preset) = s
                     .presets

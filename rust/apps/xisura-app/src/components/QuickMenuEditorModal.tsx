@@ -167,7 +167,7 @@ export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenu
                       background: isDragging ? 'rgba(255,255,255,0.05)' : 'rgba(var(--accent-rgb), 0.24)',
                       display: 'grid',
                       placeItems: 'center',
-                      cursor: 'grab',
+                      cursor: 'default',
                       opacity: isDragging ? 0.3 : 1,
                       transition: 'border-color 0.14s ease, background 0.14s ease',
                     }}

@@ -245,7 +245,7 @@ export function GpuVfCurve() {
                 fill="rgba(0,0,0,0.08)"
                 stroke="rgba(255,255,255,0.2)"
                 strokeWidth="1"
-                style={{ cursor: mode === 'linear' && nodes.length < 11 ? 'crosshair' : 'default' }}
+                style={{ cursor: 'default' }}
                 onPointerDown={handleCanvasAdd}
               />
               {[1000, 1400, 1800, 2200, 2600].map((mhz) => (
@@ -271,7 +271,7 @@ export function GpuVfCurve() {
                   return (
                     <g
                       key={p.mv}
-                      style={{ cursor: 'ns-resize' }}
+                      style={{ cursor: 'default' }}
                       onContextMenu={(e) => {
                         e.preventDefault();
                         handleDeleteNode(p.mv);
@@ -306,7 +306,7 @@ export function GpuVfCurve() {
 
               {mode === 'basic' && (
                 <g
-                  style={{ cursor: 'move' }}
+                  style={{ cursor: 'default' }}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     setDragBasic(true);

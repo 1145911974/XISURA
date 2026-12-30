@@ -1,6 +1,6 @@
 export type PerformanceMode = 'quiet' | 'balanced' | 'turbo' | 'custom';
 export type ControlModeId = 'office' | 'gaming' | 'turbo' | 'custom1' | 'custom2' | 'custom3';
-export type TurboBranchTier = 'quiet' | 'extreme';
+export type TurboBranchTier = 'quiet' | 'standard' | 'extreme';
 export type ControlPageId = 'home' | 'performance' | 'gpu' | 'fan' | 'lighting' | 'automation' | 'settings';
 export type FanControlMode = 'auto' | 'fixed' | 'curve' | 'strongCooling';
 export type CpuBoostPolicy = 'disabled' | 'efficient' | 'aggressive';

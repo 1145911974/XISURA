@@ -71,7 +71,8 @@ function makeDefaultPresets(): PresetCatalogState {
     'Office:2': mk('office', 2, '办公静音', 'quiet', null, 45, 55, 82, 'disabled', 0, 55, 'hybrid', -12, '#38a8ff', false),
     'Gaming:2': mk('gaming', 2, '游戏均衡', 'balanced', null, 85, 105, 92, 'efficient', -10, 120, 'hybrid', 0, '#ff7a18', true),
     'Turbo:1': mk('turbo', 1, '静音狂飙', 'turbo', 'quiet', 95, 115, 94, 'efficient', -12, 130, 'hybrid', -4, '#ff3b4a', true),
-    'Turbo:2': mk('turbo', 2, '极限狂飙', 'turbo', 'extreme', 120, 140, 96, 'aggressive', -15, 150, 'discrete', 12, '#ff1a2e', true),
+    'Turbo:2': mk('turbo', 2, '默认狂飙', 'turbo', 'standard', 108, 128, 95, 'aggressive', -13, 140, 'hybrid', 4, '#ff2438', true),
+    'Turbo:3': mk('turbo', 3, '极限狂飙', 'turbo', 'extreme', 120, 140, 96, 'aggressive', -15, 150, 'discrete', 12, '#ff1a2e', true),
     'Custom1:1': mk('custom1', 1, '自定义 1 · 静音创作者', 'quiet', null, 55, 70, 86, 'efficient', -8, 75, 'hybrid', -8, '#cbd5e1', false),
     'Custom2:2': mk('custom2', 2, '自定义 2 · 平衡高能', 'balanced', null, 90, 110, 92, 'efficient', -12, 125, 'hybrid', 0, '#2ee89a', true),
     'Custom3:3': mk('custom3', 3, '自定义 3 · 极客释放', 'turbo', null, 115, 135, 95, 'aggressive', -15, 145, 'discrete', 8, '#b666ff', true),
@@ -81,7 +82,7 @@ function makeDefaultPresets(): PresetCatalogState {
 
 const sim = {
   activeMode: 'office' as ControlModeId,
-  turboTier: 'extreme' as TurboBranchTier,
+  turboTier: 'standard' as TurboBranchTier,
   strongCooling: false,
   tick: 0,
   quickSettings: {
@@ -282,6 +283,12 @@ export const bridge = {
   },
   async setCloseBehavior(behavior: 'destroy' | 'hide' | 'exit'): Promise<void> {
     if (isTauri()) await invoke('set_close_behavior', { behavior });
+  },
+  async openMainPage(page: string): Promise<void> {
+    if (isTauri()) await invoke('open_main_page', { page });
+  },
+  async hideQuickConsole(): Promise<void> {
+    if (isTauri()) await invoke('hide_quick_console');
   },
   async exportDiagnosticsJson(): Promise<string> {
     if (isTauri()) return invoke<string>('export_diagnostics_json');

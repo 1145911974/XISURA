@@ -189,7 +189,7 @@ export function HoverTelemetryChart({
             height,
             background: 'transparent',
             border: 'none',
-            cursor: maxLen > 1 ? 'crosshair' : 'default',
+            cursor: 'default',
             overflow: 'visible',
           }}
           onMouseMove={handleMove}
