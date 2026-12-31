@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { QuickSettingKey } from '../types/contracts';
 import { KineticIcon, type KineticIconName } from './KineticIcon';
 
@@ -55,41 +55,45 @@ export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenu
     });
   };
 
-  const handleTileDown = (e: React.PointerEvent<HTMLDivElement>, key: QuickSettingKey, idx: number) => {
+  const displayOrder = useMemo(() => {
+    if (!dragKey || dropIdx == null) return selected;
+    const from = selected.indexOf(dragKey);
+    if (from === -1) return selected;
+    const target = Math.max(0, Math.min(selected.length - 1, dropIdx));
+    if (from === target) return selected;
+    const next = [...selected];
+    const [moved] = next.splice(from, 1);
+    next.splice(target, 0, moved);
+    return next;
+  }, [selected, dragKey, dropIdx]);
+
+  const handleTileDown = (e: React.PointerEvent<HTMLDivElement>, key: QuickSettingKey, visualIdx: number) => {
     const tileRect = e.currentTarget.getBoundingClientRect();
     const surfaceRect = surfaceRef.current?.getBoundingClientRect();
     if (!surfaceRect) return;
     grabOffset.current = { dx: e.clientX - tileRect.left, dy: e.clientY - tileRect.top };
     setDragKey(key);
-    setDropIdx(idx);
+    setDropIdx(visualIdx);
     setGhostPos({ x: tileRect.left - surfaceRect.left, y: tileRect.top - surfaceRect.top });
-    e.currentTarget.setPointerCapture(e.pointerId);
+    surfaceRef.current?.setPointerCapture(e.pointerId);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragKey || !surfaceRef.current) return;
     const rect = surfaceRef.current.getBoundingClientRect();
-    setGhostPos({
-      x: e.clientX - rect.left - grabOffset.current.dx,
-      y: e.clientY - rect.top - grabOffset.current.dy,
-    });
-    const relX = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
-    const relY = Math.max(0, Math.min(rect.height - 1, e.clientY - rect.top));
-    const col = Math.min(2, Math.floor((relX / rect.width) * 3));
-    const row = Math.min(2, Math.floor((relY / rect.height) * 3));
-    setDropIdx(Math.min(selected.length - 1, row * 3 + col));
+    const gx = e.clientX - rect.left - grabOffset.current.dx;
+    const gy = e.clientY - rect.top - grabOffset.current.dy;
+    setGhostPos({ x: gx, y: gy });
+    const cx = Math.max(0, Math.min(rect.width - 1, gx + 30.5));
+    const cy = Math.max(0, Math.min(rect.height - 1, gy + 30.5));
+    const col = Math.max(0, Math.min(2, Math.floor(cx / 75)));
+    const row = Math.max(0, Math.min(2, Math.floor(cy / 74)));
+    setDropIdx(Math.min(Math.max(0, selected.length - 1), row * 3 + col));
   };
 
   const handlePointerUp = () => {
     if (dragKey && dropIdx != null) {
-      setSelected((prev) => {
-        const from = prev.indexOf(dragKey);
-        if (from === -1 || from === dropIdx) return prev;
-        const next = [...prev];
-        const [moved] = next.splice(from, 1);
-        next.splice(dropIdx, 0, moved);
-        return next;
-      });
+      setSelected(displayOrder);
     }
     setDragKey(null);
     setDropIdx(null);
@@ -111,9 +115,7 @@ export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenu
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.62)', marginTop: -4 }}>最多选择 9 项（已选 {selected.length}/9）</div>
 
             <div
-              ref={surfaceRef}
               style={{
-                position: 'relative',
                 width: 238,
                 height: 238,
                 margin: '10px auto 0',
@@ -121,83 +123,112 @@ export function QuickMenuEditorModal({ visibleKeys, onSave, onClose }: QuickMenu
                 borderRadius: 12,
                 background: 'rgba(10, 14, 22, 0.88)',
                 border: '1px solid rgba(255,255,255,0.1)',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 61px)',
-                gridTemplateRows: 'repeat(3, 61px)',
-                columnGap: 14,
-                rowGap: 13,
-                alignContent: 'center',
-                justifyContent: 'center',
+                boxSizing: 'border-box',
                 userSelect: 'none',
                 touchAction: 'none',
               }}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
             >
-              {Array.from({ length: 9 }).map((_, idx) => {
-                const key = selected[idx];
-                const isTarget = dragKey && dropIdx === idx;
-                if (!key) {
+              <div
+                ref={surfaceRef}
+                style={{
+                  position: 'relative',
+                  width: 211,
+                  height: 209,
+                  touchAction: 'none',
+                }}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+              >
+                {/* Static slot outlines + live landing gap highlight */}
+                {Array.from({ length: 9 }).map((_, idx) => {
+                  const sx = (idx % 3) * 75;
+                  const sy = Math.floor(idx / 3) * 74;
+                  const isGap = dragKey != null && dropIdx === idx;
                   return (
                     <div
-                      key={`empty-${idx}`}
+                      key={`slot-${idx}`}
                       style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
                         width: 61,
                         height: 61,
                         borderRadius: 11,
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        background: 'rgba(255,255,255,0.03)',
+                        border: isGap ? '1.5px dashed var(--accent)' : '1px solid rgba(255,255,255,0.08)',
+                        background: isGap ? 'rgba(var(--accent-rgb), 0.14)' : 'rgba(255,255,255,0.025)',
+                        transform: `translate3d(${sx}px, ${sy}px, 0)`,
+                        transition: 'border-color 140ms ease, background 140ms ease',
+                        boxSizing: 'border-box',
                       }}
                     />
                   );
-                }
-                const info = QUICK_META[key];
-                const isDragging = dragKey === key;
-                return (
+                })}
+
+                {/* Active tiles in fixed canonical DOM order for smooth CSS squeeze transitions */}
+                {ALL_QUICK_KEYS.filter((k) => selected.includes(k)).map((key) => {
+                  const visualIdx = displayOrder.indexOf(key);
+                  if (visualIdx === -1) return null;
+                  const info = QUICK_META[key];
+                  const isDragging = dragKey === key;
+                  const tx = (visualIdx % 3) * 75;
+                  const ty = Math.floor(visualIdx / 3) * 74;
+                  return (
+                    <div
+                      key={key}
+                      className="squeeze-tile"
+                      title={info.label}
+                      onPointerDown={(e) => handleTileDown(e, key, visualIdx)}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: 61,
+                        height: 61,
+                        borderRadius: 11,
+                        border: '1px solid rgba(var(--accent-rgb), 0.7)',
+                        background: 'rgba(var(--accent-rgb), 0.24)',
+                        display: 'grid',
+                        placeItems: 'center',
+                        cursor: 'default',
+                        opacity: isDragging ? 0 : 1,
+                        pointerEvents: isDragging ? 'none' : 'auto',
+                        transform: `translate3d(${tx}px, ${ty}px, 0)`,
+                        boxSizing: 'border-box',
+                        zIndex: 2,
+                      }}
+                    >
+                      <KineticIcon name={info.icon} size={26} active />
+                    </div>
+                  );
+                })}
+
+                {/* Floating dragged ghost following pointer at exact grab offset */}
+                {dragKey && ghostPos && (
                   <div
-                    key={key}
-                    title={info.label}
-                    onPointerDown={(e) => handleTileDown(e, key, idx)}
                     style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
                       width: 61,
                       height: 61,
                       borderRadius: 11,
-                      border: isTarget ? '1.5px solid var(--accent)' : '1px solid rgba(var(--accent-rgb), 0.7)',
-                      background: isDragging ? 'rgba(255,255,255,0.05)' : 'rgba(var(--accent-rgb), 0.24)',
+                      border: '1.5px solid var(--accent)',
+                      background: 'rgba(var(--accent-rgb), 0.44)',
+                      boxShadow: '0 12px 28px rgba(0,0,0,0.72)',
                       display: 'grid',
                       placeItems: 'center',
-                      cursor: 'default',
-                      opacity: isDragging ? 0.3 : 1,
-                      transition: 'border-color 0.14s ease, background 0.14s ease',
+                      pointerEvents: 'none',
+                      transform: `translate3d(${ghostPos.x}px, ${ghostPos.y}px, 0) scale(1.06)`,
+                      transformOrigin: 'center',
+                      boxSizing: 'border-box',
+                      zIndex: 20,
                     }}
                   >
-                    <KineticIcon name={info.icon} size={26} active />
+                    <KineticIcon name={QUICK_META[dragKey].icon} size={26} active />
                   </div>
-                );
-              })}
-
-              {dragKey && ghostPos && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: ghostPos.x,
-                    top: ghostPos.y,
-                    width: 61,
-                    height: 61,
-                    borderRadius: 11,
-                    border: '1.5px solid var(--accent)',
-                    background: 'rgba(var(--accent-rgb), 0.44)',
-                    boxShadow: '0 12px 28px rgba(0,0,0,0.72)',
-                    display: 'grid',
-                    placeItems: 'center',
-                    pointerEvents: 'none',
-                    zIndex: 10,
-                  }}
-                >
-                  <KineticIcon name={QUICK_META[dragKey].icon} size={26} active />
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
 

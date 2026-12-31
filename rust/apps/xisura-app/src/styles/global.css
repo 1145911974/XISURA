@@ -3435,3 +3435,18 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
 .tray-light .tray-edit-row:not(:disabled):hover {
   background: rgba(15, 23, 42, 0.08) !important;
 }
+
+/* ── Live Squeeze-Reflow Shortcut Dragging (Main Console 3×3 & Quick Console 3×2) ── */
+.squeeze-tile {
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms ease,
+    border-color 140ms ease,
+    background 140ms ease;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .squeeze-tile {
+    transition: none;
+  }
+}

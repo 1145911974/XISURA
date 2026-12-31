@@ -1512,41 +1512,46 @@ export function TrayQuickConsole() {
           });
         };
 
-        const handleEditTileDown = (e: React.PointerEvent<HTMLDivElement>, key: QuickSettingKey, idx: number) => {
+        const editDisplayOrder = (() => {
+          if (!dragKey || dropIdx == null) return editDraft;
+          const from = editDraft.indexOf(dragKey);
+          if (from === -1) return editDraft;
+          const target = Math.max(0, Math.min(editDraft.length - 1, dropIdx));
+          if (from === target) return editDraft;
+          const next = [...editDraft];
+          const [moved] = next.splice(from, 1);
+          next.splice(target, 0, moved);
+          return next;
+        })();
+
+        const handleEditTileDown = (e: React.PointerEvent<HTMLDivElement>, key: QuickSettingKey, visualIdx: number) => {
           const tileRect = e.currentTarget.getBoundingClientRect();
           const gridRect = editGridRef.current?.getBoundingClientRect();
           if (!gridRect) return;
           grabOffsetRef.current = { dx: e.clientX - tileRect.left, dy: e.clientY - tileRect.top };
           setDragKey(key);
-          setDropIdx(idx);
+          setDropIdx(visualIdx);
           setGhostPos({ x: tileRect.left - gridRect.left, y: tileRect.top - gridRect.top });
-          e.currentTarget.setPointerCapture(e.pointerId);
+          editGridRef.current?.setPointerCapture(e.pointerId);
         };
 
         const handleEditGridMove = (e: React.PointerEvent<HTMLDivElement>) => {
           if (!dragKey || !editGridRef.current) return;
           const rect = editGridRef.current.getBoundingClientRect();
-          setGhostPos({
-            x: e.clientX - rect.left - grabOffsetRef.current.dx,
-            y: e.clientY - rect.top - grabOffsetRef.current.dy,
-          });
-          const relX = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
-          const relY = Math.max(0, Math.min(rect.height - 1, e.clientY - rect.top));
-          const col = Math.min(2, Math.floor((relX / rect.width) * 3));
-          const row = Math.min(1, Math.floor((relY / rect.height) * 2));
+          const gx = e.clientX - rect.left - grabOffsetRef.current.dx;
+          const gy = e.clientY - rect.top - grabOffsetRef.current.dy;
+          setGhostPos({ x: gx, y: gy });
+          const tileW = (rect.width - 14) / 3;
+          const cx = Math.max(0, Math.min(rect.width - 1, gx + tileW / 2));
+          const cy = Math.max(0, Math.min(rect.height - 1, gy + 24));
+          const col = Math.max(0, Math.min(2, Math.floor(cx / (tileW + 7))));
+          const row = Math.max(0, Math.min(1, Math.floor(cy / 55)));
           setDropIdx(Math.min(Math.max(0, editDraft.length - 1), row * 3 + col));
         };
 
         const handleEditGridUp = () => {
           if (dragKey && dropIdx != null) {
-            setEditDraft((prev) => {
-              const from = prev.indexOf(dragKey);
-              if (from === -1 || from === dropIdx) return prev;
-              const next = [...prev];
-              const [moved] = next.splice(from, 1);
-              next.splice(dropIdx, 0, moved);
-              return next;
-            });
+            setEditDraft(editDisplayOrder);
           }
           setDragKey(null);
           setDropIdx(null);
@@ -1700,52 +1705,79 @@ export function TrayQuickConsole() {
                   onPointerCancel={handleEditGridUp}
                   style={{
                     position: 'relative',
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gridTemplateRows: 'repeat(2, 48px)',
-                    gap: 7,
+                    height: 103,
                     userSelect: 'none',
                     touchAction: 'none',
                   }}
                 >
-                  {Array.from({ length: 6 }).map((_, idx) => {
-                    const key = editDraft[idx];
-                    const isTarget = dragKey != null && dropIdx === idx;
-                    if (!key) {
+                  {/* Base slot outlines + live landing gap highlight */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, 1fr)',
+                      gridTemplateRows: 'repeat(2, 48px)',
+                      gap: 7,
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    {Array.from({ length: 6 }).map((_, idx) => {
+                      const isGap = dragKey != null && dropIdx === idx;
+                      const isEmpty = idx >= editDraft.length;
                       return (
                         <div
-                          key={`empty-${idx}`}
+                          key={`slot-${idx}`}
                           style={{
                             borderRadius: 10,
-                            border: `1px dashed ${hairline}`,
+                            border: isGap
+                              ? `1.5px dashed ${activeColor}`
+                              : isEmpty
+                              ? `1px dashed ${hairline}`
+                              : '1px solid transparent',
+                            background: isGap
+                              ? `rgba(${activeRgb}, ${lightTheme ? 0.12 : 0.14})`
+                              : 'transparent',
                             display: 'grid',
                             placeItems: 'center',
                             fontSize: 9.5,
                             color: fgMuted,
-                            opacity: 0.72,
+                            opacity: isGap ? 1 : 0.72,
+                            transition: 'border-color 140ms ease, background 140ms ease',
+                            boxSizing: 'border-box',
                           }}
                         >
-                          空位
+                          {!isGap && isEmpty ? '空位' : null}
                         </div>
                       );
-                    }
+                    })}
+                  </div>
+
+                  {/* Active tiles in fixed canonical DOM order for smooth CSS squeeze transitions */}
+                  {ALL_QUICK_KEYS.filter((k) => editDraft.includes(k)).map((key) => {
+                    const visualIdx = editDisplayOrder.indexOf(key);
+                    if (visualIdx === -1) return null;
                     const info = QUICK_META[key];
                     const isDragging = dragKey === key;
+                    const col = visualIdx % 3;
+                    const row = Math.floor(visualIdx / 3);
                     return (
                       <div
                         key={key}
-                        onPointerDown={(e) => handleEditTileDown(e, key, idx)}
+                        className="squeeze-tile"
+                        onPointerDown={(e) => handleEditTileDown(e, key, visualIdx)}
                         style={{
-                          position: 'relative',
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          width: 'calc((100% - 14px) / 3)',
+                          height: 48,
                           borderRadius: 10,
-                          border: isTarget
-                            ? `1.5px solid ${activeColor}`
-                            : lightTheme
+                          border: lightTheme
                             ? '1px solid rgba(15, 23, 42, 0.06)'
                             : `1px solid rgba(${activeRgb}, 0.34)`,
-                          background: isDragging
-                            ? softOverlayRowBg
-                            : lightTheme
+                          background: lightTheme
                             ? `rgba(${activeRgb}, 0.10)`
                             : `rgba(${activeRgb}, 0.20)`,
                           display: 'flex',
@@ -1754,8 +1786,11 @@ export function TrayQuickConsole() {
                           justifyContent: 'center',
                           gap: 2,
                           cursor: 'default',
-                          opacity: isDragging ? 0.28 : 1,
-                          transition: 'border-color 0.12s ease, opacity 0.12s ease',
+                          opacity: isDragging ? 0 : 1,
+                          pointerEvents: isDragging ? 'none' : 'auto',
+                          transform: `translate3d(calc(${col} * (100% + 7px)), calc(${row} * (100% + 7px)), 0)`,
+                          boxSizing: 'border-box',
+                          zIndex: 2,
                         }}
                       >
                         <button
@@ -1797,12 +1832,13 @@ export function TrayQuickConsole() {
                     );
                   })}
 
+                  {/* Floating dragged ghost following pointer at exact grab offset */}
                   {dragKey && ghostPos && (
                     <div
                       style={{
                         position: 'absolute',
-                        left: ghostPos.x,
-                        top: ghostPos.y,
+                        top: 0,
+                        left: 0,
                         width: 'calc((100% - 14px) / 3)',
                         height: 48,
                         borderRadius: 10,
@@ -1819,7 +1855,10 @@ export function TrayQuickConsole() {
                         justifyContent: 'center',
                         gap: 2,
                         pointerEvents: 'none',
-                        zIndex: 10,
+                        transform: `translate3d(${ghostPos.x}px, ${ghostPos.y}px, 0) scale(1.05)`,
+                        transformOrigin: 'center',
+                        boxSizing: 'border-box',
+                        zIndex: 20,
                       }}
                     >
                       <KineticIcon name={QUICK_META[dragKey].icon} size={16} active colorOverride="#FFFFFF" />
