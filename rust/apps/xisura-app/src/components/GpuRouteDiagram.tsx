@@ -226,6 +226,13 @@ export function GpuRouteDiagram({ currentMode, configuredMode, gpuName, onSelect
               <stop offset="0%" stopColor={GREEN} />
               <stop offset="100%" stopColor={RED} />
             </linearGradient>
+            <filter id="mux-packet-glow" x="-120%" y="-120%" width="340%" height="340%">
+              <feGaussianBlur stdDeviation="2.6" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
             <clipPath id="route-clip">
               <rect x="144" y="0" width={endpointX - 144} height="131" />
             </clipPath>
@@ -234,11 +241,66 @@ export function GpuRouteDiagram({ currentMode, configuredMode, gpuName, onSelect
           {/* Soft glow + crisp S-curve route */}
           <path d={routePath} fill="none" stroke={activeColor} strokeWidth="10" opacity="0.17" clipPath="url(#route-clip)" />
           <path d={routePath} fill="none" stroke={activeColor} strokeWidth="2.7" />
+          {/* Flowing white signal highlight along active route */}
+          <path
+            d={routePath}
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            opacity="0.72"
+            clipPath="url(#route-clip)"
+            className="gpu-route-flow"
+          />
 
           {/* Hybrid transfer capability hint arc */}
           {isHybrid && (
-            <path d={transferPath} fill="none" stroke="url(#mux-transfer-grad)" strokeWidth="2.7" strokeLinecap="round" />
+            <>
+              <path d={transferPath} fill="none" stroke="url(#mux-transfer-grad)" strokeWidth="2.7" strokeLinecap="round" />
+              <path
+                d={transferPath}
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                opacity="0.68"
+                clipPath="url(#route-clip)"
+                className="gpu-route-flow-sub"
+              />
+            </>
           )}
+
+          {/* Traveling glowing signal packets keyed by viewMode */}
+          <g key={`packets-${viewMode}`} clipPath="url(#route-clip)">
+            <circle r="3.4" fill="#FFFFFF" filter="url(#mux-packet-glow)">
+              <animateMotion dur={isDiscrete ? '1.9s' : isIntegrated ? '2.8s' : '2.2s'} repeatCount="indefinite" path={routePath} />
+            </circle>
+            <circle r="2.6" fill={activeColor} opacity="0.92" filter="url(#mux-packet-glow)">
+              <animateMotion dur={isDiscrete ? '1.9s' : isIntegrated ? '2.8s' : '2.2s'} begin={isDiscrete ? '-0.95s' : isIntegrated ? '-1.4s' : '-1.1s'} repeatCount="indefinite" path={routePath} />
+            </circle>
+            {isHybrid && (
+              <>
+                <circle r="3.1" fill="#FFFFFF" filter="url(#mux-packet-glow)">
+                  <animateMotion dur="2.1s" repeatCount="indefinite" path={transferPath} />
+                </circle>
+                <circle r="2.3" fill={GREEN} opacity="0.9" filter="url(#mux-packet-glow)">
+                  <animateMotion dur="2.1s" begin="-1.05s" repeatCount="indefinite" path={transferPath} />
+                </circle>
+              </>
+            )}
+          </g>
+
+          {/* Pulsing arrival halo at display endpoint */}
+          <circle
+            cx={endpointX}
+            cy={targetY}
+            r="5.5"
+            fill="none"
+            stroke={activeColor}
+            strokeWidth="1.6"
+            className="gpu-route-port-pulse"
+          />
+          <circle cx={endpointX} cy={targetY} r="2.6" fill="#FFFFFF" opacity="0.92" />
 
           {/* dGPU Source Node (18, 15.5, 126×42) */}
           <g transform="translate(18, 15.5)" style={{ opacity: isIntegrated ? 0.38 : 1, transition: 'opacity 0.25s ease' }}>

@@ -3,31 +3,51 @@ import { MorphIcon } from 'morphicons/react';
 import {
   Activity,
   BatteryCharging,
-  ChevronRight,
+  Bluetooth,
+  Check,
   Clock,
   Cpu,
   Fan,
   Flame,
   Gamepad2,
   Gauge,
-  Gpu,
-  House,
+  HardDrive,
+  Keyboard,
   LaptopMinimalCheck,
   Layers2,
-  Leaf,
   Lightbulb,
-  Monitor,
-  MonitorUp,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Settings,
-  SlidersHorizontal,
+  MemoryStick,
+  Moon,
+  Plus,
+  Rocket,
+  Scale,
   Snowflake,
   Sparkles,
+  Sun,
+  Thermometer,
+  Wifi,
   Wind,
   Zap,
 } from 'lucide';
 import type { VariantChoice } from './iconCatalog';
+
+export interface FinalizedPanelSummary {
+  id: string;
+  page: string;
+  title: string;
+  status: string;
+  note: string;
+}
+
+export const FINALIZED_PANELS_SUMMARY: FinalizedPanelSummary[] = [
+  { id: 'perf-sliders', page: '性能', title: '基础调校滑轨控件', status: '已定 · 方案 B', note: '胶囊液态填充轨（第 1 轮已确认）' },
+  { id: 'settings-layout', page: '设置', title: '电源与托盘规则排版', status: '已定 · 方案 A', note: '顶部指标流 + 定宽清单（第 2 轮已确认）' },
+  { id: 'home-mode-bar', page: '首页', title: '性能模式切换栏', status: '保持现状', note: '无需再修改' },
+  { id: 'home-telemetry', page: '首页', title: '硬件遥测双联卡', status: '保持现状', note: '无需再修改' },
+  { id: 'fan-deck', page: '风扇', title: '转速仪表与控制策略', status: '保持现状', note: '无需再修改' },
+  { id: 'sidebar-nav', page: '全局', title: '左侧导航栏排布', status: '保持现状', note: '无需再修改' },
+  { id: 'gpu-mux', page: '显卡', title: '显卡切换与信号链路', status: '保持视觉 · 已动态化', note: '保留现有设计并新增流动光包与端口脉冲动画' },
+];
 
 export interface PanelDemoGroup {
   id: string;
@@ -35,7 +55,6 @@ export interface PanelDemoGroup {
   title: string;
   summary: string;
   layout: 'grid3' | 'stack';
-  round2?: boolean;
   variants: [
     { id: VariantChoice; name: string; desc: string; render: () => ReactNode },
     { id: VariantChoice; name: string; desc: string; render: () => ReactNode },
@@ -43,383 +62,99 @@ export interface PanelDemoGroup {
   ];
 }
 
-const MODE_LIST = [
-  { id: 'office', label: '办公', watts: '45W', temp: '82°C', color: '#38a8ff', rgb: '56, 168, 255', icon: LaptopMinimalCheck },
-  { id: 'gaming', label: '游戏', watts: '120W', temp: '92°C', color: '#ff7a18', rgb: '255, 122, 24', icon: Gamepad2 },
-  { id: 'turbo', label: '狂飙', watts: '140W', temp: '95°C', color: '#ff2438', rgb: '255, 36, 56', icon: Zap },
-  { id: 'custom', label: '自定义', watts: '自由', temp: '自定', color: '#b666ff', rgb: '182, 102, 255', icon: SlidersHorizontal },
-] as const;
-
-function useSimPulse() {
+function useSimPulse(ms = 900) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    const t = window.setInterval(() => setTick((v) => v + 1), 850);
+    const t = window.setInterval(() => setTick((v) => v + 1), ms);
     return () => window.clearInterval(t);
-  }, []);
+  }, [ms]);
   return tick;
 }
 
-/* ── 1. 首页 · 性能模式切换栏（第 2 轮精修） ── */
-function ModeBarDemoA() {
-  const [idx, setIdx] = useState(2);
-  const [sub, setSub] = useState(1);
-  const cur = MODE_LIST[idx];
-  const hasSub = cur.id === 'turbo' || cur.id === 'custom';
-  const subs = cur.id === 'turbo' ? ['静音', '默认', '极限'] : ['创作者', '平衡', '极客'];
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <div style={{ position: 'relative', flex: 1, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: 4, borderRadius: 999, background: 'rgba(255,255,255,0.05)', border: '1px solid var(--studio-hairline)' }}>
-        <div
-          style={{
-            position: 'absolute',
-            top: 4,
-            bottom: 4,
-            left: 4,
-            width: 'calc((100% - 8px) / 4)',
-            borderRadius: 999,
-            background: `linear-gradient(135deg, rgba(${cur.rgb}, 0.86), rgba(${cur.rgb}, 0.45))`,
-            boxShadow: `0 6px 20px rgba(${cur.rgb}, 0.34)`,
-            transform: `translate3d(${idx * 100}%, 0, 0)`,
-            transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1), background 220ms ease, box-shadow 220ms ease',
-            pointerEvents: 'none',
-          }}
-        />
-        {MODE_LIST.map((m, i) => (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => setIdx(i)}
-            style={{ position: 'relative', zIndex: 1, height: 38, border: 'none', background: 'transparent', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontSize: 13, fontWeight: idx === i ? 650 : 520, color: idx === i ? '#fff' : 'var(--studio-muted)', cursor: 'default' }}
-          >
-            <MorphIcon icon={m.icon} size={15.5} color={idx === i ? '#fff' : 'currentColor'} strokeWidth={2} />
-            <span>{m.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Same-row sliding sub-tier pill cluster (zero vertical layout jump!) */}
-      <div
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 3,
-          padding: hasSub ? 4 : 0,
-          maxWidth: hasSub ? 220 : 0,
-          opacity: hasSub ? 1 : 0,
-          overflow: 'hidden',
-          borderRadius: 999,
-          background: 'rgba(255,255,255,0.05)',
-          border: hasSub ? `1px solid rgba(${cur.rgb}, 0.42)` : '0px solid transparent',
-          transition: 'max-width 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, padding 220ms ease',
-          flexShrink: 0,
-        }}
-      >
-        {subs.map((s, i) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => setSub(i)}
-            style={{
-              height: 30,
-              padding: '0 11px',
-              borderRadius: 999,
-              border: 'none',
-              background: sub === i ? cur.color : 'transparent',
-              color: sub === i ? '#fff' : 'var(--studio-muted)',
-              fontSize: 11.5,
-              fontWeight: sub === i ? 640 : 500,
-              whiteSpace: 'nowrap',
-              cursor: 'default',
-            }}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ModeBarDemoB() {
-  const [idx, setIdx] = useState(2);
-  const [turboSub, setTurboSub] = useState(1);
-  const [customSub, setCustomSub] = useState(1);
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
-      {MODE_LIST.map((m, i) => {
-        const active = idx === i;
-        const isTurbo = m.id === 'turbo';
-        const isCustom = m.id === 'custom';
-        return (
-          <div
-            key={m.id}
-            onClick={() => setIdx(i)}
-            style={{
-              position: 'relative',
-              height: 78,
-              padding: '10px 12px',
-              borderRadius: 14,
-              border: active ? `1px solid rgba(${m.rgb}, 0.72)` : '1px solid var(--studio-hairline)',
-              background: active ? `linear-gradient(155deg, rgba(${m.rgb}, 0.28), rgba(${m.rgb}, 0.08))` : 'var(--studio-card)',
-              boxShadow: active ? `0 10px 24px rgba(${m.rgb}, 0.22)` : 'none',
-              transform: active ? 'translateY(-2px)' : 'none',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              cursor: 'default',
-              overflow: 'hidden',
-              transition: 'all 220ms cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <MorphIcon icon={m.icon} size={16} color={active ? m.color : 'var(--studio-muted)'} strokeWidth={2} />
-                <strong style={{ fontSize: 13.5, color: active ? 'var(--studio-fg)' : 'var(--studio-muted)' }}>{m.label}</strong>
-              </span>
-              <span className="tabular" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: active ? `rgba(${m.rgb}, 0.24)` : 'rgba(148,163,184,0.12)', color: active ? 'var(--studio-fg)' : 'var(--studio-muted)' }}>
-                {m.watts}
-              </span>
-            </div>
-
-            {active && (isTurbo || isCustom) ? (
-              <div style={{ display: 'flex', gap: 4 }}>
-                {(isTurbo ? ['静音', '默认', '极限'] : ['自定1', '自定2', '自定3']).map((lbl, s) => {
-                  const chosen = isTurbo ? turboSub === s : customSub === s;
-                  return (
-                    <button
-                      key={lbl}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isTurbo) setTurboSub(s);
-                        else setCustomSub(s);
-                      }}
-                      style={{
-                        flex: 1,
-                        height: 22,
-                        borderRadius: 6,
-                        border: 'none',
-                        background: chosen ? m.color : 'rgba(255,255,255,0.08)',
-                        color: chosen ? '#fff' : 'var(--studio-muted)',
-                        fontSize: 10,
-                        fontWeight: chosen ? 640 : 500,
-                        cursor: 'default',
-                      }}
-                    >
-                      {lbl}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <span style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>温墙 {m.temp} · 点击切换</span>
-            )}
-            <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 2.5, background: m.color, opacity: active ? 1 : 0, transition: 'opacity 200ms ease' }} />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function ModeBarDemoC() {
-  const [idx, setIdx] = useState(0);
-  const [tier, setTier] = useState(1);
-  const cur = MODE_LIST[idx];
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: 5, borderRadius: 999, background: 'rgba(15,23,42,0.45)', border: '1px solid var(--studio-hairline)', boxShadow: '0 10px 28px rgba(0,0,0,0.28)' }}>
-        {MODE_LIST.map((m, i) => {
-          const active = idx === i;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setIdx(i)}
-              style={{
-                height: 36,
-                padding: active ? '0 20px' : '0 14px',
-                borderRadius: 999,
-                border: 'none',
-                background: active ? `linear-gradient(135deg, ${m.color}, rgba(${m.rgb}, 0.72))` : 'transparent',
-                color: active ? '#fff' : 'var(--studio-muted)',
-                boxShadow: active ? `0 0 18px rgba(${m.rgb}, 0.36)` : 'none',
-                fontSize: 12.5,
-                fontWeight: active ? 640 : 520,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                cursor: 'default',
-                transition: 'all 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-            >
-              <MorphIcon icon={m.icon} size={15} color={active ? '#fff' : 'currentColor'} strokeWidth={2} />
-              <span>{m.label}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12, fontSize: 11, color: 'var(--studio-muted)' }}>
-        <span style={{ color: cur.color, fontWeight: 620 }}>当前：{cur.label}（{cur.watts}）</span>
-        {(cur.id === 'turbo' || cur.id === 'custom') && (
-          <div style={{ display: 'inline-flex', gap: 8 }}>
-            {(cur.id === 'turbo' ? ['静音狂飙', '默认狂飙', '极限狂飙'] : ['静音创作者', '平衡高能', '极客释放']).map((lbl, i) => (
-              <button
-                key={lbl}
-                type="button"
-                onClick={() => setTier(i)}
-                style={{ border: 'none', borderBottom: tier === i ? `2px solid ${cur.color}` : '2px solid transparent', background: 'transparent', padding: '0 2px 2px', color: tier === i ? 'var(--studio-fg)' : 'var(--studio-muted)', fontSize: 11, fontWeight: tier === i ? 640 : 500, cursor: 'default' }}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ── 2. 首页 · 硬件遥测双联卡（第 2 轮精修） ── */
-function TelemetryDemoA() {
+/* ── 1. 首页 · 内存 / 存储 / 风扇底部三联卡 ── */
+function HomeSysCardsA() {
   const tick = useSimPulse();
-  const cpuT = 56 + Math.round(Math.sin(tick * 0.7) * 6);
-  const gpuT = 49 + Math.round(Math.cos(tick * 0.5) * 4);
-  const mkWave = (base: number, amp: number, ph: number) =>
-    Array.from({ length: 12 }, (_, i) => `${i * 11},${(34 - ((base + Math.sin(tick * 0.55 + i * 0.6 + ph) * amp - 30) / 65) * 28).toFixed(1)}`).join(' ');
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {[
-        { label: 'CPU', temp: cpuT, sub: '42 W · 2940 RPM', color: '#ff3b5c', wave: mkWave(cpuT, 7, 0) },
-        { label: 'GPU', temp: gpuT, sub: '36 W · 3020 RPM', color: '#38a8ff', wave: mkWave(gpuT, 5, 1.5) },
-      ].map((d) => (
-        <div key={d.label} style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--studio-card)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span style={{ fontSize: 11.5, fontWeight: 620 }}>{d.label} <span style={{ color: 'var(--studio-muted)', fontWeight: 450, fontSize: 10.5 }}>· {d.sub}</span></span>
-            <strong className="tabular" style={{ fontSize: 19, color: d.color }}>{d.temp} °C</strong>
-          </div>
-          <svg width="100%" height="34" viewBox="0 0 121 36" preserveAspectRatio="none">
-            <polyline points={d.wave} fill="none" stroke={d.color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function TelemetryDemoB() {
-  const tick = useSimPulse();
-  const rows = [
-    { label: 'CPU 温度', val: `${56 + Math.round(Math.sin(tick * 0.6) * 5)} °C`, pct: 56 + Math.sin(tick * 0.6) * 6, c1: '#ff7a18', c2: '#ff2438' },
-    { label: 'GPU 温度', val: `${49 + Math.round(Math.cos(tick * 0.5) * 4)} °C`, pct: 49 + Math.cos(tick * 0.5) * 5, c1: '#38a8ff', c2: '#06b6d4' },
-    { label: '内存占用', val: '15.2 / 31.2 GB', pct: 49, c1: '#a855f7', c2: '#6366f1' },
-    { label: '存储空间', val: '834 / 1407 GB', pct: 59, c1: '#10b981', c2: '#14b8a6' },
+  const ramPct = 49 + Math.round(Math.sin(tick * 0.5) * 4);
+  const fanRpm = 2940 + Math.round(Math.cos(tick * 0.6) * 90);
+  const items = [
+    { icon: MemoryStick, label: '内存', val: `${((ramPct / 100) * 31.2).toFixed(1)} GB`, pct: ramPct, color: '#a855f7' },
+    { icon: HardDrive, label: '存储', val: '834 GB', pct: 59, color: '#10b981' },
+    { icon: Wind, label: '风扇', val: `${fanRpm}`, pct: Math.round(((fanRpm - 1800) / 4000) * 100), color: 'var(--studio-accent)' },
   ];
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-      {rows.map((r) => (
-        <div key={r.label} style={{ position: 'relative', height: 32, borderRadius: 999, background: 'rgba(148,163,184,0.14)', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${r.pct}%`, borderRadius: 999, background: `linear-gradient(90deg, ${r.c1}aa, ${r.c2})`, transition: 'width 650ms ease' }} />
-          <div style={{ position: 'relative', zIndex: 1, height: '100%', padding: '0 13px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, fontWeight: 600, color: '#fff' }}>
-            <span>{r.label}</span>
-            <span className="tabular">{r.val}</span>
+      {items.map((it) => (
+        <div key={it.label} style={{ display: 'grid', gridTemplateColumns: '68px 1fr 54px', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 11, background: 'var(--studio-card)' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600 }}>
+            <MorphIcon icon={it.icon} size={14} color={it.color} />
+            {it.label}
+          </span>
+          <div style={{ height: 7, borderRadius: 999, background: 'rgba(148,163,184,0.16)', overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${it.pct}%`, borderRadius: 999, background: it.color, transition: 'width 650ms ease' }} />
           </div>
+          <strong className="tabular" style={{ fontSize: 11, textAlign: 'right' }}>{it.val}</strong>
         </div>
       ))}
     </div>
   );
 }
 
-function TelemetryDemoC() {
+function HomeSysCardsB() {
   const tick = useSimPulse();
-  const cpuT = 57 + Math.round(Math.sin(tick * 0.65) * 6);
-  const gpuT = 50 + Math.round(Math.cos(tick * 0.55) * 5);
-  const r = 34;
-  const arcLen = 2 * Math.PI * r * (240 / 360);
+  const ramPct = 51 + Math.round(Math.sin(tick * 0.4) * 5);
+  const items = [
+    { label: '内存', main: `${ramPct}%`, sub: '15.9 / 31.2G', pct: ramPct, color: '#a855f7' },
+    { label: '存储', main: '59%', sub: '834 / 1407G', pct: 59, color: '#10b981' },
+    { label: '散热', main: `${2920 + Math.round(Math.cos(tick * 0.6) * 80)}`, sub: 'RPM 均衡', pct: 46, color: '#38a8ff' },
+  ];
+  const r = 21;
+  const circ = 2 * Math.PI * r;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
-        {[{ n: 'CPU', t: cpuT }, { n: 'GPU', t: gpuT }].map((d) => {
-          const pct = Math.max(0.08, Math.min(1, (d.t - 30) / 70));
-          return (
-            <div key={d.n} style={{ position: 'relative', width: 92, height: 84, display: 'grid', placeItems: 'center' }}>
-              <svg width="92" height="84" viewBox="0 0 92 92">
-                <defs>
-                  <linearGradient id={`grad-${d.n}`} x1="0" y1="1" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#38a8ff" />
-                    <stop offset="55%" stopColor="#ffaa2b" />
-                    <stop offset="100%" stopColor="#ff2438" />
-                  </linearGradient>
-                </defs>
-                <circle cx="46" cy="48" r={r} fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth="7" strokeDasharray={`${arcLen} 999`} strokeLinecap="round" transform="rotate(150 46 48)" />
-                <circle cx="46" cy="48" r={r} fill="none" stroke={`url(#grad-${d.n})`} strokeWidth="7" strokeDasharray={`${pct * arcLen} 999`} strokeLinecap="round" transform="rotate(150 46 48)" style={{ transition: 'stroke-dasharray 650ms ease' }} />
-              </svg>
-              <div style={{ position: 'absolute', display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 8 }}>
-                <strong className="tabular" style={{ fontSize: 18 }}>{d.t}°</strong>
-                <span style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>{d.n}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: 10.5, color: 'var(--studio-muted)', paddingTop: 6, borderTop: '1px solid var(--studio-hairline)' }}>
-        <span>内存 15.2 / 31.2 GB</span>
-        <span>存储 834 / 1407 GB</span>
-      </div>
-    </div>
-  );
-}
-
-/* ── 3. 性能页 · 基础调校滑轨控件（第 1 轮已锁定方案 B） ── */
-function SliderDemoA() {
-  const [val, setVal] = useState(62);
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600 }}>持续功耗 SPL</span>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <button type="button" className="pick-btn" style={{ width: 24, height: 24, padding: 0 }} onClick={() => setVal((v) => Math.max(45, v - 1))}>-</button>
-          <span className="tabular" style={{ width: 44, textAlign: 'center', fontWeight: 700 }}>{val} W</span>
-          <button type="button" className="pick-btn" style={{ width: 24, height: 24, padding: 0 }} onClick={() => setVal((v) => Math.min(75, v + 1))}>+</button>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+      {items.map((it) => (
+        <div key={it.label} style={{ padding: '10px 6px', borderRadius: 12, background: 'var(--studio-card)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+          <div style={{ position: 'relative', width: 52, height: 52, display: 'grid', placeItems: 'center' }}>
+            <svg width="52" height="52" viewBox="0 0 52 52">
+              <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(148,163,184,0.16)" strokeWidth="4.5" />
+              <circle cx="26" cy="26" r={r} fill="none" stroke={it.color} strokeWidth="4.5" strokeLinecap="round" strokeDasharray={`${(it.pct / 100) * circ} ${circ}`} transform="rotate(-90 26 26)" style={{ transition: 'stroke-dasharray 650ms ease' }} />
+            </svg>
+            <strong className="tabular" style={{ position: 'absolute', fontSize: 10.5 }}>{it.main}</strong>
+          </div>
+          <span style={{ fontSize: 11, fontWeight: 620 }}>{it.label}</span>
+          <span className="tabular" style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>{it.sub}</span>
         </div>
-      </div>
-      <input type="range" className="studio-slider" min={45} max={75} value={val} onChange={(e) => setVal(Number(e.target.value))} style={{ background: `linear-gradient(90deg, var(--studio-accent) ${((val - 45) / 30) * 100}%, rgba(148,163,184,0.22) 0%)` }} />
+      ))}
     </div>
   );
 }
 
-function SliderDemoB() {
-  const [val, setVal] = useState(64);
-  const pct = ((val - 45) / 30) * 100;
+function HomeSysCardsC() {
+  const tick = useSimPulse();
+  const rpm = 2950 + Math.round(Math.sin(tick * 0.7) * 110);
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      <div style={{ position: 'relative', flex: 1, height: 36, borderRadius: 999, background: 'rgba(148,163,184,0.16)', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${pct}%`, background: 'linear-gradient(90deg, rgba(var(--studio-accent-rgb), 0.55), var(--studio-accent))', transition: 'width 80ms linear' }} />
-        <div style={{ position: 'relative', zIndex: 1, height: '100%', padding: '0 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, color: '#fff', pointerEvents: 'none' }}>
-          <span>持续功耗</span>
-          <span className="tabular">{val} W</span>
-        </div>
-        <input type="range" min={45} max={75} value={val} onChange={(e) => setVal(Number(e.target.value))} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'default', zIndex: 2 }} />
+    <div style={{ padding: '12px 10px', borderRadius: 13, background: 'var(--studio-card)', border: '1px solid var(--studio-hairline)', display: 'grid', gridTemplateColumns: '1fr 1px 1fr 1px 1fr', alignItems: 'center', textAlign: 'center' }}>
+      <div>
+        <div style={{ fontSize: 10, color: 'var(--studio-muted)' }}>内存 RAM</div>
+        <strong className="tabular" style={{ fontSize: 16 }}>15.9<span style={{ fontSize: 10, opacity: 0.7 }}> G</span></strong>
+        <div style={{ fontSize: 9.5, color: '#a855f7' }}>DDR5 · 5600</div>
+      </div>
+      <div style={{ width: 1, height: 34, background: 'var(--studio-hairline)' }} />
+      <div>
+        <div style={{ fontSize: 10, color: 'var(--studio-muted)' }}>存储 SSD</div>
+        <strong className="tabular" style={{ fontSize: 16 }}>834<span style={{ fontSize: 10, opacity: 0.7 }}> G</span></strong>
+        <div style={{ fontSize: 9.5, color: '#10b981' }}>健康 99%</div>
+      </div>
+      <div style={{ width: 1, height: 34, background: 'var(--studio-hairline)' }} />
+      <div>
+        <div style={{ fontSize: 10, color: 'var(--studio-muted)' }}>双扇转速</div>
+        <strong className="tabular" style={{ fontSize: 16 }}>{rpm}</strong>
+        <div style={{ fontSize: 9.5, color: 'var(--studio-accent)' }}>EC 自动</div>
       </div>
     </div>
   );
 }
 
-function SliderDemoC() {
-  const [val, setVal] = useState(69);
-  const hot = val >= 68;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-        <span style={{ fontWeight: 600 }}>短时功耗 SPPT</span>
-        <span className="tabular" style={{ color: hot ? '#ff5a5f' : 'var(--studio-accent)', fontWeight: 700 }}>{val} W {hot ? '· 激进区' : '· 安全区'}</span>
-      </div>
-      <input type="range" className="studio-slider" min={45} max={75} value={val} onChange={(e) => setVal(Number(e.target.value))} style={{ background: `linear-gradient(90deg, #10b981 0%, #38a8ff 52%, #ff7a18 76%, #ff2438 100%)` }} />
-    </div>
-  );
-}
-
-/* ── 4. 性能页 · CPU 运行边界可视化（第 2 轮精修） ── */
+/* ── 2. 性能 · CPU 运行边界可视化 ── */
 function BoundaryWrapperR2({ mode }: { mode: 'A' | 'B' | 'C' }) {
   const [load, setLoad] = useState(68);
   const temp = Math.round(44 + load * 0.52);
@@ -466,11 +201,10 @@ function BoundaryWrapperR2({ mode }: { mode: 'A' | 'B' | 'C' }) {
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <svg width="100%" height="118" viewBox="0 0 210 118">
             <rect x="26" y="10" width="172" height="84" rx="6" fill="rgba(148,163,184,0.08)" stroke="var(--studio-hairline)" />
-            <rect x="148" y="10" width="50" height="44" rx="0" fill="rgba(255,36,56,0.18)" />
+            <rect x="148" y="10" width="50" height="44" fill="rgba(255,36,56,0.18)" />
             <text x="173" y="24" textAnchor="middle" fill="#ff5a5f" fontSize="8.5">温墙区</text>
             <line x1="26" y1="54" x2="198" y2="54" stroke="rgba(148,163,184,0.22)" strokeDasharray="3 3" />
             <line x1="148" y1="10" x2="148" y2="94" stroke="rgba(255,90,95,0.45)" strokeDasharray="3 3" />
-            {/* Operating point */}
             {(() => {
               const px = 26 + ((temp - 35) / 65) * 168;
               const py = 92 - ((watts - 15) / 70) * 78;
@@ -496,35 +230,348 @@ function BoundaryWrapperR2({ mode }: { mode: 'A' | 'B' | 'C' }) {
   );
 }
 
-/* ── 5. 显卡页 · MUX 切换与信号链路（第 2 轮精修） ── */
-const MUX_R2 = [
-  { id: 'hybrid', label: '混合输出', fps: 86, bat: 78, reboot: '无需重启', color: '#38a8ff', icon: Layers2 },
-  { id: 'discrete', label: '独显直连', fps: 100, bat: 34, reboot: '需重启生效', color: '#ff3b5c', icon: MonitorUp },
-  { id: 'integrated', label: '核显模式', fps: 42, bat: 100, reboot: '低功耗静音', color: '#10b981', icon: Leaf },
-] as const;
+/* ── 3. 性能 · 高级 CPU 调校 / 逐核曲线 ── */
+function PerfAdvancedA() {
+  const [vals, setVals] = useState([-15, -18, -12, -16, -20, -14, -15, -10]);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+        {vals.map((v, i) => (
+          <div key={i} style={{ padding: '7px 4px', borderRadius: 9, background: 'var(--studio-card)', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <span style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>C{i}</span>
+            <strong className="tabular" style={{ fontSize: 12, color: 'var(--studio-accent)' }}>{v}</strong>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 3 }}>
+              <button type="button" className="pick-btn" style={{ width: 18, height: 18, padding: 0, fontSize: 10 }} onClick={() => setVals((arr) => arr.map((x, k) => (k === i ? Math.max(-30, x - 1) : x)))}>-</button>
+              <button type="button" className="pick-btn" style={{ width: 18, height: 18, padding: 0, fontSize: 10 }} onClick={() => setVals((arr) => arr.map((x, k) => (k === i ? Math.min(0, x + 1) : x)))}>+</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: 10, color: 'var(--studio-muted)', textAlign: 'center' }}>独立微调每核 Curve Optimizer 偏移 (-30 ~ 0)</div>
+    </div>
+  );
+}
 
-function MuxDemoR2A() {
-  const [cur, setCur] = useState<'hybrid' | 'discrete' | 'integrated'>('hybrid');
-  const active = MUX_R2.find((m) => m.id === cur)!;
+function PerfAdvancedB() {
+  const [base, setBase] = useState(-15);
+  const [group, setGroup] = useState<'all' | 'ccd0' | 'ccd1'>('all');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '64px 1fr 78px', gap: 8, alignItems: 'center' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ padding: '6px 0', borderRadius: 8, border: `1.5px solid ${cur === 'discrete' ? 'rgba(148,163,184,0.25)' : '#10b981'}`, textAlign: 'center', fontSize: 9.5, fontWeight: 600, opacity: cur === 'discrete' ? 0.45 : 1 }}>AMD 核显</div>
-          <div style={{ padding: '6px 0', borderRadius: 8, border: `1.5px solid ${cur === 'integrated' ? 'rgba(148,163,184,0.25)' : '#ff3b5c'}`, textAlign: 'center', fontSize: 9.5, fontWeight: 600, opacity: cur === 'integrated' ? 0.45 : 1 }}>RTX 独显</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.14)' }}>
+        {([['all', '全核联动'], ['ccd0', 'CCD0 频核'], ['ccd1', 'CCD1 能效']] as const).map(([k, lbl]) => (
+          <button key={k} type="button" onClick={() => setGroup(k)} style={{ height: 24, borderRadius: 999, border: 'none', background: group === k ? 'var(--studio-accent)' : 'transparent', color: group === k ? '#fff' : 'var(--studio-muted)', fontSize: 10.5, fontWeight: 600, cursor: 'default' }}>{lbl}</button>
+        ))}
+      </div>
+      <div style={{ position: 'relative', height: 34, borderRadius: 999, background: 'rgba(148,163,184,0.16)', overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${(Math.abs(base) / 30) * 100}%`, background: 'linear-gradient(90deg, rgba(var(--studio-accent-rgb), 0.55), var(--studio-accent))', transition: 'width 100ms linear' }} />
+        <div style={{ position: 'relative', zIndex: 1, height: '100%', padding: '0 13px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, fontWeight: 600, color: '#fff', pointerEvents: 'none' }}>
+          <span>曲线负压偏移</span>
+          <span className="tabular">{base} mV</span>
         </div>
-        <svg width="100%" height="58" viewBox="0 0 80 58">
-          <path d="M 0 15 C 32 15, 42 29, 80 29" fill="none" stroke={cur !== 'discrete' ? '#10b981' : 'rgba(148,163,184,0.18)'} strokeWidth="2.2" className={cur !== 'discrete' ? 'flow-dash' : ''} />
-          <path d="M 0 43 C 32 43, 42 29, 80 29" fill="none" stroke={cur !== 'integrated' ? '#ff3b5c' : 'rgba(148,163,184,0.18)'} strokeWidth="2.2" className={cur !== 'integrated' ? 'flow-dash' : ''} />
-        </svg>
-        <div style={{ height: 54, borderRadius: 8, border: `2px solid ${active.color}`, backgroundImage: 'linear-gradient(145deg, rgba(56,168,255,0.25), rgba(15,23,42,0.88))', display: 'grid', placeItems: 'center', fontSize: 9.5, fontWeight: 700, color: '#fff', boxShadow: `0 0 16px ${active.color}38` }}>
-          主屏直显
+        <input type="range" min={-30} max={0} value={base} onChange={(e) => setBase(Number(e.target.value))} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'default' }} />
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--studio-muted)' }}>
+        <span>稳健保守 (-10)</span><span>甜点推荐 (-18)</span><span>极限激进 (-30)</span>
+      </div>
+    </div>
+  );
+}
+
+function PerfAdvancedC() {
+  const [tier, setTier] = useState<'safe' | 'sweet' | 'extreme'>('sweet');
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+        {([['safe', '稳健', '-10'], ['sweet', '甜点', '-18'], ['extreme', '极限', '-25']] as const).map(([k, t, v]) => (
+          <button key={k} type="button" onClick={() => setTier(k)} style={{ padding: '10px 6px', borderRadius: 10, border: tier === k ? '1px solid var(--studio-accent)' : '1px solid var(--studio-hairline)', background: tier === k ? 'rgba(var(--studio-accent-rgb), 0.16)' : 'var(--studio-card)', cursor: 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+            <strong style={{ fontSize: 12 }}>{t}</strong>
+            <span className="tabular" style={{ fontSize: 11, color: 'var(--studio-accent)' }}>{v}</span>
+          </button>
+        ))}
+      </div>
+      <button type="button" className="pick-btn" style={{ alignSelf: 'center', height: 24 }} onClick={() => setOpen((v) => !v)}>
+        {open ? '收起逐核详情 ▲' : '展开逐核微调 ▼'}
+      </button>
+      {open && (
+        <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: 10, color: 'var(--studio-muted)', paddingTop: 4, borderTop: '1px solid var(--studio-hairline)' }}>
+          {['C0', 'C1', 'C2', 'C3', 'C4', 'C5'].map((c) => <span key={c} className="tabular">{c}:{tier === 'safe' ? '-10' : tier === 'sweet' ? '-18' : '-25'}</span>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── 4. 显卡 · GPU 概览与核心参数卡 ── */
+function GpuOverviewA() {
+  const tick = useSimPulse();
+  const temp = 52 + Math.round(Math.sin(tick * 0.6) * 4);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <strong style={{ fontSize: 12.5 }}>RTX 4060 Laptop</strong>
+        <span className="tabular" style={{ fontSize: 18, fontWeight: 700, color: '#5bed63' }}>{temp}°C</span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, fontSize: 10.5 }}>
+        {[['核心', '2175 MHz'], ['功耗', '78 W'], ['显存', '3.6 / 8.0 G']].map(([k, v]) => (
+          <div key={k} style={{ padding: '7px 6px', borderRadius: 9, background: 'var(--studio-card)', textAlign: 'center' }}>
+            <div style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>{k}</div>
+            <strong className="tabular" style={{ fontSize: 11 }}>{v}</strong>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function GpuOverviewB() {
+  const tick = useSimPulse();
+  const vram = 45 + Math.round(Math.sin(tick * 0.5) * 6);
+  const pwr = 62 + Math.round(Math.cos(tick * 0.6) * 8);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {[
+        { k: '核心频率', v: '2175 MHz', pct: 76, c: '#5bed63' },
+        { k: '显存占用', v: `${((vram / 100) * 8).toFixed(1)} / 8.0 GB`, pct: vram, c: '#2fe0f5' },
+        { k: '功耗余量', v: `${Math.round((pwr / 100) * 140)} / 140 W`, pct: pwr, c: '#ff7a18' },
+      ].map((r) => (
+        <div key={r.k} style={{ position: 'relative', height: 28, borderRadius: 999, background: 'rgba(148,163,184,0.14)', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${r.pct}%`, borderRadius: 999, background: `linear-gradient(90deg, ${r.c}66, ${r.c})`, transition: 'width 600ms ease' }} />
+          <div style={{ position: 'relative', zIndex: 1, height: '100%', padding: '0 11px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5, fontWeight: 600, color: '#fff' }}>
+            <span>{r.k}</span>
+            <span className="tabular">{r.v}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function GpuOverviewC() {
+  const tick = useSimPulse();
+  const util = 64 + Math.round(Math.sin(tick * 0.55) * 14);
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 6px' }}>
+      <div>
+        <div style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>独显实时负载</div>
+        <strong className="tabular" style={{ fontSize: 30, color: '#5bed63', lineHeight: 1.1 }}>{util}<span style={{ fontSize: 13 }}>%</span></strong>
+        <div className="tabular" style={{ fontSize: 10.5, color: 'var(--studio-muted)', marginTop: 4 }}>54°C · 78 W · 2175 MHz</div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'flex-end', fontSize: 10.5 }}>
+        <span className="studio-badge-tag">显存 3.6/8.0 GB</span>
+        <span style={{ color: 'var(--studio-muted)' }}>驱动 566.14 · P0</span>
+      </div>
+    </div>
+  );
+}
+
+/* ── 5. 显卡 · 频率调节与 V/F 曲线 ── */
+function GpuTuningA() {
+  const [core, setCore] = useState(120);
+  const [mem, setMem] = useState(400);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {[
+        { k: '核心偏移', v: core, min: -200, max: 300, unit: 'MHz', set: setCore },
+        { k: '显存偏移', v: mem, min: -200, max: 1000, unit: 'MHz', set: setMem },
+      ].map((s) => (
+        <div key={s.k} style={{ position: 'relative', height: 32, borderRadius: 999, background: 'rgba(148,163,184,0.16)', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${((s.v - s.min) / (s.max - s.min)) * 100}%`, background: 'linear-gradient(90deg, rgba(91,237,99,0.55), #5bed63)', transition: 'width 90ms linear' }} />
+          <div style={{ position: 'relative', zIndex: 1, height: '100%', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 600, color: '#fff', pointerEvents: 'none' }}>
+            <span>{s.k}</span>
+            <span className="tabular">{s.v >= 0 ? `+${s.v}` : s.v} {s.unit}</span>
+          </div>
+          <input type="range" min={s.min} max={s.max} step={10} value={s.v} onChange={(e) => s.set(Number(e.target.value))} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'default' }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function GpuTuningB() {
+  const [shift, setShift] = useState(110);
+  const pts = [0, 1, 2, 3, 4].map((i) => `${18 + i * 44},${86 - i * 13 - Math.round(shift / 14)}`).join(' ');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <svg width="100%" height="94" viewBox="0 0 212 94">
+        <line x1="16" y1="86" x2="198" y2="86" stroke="rgba(148,163,184,0.22)" />
+        <polyline points="18,86 62,73 106,60 150,47 194,34" fill="none" stroke="rgba(148,163,184,0.4)" strokeDasharray="3 3" strokeWidth="1.5" />
+        <polyline points={pts} fill="none" stroke="#5bed63" strokeWidth="2.4" strokeLinecap="round" style={{ transition: 'all 180ms ease' }} />
+        {[0, 1, 2, 3, 4].map((i) => (
+          <circle key={i} cx={18 + i * 44} cy={86 - i * 13 - Math.round(shift / 14)} r="3.6" fill="#fff" stroke="#5bed63" strokeWidth="2" />
+        ))}
+      </svg>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ fontSize: 10, color: 'var(--studio-muted)', whiteSpace: 'nowrap' }}>曲线抬升</span>
+        <input type="range" className="studio-slider" min={-100} max={240} step={10} value={shift} onChange={(e) => setShift(Number(e.target.value))} style={{ background: `linear-gradient(90deg, #5bed63 ${((shift + 100) / 340) * 100}%, rgba(148,163,184,0.22) 0%)` }} />
+        <span className="tabular" style={{ fontSize: 10, width: 42, textAlign: 'right' }}>+{shift}</span>
+      </div>
+    </div>
+  );
+}
+
+function GpuTuningC() {
+  const [preset, setPreset] = useState<'quiet' | 'std' | 'oc'>('std');
+  const [custom, setCustom] = useState(false);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+        {([['quiet', '省电', '-150'], ['std', '默认', '0'], ['oc', '超频', '+150']] as const).map(([id, lbl, val]) => (
+          <button key={id} type="button" onClick={() => setPreset(id)} style={{ padding: '10px 6px', borderRadius: 10, border: preset === id ? '1px solid #5bed63' : '1px solid var(--studio-hairline)', background: preset === id ? 'rgba(91,237,99,0.16)' : 'var(--studio-card)', cursor: 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+            <strong style={{ fontSize: 11.5 }}>{lbl}</strong>
+            <span className="tabular" style={{ fontSize: 10, color: preset === id ? '#5bed63' : 'var(--studio-muted)' }}>{val} MHz</span>
+          </button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5 }}>
+        <span style={{ color: 'var(--studio-muted)' }}>高级偏移微调</span>
+        <button type="button" className="pick-btn" style={{ height: 22 }} onClick={() => setCustom((v) => !v)}>{custom ? '收起' : '展开'}</button>
+      </div>
+      {custom && <div style={{ fontSize: 10, color: 'var(--studio-accent)', textAlign: 'center' }}>核心 +120 MHz · 显存 +400 MHz（可单独重置）</div>}
+    </div>
+  );
+}
+
+/* ── 6. 风扇 · 温度响应曲线编辑器 ── */
+function FanCurveA() {
+  const [pts, setPts] = useState([18, 34, 52, 74, 96]);
+  const temps = [35, 50, 65, 80, 95];
+  const poly = pts.map((y, i) => `${20 + i * 44},${92 - y * 0.78}`).join(' ');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <svg width="100%" height="98" viewBox="0 0 216 102">
+        <line x1="16" y1="92" x2="202" y2="92" stroke="rgba(148,163,184,0.22)" />
+        <polygon points={`20,92 ${poly} 196,92`} fill="rgba(var(--studio-accent-rgb), 0.16)" />
+        <polyline points={poly} fill="none" stroke="var(--studio-accent)" strokeWidth="2.4" strokeLinecap="round" />
+        {pts.map((y, i) => (
+          <g key={i} onClick={() => setPts((arr) => arr.map((v, k) => (k === i ? Math.min(100, v + 8 > 100 ? 18 : v + 8) : v)))} style={{ cursor: 'default' }}>
+            <circle cx={20 + i * 44} cy={92 - y * 0.78} r="6.5" fill="#fff" stroke="var(--studio-accent)" strokeWidth="2.2" />
+            <text x={20 + i * 44} y="100" textAnchor="middle" fill="var(--studio-muted)" fontSize="8.5">{temps[i]}°</text>
+          </g>
+        ))}
+      </svg>
+      <div style={{ fontSize: 10, color: 'var(--studio-muted)', textAlign: 'center' }}>点击任意圆点可实时调节对应温度转速</div>
+    </div>
+  );
+}
+
+function FanCurveB() {
+  const [pts, setPts] = useState([20, 38, 56, 78, 95]);
+  const temps = [35, 50, 65, 80, 95];
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, alignItems: 'end', height: 96, padding: '6px 4px 0' }}>
+        {pts.map((p, i) => (
+          <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%' }}>
+            <span className="tabular" style={{ fontSize: 9.5, fontWeight: 600 }}>{p}%</span>
+            <button
+              type="button"
+              onClick={() => setPts((arr) => arr.map((v, k) => (k === i ? (v >= 95 ? 20 : Math.min(100, v + 12)) : v)))}
+              style={{ flex: 1, width: '100%', maxWidth: 26, borderRadius: 999, border: 'none', background: 'rgba(148,163,184,0.16)', padding: 0, display: 'flex', alignItems: 'flex-end', overflow: 'hidden', cursor: 'default' }}
+            >
+              <div style={{ width: '100%', height: `${p}%`, borderRadius: 999, background: p > 80 ? 'linear-gradient(180deg, #ff2438, #ff7a18)' : 'linear-gradient(180deg, var(--studio-accent), rgba(var(--studio-accent-rgb), 0.45))', transition: 'height 220ms ease' }} />
+            </button>
+            <span style={{ fontSize: 9, color: 'var(--studio-muted)' }}>{temps[i]}°</span>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: 10, color: 'var(--studio-muted)', textAlign: 'center' }}>点击竖柱调整各温阶目标占空比</div>
+    </div>
+  );
+}
+
+function FanCurveC() {
+  const [preset, setPreset] = useState<'quiet' | 'bal' | 'agg'>('bal');
+  const curves = {
+    quiet: '20,86 64,78 108,68 152,52 196,26',
+    bal: '20,82 64,68 108,52 152,32 196,16',
+    agg: '20,70 64,50 108,34 152,18 196,10',
+  };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.14)' }}>
+        {([['quiet', '静音'], ['bal', '均衡'], ['agg', '激进']] as const).map(([k, lbl]) => (
+          <button key={k} type="button" onClick={() => setPreset(k)} style={{ height: 24, borderRadius: 999, border: 'none', background: preset === k ? 'var(--studio-accent)' : 'transparent', color: preset === k ? '#fff' : 'var(--studio-muted)', fontSize: 10.5, fontWeight: 600, cursor: 'default' }}>{lbl}</button>
+        ))}
+      </div>
+      <svg width="100%" height="68" viewBox="0 0 216 92">
+        <polyline points={curves[preset]} fill="none" stroke="var(--studio-accent)" strokeWidth="2.8" strokeLinecap="round" style={{ transition: 'all 260ms ease' }} />
+      </svg>
+    </div>
+  );
+}
+
+/* ── 7. 灯光 · 键盘灯效预览与调色区 ── */
+const KB_COLORS = ['#38a8ff', '#ff7a18', '#ff2438', '#10b981', '#a855f7'];
+function LightingA() {
+  const [color, setColor] = useState(KB_COLORS[0]);
+  const [bright, setBright] = useState(75);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ padding: '10px', borderRadius: 10, background: 'rgba(15,23,42,0.55)', border: `1px solid ${color}66`, boxShadow: `0 0 18px ${color}33`, display: 'grid', gridTemplateColumns: 'repeat(10, 1fr)', gap: 3, opacity: 0.35 + bright * 0.0065 }}>
+        {Array.from({ length: 20 }, (_, i) => (
+          <div key={i} style={{ height: 11, borderRadius: 3, background: color, opacity: 0.65 + (i % 4) * 0.09 }} />
+        ))}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        {KB_COLORS.map((c) => (
+          <button key={c} type="button" onClick={() => setColor(c)} style={{ width: 18, height: 18, borderRadius: '50%', background: c, border: color === c ? '2px solid #fff' : '2px solid transparent', cursor: 'default' }} />
+        ))}
+        <input type="range" className="studio-slider" min={10} max={100} value={bright} onChange={(e) => setBright(Number(e.target.value))} style={{ flex: 1, background: `linear-gradient(90deg, ${color} ${bright}%, rgba(148,163,184,0.22) 0%)` }} />
+      </div>
+    </div>
+  );
+}
+
+function LightingB() {
+  const [fx, setFx] = useState<'static' | 'breath' | 'wave' | 'sync'>('wave');
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
+      {([['static', '常亮', Sun], ['breath', '呼吸', Sparkles], ['wave', '流光', Lightbulb], ['sync', '随模式', Layers2]] as const).map(([id, lbl, Icon]) => (
+        <button key={id} type="button" onClick={() => setFx(id)} style={{ padding: '12px 10px', borderRadius: 11, border: fx === id ? '1px solid var(--studio-accent)' : '1px solid var(--studio-hairline)', background: fx === id ? 'rgba(var(--studio-accent-rgb), 0.18)' : 'var(--studio-card)', display: 'flex', alignItems: 'center', gap: 8, cursor: 'default' }}>
+          <MorphIcon icon={Icon} size={15} color={fx === id ? 'var(--studio-accent)' : 'var(--studio-muted)'} />
+          <strong style={{ fontSize: 11.5 }}>{lbl}</strong>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function LightingC() {
+  const [hue, setHue] = useState(210);
+  const [zone, setZone] = useState<'kb' | 'lid'>('kb');
+  const col = `hsl(${hue} 92% 60%)`;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ width: 46, height: 46, borderRadius: '50%', background: col, boxShadow: `0 0 22px ${col}88`, border: '2px solid rgba(255,255,255,0.6)', flexShrink: 0 }} />
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {([['kb', '键盘区'], ['lid', 'A 面灯']] as const).map(([k, lbl]) => (
+              <button key={k} type="button" className={`pick-btn ${zone === k ? 'is-picked' : ''}`} style={{ height: 22 }} onClick={() => setZone(k)}>{lbl}</button>
+            ))}
+          </div>
+          <input type="range" className="studio-slider" min={0} max={360} value={hue} onChange={(e) => setHue(Number(e.target.value))} style={{ background: 'linear-gradient(90deg, #ff2438, #ffaa2b, #10b981, #38a8ff, #a855f7, #ff2438)' }} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ── 8. 自动 · 当前判定与调度策略 ── */
+function AutoDecisionA() {
+  const [strat, setStrat] = useState<'quiet' | 'bal' | 'resp'>('bal');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <strong style={{ fontSize: 12.5 }}>当前判定：办公模式</strong>
+        <span className="studio-badge-tag">AC · 24%</span>
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
-        {MUX_R2.map((m) => (
-          <button key={m.id} type="button" onClick={() => setCur(m.id)} style={{ height: 26, borderRadius: 7, border: 'none', background: cur === m.id ? m.color : 'var(--studio-card)', color: cur === m.id ? '#fff' : 'var(--studio-muted)', fontSize: 10.5, fontWeight: 600, cursor: 'default' }}>
-            {m.label}
+        {([['quiet', '安静', Moon], ['bal', '均衡', Scale], ['resp', '响应', Rocket]] as const).map(([k, lbl, Icon]) => (
+          <button key={k} type="button" onClick={() => setStrat(k)} style={{ padding: '9px 6px', borderRadius: 10, border: strat === k ? '1px solid var(--studio-accent)' : '1px solid var(--studio-hairline)', background: strat === k ? 'rgba(var(--studio-accent-rgb), 0.16)' : 'var(--studio-card)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, cursor: 'default' }}>
+            <MorphIcon icon={Icon} size={15} color={strat === k ? 'var(--studio-accent)' : 'var(--studio-muted)'} />
+            <span style={{ fontSize: 11, fontWeight: 600 }}>{lbl}</span>
           </button>
         ))}
       </div>
@@ -532,28 +579,113 @@ function MuxDemoR2A() {
   );
 }
 
-function MuxDemoR2B() {
-  const [cur, setCur] = useState<'hybrid' | 'discrete' | 'integrated'>('discrete');
+function AutoDecisionB() {
+  const [strat, setStrat] = useState(1);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-      {MUX_R2.map((m) => {
-        const on = cur === m.id;
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--studio-card)', display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+        <span>检测：交流电 + 轻负载</span>
+        <strong style={{ color: 'var(--studio-accent)' }}>→ 建议办公</strong>
+      </div>
+      <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.14)' }}>
+        <div style={{ position: 'absolute', top: 3, bottom: 3, left: 3, width: 'calc((100% - 6px) / 3)', borderRadius: 999, background: 'var(--studio-accent)', transform: `translate3d(${strat * 100}%, 0, 0)`, transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' }} />
+        {['安静优先', '均衡调度', '响应优先'].map((lbl, i) => (
+          <button key={lbl} type="button" onClick={() => setStrat(i)} style={{ position: 'relative', zIndex: 1, height: 26, border: 'none', background: 'transparent', color: strat === i ? '#fff' : 'var(--studio-muted)', fontSize: 10.5, fontWeight: 620, cursor: 'default' }}>{lbl}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AutoDecisionC() {
+  const [autoOn, setAutoOn] = useState(true);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 11, background: 'var(--studio-card)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <MorphIcon icon={Activity} size={16} color={autoOn ? '#34d399' : 'var(--studio-muted)'} />
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 640 }}>{autoOn ? '自动调度已接管' : '手动模式保持中'}</div>
+            <div style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>CPU 54°C · GPU 49°C · AC</div>
+          </div>
+        </div>
+        <button type="button" onClick={() => setAutoOn((v) => !v)} style={{ width: 38, height: 20, borderRadius: 999, border: 'none', background: autoOn ? 'var(--studio-accent)' : 'rgba(148,163,184,0.28)', position: 'relative', cursor: 'default' }}>
+          <span style={{ position: 'absolute', top: 2.5, left: autoOn ? 20 : 2.5, width: 15, height: 15, borderRadius: '50%', background: '#fff', transition: 'left 180ms ease' }} />
+        </button>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--studio-muted)', padding: '0 4px' }}>
+        <span>● 供电满足</span><span>● 温度稳定</span><span>○ 无游戏进程</span>
+      </div>
+    </div>
+  );
+}
+
+/* ── 9. 自动 · 触发条件与应用规则列表 ── */
+function AutoRulesA() {
+  const [on, setOn] = useState([true, true, false]);
+  const rows = [
+    { app: 'Cyberpunk2077.exe', mode: '狂飙', color: '#ff2438' },
+    { app: 'Blender.exe', mode: '游戏', color: '#ff7a18' },
+    { app: 'Word / 浏览器', mode: '办公', color: '#38a8ff' },
+  ];
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {rows.map((r, i) => (
+        <div key={r.app} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 10px', borderRadius: 9, background: 'var(--studio-card)', opacity: on[i] ? 1 : 0.55 }}>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <strong style={{ fontSize: 11.5 }}>{r.app}</strong>
+            <span style={{ fontSize: 9.5, color: r.color }}>→ {r.mode}</span>
+          </div>
+          <button type="button" onClick={() => setOn((a) => a.map((v, k) => (k === i ? !v : v)))} style={{ width: 32, height: 18, borderRadius: 999, border: 'none', background: on[i] ? 'var(--studio-accent)' : 'rgba(148,163,184,0.28)', position: 'relative', cursor: 'default' }}>
+            <span style={{ position: 'absolute', top: 2, left: on[i] ? 16 : 2, width: 14, height: 14, borderRadius: '50%', background: '#fff', transition: 'left 160ms ease' }} />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AutoRulesB() {
+  const [pick, setPick] = useState('ac');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <button type="button" className={`pick-btn ${pick === 'ac' ? 'is-picked' : ''}`} onClick={() => setPick('ac')}>⚡ 插电规则</button>
+        <button type="button" className={`pick-btn ${pick === 'dc' ? 'is-picked' : ''}`} onClick={() => setPick('dc')}>🍃 电池规则</button>
+        <button type="button" className="pick-btn" style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+          <MorphIcon icon={Plus} size={11} color="currentColor" /> 添加
+        </button>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11 }}>
+        <div style={{ padding: '8px 10px', borderRadius: 9, background: 'var(--studio-card)', display: 'flex', justifyContent: 'space-between' }}>
+          <span>CPU 负载 &gt; 65%（持续 5s）</span>
+          <strong style={{ color: 'var(--studio-accent)' }}>{pick === 'ac' ? '切游戏' : '保持办公'}</strong>
+        </div>
+        <div style={{ padding: '8px 10px', borderRadius: 9, background: 'var(--studio-card)', display: 'flex', justifyContent: 'space-between' }}>
+          <span>全屏 3D 应用启动</span>
+          <strong style={{ color: '#ff3b5c' }}>{pick === 'ac' ? '切狂飙' : '切均衡'}</strong>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AutoRulesC() {
+  const [active, setActive] = useState<string[]>(['2077', 'blender']);
+  const chips = [
+    { id: '2077', lbl: '赛博朋克 2077 · 狂飙' },
+    { id: 'blender', lbl: 'Blender · 游戏' },
+    { id: 'pr', lbl: 'Premiere · 游戏' },
+    { id: 'vs', lbl: 'VS Code · 办公' },
+  ];
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      {chips.map((c) => {
+        const on = active.includes(c.id);
         return (
-          <button key={m.id} type="button" onClick={() => setCur(m.id)} style={{ padding: '8px 10px', borderRadius: 10, border: on ? `1px solid ${m.color}` : '1px solid var(--studio-hairline)', background: on ? `${m.color}1e` : 'var(--studio-card)', display: 'grid', gridTemplateColumns: '64px 1fr', gap: 10, alignItems: 'center', textAlign: 'left', cursor: 'default', transition: 'all 180ms ease' }}>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <strong style={{ fontSize: 11.5, color: on ? m.color : 'var(--studio-fg)' }}>{m.label}</strong>
-              <span style={{ fontSize: 9, color: 'var(--studio-muted)' }}>{m.reboot}</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 9, color: 'var(--studio-muted)' }}>
-                <span style={{ width: 22 }}>帧率</span>
-                <div style={{ flex: 1, height: 4, borderRadius: 99, background: 'rgba(148,163,184,0.18)' }}><div style={{ height: '100%', width: `${m.fps}%`, borderRadius: 99, background: m.color }} /></div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 9, color: 'var(--studio-muted)' }}>
-                <span style={{ width: 22 }}>续航</span>
-                <div style={{ flex: 1, height: 4, borderRadius: 99, background: 'rgba(148,163,184,0.18)' }}><div style={{ height: '100%', width: `${m.bat}%`, borderRadius: 99, background: '#10b981' }} /></div>
-              </div>
-            </div>
+          <button key={c.id} type="button" onClick={() => setActive((arr) => (on ? arr.filter((x) => x !== c.id) : [...arr, c.id]))} style={{ padding: '6px 10px', borderRadius: 999, border: on ? '1px solid var(--studio-accent)' : '1px solid var(--studio-hairline)', background: on ? 'rgba(var(--studio-accent-rgb), 0.16)' : 'var(--studio-card)', color: on ? 'var(--studio-fg)' : 'var(--studio-muted)', fontSize: 10.5, fontWeight: 560, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'default' }}>
+            {on && <MorphIcon icon={Check} size={11} color="var(--studio-accent)" strokeWidth={2.5} />}
+            <span>{c.lbl}</span>
           </button>
         );
       })}
@@ -561,208 +693,174 @@ function MuxDemoR2B() {
   );
 }
 
-function MuxDemoR2C() {
-  const [cur, setCur] = useState<'hybrid' | 'discrete' | 'integrated'>('hybrid');
-  const active = MUX_R2.find((m) => m.id === cur)!;
+/* ── 10. 快捷控制台 · 整体排布结构（368×496 比例缩放模拟） ── */
+function QuickConsoleLayoutA() {
+  const [mode, setMode] = useState(0);
+  const modes = [
+    { lbl: '办公', c: '#38a8ff' },
+    { lbl: '游戏', c: '#ff7a18' },
+    { lbl: '狂飙', c: '#ff2438' },
+  ];
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.14)' }}>
-        {MUX_R2.map((m) => (
-          <button key={m.id} type="button" onClick={() => setCur(m.id)} style={{ height: 28, borderRadius: 999, border: 'none', background: cur === m.id ? m.color : 'transparent', color: cur === m.id ? '#fff' : 'var(--studio-muted)', fontSize: 11, fontWeight: 620, cursor: 'default', transition: 'all 200ms ease' }}>
-            {m.label}
-          </button>
+    <div style={{ maxWidth: 256, width: '100%', margin: '0 auto', padding: 12, borderRadius: 14, background: 'rgba(10,14,22,0.75)', border: '1px solid var(--studio-border)', display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
+        <strong>XISURA 快捷控</strong>
+        <span className="tabular" style={{ color: 'var(--studio-muted)' }}>AC · 99%</span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, padding: 3, borderRadius: 9, background: 'rgba(255,255,255,0.06)' }}>
+        {modes.map((m, i) => (
+          <button key={m.lbl} type="button" onClick={() => setMode(i)} style={{ height: 24, borderRadius: 6, border: 'none', background: mode === i ? m.c : 'transparent', color: mode === i ? '#fff' : 'var(--studio-muted)', fontSize: 10, fontWeight: 620, cursor: 'default' }}>{m.lbl}</button>
         ))}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-around', padding: '10px 8px', borderRadius: 10, background: 'var(--studio-card)', fontSize: 10.5 }}>
-        <div style={{ textAlign: 'center' }}><div style={{ color: 'var(--studio-muted)', fontSize: 9.5 }}>链路</div><strong>{cur === 'discrete' ? '直连输出' : cur === 'integrated' ? '纯核显' : '动态协同'}</strong></div>
-        <div style={{ width: 1, background: 'var(--studio-hairline)' }} />
-        <div style={{ textAlign: 'center' }}><div style={{ color: 'var(--studio-muted)', fontSize: 9.5 }}>推荐刷新率</div><strong style={{ color: active.color }}>{cur === 'integrated' ? '60 Hz' : '240 Hz'}</strong></div>
-        <div style={{ width: 1, background: 'var(--studio-hairline)' }} />
-        <div style={{ textAlign: 'center' }}><div style={{ color: 'var(--studio-muted)', fontSize: 9.5 }}>生效方式</div><strong>{active.reboot}</strong></div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+        {[Wifi, Bluetooth, Keyboard, Snowflake, Lightbulb, Clock].map((Icon, i) => (
+          <div key={i} style={{ height: 36, borderRadius: 8, background: i < 2 ? 'rgba(var(--studio-accent-rgb),0.22)' : 'rgba(255,255,255,0.06)', display: 'grid', placeItems: 'center' }}>
+            <MorphIcon icon={Icon} size={14} color={i < 2 ? '#fff' : 'var(--studio-muted)'} />
+          </div>
+        ))}
+      </div>
+      <div style={{ paddingTop: 7, borderTop: '1px solid var(--studio-hairline)', fontSize: 10, display: 'flex', justifyContent: 'space-between', color: 'var(--studio-muted)' }}>
+        <span>风扇：EC 自动</span>
+        <span className="tabular">2940 RPM</span>
       </div>
     </div>
   );
 }
 
-/* ── 6. 风扇页 · 转速仪表与策略栏（第 2 轮精修） ── */
-function FanDemoR2A() {
-  const [mode, setMode] = useState<'自动' | '固定' | '曲线' | '强冷'>('自动');
-  const [rpm, setRpm] = useState(3200);
+function QuickConsoleLayoutB() {
+  const [tiles, setTiles] = useState([true, true, false, true]);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-around' }}>
-        {['CPU 扇', 'GPU 扇'].map((n, i) => (
-          <div key={n} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-            <div style={{ width: 52, height: 52, borderRadius: '50%', border: `2px solid ${mode === '强冷' ? '#ff2438' : 'var(--studio-accent)'}`, boxShadow: mode === '强冷' ? '0 0 16px rgba(255,36,56,0.35)' : '0 0 14px rgba(var(--studio-accent-rgb),0.22)', display: 'grid', placeItems: 'center' }}>
-              <MorphIcon icon={mode === '强冷' ? Snowflake : Fan} size={22} color={mode === '强冷' ? '#ff2438' : 'var(--studio-accent)'} />
-            </div>
-            <span className="tabular" style={{ fontSize: 10.5, fontWeight: 620 }}>{n} · {mode === '强冷' ? '最高' : mode === '固定' ? rpm : 2940 + i * 80}</span>
+    <div style={{ maxWidth: 256, width: '100%', margin: '0 auto', padding: 12, borderRadius: 14, background: 'rgba(10,14,22,0.75)', border: '1px solid var(--studio-border)', display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1px 1fr', padding: '6px 0', background: 'rgba(255,255,255,0.05)', borderRadius: 10, textAlign: 'center' }}>
+        <div><div style={{ fontSize: 9, color: 'var(--studio-muted)' }}>CPU</div><strong className="tabular" style={{ fontSize: 14 }}>54°C</strong></div>
+        <div style={{ width: 1, background: 'var(--studio-hairline)' }} />
+        <div><div style={{ fontSize: 9, color: 'var(--studio-muted)' }}>GPU</div><strong className="tabular" style={{ fontSize: 14 }}>49°C</strong></div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+        {(['Wi-Fi', '蓝牙', '键盘灯', '高刷 240'] as const).map((lbl, i) => (
+          <button key={lbl} type="button" onClick={() => setTiles((a) => a.map((v, k) => (k === i ? !v : v)))} style={{ height: 34, borderRadius: 9, border: 'none', background: tiles[i] ? 'rgba(var(--studio-accent-rgb),0.28)' : 'rgba(255,255,255,0.06)', color: tiles[i] ? '#fff' : 'var(--studio-muted)', fontSize: 10.5, fontWeight: 600, cursor: 'default' }}>{lbl}</button>
+        ))}
+      </div>
+      <div style={{ fontSize: 9.5, color: 'var(--studio-muted)', textAlign: 'center' }}>单列极简紧凑 · 无框扁平化层次</div>
+    </div>
+  );
+}
+
+function QuickConsoleLayoutC() {
+  const [sub, setSub] = useState<'main' | 'fan'>('main');
+  return (
+    <div style={{ maxWidth: 256, width: '100%', margin: '0 auto', padding: 12, borderRadius: 14, background: 'rgba(10,14,22,0.75)', border: '1px solid var(--studio-border)', display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, padding: 3, borderRadius: 999, background: 'rgba(255,255,255,0.06)' }}>
+        <button type="button" onClick={() => setSub('main')} style={{ height: 22, borderRadius: 999, border: 'none', background: sub === 'main' ? 'var(--studio-accent)' : 'transparent', color: sub === 'main' ? '#fff' : 'var(--studio-muted)', fontSize: 10, fontWeight: 600, cursor: 'default' }}>快捷控制</button>
+        <button type="button" onClick={() => setSub('fan')} style={{ height: 22, borderRadius: 999, border: 'none', background: sub === 'fan' ? 'var(--studio-accent)' : 'transparent', color: sub === 'fan' ? '#fff' : 'var(--studio-muted)', fontSize: 10, fontWeight: 600, cursor: 'default' }}>散热与风扇</button>
+      </div>
+      {sub === 'main' ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+          {['Wi-Fi', '蓝牙', 'Fn锁', 'Win锁', '触控', 'A面灯'].map((t, i) => (
+            <div key={t} style={{ height: 38, borderRadius: 8, background: i % 2 === 0 ? 'rgba(var(--studio-accent-rgb),0.2)' : 'rgba(255,255,255,0.06)', display: 'grid', placeItems: 'center', fontSize: 9.5 }}>{t}</div>
+          ))}
+        </div>
+      ) : (
+        <div style={{ height: 81, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6, padding: '0 4px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}><span>强冷 / 自动 / 固定 / 曲线</span><strong className="tabular">2940</strong></div>
+          <div style={{ height: 8, borderRadius: 999, background: 'rgba(148,163,184,0.2)', overflow: 'hidden' }}>
+            <div style={{ width: '58%', height: '100%', background: 'var(--studio-accent)', borderRadius: 999 }} />
           </div>
-        ))}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.14)' }}>
-        {(['自动', '固定', '曲线', '强冷'] as const).map((m) => (
-          <button key={m} type="button" onClick={() => setMode(m)} style={{ height: 24, borderRadius: 999, border: 'none', background: mode === m ? (m === '强冷' ? '#e11d48' : 'var(--studio-accent)') : 'transparent', color: mode === m ? '#fff' : 'var(--studio-muted)', fontSize: 10.5, fontWeight: 600, cursor: 'default' }}>
-            {m}
-          </button>
-        ))}
-      </div>
-      {mode === '固定' && (
-        <input type="range" className="studio-slider" min={1800} max={5800} step={100} value={rpm} onChange={(e) => setRpm(Number(e.target.value))} style={{ background: `linear-gradient(90deg, var(--studio-accent) ${((rpm - 1800) / 4000) * 100}%, rgba(148,163,184,0.22) 0%)` }} />
+        </div>
       )}
     </div>
   );
 }
 
-function FanDemoR2B() {
-  const [rpm, setRpm] = useState(3100);
-  const db = Math.round(24 + ((rpm - 1800) / 4000) * 28);
-  const pct = ((rpm - 1800) / 4000) * 100;
+/* ── 11. 快捷控制台 · 内联风扇控制区 ── */
+function QuickFanA() {
+  const [tab, setTab] = useState<'auto' | 'fixed' | 'curve' | 'max'>('auto');
+  const [rpm, setRpm] = useState(3200);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <strong className="tabular" style={{ fontSize: 20 }}>{rpm} <span style={{ fontSize: 11, color: 'var(--studio-muted)', fontWeight: 500 }}>RPM</span></strong>
-        <span className="tabular" style={{ fontSize: 11.5, fontWeight: 620, color: db > 44 ? '#ff5a5f' : db > 35 ? '#ffaa2b' : '#34d399' }}>估算噪声 {db} dB</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.14)' }}>
+        {([['auto', '自动'], ['fixed', '固定'], ['curve', '曲线'], ['max', '强冷']] as const).map(([k, lbl]) => (
+          <button key={k} type="button" onClick={() => setTab(k)} style={{ height: 24, borderRadius: 999, border: 'none', background: tab === k ? (k === 'max' ? '#e11d48' : 'var(--studio-accent)') : 'transparent', color: tab === k ? '#fff' : 'var(--studio-muted)', fontSize: 10.5, fontWeight: 600, cursor: 'default' }}>{lbl}</button>
+        ))}
+      </div>
+      <div style={{ minHeight: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>
+        {tab === 'fixed' ? (
+          <input type="range" className="studio-slider" min={1800} max={5800} step={100} value={rpm} onChange={(e) => setRpm(Number(e.target.value))} style={{ background: `linear-gradient(90deg, var(--studio-accent) ${((rpm - 1800) / 4000) * 100}%, rgba(148,163,184,0.22) 0%)` }} />
+        ) : (
+          <span style={{ fontSize: 11, color: 'var(--studio-muted)' }}>
+            {tab === 'auto' ? 'EC 自动调度（静音均衡）' : tab === 'curve' ? '静音 / 均衡 / 激进 温度曲线' : '双扇拉满至最高转速'}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function QuickFanB() {
+  const [val, setVal] = useState(55);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><MorphIcon icon={Fan} size={13.5} color="var(--studio-accent)" /> 目标风量</span>
+        <strong className="tabular">{val === 100 ? '最高转速' : `${Math.round(1800 + val * 40)} RPM`}</strong>
       </div>
       <div style={{ position: 'relative', height: 28, borderRadius: 999, background: 'rgba(148,163,184,0.16)', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${pct}%`, borderRadius: 999, background: 'linear-gradient(90deg, #10b981, #38a8ff, #ff7a18, #ff2438)', transition: 'width 100ms linear' }} />
-        <input type="range" min={1800} max={5800} step={100} value={rpm} onChange={(e) => setRpm(Number(e.target.value))} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'default' }} />
+        <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${val}%`, borderRadius: 999, background: val >= 95 ? 'linear-gradient(90deg, #ff7a18, #ff2438)' : 'linear-gradient(90deg, rgba(var(--studio-accent-rgb), 0.55), var(--studio-accent))', transition: 'width 100ms linear' }} />
+        <input type="range" min={0} max={100} step={5} value={val} onChange={(e) => setVal(Number(e.target.value))} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'default' }} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, color: 'var(--studio-muted)' }}>
-        <span>静音 &lt;32dB</span><span>均衡 38dB</span><span>高风压 48dB</span>
+        <span>静音</span><span>均衡</span><span>全速强冷</span>
       </div>
     </div>
   );
 }
 
-function FanDemoR2C() {
-  const [mode, setMode] = useState<'自动' | '固定' | '曲线' | '强冷'>('曲线');
+function QuickFanC() {
+  const [curve, setCurve] = useState<'quiet' | 'bal' | 'agg'>('bal');
+  const [maxOn, setMaxOn] = useState(false);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1px 1fr', padding: '8px 0', borderBottom: '1px solid var(--studio-hairline)' }}>
-        <div style={{ textAlign: 'center' }}><div style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>CPU 风扇</div><strong className="tabular" style={{ fontSize: 20 }}>{mode === '强冷' ? 'MAX' : '2940'}</strong></div>
-        <div style={{ width: 1, background: 'var(--studio-hairline)' }} />
-        <div style={{ textAlign: 'center' }}><div style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>GPU 风扇</div><strong className="tabular" style={{ fontSize: 20 }}>{mode === '强冷' ? 'MAX' : '3020'}</strong></div>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 4px' }}>
-        {(['自动', '固定', '曲线', '强冷'] as const).map((m) => (
-          <button key={m} type="button" onClick={() => setMode(m)} style={{ border: 'none', borderBottom: mode === m ? `2px solid ${m === '强冷' ? '#ff2438' : 'var(--studio-accent)'}` : '2px solid transparent', background: 'transparent', padding: '2px 6px 4px', color: mode === m ? 'var(--studio-fg)' : 'var(--studio-muted)', fontSize: 11.5, fontWeight: mode === m ? 640 : 500, cursor: 'default' }}>
-            {m}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ── 7. 左侧导航栏排布（第 2 轮精修） ── */
-const NAV_R2 = [
-  { id: 'home', label: '主页', icon: House },
-  { id: 'perf', label: '性能', icon: Gauge },
-  { id: 'gpu', label: '显卡', icon: Gpu },
-  { id: 'fan', label: '风扇', icon: Wind },
-];
-
-function SidebarDemoR2A() {
-  const [idx, setIdx] = useState(1);
-  return (
-    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 36, borderRadius: 999, background: 'linear-gradient(90deg, rgba(var(--studio-accent-rgb), 0.30), rgba(var(--studio-accent-rgb), 0.08))', transform: `translate3d(0, ${idx * 42}px, 0)`, transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)', pointerEvents: 'none' }}>
-        <span style={{ position: 'absolute', left: 6, top: 9, bottom: 9, width: 3.5, borderRadius: 99, background: 'var(--studio-accent)', boxShadow: '0 0 10px var(--studio-accent)' }} />
-      </div>
-      {NAV_R2.map((it, i) => (
-        <button key={it.id} type="button" onClick={() => setIdx(i)} style={{ position: 'relative', zIndex: 1, height: 36, padding: '0 18px', border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', gap: 16, color: idx === i ? 'var(--studio-fg)' : 'var(--studio-muted)', fontWeight: idx === i ? 650 : 500, cursor: 'default' }}>
-          <MorphIcon icon={it.icon} size={17} color={idx === i ? 'var(--studio-accent)' : 'currentColor'} />
-          <span>{it.label}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <button type="button" onClick={() => setMaxOn((v) => !v)} style={{ height: 30, padding: '0 12px', borderRadius: 999, border: maxOn ? '1px solid #ff2438' : '1px solid var(--studio-hairline)', background: maxOn ? 'rgba(255,36,56,0.22)' : 'var(--studio-card)', color: maxOn ? '#fff' : 'var(--studio-fg)', fontSize: 11, fontWeight: 620, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'default' }}>
+          <MorphIcon icon={Snowflake} size={13} color={maxOn ? '#ff5a5f' : 'currentColor'} /> 强冷
         </button>
-      ))}
-    </div>
-  );
-}
-
-function SidebarDemoR2B() {
-  const [idx, setIdx] = useState(0);
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      {NAV_R2.map((it, i) => (
-        <button key={it.id} type="button" onClick={() => setIdx(i)} style={{ position: 'relative', height: 36, padding: '0 16px', borderRadius: 10, border: idx === i ? '1px solid rgba(var(--studio-accent-rgb), 0.45)' : '1px solid transparent', background: idx === i ? 'rgba(var(--studio-accent-rgb), 0.14)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', color: idx === i ? 'var(--studio-fg)' : 'var(--studio-muted)', fontWeight: idx === i ? 640 : 500, cursor: 'default', transition: 'all 180ms ease' }}>
-          <span style={{ position: 'absolute', left: 16, display: 'inline-flex' }}>
-            <MorphIcon icon={it.icon} size={16.5} color={idx === i ? '#fff' : 'currentColor'} />
-          </span>
-          <span>{it.label}</span>
-          <span style={{ position: 'absolute', right: 14, display: 'inline-flex', opacity: idx === i ? 1 : 0 }}>
-            <MorphIcon icon={ChevronRight} size={13} color="var(--studio-accent)" />
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function SidebarDemoR2C() {
-  const [idx, setIdx] = useState(2);
-  const [mini, setMini] = useState(false);
-  return (
-    <div style={{ width: mini ? 52 : '100%', borderRadius: 12, padding: 6, background: 'rgba(15,23,42,0.34)', border: '1px solid var(--studio-hairline)', display: 'flex', flexDirection: 'column', gap: 4, transition: 'width 240ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
-      <button type="button" onClick={() => setMini((v) => !v)} style={{ height: 26, padding: '0 8px', borderRadius: 7, border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: mini ? 'center' : 'space-between', color: 'var(--studio-muted)', fontSize: 10.5, cursor: 'default' }}>
-        {!mini && <span>导航坞</span>}
-        <MorphIcon icon={mini ? PanelLeftOpen : PanelLeftClose} size={14} color="currentColor" />
-      </button>
-      {NAV_R2.map((it, i) => (
-        <button key={it.id} type="button" onClick={() => setIdx(i)} style={{ height: 30, padding: mini ? 0 : '0 10px', borderRadius: 8, border: 'none', background: idx === i ? 'var(--studio-accent)' : 'transparent', color: idx === i ? '#fff' : 'var(--studio-muted)', display: 'flex', alignItems: 'center', justifyContent: mini ? 'center' : 'flex-start', gap: 10, cursor: 'default', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-          <MorphIcon icon={it.icon} size={15.5} color={idx === i ? '#fff' : 'currentColor'} />
-          {!mini && <span style={{ fontSize: 12 }}>{it.label}</span>}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/* ── 8. 设置页 · 电源与托盘规则排版（第 2 轮精修） ── */
-function SettingsDemoR2A() {
-  const [hz, setHz] = useState<'60Hz' | '240Hz'>('240Hz');
-  const [tray, setTray] = useState(true);
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-around', padding: '6px 0 12px', borderBottom: '1px solid var(--studio-hairline)' }}>
-        {[['电池健康', '98.4%'], ['当前供电', '交流电'], ['服务引擎', '运行中'], ['版本', 'v2.0']].map(([k, v]) => (
-          <div key={k} style={{ textAlign: 'center' }}><div style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>{k}</div><strong className="tabular" style={{ fontSize: 15 }}>{v}</strong></div>
-        ))}
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 6px' }}>
-        <span style={{ fontSize: 12.5 }}>屏幕刷新率（定宽不拉长）</span>
-        <div style={{ width: 160, display: 'grid', gridTemplateColumns: '1fr 1fr', padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.16)' }}>
-          {(['60Hz', '240Hz'] as const).map((v) => (
-            <button key={v} type="button" onClick={() => setHz(v)} style={{ height: 26, borderRadius: 999, border: 'none', background: hz === v ? 'var(--studio-accent)' : 'transparent', color: hz === v ? '#fff' : 'var(--studio-muted)', fontSize: 11, fontWeight: 620, cursor: 'default' }}>{v}</button>
+        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 3, padding: 2, borderRadius: 999, background: 'rgba(148,163,184,0.14)' }}>
+          {([['quiet', '静'], ['bal', '均'], ['agg', '激']] as const).map(([k, lbl]) => (
+            <button key={k} type="button" onClick={() => { setMaxOn(false); setCurve(k); }} style={{ height: 26, borderRadius: 999, border: 'none', background: !maxOn && curve === k ? 'var(--studio-accent)' : 'transparent', color: !maxOn && curve === k ? '#fff' : 'var(--studio-muted)', fontSize: 10.5, fontWeight: 600, cursor: 'default' }}>{lbl}</button>
           ))}
         </div>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 6px' }}>
-        <span style={{ fontSize: 12.5 }}>关闭主窗驻留托盘（释放渲染内存）</span>
-        <button type="button" onClick={() => setTray((v) => !v)} style={{ height: 22, width: 40, borderRadius: 999, border: 'none', background: tray ? 'var(--studio-accent)' : 'rgba(148,163,184,0.28)', position: 'relative', cursor: 'default' }}>
-          <span style={{ position: 'absolute', top: 3, left: tray ? 21 : 3, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'left 180ms ease' }} />
-        </button>
-      </div>
+      <div style={{ fontSize: 10, color: 'var(--studio-muted)', textAlign: 'center' }}>一键强冷与三档曲线并排，零多余层级</div>
     </div>
   );
 }
 
-function SettingsDemoR2B() {
-  const [rule, setRule] = useState<'destroy' | 'hide' | 'exit'>('destroy');
-  const [cat, setCat] = useState('托盘规则');
+/* ── 12. 全局 · 模式与预设选择弹窗 ── */
+const PRESET_MODES = [
+  { id: 'office', lbl: '办公', c: '#38a8ff', icon: LaptopMinimalCheck, slots: ['静音办公', '均衡商务', '长效续航'] },
+  { id: 'gaming', lbl: '游戏', c: '#ff7a18', icon: Gamepad2, slots: ['低噪电竞', '高帧均衡', '满血输出'] },
+  { id: 'turbo', lbl: '狂飙', c: '#ff2438', icon: Zap, slots: ['静音狂飙', '默认狂飙', '极限狂飙'] },
+] as const;
+
+function PresetPickerA() {
+  const [mIdx, setMIdx] = useState(2);
+  const [sIdx, setSIdx] = useState(1);
+  const cur = PRESET_MODES[mIdx];
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '150px 1px 1fr', gap: 16, alignItems: 'center' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '86px 1fr', gap: 10 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {['常规行为', '显示与电源', '托盘规则', '诊断维护'].map((c) => (
-          <button key={c} type="button" onClick={() => setCat(c)} style={{ height: 30, padding: '0 10px', borderRadius: 7, border: 'none', background: cat === c ? 'rgba(var(--studio-accent-rgb), 0.2)' : 'transparent', color: cat === c ? 'var(--studio-fg)' : 'var(--studio-muted)', textAlign: 'left', fontSize: 12, fontWeight: cat === c ? 620 : 500, cursor: 'default' }}>{c}</button>
+        {PRESET_MODES.map((m, i) => (
+          <button key={m.id} type="button" onClick={() => { setMIdx(i); setSIdx(1); }} style={{ height: 30, borderRadius: 8, border: mIdx === i ? `1px solid ${m.c}` : '1px solid transparent', background: mIdx === i ? `${m.c}24` : 'var(--studio-card)', color: mIdx === i ? '#fff' : 'var(--studio-muted)', fontSize: 11, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, cursor: 'default' }}>
+            <MorphIcon icon={m.icon} size={12.5} color={mIdx === i ? m.c : 'currentColor'} />
+            {m.lbl}
+          </button>
         ))}
       </div>
-      <div style={{ width: 1, height: '100%', background: 'var(--studio-hairline)' }} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-        {([['destroy', '释放内存驻留', '推荐'], ['hide', '隐藏窗口秒开', '常驻'], ['exit', '彻底退出程序', '关闭']] as const).map(([id, title, tag]) => (
-          <button key={id} type="button" onClick={() => setRule(id)} style={{ padding: '12px 10px', borderRadius: 10, border: rule === id ? '1px solid var(--studio-accent)' : '1px solid var(--studio-hairline)', background: rule === id ? 'rgba(var(--studio-accent-rgb), 0.16)' : 'var(--studio-card)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4, cursor: 'default' }}>
-            <strong style={{ fontSize: 12 }}>{title}</strong>
-            <span style={{ fontSize: 10, color: rule === id ? 'var(--studio-accent)' : 'var(--studio-muted)' }}>{tag}</span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        {cur.slots.map((s, i) => (
+          <button key={s} type="button" onClick={() => setSIdx(i)} style={{ height: 30, padding: '0 10px', borderRadius: 8, border: sIdx === i ? `1px solid ${cur.c}` : '1px solid var(--studio-hairline)', background: sIdx === i ? `${cur.c}1c` : 'var(--studio-card)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, cursor: 'default' }}>
+            <span>{s}</span>
+            {sIdx === i && <span style={{ fontSize: 9.5, color: cur.c, fontWeight: 650 }}>当前使用</span>}
           </button>
         ))}
       </div>
@@ -770,77 +868,69 @@ function SettingsDemoR2B() {
   );
 }
 
-function SettingsDemoR2C() {
-  const [scene, setScene] = useState<'ac' | 'dc'>('ac');
+function PresetPickerB() {
+  const [mIdx, setMIdx] = useState(1);
+  const [sIdx, setSIdx] = useState(1);
+  const cur = PRESET_MODES[mIdx];
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'inline-flex', gap: 6 }}>
-        <button type="button" className={`pick-btn ${scene === 'ac' ? 'is-picked' : ''}`} onClick={() => setScene('ac')}>⚡ 插电主力场景</button>
-        <button type="button" className={`pick-btn ${scene === 'dc' ? 'is-picked' : ''}`} onClick={() => setScene('dc')}>🍃 电池便携场景</button>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'flex', gap: 12, borderBottom: '1px solid var(--studio-hairline)', paddingBottom: 5 }}>
+        {PRESET_MODES.map((m, i) => (
+          <button key={m.id} type="button" onClick={() => { setMIdx(i); setSIdx(1); }} style={{ border: 'none', borderBottom: mIdx === i ? `2px solid ${m.c}` : '2px solid transparent', background: 'transparent', padding: '0 4px 4px', color: mIdx === i ? '#fff' : 'var(--studio-muted)', fontSize: 11.5, fontWeight: 620, cursor: 'default' }}>{m.lbl}</button>
+        ))}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--studio-card)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 12 }}>自动刷新率</span>
-          <strong className="tabular" style={{ color: 'var(--studio-accent)' }}>{scene === 'ac' ? '240 Hz' : '60 Hz'}</strong>
-        </div>
-        <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--studio-card)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 12 }}>默认电源策略</span>
-          <strong style={{ color: 'var(--studio-accent)' }}>{scene === 'ac' ? '性能模式' : '能效节能'}</strong>
-        </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+        {cur.slots.map((s, i) => (
+          <button key={s} type="button" onClick={() => setSIdx(i)} style={{ padding: '12px 6px', borderRadius: 10, border: sIdx === i ? `1px solid ${cur.c}` : '1px solid var(--studio-hairline)', background: sIdx === i ? `${cur.c}20` : 'var(--studio-card)', fontSize: 10.5, fontWeight: 600, cursor: 'default' }}>{s}</button>
+        ))}
       </div>
     </div>
   );
 }
 
-export const _DEMO_ICONS_REF = [Activity, BatteryCharging, Clock, Cpu, Flame, Lightbulb, Monitor, Settings, Sparkles];
+function PresetPickerC() {
+  const [sel, setSel] = useState('turbo-1');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {PRESET_MODES.map((m) => (
+        <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ width: 32, fontSize: 10.5, fontWeight: 620, color: m.c }}>{m.lbl}</span>
+          <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
+            {m.slots.map((s, i) => {
+              const id = `${m.id}-${i}`;
+              const on = sel === id;
+              return (
+                <button key={id} type="button" onClick={() => setSel(id)} style={{ height: 26, borderRadius: 999, border: on ? `1px solid ${m.c}` : '1px solid var(--studio-hairline)', background: on ? m.c : 'var(--studio-card)', color: on ? '#fff' : 'var(--studio-muted)', fontSize: 9.5, fontWeight: 600, cursor: 'default', whiteSpace: 'nowrap' }}>{s.slice(0, 2)}</button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export const _STUDIO_UNUSED_REF = [BatteryCharging, Cpu, Flame, Gauge, Thermometer];
 
 export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
   {
-    id: 'home-mode-bar',
+    id: 'home-sys-cards',
     page: '首页',
-    title: '性能模式切换栏',
-    summary: '第 2 轮精修：同排滑动子档、机甲卡片坞与悬浮双岛三种高质感方向。',
-    layout: 'stack',
-    round2: true,
-    variants: [
-      { id: 'A', name: '液态磁吸光翼轨', desc: '渐变发光滑块 + 同排右侧滑出子档（不撑高页面）', render: () => <ModeBarDemoA /> },
-      { id: 'B', name: '旗舰机甲卡片坞', desc: '功耗标牌 + 卡片内直接切换静音/默认/极限', render: () => <ModeBarDemoB /> },
-      { id: 'C', name: '极光悬浮双岛', desc: '无边框一体悬浮主岛 + 底部轻盈文字子档条', render: () => <ModeBarDemoC /> },
-    ],
-  },
-  {
-    id: 'home-telemetry',
-    page: '首页',
-    title: '硬件遥测双联卡',
-    summary: '第 2 轮精修：实时动态折线、呼应液态滑轨的能量槽与 240° 热力弧表。',
+    title: '内存 / 存储 / 风扇底部三联卡',
+    summary: '对比液态进度条、圆环仪表卡与无框单排数值带三种表现方式。',
     layout: 'grid3',
-    round2: true,
     variants: [
-      { id: 'A', name: '旗舰双轨曲线仪', desc: '实时平滑波形 + 温度功耗风扇同览', render: () => <TelemetryDemoA /> },
-      { id: 'B', name: '液态能量槽仪表', desc: '全宽圆角液态胶囊，风格与滑轨方案 B 统一', render: () => <TelemetryDemoB /> },
-      { id: 'C', name: '240° 热力刻度弧表', desc: '冷→暖→红渐变圆弧 + 中央大数字', render: () => <TelemetryDemoC /> },
-    ],
-  },
-  {
-    id: 'perf-sliders',
-    page: '性能',
-    title: '基础调校滑轨控件',
-    summary: '第 1 轮已选定：方案 B · 胶囊液态填充轨（已为你锁定保留）。',
-    layout: 'grid3',
-    round2: false,
-    variants: [
-      { id: 'A', name: '标尺精密滑轨', desc: '推荐刻度线 + 步进按钮微调', render: () => <SliderDemoA /> },
-      { id: 'B', name: '胶囊液态填充轨', desc: '宽圆角全填充进度 + 内嵌读数', render: () => <SliderDemoB /> },
-      { id: 'C', name: '双色安全区间轨', desc: '安全/激进渐变色带 + 越界提示', render: () => <SliderDemoC /> },
+      { id: 'A', name: '液态水平进度行', desc: '紧致横排条形进度 + 等宽右侧读数', render: () => <HomeSysCardsA /> },
+      { id: 'B', name: '三联圆环仪表卡', desc: '百分比环形扫盘，直观对比三项余量', render: () => <HomeSysCardsB /> },
+      { id: 'C', name: '极简无框指标带', desc: '细线分隔一体化呈现，零卡片嵌套', render: () => <HomeSysCardsC /> },
     ],
   },
   {
     id: 'perf-boundary',
     page: '性能',
     title: 'CPU 运行边界可视化',
-    summary: '第 2 轮精修：拖动模拟负载滑轨，对比涡轮双弧、液态竖柱舱与 2D 相图。',
+    summary: '拖动模拟负载滑轨，对比涡轮双弧功率计、液态竖柱舱与 2D 功耗-温度相图。',
     layout: 'grid3',
-    round2: true,
     variants: [
       { id: 'A', name: '涡轮双弧功率计', desc: '外刻度功耗弧 + 内热力弧 + 降频状态徽标', render: () => <BoundaryWrapperR2 mode="A" /> },
       { id: 'B', name: '液态三联竖柱舱', desc: 'SPL / SPPT / 温度墙液位实时起伏', render: () => <BoundaryWrapperR2 mode="B" /> },
@@ -848,55 +938,123 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     ],
   },
   {
-    id: 'gpu-mux',
+    id: 'perf-advanced',
+    page: '性能',
+    title: '高级 CPU 调校 / 逐核曲线',
+    summary: '对比逐核紧凑矩阵、CCD 分组统一滑轨与三档预设折叠区。',
+    layout: 'grid3',
+    variants: [
+      { id: 'A', name: '8 核紧凑微调矩阵', desc: '逐核独立 +/- 步进，硬核玩家直控', render: () => <PerfAdvancedA /> },
+      { id: 'B', name: 'CCD 分组液态滑轨', desc: '全核 / CCD0 / CCD1 快速批量偏移', render: () => <PerfAdvancedB /> },
+      { id: 'C', name: '预设三档 + 折叠详情', desc: '默认简洁，按需展开逐核数据', render: () => <PerfAdvancedC /> },
+    ],
+  },
+  {
+    id: 'gpu-overview',
     page: '显卡',
-    title: '显卡切换与信号链路',
-    summary: '第 2 轮精修：双芯片光纤路由、帧率/续航对比卡与液态顶栏全景面板。',
+    title: 'GPU 概览与核心参数卡',
+    summary: '对比三宫格精简卡、液态占比能量条与大号负载直读视图。',
     layout: 'grid3',
-    round2: true,
     variants: [
-      { id: 'A', name: '实景双芯片路由舞台', desc: 'AMD/RTX 芯片经光纤动态流向主屏', render: () => <MuxDemoR2A /> },
-      { id: 'B', name: '帧率/续航双条特性卡', desc: '一目了然比较三档收益与重启提示', render: () => <MuxDemoR2B /> },
-      { id: 'C', name: '液态顶栏 + 全景面板', desc: '紧凑胶囊切换 + 三栏链路快照', render: () => <MuxDemoR2C /> },
+      { id: 'A', name: '标题 + 三宫格参数', desc: '显卡型号、温度与频率/功耗/显存同览', render: () => <GpuOverviewA /> },
+      { id: 'B', name: '液态三轨能量条', desc: '与已选滑轨方案 B 风格高度统一', render: () => <GpuOverviewB /> },
+      { id: 'C', name: '负载大数字锚点卡', desc: '突出实时占用率，副参数紧凑右对齐', render: () => <GpuOverviewC /> },
     ],
   },
   {
-    id: 'fan-deck',
+    id: 'gpu-tuning',
+    page: '显卡',
+    title: '频率调节与 V/F 曲线',
+    summary: '对比双胶囊偏移轨、可拖动抬升的 V/F 折线与三档预设快捷区。',
+    layout: 'grid3',
+    variants: [
+      { id: 'A', name: '液态双胶囊偏移轨', desc: '核心与显存偏移一体化拖拽', render: () => <GpuTuningA /> },
+      { id: 'B', name: '实时 V/F 曲线联动', desc: '对照虚线基准实时显示曲线抬升', render: () => <GpuTuningB /> },
+      { id: 'C', name: '省电 / 默认 / 超频预设', desc: '一键切换档位，按需展开高级微调', render: () => <GpuTuningC /> },
+    ],
+  },
+  {
+    id: 'fan-curve',
     page: '风扇',
-    title: '转速仪表与控制策略',
-    summary: '第 2 轮精修：精密双扇盘、声学分贝能量条与极简一体化散热坞。',
+    title: '温度响应曲线编辑器',
+    summary: '对比经典可点选折线图、五温阶液态竖柱 equalizer 与极简三档预设曲线。',
     layout: 'grid3',
-    round2: true,
     variants: [
-      { id: 'A', name: '双扇盘 + 液态四档栏', desc: '自动/固定/曲线/强冷切换，固定展开滑轨', render: () => <FanDemoR2A /> },
-      { id: 'B', name: '声学分贝液态仪', desc: '估算 dB 噪声 + 渐变液态拖拽条', render: () => <FanDemoR2B /> },
-      { id: 'C', name: '极简一体化散热坞', desc: '大号等宽双读数 + 无边框底线切换', render: () => <FanDemoR2C /> },
+      { id: 'A', name: '交互节点折线图', desc: '点击任意节点实时微调对应温阶转速', render: () => <FanCurveA /> },
+      { id: 'B', name: '五温阶液态竖柱组', desc: '点击柱体升降，视觉层级直观清晰', render: () => <FanCurveB /> },
+      { id: 'C', name: '三档极简预设曲线', desc: '静音 / 均衡 / 激进平滑过渡预览', render: () => <FanCurveC /> },
     ],
   },
   {
-    id: 'sidebar-nav',
+    id: 'lighting-studio',
+    page: '灯光',
+    title: '键盘灯效预览与调色区',
+    summary: '对比实景键盘矩阵预览、四格灯效卡片与色相环 + 分区开关。',
+    layout: 'grid3',
+    variants: [
+      { id: 'A', name: '实时键帽矩阵预览', desc: '选色与亮度滑轨实时反馈键盘发光', render: () => <LightingA /> },
+      { id: 'B', name: '四格灯效场景坞', desc: '常亮 / 呼吸 / 流光 / 随模式直观切换', render: () => <LightingB /> },
+      { id: 'C', name: '色相光球 + 分区切换', desc: '键盘区与 A 面背板灯一键切换调色', render: () => <LightingC /> },
+    ],
+  },
+  {
+    id: 'auto-decision',
+    page: '自动',
+    title: '当前判定与调度策略',
+    summary: '对比三枚策略方卡、液态滑动三段条与极简状态开关条。',
+    layout: 'grid3',
+    variants: [
+      { id: 'A', name: '判定摘要 + 策略三卡', desc: '图标与状态清晰分层', render: () => <AutoDecisionA /> },
+      { id: 'B', name: '建议条 + 液态滑段', desc: '流畅弹簧滑块切换调度倾向', render: () => <AutoDecisionB /> },
+      { id: 'C', name: '接管开关 + 三灯自检', desc: '直白展示供电/温度/进程条件状态', render: () => <AutoDecisionC /> },
+    ],
+  },
+  {
+    id: 'auto-rules',
+    page: '自动',
+    title: '触发条件与应用规则列表',
+    summary: '对比开关列表行、插电/电池双视图规则与紧凑可勾选标签云。',
+    layout: 'grid3',
+    variants: [
+      { id: 'A', name: '精简应用开关清单', desc: '每条规则一行，独立启停清晰克制', render: () => <AutoRulesA /> },
+      { id: 'B', name: '插电 / 电池双标签页', desc: '按供电场景归类规则并快捷新增', render: () => <AutoRulesB /> },
+      { id: 'C', name: '勾选式应用规则胶囊', desc: '极简省空间，适合大量游戏/工具列表', render: () => <AutoRulesC /> },
+    ],
+  },
+  {
+    id: 'quick-console-layout',
+    page: '快捷控制台',
+    title: '快捷控制台整体排布结构',
+    summary: '按 368×496 真实紧凑比例模拟三种无边框层次结构。',
+    layout: 'grid3',
+    variants: [
+      { id: 'A', name: '顶栏模式 + 3×2 磁贴 + 底扇', desc: '延续当前高效率紧凑单屏布局', render: () => <QuickConsoleLayoutA /> },
+      { id: 'B', name: '遥测条 + 2×2 大磁贴', desc: '点击面积更大，信息更稀疏大气', render: () => <QuickConsoleLayoutB /> },
+      { id: 'C', name: '双页签（快捷 / 散热）', desc: '主控与风扇彻底分页，视觉最简洁', render: () => <QuickConsoleLayoutC /> },
+    ],
+  },
+  {
+    id: 'quick-console-fan',
+    page: '快捷控制台',
+    title: '内联风扇控制区',
+    summary: '对比四档文字切换、单条全宽液态风量轨与强冷 + 三档曲线并排。',
+    layout: 'grid3',
+    variants: [
+      { id: 'A', name: '四档液态切换条', desc: '自动 / 固定 / 曲线 / 强冷平滑切换', render: () => <QuickFanA /> },
+      { id: 'B', name: '全宽风量液态胶囊轨', desc: '单手拖动直接从静音过渡到全速强冷', render: () => <QuickFanB /> },
+      { id: 'C', name: '独立强冷 + 三曲线胶囊', desc: '高频操作零二级菜单直达', render: () => <QuickFanC /> },
+    ],
+  },
+  {
+    id: 'preset-picker',
     page: '全局',
-    title: '左侧导航栏排布',
-    summary: '第 2 轮精修：液态全宽胶囊、对称居中长条与双层可折叠悬浮坞。',
+    title: '模式与预设选择弹窗',
+    summary: '对比左模式右预设双栏、顶部下划线分页与全模式矩阵药丸三种交互。',
     layout: 'grid3',
-    round2: true,
     variants: [
-      { id: 'A', name: '液态全宽胶囊追踪', desc: '宽呼吸间距 + 左侧发光竖条弹簧追踪', render: () => <SidebarDemoR2A /> },
-      { id: 'B', name: '极简对称光学居中', desc: '图标微靠左 + 标题居中 + 微箭提示', render: () => <SidebarDemoR2B /> },
-      { id: 'C', name: '双层玻璃可折叠坞', desc: '点击顶部按钮体验折叠/展开平滑过渡', render: () => <SidebarDemoR2C /> },
-    ],
-  },
-  {
-    id: 'settings-layout',
-    page: '设置',
-    title: '电源与托盘规则排版',
-    summary: '第 2 轮精修：定宽控件流、左右锚点工作台与插电/电池双场景联动。',
-    layout: 'stack',
-    round2: true,
-    variants: [
-      { id: 'A', name: '顶部指标流 + 定宽清单', desc: '电池/供电/引擎一行展示 + 定宽分段开关', render: () => <SettingsDemoR2A /> },
-      { id: 'B', name: '左右分栏锚点工作台', desc: '托盘驻留 3 选 1 卡片，消除留白空洞', render: () => <SettingsDemoR2B /> },
-      { id: 'C', name: '场景联动双列卡片', desc: '插电主力 / 电池便携一键切换对比', render: () => <SettingsDemoR2C /> },
+      { id: 'A', name: '左模式右预设双栏', desc: '延续 C++ 终版结构，切换路径最短', render: () => <PresetPickerA /> },
+      { id: 'B', name: '顶部页签 + 三卡片', desc: '横向舒展感更强，卡片对比直观', render: () => <PresetPickerB /> },
+      { id: 'C', name: '全模式一屏矩阵胶囊', desc: '免切换标签即可直点任意预设槽位', render: () => <PresetPickerC /> },
     ],
   },
 ];

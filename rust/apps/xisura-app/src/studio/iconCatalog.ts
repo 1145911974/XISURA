@@ -161,7 +161,7 @@ export interface IconCatalogEntry {
   label: string;
   group: IconGroupId;
   currentNote: string;
-  round2?: boolean;
+  round3?: boolean;
   options: [IconStyleOption, IconStyleOption, IconStyleOption];
 }
 
@@ -275,8 +275,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'gpu',
     label: '显卡',
     group: 'nav',
-    currentNote: '第 2 轮精修：双扇独显卡片语义',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 B · 显屏转核心',
     options: [
       { id: 'A', name: '双扇独显卡片', pairLabel: 'DualFanOff → DualFanOn', note: '双风扇+金手指，一眼认出显卡', offIcon: GPU_CARD_OFF, onIcon: GPU_CARD_ON },
       { id: 'B', name: '显屏转核心', pairLabel: 'Monitor → Gpu', note: '显示器变形为 GPU 核心', offIcon: Monitor, onIcon: Gpu },
@@ -298,8 +297,8 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'lighting',
     label: '灯光',
     group: 'nav',
-    currentNote: '第 2 轮精修：更明晰的点亮过渡',
-    round2: true,
+    currentNote: '第 3 轮待选：可选择更喜欢的点亮过渡或保留现状',
+    round3: true,
     options: [
       { id: 'A', name: '灭灯点亮', pairLabel: 'LightbulbOff → Lightbulb', note: '开关灯光语义最直白', offIcon: LightbulbOff, onIcon: Lightbulb },
       { id: 'B', name: '微光晨阳', pairLabel: 'SunDim → Sun', note: '光芒由弱渐强绽放', offIcon: SunDim, onIcon: Sun },
@@ -310,8 +309,8 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'automation',
     label: '自动',
     group: 'nav',
-    currentNote: '第 2 轮精修：强化自动智能调度语义',
-    round2: true,
+    currentNote: '第 3 轮待选：智能调度图标风格',
+    round3: true,
     options: [
       { id: 'A', name: '定时智控', pairLabel: 'Clock → WandSparkles', note: '时钟化作智能调度魔法', offIcon: Clock, onIcon: WandSparkles },
       { id: 'B', name: '流程唤醒', pairLabel: 'Workflow → Sparkles', note: '自动规则引擎语义', offIcon: Workflow, onIcon: Sparkles },
@@ -322,8 +321,8 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'settings',
     label: '设置',
     group: 'nav',
-    currentNote: '第 2 轮精修：同系精密机械感',
-    round2: true,
+    currentNote: '第 3 轮待选：精密齿轮 / 工具 / 滑轨',
+    round3: true,
     options: [
       { id: 'A', name: '双轨精调', pairLabel: 'Settings → Settings2', note: '齿轮变形为精细调节', offIcon: Settings, onIcon: Settings2 },
       { id: 'B', name: '齿轮工具', pairLabel: 'Cog → Wrench', note: '维护工具感更明确', offIcon: Cog, onIcon: Wrench },
@@ -369,8 +368,8 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'mode-turbo-quiet',
     label: '静音狂飙',
     group: 'modes',
-    currentNote: '第 2 轮精修：兼具“静音”与“高能”',
-    round2: true,
+    currentNote: '第 3 轮待选：兼具“静音”与“高能”语义',
+    round3: true,
     options: [
       { id: 'A', name: '静夜蓄电', pairLabel: 'Moon → Zap', note: '低噪切入高能爆发', offIcon: Moon, onIcon: Zap },
       { id: 'B', name: '轻羽烈焰', pairLabel: 'Feather → Flame', note: '轻盈低噪仍保火力', offIcon: Feather, onIcon: Flame },
@@ -405,8 +404,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'wifi',
     label: 'Wi-Fi',
     group: 'quick',
-    currentNote: '第 2 轮精修：更清晰的波纹阶梯',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 A · 无线开关',
     options: [
       { id: 'A', name: '无线开关', pairLabel: 'WifiOff → Wifi', note: '断开与满格清晰切换', offIcon: WifiOff, onIcon: Wifi },
       { id: 'B', name: '弱到强波', pairLabel: 'WifiLow → Wifi', note: '无斜线，圆润波纹扩散', offIcon: WifiLow, onIcon: Wifi },
@@ -417,8 +415,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'bluetooth',
     label: '蓝牙',
     group: 'quick',
-    currentNote: '第 2 轮精修：更清晰的连接态反馈',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 B · 连接脉冲',
     options: [
       { id: 'A', name: '标准开关', pairLabel: 'BluetoothOff → Bluetooth', note: '最简洁通用', offIcon: BluetoothOff, onIcon: Bluetooth },
       { id: 'B', name: '连接脉冲', pairLabel: 'BluetoothOff → BluetoothConnected', note: '两侧点亮表示已连设备', offIcon: BluetoothOff, onIcon: BluetoothConnected },
@@ -429,8 +426,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'fn-lock',
     label: 'Fn 锁定',
     group: 'quick',
-    currentNote: '第 2 轮精修：定制明确 Fn 键帽样式',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 B · Fn 键帽锁标',
     options: [
       { id: 'A', name: 'Fn 圆角键帽', pairLabel: 'Fn 虚线 → Fn 实框', note: '直接显示 Fn 字样，一眼即懂', offIcon: Keyboard, onIcon: Lock, special: 'fn-a' },
       { id: 'B', name: 'Fn 键帽锁标', pairLabel: 'Fn 键 → Fn + 角锁', note: '右上角锁标随启用浮现', offIcon: Keyboard, onIcon: Lock, special: 'fn-b' },
@@ -441,8 +437,8 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'win-lock',
     label: 'Win 锁定',
     group: 'quick',
-    currentNote: '第 2 轮精修：定制明确 Win 四格键帽',
-    round2: true,
+    currentNote: '第 3 轮待选：四格锁环 / 防误触锁 / 挂锁',
+    round3: true,
     options: [
       { id: 'A', name: 'Win 四格锁环', pairLabel: 'Win 亮 → Win 锁框', note: '四格田字窗清晰可辨', offIcon: LayoutGrid, onIcon: Lock, special: 'win-a' },
       { id: 'B', name: 'Win 防误触锁', pairLabel: 'Win → Win + 微锁', note: '启用态右上角加防误触锁', offIcon: LayoutGrid, onIcon: Lock, special: 'win-b' },
@@ -453,8 +449,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'touchpad',
     label: '触控板',
     group: 'quick',
-    currentNote: '第 2 轮精修：定制双键触控板波纹',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 A · 标准触控板',
     options: [
       { id: 'A', name: '标准触控板', pairLabel: 'TouchpadOff → Touchpad', note: '官方标准辨识度高', offIcon: TouchpadOff, onIcon: Touchpad },
       { id: 'B', name: '触控板波纹', pairLabel: '双键禁用 → 触控波纹', note: '带真实底部双键与点按反馈', offIcon: TouchpadOff, onIcon: Touchpad, special: 'touchpad-b' },
@@ -465,8 +460,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'lid-logo',
     label: 'A 面标志',
     group: 'quick',
-    currentNote: '第 2 轮精修：定制蛟龙波浪 A 面背板灯',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 A · 机盖星芒',
     options: [
       { id: 'A', name: '机盖星芒', pairLabel: 'SquareDot → SquareSparkles', note: '极简发光面板', offIcon: SquareDot, onIcon: SquareSparkles },
       { id: 'B', name: '蛟龙波浪背板灯', pairLabel: '波浪暗线 → 波浪辉光', note: '直接简化软件 Logo 波浪线条', offIcon: SquareDot, onIcon: SquareSparkles, special: 'lid-wave-b' },
@@ -477,8 +471,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'strong-cooling',
     label: '强冷散热',
     group: 'quick',
-    currentNote: '第 2 轮精修：自定义双翼涡轮风扇',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 A · 风扇冰晶',
     options: [
       { id: 'A', name: '风扇冰晶', pairLabel: 'Fan → Snowflake', note: '极速制冷联想强', offIcon: Fan, onIcon: Snowflake },
       { id: 'B', name: '飓风气旋', pairLabel: 'Fan → Tornado', note: '大风量感十足', offIcon: Fan, onIcon: Tornado },
@@ -489,8 +482,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'mic-mute',
     label: '麦克风静音',
     group: 'quick',
-    currentNote: '第 2 轮精修：严格竖直居中麦克风',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 A · 竖直静音',
     options: [
       { id: 'A', name: '竖直静音', pairLabel: 'Mic → MicOff', note: '严格居中对称不歪斜', offIcon: Mic, onIcon: MicOff },
       { id: 'B', name: '人声切断', pairLabel: 'MicVocal → MicOff', note: '收音网纹更精致', offIcon: MicVocal, onIcon: MicOff },
@@ -501,8 +493,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'keep-awake',
     label: '防休眠',
     group: 'quick',
-    currentNote: '第 2 轮精修：更明确的屏幕常亮语义',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 A · 保持睁眼',
     options: [
       { id: 'A', name: '保持睁眼', pairLabel: 'EyeOff → Eye', note: '直观体现“常亮不睡”', offIcon: EyeOff, onIcon: Eye },
       { id: 'B', name: '息屏常亮', pairLabel: 'MonitorOff → Sun', note: '从黑屏唤醒至阳光常亮', offIcon: MonitorOff, onIcon: Sun },
@@ -535,8 +526,8 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'auto-schedule',
     label: '自动调度',
     group: 'quick',
-    currentNote: '第 2 轮精修：与导航“自动”明确区分',
-    round2: true,
+    currentNote: '第 3 轮待选：与导航“自动”明显区隔',
+    round3: true,
     options: [
       { id: 'A', name: '日程智切', pairLabel: 'CalendarClock → Sparkles', note: '和左侧导航图明显区隔', offIcon: CalendarClock, onIcon: Sparkles },
       { id: 'B', name: '开关接管', pairLabel: 'ToggleLeft → ToggleRight', note: '直白体现托管开关', offIcon: ToggleLeft, onIcon: ToggleRight },
@@ -560,8 +551,8 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'mux-hybrid',
     label: '混合输出',
     group: 'muxStrategy',
-    currentNote: '第 2 轮精修：强调双显分流合并',
-    round2: true,
+    currentNote: '第 3 轮待选：双显分流与合并语义',
+    round3: true,
     options: [
       { id: 'A', name: '双层叠加', pairLabel: 'Layers → Layers2', note: '代表双显协同分层', offIcon: Layers, onIcon: Layers2 },
       { id: 'B', name: '双路合流', pairLabel: 'GitMerge → Layers3', note: '明确体现核显+独显合流', offIcon: GitMerge, onIcon: Layers3 },
@@ -572,8 +563,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'mux-discrete',
     label: '独显直连',
     group: 'muxStrategy',
-    currentNote: '第 2 轮精修：强调硬件直连通道',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 A · 直连屏幕',
     options: [
       { id: 'A', name: '直连屏幕', pairLabel: 'Monitor → MonitorUp', note: '输出直通屏幕', offIcon: Monitor, onIcon: MonitorUp },
       { id: 'B', name: '独显出屏', pairLabel: 'Gpu → MonitorPlay', note: '芯片直接驱动高帧画面', offIcon: Gpu, onIcon: MonitorPlay },
@@ -595,8 +585,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'strategy-quiet',
     label: '安静优先',
     group: 'muxStrategy',
-    currentNote: '第 2 轮精修：更明确的降噪安静语义',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 B · 静谧星月',
     options: [
       { id: 'A', name: '低音转静音', pairLabel: 'Volume1 → VolumeX', note: '最直观降噪表达', offIcon: Volume1, onIcon: VolumeX },
       { id: 'B', name: '静谧星月', pairLabel: 'Moon → MoonStar', note: '夜间安静办公质感', offIcon: Moon, onIcon: MoonStar },
@@ -642,8 +631,7 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'ram-stick',
     label: '内存 RAM',
     group: 'hardware',
-    currentNote: '第 2 轮精修：定制双通道点亮内存条',
-    round2: true,
+    currentNote: '第 2 轮已定：样式 B · 内存转阵列',
     options: [
       { id: 'A', name: '双通道内存条', pairLabel: 'DimmOff → DimmOn', note: '三颗颗粒+金手指，极高辨识度', offIcon: RAM_OFF, onIcon: RAM_ON },
       { id: 'B', name: '内存转阵列', pairLabel: 'MemoryStick → Server', note: '强调大容量吞吐', offIcon: MemoryStick, onIcon: Server },
@@ -709,8 +697,8 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'perf-sppt',
     label: '短时功耗',
     group: 'hardware',
-    currentNote: '第 2 轮精修：突出短时爆发与加速',
-    round2: true,
+    currentNote: '第 3 轮待选：突出短时爆发与加速语义',
+    round3: true,
     options: [
       { id: 'A', name: '瞬时烈焰', pairLabel: 'FlameKindling → Flame', note: '火苗瞬间燃起', offIcon: FlameKindling, onIcon: Flame },
       { id: 'B', name: '闪电助推', pairLabel: 'Zap → Rocket', note: '清晰区别于持续功耗 SPL', offIcon: Zap, onIcon: Rocket },

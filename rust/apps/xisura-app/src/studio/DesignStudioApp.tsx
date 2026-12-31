@@ -19,19 +19,19 @@ import {
   type IconStyleOption,
   type VariantChoice,
 } from './iconCatalog';
-import { PANEL_DEMO_GROUPS } from './PanelDemos';
+import { PANEL_DEMO_GROUPS, FINALIZED_PANELS_SUMMARY } from './PanelDemos';
 
-const STORAGE_KEY = 'xisura.designStudio.choices.v2';
+const STORAGE_KEY = 'xisura.designStudio.choices.v3';
+
+export type DecisionChoice = VariantChoice | 'keep' | 'unsatisfied';
 
 interface SavedChoices {
-  panels: Record<string, VariantChoice>;
-  icons: Record<string, VariantChoice>;
+  panels: Record<string, DecisionChoice>;
+  icons: Record<string, DecisionChoice>;
 }
 
 const DEFAULT_LOCKED_CHOICES: SavedChoices = {
-  panels: {
-    'perf-sliders': 'B',
-  },
+  panels: {},
   icons: {
     home: 'C',
     performance: 'B',
@@ -53,6 +53,18 @@ const DEFAULT_LOCKED_CHOICES: SavedChoices = {
     'perf-clock': 'B',
     'perf-temp': 'A',
     'perf-spl': 'A',
+    gpu: 'B',
+    wifi: 'A',
+    bluetooth: 'B',
+    'fn-lock': 'B',
+    touchpad: 'A',
+    'lid-logo': 'A',
+    'strong-cooling': 'A',
+    'mic-mute': 'A',
+    'keep-awake': 'A',
+    'mux-discrete': 'A',
+    'strategy-quiet': 'B',
+    'ram-stick': 'B',
   },
 };
 
@@ -286,11 +298,10 @@ export function DesignStudioApp() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const [tab, setTab] = useState<'panels' | 'icons'>(() => (params.get('tab') === 'icons' ? 'icons' : 'panels'));
   const [activePanelId, setActivePanelId] = useState<string>(() => params.get('panel') ?? PANEL_DEMO_GROUPS[0].id);
-  const [panelFilter, setPanelFilter] = useState<'round2' | 'all'>('round2');
-  const [iconGroup, setIconGroup] = useState<'round2' | 'all' | IconGroupId>(() => {
+  const [iconGroup, setIconGroup] = useState<'round3' | 'all' | IconGroupId>(() => {
     const g = params.get('group');
     if (g === 'all' || g === 'nav' || g === 'modes' || g === 'quick' || g === 'muxStrategy' || g === 'hardware') return g;
-    return 'round2';
+    return 'round3';
   });
   const [search, setSearch] = useState('');
   const [globalOn, setGlobalOn] = useState(() => params.get('checked') === '1');
@@ -329,54 +340,71 @@ export function DesignStudioApp() {
   const panelCount = Object.keys(choices.panels).length;
   const iconCount = Object.keys(choices.icons).length;
   const activePanel = PANEL_DEMO_GROUPS.find((p) => p.id === activePanelId) ?? PANEL_DEMO_GROUPS[0];
-
-  const round2Panels = PANEL_DEMO_GROUPS.filter((p) => p.round2);
-  const visiblePanels = panelFilter === 'round2' ? round2Panels : PANEL_DEMO_GROUPS;
-  const round2IconsCount = ICON_CATALOG.filter((ic) => ic.round2).length;
+  const round3IconsCount = ICON_CATALOG.filter((ic) => ic.round3).length;
 
   const filteredIcons = useMemo(() => {
     const q = search.trim().toLowerCase();
     return ICON_CATALOG.filter((item) => {
-      if (iconGroup === 'round2' && !item.round2) return false;
-      if (iconGroup !== 'all' && iconGroup !== 'round2' && item.group !== iconGroup) return false;
+      if (iconGroup === 'round3' && !item.round3) return false;
+      if (iconGroup !== 'all' && iconGroup !== 'round3' && item.group !== iconGroup) return false;
       if (!q) return true;
       return item.label.toLowerCase().includes(q) || item.id.toLowerCase().includes(q);
     });
   }, [iconGroup, search]);
 
-  const pickPanel = (id: string, variant: VariantChoice) => {
+  const pickPanel = (id: string, variant: DecisionChoice) => {
     setChoices((prev) => ({ ...prev, panels: { ...prev.panels, [id]: variant } }));
   };
 
-  const pickIcon = (id: string, variant: VariantChoice) => {
+  const pickIcon = (id: string, variant: DecisionChoice) => {
     setChoices((prev) => ({ ...prev, icons: { ...prev.icons, [id]: variant } }));
   };
 
   const resetAll = () => {
-    setChoices({ panels: {}, icons: {} });
+    setChoices({
+      panels: {},
+      icons: { ...DEFAULT_LOCKED_CHOICES.icons },
+    });
+  };
+
+  const formatDecision = (d: DecisionChoice | undefined, infoName?: string, pair?: string) => {
+    if (!d) return '未选择';
+    if (d === 'keep') return '不修改（保持现状）';
+    if (d === 'unsatisfied') return '均不满意（需重新设计）';
+    return `${infoName ? `方案 ${d} · ${infoName}` : `样式 ${d}`}${pair ? ` (${pair})` : ''}`;
   };
 
   const exportMarkdown = useMemo(() => {
     const lines: string[] = [
-      '# XISURA 设计选择清单',
+      '# XISURA 设计选择清单（第 3 轮全板块）',
       '',
       `> 导出时间：${new Date().toLocaleString('zh-CN')}`,
-      `> 进度：板块 ${panelCount}/${PANEL_DEMO_GROUPS.length} · 图标 ${iconCount}/${ICON_CATALOG.length}`,
+      `> 进度：待定板块 ${panelCount}/${PANEL_DEMO_GROUPS.length} · 全部图标 ${iconCount}/${ICON_CATALOG.length}`,
       '',
-      '## 一、板块排版方案',
+      '## 一、已定案 / 保持现状板块（7 项，已从待选列表移除）',
     ];
+    for (const fp of FINALIZED_PANELS_SUMMARY) {
+      lines.push(`- **${fp.page} · ${fp.title}** (\`${fp.id}\`)：${fp.status} — ${fp.note}`);
+    }
+    lines.push('', '## 二、第 3 轮全板块选择结果（12 项）');
     for (const p of PANEL_DEMO_GROUPS) {
       const pick = choices.panels[p.id];
       const info = p.variants.find((v) => v.id === pick);
-      lines.push(`- **${p.page} · ${p.title}** (\`${p.id}\`)：${pick ? `方案 ${pick} · ${info?.name}` : '未选择'}`);
+      lines.push(`- **${p.page} · ${p.title}** (\`${p.id}\`)：${formatDecision(pick, info?.name)}`);
     }
-    lines.push('', '## 二、图标样式选择');
+    lines.push('', '## 三、全量图标选择结果（40 项）');
     for (const ic of ICON_CATALOG) {
       const pick = choices.icons[ic.id];
       const info = ic.options.find((o) => o.id === pick);
-      lines.push(`- **${ic.label}** (\`${ic.id}\`)：${pick ? `样式 ${pick} · ${info?.name} (${info?.pairLabel})` : '未选择'}`);
+      lines.push(
+        `- **${ic.label}** (\`${ic.id}\`)：${
+          pick === 'A' || pick === 'B' || pick === 'C'
+            ? `样式 ${pick} · ${info?.name} (${info?.pairLabel})`
+            : formatDecision(pick)
+        }`,
+      );
     }
-    lines.push('', '## 三、JSON 数据', '```json', JSON.stringify(choices, null, 2), '```');
+    lines.push('', '## 四、JSON 数据', '```json', JSON.stringify(choices, null, 2), '```');
     return lines.join('\n');
   }, [choices, panelCount, iconCount]);
 
@@ -464,25 +492,10 @@ export function DesignStudioApp() {
         {tab === 'panels' ? (
           <>
             <aside className="studio-nav">
-              <div style={{ display: 'flex', gap: 5, padding: '2px 6px 10px' }}>
-                <button
-                  type="button"
-                  className={`pick-btn ${panelFilter === 'round2' ? 'is-picked' : ''}`}
-                  style={{ flex: 1, height: 26, fontSize: 10.5 }}
-                  onClick={() => setPanelFilter('round2')}
-                >
-                  第 2 轮 ({round2Panels.length})
-                </button>
-                <button
-                  type="button"
-                  className={`pick-btn ${panelFilter === 'all' ? 'is-picked' : ''}`}
-                  style={{ flex: 1, height: 26, fontSize: 10.5 }}
-                  onClick={() => setPanelFilter('all')}
-                >
-                  全部 ({PANEL_DEMO_GROUPS.length})
-                </button>
+              <div style={{ padding: '2px 8px 8px', fontSize: 10.5, fontWeight: 640, color: 'var(--studio-muted)', letterSpacing: '0.03em' }}>
+                第 3 轮待选板块 ({PANEL_DEMO_GROUPS.length})
               </div>
-              {visiblePanels.map((g) => {
+              {PANEL_DEMO_GROUPS.map((g) => {
                 const picked = choices.panels[g.id];
                 const isAct = g.id === activePanelId;
                 return (
@@ -498,24 +511,64 @@ export function DesignStudioApp() {
                         {g.title}
                       </span>
                     </div>
-                    {picked ? <span className="studio-badge-ok" title={`已选方案 ${picked}`}>{picked}</span> : null}
+                    {picked === 'keep' ? (
+                      <span className="studio-badge-keep" title="不修改此板块">保持</span>
+                    ) : picked === 'unsatisfied' ? (
+                      <span className="studio-badge-redo" title="均不满意，需重新设计">重做</span>
+                    ) : picked ? (
+                      <span className="studio-badge-ok" title={`已选方案 ${picked}`}>{picked}</span>
+                    ) : null}
                   </button>
                 );
               })}
+
+              <div style={{ marginTop: 10, padding: '10px 8px 4px', borderTop: '1px solid var(--studio-hairline)', fontSize: 10.5, color: 'var(--studio-muted)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <strong style={{ fontSize: 10.5, color: 'var(--studio-fg)', opacity: 0.78 }}>已定案 / 保持现状 ({FINALIZED_PANELS_SUMMARY.length})</strong>
+                {FINALIZED_PANELS_SUMMARY.map((fp) => (
+                  <div key={fp.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 10 }}>
+                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fp.title}</span>
+                    <span style={{ opacity: 0.75, whiteSpace: 'nowrap' }}>{fp.status.startsWith('已定') ? fp.status.slice(5) : fp.status.startsWith('保持视觉') ? '动态化' : '保持'}</span>
+                  </div>
+                ))}
+              </div>
             </aside>
 
             <main className="studio-main">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 18, gap: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 18, gap: 16, flexWrap: 'wrap' }}>
                 <div>
                   <div style={{ fontSize: 11.5, color: 'var(--studio-accent)', fontWeight: 620, marginBottom: 2 }}>
-                    {activePanel.page}页面 · 交互对比
+                    {activePanel.page} · 第 3 轮全板块扩展
                   </div>
                   <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700 }}>{activePanel.title}</h1>
                   <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--studio-muted)' }}>{activePanel.summary}</p>
                 </div>
-                <span className="studio-badge-tag">
-                  {choices.panels[activePanel.id] ? `当前已选：方案 ${choices.panels[activePanel.id]}` : '尚未选定方案'}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={`pick-btn ${choices.panels[activePanel.id] === 'keep' ? 'is-keep' : ''}`}
+                    style={{ height: 30, padding: '0 13px' }}
+                    onClick={() => pickPanel(activePanel.id, 'keep')}
+                  >
+                    {choices.panels[activePanel.id] === 'keep' ? '✓ 已标记不修改' : '不修改此板块'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`pick-btn ${choices.panels[activePanel.id] === 'unsatisfied' ? 'is-unsatisfied' : ''}`}
+                    style={{ height: 30, padding: '0 13px' }}
+                    onClick={() => pickPanel(activePanel.id, 'unsatisfied')}
+                  >
+                    {choices.panels[activePanel.id] === 'unsatisfied' ? '✓ 已标记均不满意' : '均不满意'}
+                  </button>
+                  <span className="studio-badge-tag">
+                    {choices.panels[activePanel.id] === 'keep'
+                      ? '当前：不修改此板块'
+                      : choices.panels[activePanel.id] === 'unsatisfied'
+                      ? '当前：均不满意（待重做）'
+                      : choices.panels[activePanel.id]
+                      ? `当前已选：方案 ${choices.panels[activePanel.id]}`
+                      : '尚未选定'}
+                  </span>
+                </div>
               </div>
 
               <div className={activePanel.layout === 'stack' ? 'panel-grid-stack' : 'panel-grid-3'}>
@@ -550,11 +603,11 @@ export function DesignStudioApp() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 <button
                   type="button"
-                  className={`pick-btn ${iconGroup === 'round2' ? 'is-picked' : ''}`}
+                  className={`pick-btn ${iconGroup === 'round3' ? 'is-picked' : ''}`}
                   style={{ height: 30, padding: '0 12px' }}
-                  onClick={() => setIconGroup('round2')}
+                  onClick={() => setIconGroup('round3')}
                 >
-                  第 2 轮待选 {round2IconsCount}
+                  第 3 轮待选 {round3IconsCount}
                 </button>
                 <button
                   type="button"
@@ -635,13 +688,37 @@ export function DesignStudioApp() {
                 const picked = choices.icons[item.id];
                 return (
                   <div key={item.id} className="icon-row">
-                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <strong style={{ fontSize: 13.5 }}>{item.label}</strong>
-                        {picked && <span className="studio-badge-ok">{picked}</span>}
+                        {picked === 'keep' ? (
+                          <span className="studio-badge-keep">保持</span>
+                        ) : picked === 'unsatisfied' ? (
+                          <span className="studio-badge-redo">重做</span>
+                        ) : picked ? (
+                          <span className="studio-badge-ok">{picked}</span>
+                        ) : null}
                       </div>
                       <span style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>{item.id}</span>
                       <span style={{ fontSize: 10, color: 'var(--studio-muted)', opacity: 0.8 }}>{item.currentNote}</span>
+                      <div style={{ display: 'flex', gap: 4, marginTop: 2 }}>
+                        <button
+                          type="button"
+                          className={`pick-btn ${picked === 'keep' ? 'is-keep' : ''}`}
+                          style={{ height: 21, padding: '0 7px', fontSize: 9.5 }}
+                          onClick={() => pickIcon(item.id, 'keep')}
+                        >
+                          不修改
+                        </button>
+                        <button
+                          type="button"
+                          className={`pick-btn ${picked === 'unsatisfied' ? 'is-unsatisfied' : ''}`}
+                          style={{ height: 21, padding: '0 7px', fontSize: 9.5 }}
+                          onClick={() => pickIcon(item.id, 'unsatisfied')}
+                        >
+                          均不满意
+                        </button>
+                      </div>
                     </div>
 
                     {item.options.map((opt) => {

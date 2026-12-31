@@ -3450,3 +3450,49 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
     transition: none;
   }
 }
+
+/* ── Dynamic GPU MUX Signal Flow Animations (Preserves exact static geometry) ── */
+@keyframes gpuRouteDash {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes gpuRoutePortPulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+.gpu-route-flow {
+  stroke-dasharray: 18 30;
+  animation: gpuRouteDash 1.45s linear infinite;
+}
+
+.gpu-route-flow-sub {
+  stroke-dasharray: 14 34;
+  animation: gpuRouteDash 1.75s linear infinite;
+}
+
+.gpu-route-port-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gpuRoutePortPulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gpu-route-flow,
+  .gpu-route-flow-sub,
+  .gpu-route-port-pulse {
+    animation: none;
+  }
+}
