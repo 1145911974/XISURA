@@ -1,0 +1,10 @@
+id,sceneId,width,height,black32_pct,right_p95,right_p99,left_p999
+0,office_orbital_focus,1280,800,99.16,4.2,6.1,81.52
+1,office_constellation_flow,1280,800,99.83,4.6,10.5,44.68
+2,game_volumetric_cloud,1280,800,92.15,21.5,44.1,205.99
+3,game_facet_arena,1280,800,96.40,7.5,15.7,213.99
+4,turbo_digital_fault_planes,1280,800,97.53,12.1,18.7,71.48
+5,turbo_hex_pressure_cells,1280,800,96.87,9.6,20.1,147.29
+6,custom_preset_1_graphite_strata,1280,800,83.82,28.9,41.1,211.79
+7,custom_preset_2_liquid_jade,1280,800,82.01,20.6,38.0,219.37
+8,custom_preset_3_purple_filaments,1280,800,99.35,11.9,24.4,79.41
