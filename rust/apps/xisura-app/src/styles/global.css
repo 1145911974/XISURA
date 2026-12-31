@@ -3425,3 +3425,13 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
   background: rgba(15, 23, 42, 0.06) !important;
   color: #0F172A !important;
 }
+
+.tray-edit-row {
+  transition: background 0.14s ease, opacity 0.14s ease;
+}
+.tray-dark .tray-edit-row:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.10) !important;
+}
+.tray-light .tray-edit-row:not(:disabled):hover {
+  background: rgba(15, 23, 42, 0.08) !important;
+}

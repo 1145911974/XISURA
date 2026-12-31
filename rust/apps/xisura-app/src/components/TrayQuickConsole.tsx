@@ -9,8 +9,10 @@ import {
   ExternalLink,
   MonitorOff,
   Moon,
+  Plus,
   Settings,
   Sun,
+  X,
 } from 'lucide';
 import { bridge } from '../api/bridge';
 import {
@@ -22,7 +24,7 @@ import {
   type QuickSettingKey,
 } from '../types/contracts';
 import { KineticIcon, type KineticIconName } from './KineticIcon';
-import { QUICK_META } from './QuickMenuEditorModal';
+import { ALL_QUICK_KEYS, QUICK_META } from './QuickMenuEditorModal';
 
 const WAVE_LOGO_BY_MODE: Record<ControlModeId, string> = {
   office: './Brand/JiaolongCOffice-Home.svg',
@@ -66,6 +68,7 @@ const QUICK_KEYS_DEFAULT: QuickSettingKey[] = [
   'lidLogo',
 ];
 
+const TRAY_QUICK_STORAGE_KEY = 'xisura.trayQuickMenu.visible.v1';
 const QUICK_STORAGE_KEY = 'xisura.quickMenu.visible.v2';
 const THEME_STORAGE_KEY = 'xisura.trayConsole.theme';
 const RPM_MIN = 1800;
@@ -78,7 +81,9 @@ function catalogKey(mode: ControlModeId, slot: number): string {
 
 function loadQuickKeys(): QuickSettingKey[] {
   try {
-    const raw = window.localStorage.getItem(QUICK_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(TRAY_QUICK_STORAGE_KEY) ??
+      window.localStorage.getItem(QUICK_STORAGE_KEY);
     if (!raw) return QUICK_KEYS_DEFAULT;
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return QUICK_KEYS_DEFAULT;
@@ -100,10 +105,10 @@ function loadInitialLightTheme(): boolean {
   }
 }
 
-function loadInitialOverlay(): 'none' | 'modes' | 'presets' | 'strategies' {
+function loadInitialOverlay(): 'none' | 'modes' | 'presets' | 'strategies' | 'quick-edit' {
   try {
     const ov = new URLSearchParams(window.location.search).get('overlay');
-    if (ov === 'modes' || ov === 'presets' || ov === 'strategies') return ov;
+    if (ov === 'modes' || ov === 'presets' || ov === 'strategies' || ov === 'quick-edit') return ov;
   } catch {
     // ignore
   }
@@ -168,9 +173,15 @@ export function TrayQuickConsole() {
   const [boot, setBoot] = useState<BootstrapPayload | null>(null);
   const [lightTheme, setLightTheme] = useState<boolean>(loadInitialLightTheme);
   const [powerLabel, setPowerLabel] = useState<'能效' | '平衡' | '性能'>('平衡');
-  const [overlay, setOverlay] = useState<'none' | 'modes' | 'presets' | 'strategies'>(loadInitialOverlay);
+  const [overlay, setOverlay] = useState<'none' | 'modes' | 'presets' | 'strategies' | 'quick-edit'>(loadInitialOverlay);
   const [browsingMode, setBrowsingMode] = useState<ControlModeId>('office');
-  const [quickKeys] = useState<QuickSettingKey[]>(loadQuickKeys);
+  const [quickKeys, setQuickKeys] = useState<QuickSettingKey[]>(loadQuickKeys);
+  const [editDraft, setEditDraft] = useState<QuickSettingKey[]>(loadQuickKeys);
+  const [dragKey, setDragKey] = useState<QuickSettingKey | null>(null);
+  const [dropIdx, setDropIdx] = useState<number | null>(null);
+  const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
+  const grabOffsetRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+  const editGridRef = useRef<HTMLDivElement | null>(null);
 
   const [fanTab, setFanTab] = useState<'auto' | 'fixed' | 'curve' | 'strong'>(() => loadInitialFanTab() ?? 'auto');
   const [curveProfile, setCurveProfile] = useState<'quiet' | 'balanced' | 'aggressive'>('balanced');
@@ -1128,7 +1139,10 @@ export function TrayQuickConsole() {
             <button
               type="button"
               className="tray-flat-btn"
-              onClick={() => void bridge.openMainPage('home')}
+              onClick={() => {
+                setEditDraft(quickKeys);
+                setOverlay('quick-edit');
+              }}
               style={{ background: 'transparent', border: 'none', padding: '1px 4px', borderRadius: 5, color: fgMuted, fontSize: 10, cursor: 'default' }}
             >
               编辑
@@ -1176,6 +1190,31 @@ export function TrayQuickConsole() {
                 </button>
               );
             })}
+            {quickKeys.length < 6 && (
+              <button
+                type="button"
+                className="tray-flat-btn"
+                onClick={() => {
+                  setEditDraft(quickKeys);
+                  setOverlay('quick-edit');
+                }}
+                style={{
+                  borderRadius: 10,
+                  border: `1px dashed ${hairline}`,
+                  background: 'transparent',
+                  color: fgMuted,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 2,
+                  cursor: 'default',
+                }}
+              >
+                <MorphIcon icon={Plus} size={16} color={fgMuted} strokeWidth={1.9} reducedMotion="user" />
+                <span style={{ fontSize: 10 }}>添加</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1201,7 +1240,7 @@ export function TrayQuickConsole() {
       </div>
 
       {/* Flattened C++终版 Two-Step Selector Overlays */}
-      {overlay !== 'none' && (
+      {overlay !== 'none' && overlay !== 'quick-edit' && (
         <div
           onMouseDown={() => setOverlay('none')}
           style={{
@@ -1462,6 +1501,435 @@ export function TrayQuickConsole() {
           </div>
         </div>
       )}
+
+      {/* Full-Canvas Flat Shortcut Editor Sheet (368 × 496, zero box-in-box) */}
+      {overlay === 'quick-edit' && (() => {
+        const toggleDraftKey = (key: QuickSettingKey) => {
+          setEditDraft((prev) => {
+            if (prev.includes(key)) return prev.filter((k) => k !== key);
+            if (prev.length >= 6) return prev;
+            return [...prev, key];
+          });
+        };
+
+        const handleEditTileDown = (e: React.PointerEvent<HTMLDivElement>, key: QuickSettingKey, idx: number) => {
+          const tileRect = e.currentTarget.getBoundingClientRect();
+          const gridRect = editGridRef.current?.getBoundingClientRect();
+          if (!gridRect) return;
+          grabOffsetRef.current = { dx: e.clientX - tileRect.left, dy: e.clientY - tileRect.top };
+          setDragKey(key);
+          setDropIdx(idx);
+          setGhostPos({ x: tileRect.left - gridRect.left, y: tileRect.top - gridRect.top });
+          e.currentTarget.setPointerCapture(e.pointerId);
+        };
+
+        const handleEditGridMove = (e: React.PointerEvent<HTMLDivElement>) => {
+          if (!dragKey || !editGridRef.current) return;
+          const rect = editGridRef.current.getBoundingClientRect();
+          setGhostPos({
+            x: e.clientX - rect.left - grabOffsetRef.current.dx,
+            y: e.clientY - rect.top - grabOffsetRef.current.dy,
+          });
+          const relX = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
+          const relY = Math.max(0, Math.min(rect.height - 1, e.clientY - rect.top));
+          const col = Math.min(2, Math.floor((relX / rect.width) * 3));
+          const row = Math.min(1, Math.floor((relY / rect.height) * 2));
+          setDropIdx(Math.min(Math.max(0, editDraft.length - 1), row * 3 + col));
+        };
+
+        const handleEditGridUp = () => {
+          if (dragKey && dropIdx != null) {
+            setEditDraft((prev) => {
+              const from = prev.indexOf(dragKey);
+              if (from === -1 || from === dropIdx) return prev;
+              const next = [...prev];
+              const [moved] = next.splice(from, 1);
+              next.splice(dropIdx, 0, moved);
+              return next;
+            });
+          }
+          setDragKey(null);
+          setDropIdx(null);
+          setGhostPos(null);
+        };
+
+        const saveEdit = () => {
+          const next = editDraft.slice(0, 6);
+          setQuickKeys(next);
+          try {
+            window.localStorage.setItem(TRAY_QUICK_STORAGE_KEY, JSON.stringify(next));
+          } catch {
+            // ignore storage errors
+          }
+          setDragKey(null);
+          setDropIdx(null);
+          setGhostPos(null);
+          setOverlay('none');
+        };
+
+        const checkboxBorder = lightTheme ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.30)';
+
+        return (
+          <div
+            className="popover-animate"
+            role="dialog"
+            aria-label="编辑快捷控制"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 25,
+              background: bgPanel,
+              color: fgPrimary,
+              display: 'flex',
+              flexDirection: 'column',
+              padding: '12px 16px 14px',
+              boxSizing: 'border-box',
+              overflow: 'hidden',
+            }}
+          >
+            {/* Ambient subtle corner wash matching main sheet */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: `linear-gradient(135deg, rgba(${activeRgb}, ${lightTheme ? 0.10 : 0.16}) 0%, transparent 45%)`,
+                pointerEvents: 'none',
+              }}
+            />
+
+            <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              {/* Header (36px) */}
+              <div
+                style={{
+                  height: 36,
+                  flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  paddingBottom: 8,
+                  borderBottom: `1px solid ${hairline}`,
+                  boxSizing: 'border-box',
+                }}
+              >
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="tray-icon-btn"
+                    title="返回"
+                    onClick={() => setOverlay('none')}
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 6,
+                      border: 'none',
+                      background: 'transparent',
+                      color: fgPrimary,
+                      display: 'grid',
+                      placeItems: 'center',
+                      cursor: 'default',
+                      padding: 0,
+                    }}
+                  >
+                    <MorphIcon icon={ChevronLeft} size={16} color={fgPrimary} strokeWidth={2} reducedMotion="user" />
+                  </button>
+                  <span style={{ fontSize: 12.5, fontWeight: 650 }}>编辑快捷控制</span>
+                </div>
+
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <span className="tabular" style={{ fontSize: 10.5, color: fgMuted }}>
+                    {editDraft.length}/6
+                  </span>
+                  <button
+                    type="button"
+                    className="tray-flat-btn"
+                    onClick={() => setEditDraft(QUICK_KEYS_DEFAULT)}
+                    style={{
+                      height: 24,
+                      padding: '0 7px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: 'transparent',
+                      color: fgMuted,
+                      fontSize: 10.5,
+                      fontWeight: 540,
+                      cursor: 'default',
+                    }}
+                  >
+                    重置
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveEdit}
+                    style={{
+                      height: 24,
+                      padding: '0 11px',
+                      borderRadius: 7,
+                      border: 'none',
+                      background: lightTheme
+                        ? `linear-gradient(145deg, ${lAcc.hex} 0%, ${lAcc.deep} 100%)`
+                        : activeColor,
+                      color: '#FFFFFF',
+                      fontSize: 10.5,
+                      fontWeight: 620,
+                      cursor: 'default',
+                    }}
+                  >
+                    完成
+                  </button>
+                </div>
+              </div>
+
+              {/* Upper 3×2 Drag-to-Reorder Preview */}
+              <div
+                style={{
+                  flexShrink: 0,
+                  padding: '10px 0 12px',
+                  borderBottom: `1px solid ${hairline}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <span style={{ fontSize: 10, color: fgMuted }}>拖动排序 · 点击 × 移除（最多 6 项）</span>
+                <div
+                  ref={editGridRef}
+                  onPointerMove={handleEditGridMove}
+                  onPointerUp={handleEditGridUp}
+                  onPointerCancel={handleEditGridUp}
+                  style={{
+                    position: 'relative',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gridTemplateRows: 'repeat(2, 48px)',
+                    gap: 7,
+                    userSelect: 'none',
+                    touchAction: 'none',
+                  }}
+                >
+                  {Array.from({ length: 6 }).map((_, idx) => {
+                    const key = editDraft[idx];
+                    const isTarget = dragKey != null && dropIdx === idx;
+                    if (!key) {
+                      return (
+                        <div
+                          key={`empty-${idx}`}
+                          style={{
+                            borderRadius: 10,
+                            border: `1px dashed ${hairline}`,
+                            display: 'grid',
+                            placeItems: 'center',
+                            fontSize: 9.5,
+                            color: fgMuted,
+                            opacity: 0.72,
+                          }}
+                        >
+                          空位
+                        </div>
+                      );
+                    }
+                    const info = QUICK_META[key];
+                    const isDragging = dragKey === key;
+                    return (
+                      <div
+                        key={key}
+                        onPointerDown={(e) => handleEditTileDown(e, key, idx)}
+                        style={{
+                          position: 'relative',
+                          borderRadius: 10,
+                          border: isTarget
+                            ? `1.5px solid ${activeColor}`
+                            : lightTheme
+                            ? '1px solid rgba(15, 23, 42, 0.06)'
+                            : `1px solid rgba(${activeRgb}, 0.34)`,
+                          background: isDragging
+                            ? softOverlayRowBg
+                            : lightTheme
+                            ? `rgba(${activeRgb}, 0.10)`
+                            : `rgba(${activeRgb}, 0.20)`,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 2,
+                          cursor: 'default',
+                          opacity: isDragging ? 0.28 : 1,
+                          transition: 'border-color 0.12s ease, opacity 0.12s ease',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          title={`移除 ${info.label}`}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleDraftKey(key);
+                          }}
+                          style={{
+                            position: 'absolute',
+                            top: 3,
+                            right: 3,
+                            width: 15,
+                            height: 15,
+                            borderRadius: '50%',
+                            border: 'none',
+                            padding: 0,
+                            background: lightTheme ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.14)',
+                            color: fgPrimary,
+                            display: 'grid',
+                            placeItems: 'center',
+                            cursor: 'default',
+                          }}
+                        >
+                          <MorphIcon icon={X} size={9.5} color={fgPrimary} strokeWidth={2.4} reducedMotion="user" />
+                        </button>
+                        <KineticIcon
+                          name={info.icon}
+                          size={16}
+                          active
+                          colorOverride={lightTheme ? lAcc.deep : '#FFFFFF'}
+                        />
+                        <span style={{ fontSize: 10, fontWeight: 560, color: lightTheme ? fgPrimary : '#FFFFFF' }}>
+                          {info.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+
+                  {dragKey && ghostPos && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: ghostPos.x,
+                        top: ghostPos.y,
+                        width: 'calc((100% - 14px) / 3)',
+                        height: 48,
+                        borderRadius: 10,
+                        border: `1.5px solid ${activeColor}`,
+                        background: lightTheme
+                          ? `linear-gradient(145deg, ${lAcc.hex} 0%, ${lAcc.deep} 100%)`
+                          : `rgba(${activeRgb}, 0.42)`,
+                        boxShadow: lightTheme
+                          ? '0 10px 22px rgba(15, 23, 42, 0.22)'
+                          : '0 12px 26px rgba(0, 0, 0, 0.56)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 2,
+                        pointerEvents: 'none',
+                        zIndex: 10,
+                      }}
+                    >
+                      <KineticIcon name={QUICK_META[dragKey].icon} size={16} active colorOverride="#FFFFFF" />
+                      <span style={{ fontSize: 10, fontWeight: 600, color: '#FFFFFF' }}>
+                        {QUICK_META[dragKey].label}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Lower 2-Column Flat Checklist (All 13 items) */}
+              <div
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  paddingTop: 10,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 7,
+                }}
+              >
+                <span style={{ fontSize: 10, color: fgMuted, flexShrink: 0 }}>全部快捷项</span>
+                <div
+                  style={{
+                    flex: 1,
+                    minHeight: 0,
+                    overflowY: 'auto',
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: 5,
+                    alignContent: 'start',
+                  }}
+                >
+                  {ALL_QUICK_KEYS.map((key) => {
+                    const checked = editDraft.includes(key);
+                    const disabled = !checked && editDraft.length >= 6;
+                    const info = QUICK_META[key];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={checked}
+                        disabled={disabled}
+                        onClick={() => toggleDraftKey(key)}
+                        className="tray-edit-row"
+                        style={{
+                          height: 31,
+                          padding: '0 8px',
+                          borderRadius: 8,
+                          border: 'none',
+                          background: checked
+                            ? lightTheme
+                              ? `rgba(${activeRgb}, 0.10)`
+                              : `rgba(${activeRgb}, 0.18)`
+                            : softOverlayRowBg,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 7,
+                          textAlign: 'left',
+                          opacity: disabled ? 0.40 : 1,
+                          cursor: 'default',
+                          boxSizing: 'border-box',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 13,
+                            height: 13,
+                            borderRadius: 4,
+                            flexShrink: 0,
+                            border: `1.5px solid ${checked ? activeColor : checkboxBorder}`,
+                            background: checked ? activeColor : 'transparent',
+                            display: 'inline-grid',
+                            placeItems: 'center',
+                            color: '#FFFFFF',
+                            fontSize: 9,
+                            lineHeight: 1,
+                          }}
+                        >
+                          {checked ? '✓' : ''}
+                        </span>
+                        <KineticIcon
+                          name={info.icon}
+                          size={14.5}
+                          active={checked}
+                          colorOverride={checked ? (lightTheme ? lAcc.deep : '#FFFFFF') : iconInactiveColor}
+                        />
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: checked ? 600 : 500,
+                            color: checked ? fgPrimary : fgMuted,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {info.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
