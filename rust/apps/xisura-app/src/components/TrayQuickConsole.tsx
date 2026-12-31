@@ -110,15 +110,51 @@ function loadInitialOverlay(): 'none' | 'modes' | 'presets' | 'strategies' {
   return 'none';
 }
 
-function loadInitialFanTab(): 'auto' | 'fixed' | 'strong' | null {
+function loadInitialFanTab(): 'auto' | 'fixed' | 'curve' | 'strong' | null {
   try {
     const ft = new URLSearchParams(window.location.search).get('fanTab');
-    if (ft === 'auto' || ft === 'fixed' || ft === 'strong') return ft;
+    if (ft === 'auto' || ft === 'fixed' || ft === 'curve' || ft === 'strong') return ft;
   } catch {
     // ignore
   }
   return null;
 }
+
+const CURVE_PRESETS: Record<
+  'quiet' | 'balanced' | 'aggressive',
+  { label: string; points: Array<{ tempC: number; dutyPercent: number }> }
+> = {
+  quiet: {
+    label: '静音',
+    points: [
+      { tempC: 40, dutyPercent: 14 },
+      { tempC: 55, dutyPercent: 26 },
+      { tempC: 68, dutyPercent: 44 },
+      { tempC: 78, dutyPercent: 62 },
+      { tempC: 88, dutyPercent: 82 },
+    ],
+  },
+  balanced: {
+    label: '均衡',
+    points: [
+      { tempC: 40, dutyPercent: 22 },
+      { tempC: 55, dutyPercent: 36 },
+      { tempC: 68, dutyPercent: 54 },
+      { tempC: 78, dutyPercent: 72 },
+      { tempC: 88, dutyPercent: 92 },
+    ],
+  },
+  aggressive: {
+    label: '激进',
+    points: [
+      { tempC: 40, dutyPercent: 32 },
+      { tempC: 55, dutyPercent: 46 },
+      { tempC: 68, dutyPercent: 64 },
+      { tempC: 78, dutyPercent: 82 },
+      { tempC: 88, dutyPercent: 100 },
+    ],
+  },
+};
 
 /**
  * Compact Tray Quick Console (368 × 496):
@@ -136,7 +172,8 @@ export function TrayQuickConsole() {
   const [browsingMode, setBrowsingMode] = useState<ControlModeId>('office');
   const [quickKeys] = useState<QuickSettingKey[]>(loadQuickKeys);
 
-  const [fanTab, setFanTab] = useState<'auto' | 'fixed' | 'strong'>(() => loadInitialFanTab() ?? 'auto');
+  const [fanTab, setFanTab] = useState<'auto' | 'fixed' | 'curve' | 'strong'>(() => loadInitialFanTab() ?? 'auto');
+  const [curveProfile, setCurveProfile] = useState<'quiet' | 'balanced' | 'aggressive'>('balanced');
   const [autoCeilingEnabled, setAutoCeilingEnabled] = useState<boolean>(false);
   const [autoCeilingRpm, setAutoCeilingRpm] = useState<number>(4800);
   const [fixedRpm, setFixedRpm] = useState<number>(3200);
@@ -168,6 +205,8 @@ export function TrayQuickConsole() {
       setFanTab('strong');
     } else if (data.activeFanPlan?.mode === 'fixed') {
       setFanTab('fixed');
+    } else if (data.activeFanPlan?.mode === 'curve') {
+      setFanTab('curve');
     } else {
       setFanTab('auto');
     }
@@ -402,6 +441,30 @@ export function TrayQuickConsole() {
     );
     void bridge.applyFanPlan(plan);
     flashFanFeedback(`已设 ${rpm}`);
+  };
+
+  const applyFanCurve = (profile: 'quiet' | 'balanced' | 'aggressive') => {
+    const preset = CURVE_PRESETS[profile];
+    const plan: FanPlan = {
+      ...baseFanPlan(),
+      mode: 'curve',
+      cpuCurve: preset.points,
+      gpuCurve: preset.points,
+    };
+    setFanTab('curve');
+    setCurveProfile(profile);
+    setBoot((prev) =>
+      prev
+        ? {
+            ...prev,
+            strongCoolingActive: false,
+            activeFanPlan: plan,
+            quickSettings: { values: { ...prev.quickSettings.values, strongCooling: false } },
+          }
+        : prev,
+    );
+    void bridge.applyFanPlan(plan);
+    flashFanFeedback(`曲线 · ${preset.label}`);
   };
 
   const toggleStrongCooling = (enabled: boolean) => {
@@ -783,9 +846,9 @@ export function TrayQuickConsole() {
             gap: 9,
           }}
         >
-          {/* Row 1: Icon + label + inline borderless tabs + curve link */}
+          {/* Row 1: Icon + 4 symmetrical inline borderless tabs + edit link */}
           <div style={{ height: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
               <KineticIcon
                 name="strong-cooling"
                 size={14}
@@ -799,7 +862,7 @@ export function TrayQuickConsole() {
                 onClick={() => applyFanAuto(autoCeilingEnabled, autoCeilingRpm)}
                 style={{
                   height: 22,
-                  padding: '0 8px',
+                  padding: '0 7px',
                   borderRadius: 6,
                   border: 'none',
                   fontSize: 10.5,
@@ -808,7 +871,7 @@ export function TrayQuickConsole() {
                   fontWeight: fanTab === 'auto' ? 620 : 520,
                 }}
               >
-                EC 自动
+                自动
               </button>
               <button
                 type="button"
@@ -816,7 +879,7 @@ export function TrayQuickConsole() {
                 onClick={() => setFanTab('fixed')}
                 style={{
                   height: 22,
-                  padding: '0 8px',
+                  padding: '0 7px',
                   borderRadius: 6,
                   border: 'none',
                   fontSize: 10.5,
@@ -829,11 +892,28 @@ export function TrayQuickConsole() {
               </button>
               <button
                 type="button"
+                className={`tray-seg-btn ${fanTab === 'curve' ? 'is-active' : ''}`}
+                onClick={() => applyFanCurve(curveProfile)}
+                style={{
+                  height: 22,
+                  padding: '0 7px',
+                  borderRadius: 6,
+                  border: 'none',
+                  fontSize: 10.5,
+                  background: fanTab === 'curve' ? `rgba(${activeRgb}, ${lightTheme ? 0.14 : 0.24})` : 'transparent',
+                  color: fanTab === 'curve' ? (lightTheme ? lAcc.deep : '#FFFFFF') : fgMuted,
+                  fontWeight: fanTab === 'curve' ? 620 : 520,
+                }}
+              >
+                曲线
+              </button>
+              <button
+                type="button"
                 className={`tray-seg-btn ${fanTab === 'strong' || boot.strongCoolingActive ? 'is-active' : ''}`}
                 onClick={() => toggleStrongCooling(!boot.strongCoolingActive)}
                 style={{
                   height: 22,
-                  padding: '0 8px',
+                  padding: '0 7px',
                   borderRadius: 6,
                   border: 'none',
                   fontSize: 10.5,
@@ -868,9 +948,10 @@ export function TrayQuickConsole() {
                 fontSize: 10,
                 cursor: 'default',
                 whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}
             >
-              曲线 →
+              编辑 →
             </button>
           </div>
 
@@ -984,29 +1065,77 @@ export function TrayQuickConsole() {
               </>
             )}
 
+            {fanTab === 'curve' && (() => {
+              const pts = CURVE_PRESETS[curveProfile].points;
+              const W = 92;
+              const H = 20;
+              const coords = pts.map((p) => {
+                const x = ((p.tempC - 30) / 70) * W;
+                const y = H - 2 - (p.dutyPercent / 100) * (H - 4);
+                return { x, y };
+              });
+              const line = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+              const area = `M ${coords[0].x.toFixed(1)},${H} L ${coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' L ')} L ${coords[coords.length - 1].x.toFixed(1)},${H} Z`;
+              return (
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" style={{ flexShrink: 0, overflow: 'visible' }}>
+                    <defs>
+                      <linearGradient id="trayCurveFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={activeColor} stopOpacity={lightTheme ? '0.28' : '0.32'} />
+                        <stop offset="100%" stopColor={activeColor} stopOpacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    <path d={area} fill="url(#trayCurveFill)" />
+                    <polyline
+                      points={line}
+                      fill="none"
+                      stroke={activeColor}
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    {coords.map((c, idx) => (
+                      <circle key={idx} cx={c.x} cy={c.y} r="1.9" fill={activeColor} />
+                    ))}
+                  </svg>
+
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    {(['quiet', 'balanced', 'aggressive'] as const).map((pid) => {
+                      const active = curveProfile === pid;
+                      return (
+                        <button
+                          key={pid}
+                          type="button"
+                          className={`tray-seg-btn ${active ? 'is-active' : ''}`}
+                          onClick={() => applyFanCurve(pid)}
+                          style={{
+                            height: 20,
+                            padding: '0 8px',
+                            borderRadius: 6,
+                            border: 'none',
+                            fontSize: 10,
+                            background: active ? `rgba(${activeRgb}, ${lightTheme ? 0.14 : 0.24})` : 'transparent',
+                            color: active ? (lightTheme ? lAcc.deep : '#FFFFFF') : fgMuted,
+                            fontWeight: active ? 620 : 520,
+                          }}
+                        >
+                          {CURVE_PRESETS[pid].label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
             {fanTab === 'strong' && (
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontSize: 11, fontWeight: 560, color: strongHex }}>
-                  {boot.strongCoolingActive ? '双风扇全速散热中 · 不改性能模式' : '强冷待命 · 点击右侧立即全速'}
+                  双风扇全速散热运行中 · 不改变性能模式
                 </span>
-                <button
-                  type="button"
-                  onClick={() => toggleStrongCooling(!boot.strongCoolingActive)}
-                  style={{
-                    height: 22,
-                    padding: '0 9px',
-                    borderRadius: 6,
-                    border: 'none',
-                    background: boot.strongCoolingActive ? strongHex : `rgba(${strongRgb}, 0.16)`,
-                    color: boot.strongCoolingActive ? '#FFFFFF' : strongHex,
-                    fontSize: 10,
-                    fontWeight: 600,
-                    cursor: 'default',
-                    flexShrink: 0,
-                  }}
-                >
-                  {boot.strongCoolingActive ? '关闭强冷' : '开启强冷'}
-                </button>
+                <span className="tabular" style={{ fontSize: 10.5, fontWeight: 620, color: strongHex, flexShrink: 0 }}>
+                  {t.cpuFanRpm ?? 5200} RPM
+                </span>
               </div>
             )}
           </div>

@@ -11,10 +11,8 @@ import {
   Gamepad,
   Gamepad2,
   Gauge,
-  Gem,
   Gpu,
   HardDrive,
-  Hexagon,
   House,
   HousePlug,
   Keyboard,
@@ -43,6 +41,8 @@ import {
   SlidersHorizontal,
   Snowflake,
   Sparkles,
+  SquareDot,
+  SquareSparkles,
   Sun,
   SunMedium,
   Thermometer,
@@ -304,7 +304,7 @@ export function KineticIcon({
       iconNode = active ? Touchpad : TouchpadOff;
       break;
     case 'lid-logo':
-      iconNode = active ? Gem : Hexagon;
+      iconNode = active ? SquareSparkles : SquareDot;
       break;
     case 'strong-cooling':
       iconNode = active ? Snowflake : Fan;
