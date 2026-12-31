@@ -29,7 +29,7 @@ import {
   type ControlVariantId,
 } from './ControlDemos';
 
-const STORAGE_KEY = 'xisura.designStudio.choices.v6';
+const STORAGE_KEY = 'xisura.designStudio.choices.v7';
 
 export type DecisionChoice = ControlVariantId | 'keep' | 'unsatisfied';
 
@@ -40,7 +40,17 @@ interface SavedChoices {
 }
 
 const DEFAULT_LOCKED_CHOICES: SavedChoices = {
-  controls: {},
+  controls: {
+    'slider-styles': 'D',
+    'freq-offset-control': 'A',
+    'numeric-stepper': 'C',
+    'temp-power-limits': 'A',
+    'rpm-target-control': 'keep',
+    'auto-threshold-tuning': 'B',
+    'lighting-numeric-control': 'keep',
+    'toggle-segmented-controls': 'keep',
+    'preset-slot-actions': 'keep',
+  },
   panels: {
     'home-sys-cards': 'keep',
     'perf-boundary': 'keep',
@@ -93,8 +103,15 @@ const DEFAULT_LOCKED_CHOICES: SavedChoices = {
     'mode-turbo-quiet': 'keep',
     'win-lock': 'keep',
     'perf-sppt': 'C',
+    'auto-schedule': 'C',
+    'mux-hybrid': 'C',
+    lighting: 'keep',
   },
 };
+
+function fpNode(node: IconNode, special?: string): string {
+  return special ? `special:${special}` : JSON.stringify(node);
+}
 
 function loadChoices(): SavedChoices {
   try {
@@ -414,16 +431,16 @@ export function DesignStudioApp() {
   const [tab, setTab] = useState<'controls' | 'panels' | 'icons' | 'compare'>(() => {
     const t = params.get('tab');
     if (t === 'panels' || t === 'compare' || t === 'icons' || t === 'controls') return t;
-    return 'controls';
+    return 'icons';
   });
   const [activeControlId, setActiveControlId] = useState<string>(
     () => params.get('control') ?? CONTROL_DEMO_GROUPS[0].id,
   );
   const [activePanelId, setActivePanelId] = useState<string>(() => params.get('panel') ?? 'gpu-overview');
-  const [iconGroup, setIconGroup] = useState<'round5' | 'replaced' | 'all' | IconGroupId>(() => {
+  const [iconGroup, setIconGroup] = useState<'conflicts' | 'round7' | 'all' | IconGroupId>(() => {
     const g = params.get('group');
-    if (g === 'all' || g === 'replaced' || g === 'nav' || g === 'modes' || g === 'quick' || g === 'muxStrategy' || g === 'hardware') return g;
-    return 'round5';
+    if (g === 'all' || g === 'round7' || g === 'conflicts' || g === 'nav' || g === 'modes' || g === 'quick' || g === 'muxStrategy' || g === 'hardware') return g;
+    return 'conflicts';
   });
   const [search, setSearch] = useState('');
   const [globalOn, setGlobalOn] = useState(() => params.get('checked') === '1');
@@ -464,25 +481,72 @@ export function DesignStudioApp() {
   const iconCount = Object.keys(choices.icons).length;
   const activeControl = CONTROL_DEMO_GROUPS.find((c) => c.id === activeControlId) ?? CONTROL_DEMO_GROUPS[0];
   const activePanel = PANEL_DEMO_GROUPS.find((p) => p.id === activePanelId) ?? PANEL_DEMO_GROUPS[0];
-  const round5IconsCount = ICON_CATALOG.filter((ic) => ic.round5).length;
-  const replacedIconsCount = ICON_CATALOG.filter((ic) => {
-    const p = choices.icons[ic.id];
-    return p === 'A' || p === 'B' || p === 'C';
-  }).length;
+  const round7IconsCount = ICON_CATALOG.filter((ic) => ic.round7).length;
+
+  // Global live collision audit engine across all 40 icons
+  const collisionAudit = useMemo(() => {
+    const onMap = new Map<string, Array<{ id: string; label: string }>>();
+    const offMap = new Map<string, Array<{ id: string; label: string }>>();
+    const selectedOnById = new Map<string, string>();
+    const selectedOffById = new Map<string, string>();
+
+    for (const item of ICON_CATALOG) {
+      const pick = choices.icons[item.id];
+      const opt = item.options.find((o) => o.id === pick);
+      const offFp = opt ? fpNode(opt.offIcon, opt.special) : fpNode(item.currentOff, item.currentSpecial);
+      const onFp = opt ? fpNode(opt.onIcon, opt.special) : fpNode(item.currentOn, item.currentSpecial);
+      selectedOffById.set(item.id, offFp);
+      selectedOnById.set(item.id, onFp);
+      (onMap.get(onFp) ?? onMap.set(onFp, []).get(onFp)!).push({ id: item.id, label: item.label });
+      (offMap.get(offFp) ?? offMap.set(offFp, []).get(offFp)!).push({ id: item.id, label: item.label });
+    }
+
+    const onCollisions: Record<string, string[]> = {};
+    const offCollisions: Record<string, string[]> = {};
+    let onPairCount = 0;
+    let offPairCount = 0;
+
+    for (const list of onMap.values()) {
+      if (list.length > 1) {
+        onPairCount += 1;
+        for (const it of list) {
+          onCollisions[it.id] = list.filter((o) => o.id !== it.id).map((o) => o.label);
+        }
+      }
+    }
+    for (const list of offMap.values()) {
+      if (list.length > 1) {
+        offPairCount += 1;
+        for (const it of list) {
+          offCollisions[it.id] = list.filter((o) => o.id !== it.id).map((o) => o.label);
+        }
+      }
+    }
+
+    const conflictIds = new Set<string>([
+      ...Object.keys(onCollisions),
+      ...Object.keys(offCollisions),
+    ]);
+
+    const optionTakenBy = (iconId: string, opt: IconStyleOption): string[] => {
+      const fp = fpNode(opt.onIcon, opt.special);
+      const owners = onMap.get(fp) ?? [];
+      return owners.filter((o) => o.id !== iconId).map((o) => o.label);
+    };
+
+    return { onCollisions, offCollisions, onPairCount, offPairCount, conflictIds, optionTakenBy };
+  }, [choices.icons]);
 
   const filteredIcons = useMemo(() => {
     const q = search.trim().toLowerCase();
     return ICON_CATALOG.filter((item) => {
-      if (iconGroup === 'round5' && !item.round5) return false;
-      if (iconGroup === 'replaced') {
-        const p = choices.icons[item.id];
-        if (p !== 'A' && p !== 'B' && p !== 'C') return false;
-      }
-      if (iconGroup !== 'all' && iconGroup !== 'round5' && iconGroup !== 'replaced' && item.group !== iconGroup) return false;
+      if (iconGroup === 'conflicts' && !collisionAudit.conflictIds.has(item.id) && !item.round7) return false;
+      if (iconGroup === 'round7' && !item.round7) return false;
+      if (iconGroup !== 'all' && iconGroup !== 'conflicts' && iconGroup !== 'round7' && item.group !== iconGroup) return false;
       if (!q) return true;
       return item.label.toLowerCase().includes(q) || item.id.toLowerCase().includes(q);
     });
-  }, [iconGroup, search, choices.icons]);
+  }, [iconGroup, search, collisionAudit.conflictIds]);
 
   const pickControl = (id: string, variant: DecisionChoice) => {
     setChoices((prev) => ({ ...prev, controls: { ...prev.controls, [id]: variant } }));
@@ -541,7 +605,7 @@ export function DesignStudioApp() {
       const info = ic.options.find((o) => o.id === pick);
       lines.push(
         `- **${ic.label}** (\`${ic.id}\`)：${
-          pick === 'A' || pick === 'B' || pick === 'C'
+          pick === 'A' || pick === 'B' || pick === 'C' || pick === 'D' || pick === 'E' || pick === 'F'
             ? `样式 ${pick} · ${info?.name} (${info?.pairLabel})`
             : formatDecision(pick)
         }`,
@@ -571,7 +635,7 @@ export function DesignStudioApp() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'xisura-design-choices-r6.json';
+    a.download = 'xisura-design-choices-r7.json';
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -913,13 +977,13 @@ export function DesignStudioApp() {
         {tab === 'icons' && (
           <main className="studio-main" style={{ width: '100%' }}>
             {/* Icon Toolbar */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                <button type="button" className={`pick-btn ${iconGroup === 'round5' ? 'is-picked' : ''}`} style={{ height: 30, padding: '0 12px' }} onClick={() => setIconGroup('round5')}>
-                  第 5 轮待选 {round5IconsCount}
+                <button type="button" className={`pick-btn ${iconGroup === 'conflicts' ? 'is-picked' : ''}`} style={{ height: 30, padding: '0 12px' }} onClick={() => setIconGroup('conflicts')}>
+                  冲突待去重 {collisionAudit.conflictIds.size}
                 </button>
-                <button type="button" className={`pick-btn ${iconGroup === 'replaced' ? 'is-picked' : ''}`} style={{ height: 30, padding: '0 12px' }} onClick={() => setIconGroup('replaced')}>
-                  已更换 {replacedIconsCount}
+                <button type="button" className={`pick-btn ${iconGroup === 'round7' ? 'is-picked' : ''}`} style={{ height: 30, padding: '0 12px' }} onClick={() => setIconGroup('round7')}>
+                  6 样式扩充 {round7IconsCount}
                 </button>
                 <button type="button" className={`pick-btn ${iconGroup === 'all' ? 'is-picked' : ''}`} style={{ height: 30, padding: '0 12px' }} onClick={() => setIconGroup('all')}>
                   全部 {ICON_CATALOG.length}
@@ -979,21 +1043,39 @@ export function DesignStudioApp() {
               </div>
             </div>
 
-            <div style={{ fontSize: 11.5, color: 'var(--studio-muted)', marginBottom: 12 }}>
-              每行左侧新增 <strong style={{ color: 'var(--studio-fg)' }}>当前 → 更换后</strong> 实时双框对比（点击双框同步切换未启用/已启用动画），右侧三列为新候选样式。
+            {/* Live Global Collision Audit Banner */}
+            <div className={`conflict-banner ${collisionAudit.conflictIds.size > 0 ? 'has-issues' : 'is-clean'}`}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: 13 }}>
+                  {collisionAudit.conflictIds.size > 0
+                    ? `⚠ 实时冲突检测：发现 ${collisionAudit.onPairCount} 组启用态撞车 · ${collisionAudit.offPairCount} 组关闭态复用`
+                    : '✓ 实时冲突检测：全量 40 枚图标零重复！'}
+                </strong>
+                {collisionAudit.conflictIds.size > 0 && (
+                  <span style={{ fontSize: 11.5, color: 'var(--studio-muted)' }}>
+                    共 {collisionAudit.conflictIds.size} 枚图标存在重复，已为你扩充至 6 套样式（A–F），重新选定即可实时消除红/黄提示
+                  </span>
+                )}
+              </div>
+              <span className="tabular" style={{ fontSize: 11, fontWeight: 620, color: collisionAudit.conflictIds.size > 0 ? '#fda4af' : '#34d399' }}>
+                ON 撞车 {collisionAudit.onPairCount} · OFF 复用 {collisionAudit.offPairCount}
+              </span>
             </div>
 
             {/* Icon Rows */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {filteredIcons.map((item) => {
                 const picked = choices.icons[item.id];
                 const cmpKey = `cmp-${item.id}`;
                 const cmpOn = localToggle[cmpKey] ?? globalOn;
                 const chosenOpt = item.options.find((o) => o.id === picked);
+                const onCols = collisionAudit.onCollisions[item.id] ?? [];
+                const offCols = collisionAudit.offCollisions[item.id] ?? [];
+                const hasRowConflict = onCols.length > 0 || offCols.length > 0;
                 const glyphBaseColor = lightTheme ? (cmpOn ? '#ffffff' : '#334155') : cmpOn ? '#ffffff' : 'rgba(241,245,249,0.8)';
                 return (
-                  <div key={item.id} className="icon-row" style={{ gridTemplateColumns: '214px repeat(3, minmax(0, 1fr))' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 5 }}>
+                  <div key={item.id} className={`icon-row ${hasRowConflict ? 'has-row-conflict' : ''}`}>
+                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <strong style={{ fontSize: 13.5 }}>{item.label}</strong>
                         {picked === 'keep' ? (
@@ -1003,7 +1085,22 @@ export function DesignStudioApp() {
                         ) : picked ? (
                           <span className="studio-badge-ok">{picked}</span>
                         ) : null}
+                        {item.round7 && (
+                          <span className="studio-badge-tag" style={{ fontSize: 9.5 }}>{item.options.length} 套</span>
+                        )}
                       </div>
+
+                      {/* Real-time collision tags */}
+                      {onCols.length > 0 && (
+                        <span className="conflict-pill is-on" style={{ width: 'fit-content' }}>
+                          ⚠ 启用态撞车：{onCols.join('、')}
+                        </span>
+                      )}
+                      {offCols.length > 0 && (
+                        <span className="conflict-pill is-off" style={{ width: 'fit-content' }}>
+                          ⚠ 关闭态复用：{offCols.join('、')}
+                        </span>
+                      )}
 
                       {/* Live Current -> After Preview Pair */}
                       <button
@@ -1049,54 +1146,63 @@ export function DesignStudioApp() {
                       </div>
                     </div>
 
-                    {item.options.map((opt) => {
-                      const tKey = `${item.id}-${opt.id}`;
-                      const isOn = localToggle[tKey] ?? globalOn;
-                      const isPicked = picked === opt.id;
-                      const glyphColor = lightTheme ? (isOn ? '#ffffff' : '#334155') : isOn ? '#ffffff' : 'rgba(241,245,249,0.8)';
-                      const staticOffColor = lightTheme ? '#64748b' : 'rgba(226,232,240,0.58)';
-                      return (
-                        <div key={opt.id} className={`icon-option-card ${isPicked ? 'is-picked' : ''}`}>
-                          <button
-                            type="button"
-                            className={`icon-preview-well ${isOn ? 'is-on' : ''}`}
-                            title="点击切换 未勾选 / 已勾选 播放过渡动画"
-                            onClick={() => setLocalToggle((prev) => ({ ...prev, [tKey]: !isOn }))}
-                          >
-                            <StudioIconGlyph opt={opt} checked={isOn} size={26} color={glyphColor} />
-                          </button>
+                    <div className="icon-options-grid">
+                      {item.options.map((opt) => {
+                        const tKey = `${item.id}-${opt.id}`;
+                        const isOn = localToggle[tKey] ?? globalOn;
+                        const isPicked = picked === opt.id;
+                        const takenBy = collisionAudit.optionTakenBy(item.id, opt);
+                        const glyphColor = lightTheme ? (isOn ? '#ffffff' : '#334155') : isOn ? '#ffffff' : 'rgba(241,245,249,0.8)';
+                        const staticOffColor = lightTheme ? '#64748b' : 'rgba(226,232,240,0.58)';
+                        return (
+                          <div key={opt.id} className={`icon-option-card ${isPicked ? 'is-picked' : ''} ${takenBy.length > 0 ? 'has-conflict' : ''}`}>
+                            <button
+                              type="button"
+                              className={`icon-preview-well ${isOn ? 'is-on' : ''}`}
+                              title="点击切换 未勾选 / 已勾选 播放过渡动画"
+                              onClick={() => setLocalToggle((prev) => ({ ...prev, [tKey]: !isOn }))}
+                            >
+                              <StudioIconGlyph opt={opt} checked={isOn} size={26} color={glyphColor} />
+                            </button>
 
-                          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                              <strong style={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                样式 {opt.id} · {opt.name}
-                              </strong>
-                              <button
-                                type="button"
-                                className={`pick-btn ${isPicked ? 'is-picked' : ''}`}
-                                style={{ height: 22, padding: '0 9px', fontSize: 10.5 }}
-                                onClick={() => pickIcon(item.id, opt.id)}
-                              >
-                                {isPicked ? '已选' : '选定'}
-                              </button>
-                            </div>
-                            <span style={{ fontSize: 10.5, color: 'var(--studio-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {opt.note}
-                            </span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span className="icon-pair-chip">
-                                <StudioIconGlyph opt={opt} checked={false} size={12} color={staticOffColor} />
-                                <span>→</span>
-                                <StudioIconGlyph opt={opt} checked={true} size={12} color={accent.hex} />
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                                <strong style={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  样式 {opt.id} · {opt.name}
+                                </strong>
+                                <button
+                                  type="button"
+                                  className={`pick-btn ${isPicked ? 'is-picked' : ''}`}
+                                  style={{ height: 22, padding: '0 9px', fontSize: 10.5 }}
+                                  onClick={() => pickIcon(item.id, opt.id)}
+                                >
+                                  {isPicked ? '已选' : '选定'}
+                                </button>
+                              </div>
+                              <span style={{ fontSize: 10.5, color: 'var(--studio-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {opt.note}
                               </span>
-                              <span style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>
-                                {isOn ? '当前：已勾选' : '当前：未勾选'}
-                              </span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span className="icon-pair-chip">
+                                  <StudioIconGlyph opt={opt} checked={false} size={12} color={staticOffColor} />
+                                  <span>→</span>
+                                  <StudioIconGlyph opt={opt} checked={true} size={12} color={accent.hex} />
+                                </span>
+                                {takenBy.length > 0 ? (
+                                  <span className="conflict-pill is-on" style={{ fontSize: 9 }}>
+                                    已被「{takenBy[0]}」使用
+                                  </span>
+                                ) : (
+                                  <span style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>
+                                    {isOn ? '当前：已勾选' : '当前：未勾选'}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
                 );
               })}

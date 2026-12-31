@@ -364,9 +364,18 @@ textarea {
   border: 1px solid var(--studio-border);
   padding: 14px 16px;
   display: grid;
-  grid-template-columns: 168px repeat(3, minmax(0, 1fr));
+  grid-template-columns: 224px 1fr;
   gap: 14px;
-  align-items: stretch;
+  align-items: start;
+}
+.icon-row.has-row-conflict {
+  border-color: rgba(244, 63, 94, 0.45);
+  box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.14);
+}
+.icon-options-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .icon-option-card {
@@ -385,6 +394,53 @@ textarea {
 .icon-option-card.is-picked {
   background: rgba(var(--studio-accent-rgb), 0.14);
   border-color: var(--studio-accent);
+}
+.icon-option-card.has-conflict:not(.is-picked) {
+  border-style: dashed;
+  border-color: rgba(244, 63, 94, 0.48);
+}
+.icon-option-card.has-conflict.is-picked {
+  border-color: #fb7185;
+  background: rgba(244, 63, 94, 0.12);
+}
+.conflict-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 620;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.conflict-pill.is-on {
+  background: rgba(244, 63, 94, 0.2);
+  border: 1px solid rgba(244, 63, 94, 0.48);
+  color: #fda4af;
+}
+.conflict-pill.is-off {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+}
+.conflict-banner {
+  border-radius: 12px;
+  padding: 11px 16px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.conflict-banner.has-issues {
+  background: rgba(244, 63, 94, 0.12);
+  border: 1px solid rgba(244, 63, 94, 0.42);
+}
+.conflict-banner.is-clean {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.42);
 }
 
 .icon-preview-well {
@@ -609,6 +665,9 @@ textarea {
     grid-template-columns: 1fr;
   }
   .icon-row {
+    grid-template-columns: 1fr;
+  }
+  .icon-options-grid {
     grid-template-columns: 1fr;
   }
   .compare-banner,
