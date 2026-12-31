@@ -26,14 +26,16 @@ interface ProSliderProps {
   formatBoxValue?: (v: number) => string;
   showCurrentAbove?: boolean;
   disabled?: boolean;
+  accentFill?: string;
   help?: HelpSpec;
   onChange: (next: number) => void;
 }
 
 /**
- * 1:1 PerformanceParameterRowV2 + PerformanceTuningRailV2:
- * - variant="row-v2": exact 102px height, 5-column layout (56 | 157 | 1fr | 98 | trailingWidth)
- * - compact: stacked head + stepper + tuning rail for narrow GPU / Fan columns
+ * Unified Liquid Capsule Slider (图二 Style):
+ * - Full-pill dark translucent track with crisp-edge left-to-right gradient fill
+ * - Left bold label + right bold tabular readout directly inside the capsule
+ * - Native smooth drag, keyboard, and mouse-wheel stepping (zero non-native cursors)
  */
 export function ProSlider({
   label,
@@ -51,8 +53,8 @@ export function ProSlider({
   trailingWidth = 52,
   formatValue,
   formatBoxValue,
-  showCurrentAbove = true,
   disabled = false,
+  accentFill,
   help,
   onChange,
 }: ProSliderProps) {
@@ -79,69 +81,67 @@ export function ProSlider({
     onChange(clamp(value + (e.deltaY < 0 ? step : -step)));
   };
 
-  const renderRail = (withTopLabel: boolean, labelSize = 14) => (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', opacity: disabled ? 0.48 : 1 }}>
-      {withTopLabel && (
-        <div style={{ position: 'relative', height: 22, pointerEvents: 'none' }}>
+  const renderCapsule = (height: number, fontSize: number, showScale: boolean, scaleSize = 11.5) => (
+    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 4 }}>
+      <div
+        className={`liquid-capsule-slider ${disabled ? 'is-disabled' : ''}`}
+        style={{ height }}
+        onWheel={handleWheel}
+      >
+        <div
+          className="liquid-capsule-fill"
+          style={{
+            width: `${pct}%`,
+            ...(accentFill ? { background: accentFill } : {}),
+          }}
+        />
+        {recPct != null && (
           <span
-            className="tabular"
-            style={{
-              position: 'absolute',
-              left: `${pct}%`,
-              transform: pct < 12 ? 'translateX(0)' : pct > 88 ? 'translateX(-100%)' : 'translateX(-50%)',
-              bottom: 2,
-              fontSize: 15,
-              fontWeight: 600,
-              color: '#F8FBFF',
-              whiteSpace: 'nowrap',
-            }}
-          >
+            className={`liquid-capsule-rec ${isRecMatch ? 'matched' : ''}`}
+            style={{ left: `${recPct}%` }}
+            title={`推荐值：${recommended}${unit}`}
+          />
+        )}
+        <div className="liquid-capsule-content" style={{ fontSize }}>
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {label}
+          </span>
+          <span className="tabular" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
             {display}
           </span>
         </div>
-      )}
-
-      <div style={{ position: 'relative', height: 20, display: 'flex', alignItems: 'center' }}>
         <input
           type="range"
-          className="pro-range v2"
+          className="liquid-capsule-input"
           aria-label={label}
           min={min}
           max={max}
           step={step}
           value={value}
           disabled={disabled}
-          style={{
-            background: `linear-gradient(90deg, var(--accent) 0%, var(--accent) ${pct}%, rgba(255,255,255,0.16) ${pct}%, rgba(255,255,255,0.16) 100%)`,
-          }}
           onChange={(e) => onChange(Number(e.target.value))}
         />
-        {recPct != null && (
-          <span
-            className={`pro-slider-rec-tick v2 ${isRecMatch ? 'matched' : ''}`}
-            style={{ left: `${recPct}%` }}
-            title={`推荐值：${recommended}${unit}`}
-          />
-        )}
       </div>
 
-      <div
-        className="tabular"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: labelSize,
-          color: 'rgba(229,233,240,0.68)',
-          marginTop: 2,
-          pointerEvents: 'none',
-        }}
-      >
-        <span>{min}{unit && labelSize <= 12 ? unit : ''}</span>
-        {recommended != null && (
-          <span>推荐 {recommended}{unit && labelSize <= 12 ? unit : ''}</span>
-        )}
-        <span>{max}{unit && labelSize <= 12 ? unit : ''}</span>
-      </div>
+      {showScale && (
+        <div
+          className="tabular"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontSize: scaleSize,
+            color: 'rgba(229,233,240,0.62)',
+            padding: '0 6px',
+            pointerEvents: 'none',
+          }}
+        >
+          <span>{min}{unit && scaleSize <= 12 ? unit : ''}</span>
+          {recommended != null && (
+            <span>推荐 {recommended}{unit && scaleSize <= 12 ? unit : ''}</span>
+          )}
+          <span>{max}{unit && scaleSize <= 12 ? unit : ''}</span>
+        </div>
+      )}
     </div>
   );
 
@@ -181,7 +181,7 @@ export function ProSlider({
         </div>
 
         <div style={{ padding: '0 8px' }}>
-          {renderRail(showCurrentAbove, 14)}
+          {renderCapsule(38, 13, true, 12)}
         </div>
 
         <input
@@ -215,35 +215,41 @@ export function ProSlider({
     );
   }
 
-  const stepper = (
-    <div className="stepper-box" style={{ width: mode === 'compact' ? 114 : 124, height: 36 }} onWheel={handleWheel}>
-      <button
-        type="button"
-        className="stepper-btn"
-        aria-label={`降低 ${label}`}
-        onClick={() => onChange(clamp(value - step))}
-      >
-        −
-      </button>
-      <span className="stepper-val">{formatBoxValue ? formatBoxValue(value) : display}</span>
-      <button
-        type="button"
-        className="stepper-btn"
-        aria-label={`提高 ${label}`}
-        onClick={() => onChange(clamp(value + step))}
-      >
-        +
-      </button>
-    </div>
+  const miniStepBtn = (delta: number, sym: string, aria: string) => (
+    <button
+      type="button"
+      className="btn btn-sm"
+      disabled={disabled}
+      aria-label={aria}
+      style={{
+        width: 28,
+        height: 32,
+        padding: 0,
+        borderRadius: 999,
+        display: 'grid',
+        placeItems: 'center',
+        fontSize: 15,
+        flexShrink: 0,
+        cursor: 'default',
+      }}
+      onClick={() => onChange(clamp(value + delta))}
+    >
+      {sym}
+    </button>
   );
 
   if (mode === 'compact') {
+    const hasTopRow = Boolean(accessory || description);
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-              <span style={{ fontSize: 14, fontWeight: 560, color: '#F8FBFF' }}>{label}</span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+        {hasTopRow && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 20 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+              {description && (
+                <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.68)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {description}
+                </span>
+              )}
               {help && (
                 <ParamHelpPopover
                   title={label}
@@ -253,22 +259,37 @@ export function ProSlider({
                   recommended={help.recommended}
                 />
               )}
-              {accessory}
             </div>
-            {description && <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.62)' }}>{description}</span>}
+            {accessory && <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>{accessory}</div>}
           </div>
-          {stepper}
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {miniStepBtn(-step, '−', `降低 ${label}`)}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {renderCapsule(34, 12.5, true, 11)}
+          </div>
+          {miniStepBtn(step, '+', `提高 ${label}`)}
+          {!hasTopRow && help && (
+            <div style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', marginBottom: 18 }}>
+              <ParamHelpPopover
+                title={label}
+                effect={help.effect}
+                safeRange={help.safeRange}
+                risk={help.risk}
+                recommended={help.recommended}
+              />
+            </div>
+          )}
         </div>
-        {renderRail(false, 11.5)}
       </div>
     );
   }
 
   return (
-    <div className="pro-slider-row">
-      <div className="pro-slider-label">
-        <div className="pro-slider-name-row">
-          <span className="pro-slider-name">{label}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+      {(help || description) && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {description && <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>{description}</span>}
           {help && (
             <ParamHelpPopover
               title={label}
@@ -279,10 +300,14 @@ export function ProSlider({
             />
           )}
         </div>
-        {description && <span className="pro-slider-desc">{description}</span>}
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {miniStepBtn(-step, '−', `降低 ${label}`)}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {renderCapsule(36, 13, true, 11.5)}
+        </div>
+        {miniStepBtn(step, '+', `提高 ${label}`)}
       </div>
-      {renderRail(false, 12)}
-      {stepper}
     </div>
   );
 }

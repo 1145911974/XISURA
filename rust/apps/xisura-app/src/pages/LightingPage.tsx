@@ -156,21 +156,28 @@ export function LightingPage({
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <span style={{ fontSize: 13.5, color: '#fff' }}>亮度</span>
-              <input
-                type="range"
-                className="pro-range v2"
-                min={0}
-                max={3}
-                step={1}
-                value={brightnessLevel}
-                style={{
-                  background: `linear-gradient(90deg, var(--accent) 0%, var(--accent) ${(brightnessLevel / 3) * 100}%, rgba(255,255,255,0.16) ${(brightnessLevel / 3) * 100}%, rgba(255,255,255,0.16) 100%)`,
-                }}
-                onChange={(e) => setBrightnessLevel(Number(e.target.value))}
-              />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'rgba(229,233,240,0.72)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="liquid-capsule-slider" style={{ height: 34 }}>
+                <div
+                  className="liquid-capsule-fill"
+                  style={{ width: `${(brightnessLevel / 3) * 100}%` }}
+                />
+                <div className="liquid-capsule-content" style={{ fontSize: 12.5 }}>
+                  <span>亮度</span>
+                  <span className="tabular">{['关闭', '低', '中', '高'][brightnessLevel]}</span>
+                </div>
+                <input
+                  type="range"
+                  className="liquid-capsule-input"
+                  aria-label="键盘背光亮度"
+                  min={0}
+                  max={3}
+                  step={1}
+                  value={brightnessLevel}
+                  onChange={(e) => setBrightnessLevel(Number(e.target.value))}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'rgba(229,233,240,0.68)', padding: '0 6px' }}>
                 {['关闭', '低', '中', '高'].map((lbl, idx) => (
                   <span key={lbl} style={{ color: brightnessLevel === idx ? '#fff' : undefined, fontWeight: brightnessLevel === idx ? 600 : 400 }}>{lbl}</span>
                 ))}
@@ -178,23 +185,27 @@ export function LightingPage({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}>
-                <span>变色速度</span>
-                <span className="tabular" style={{ fontFamily: 'Consolas, monospace' }}>{speed}×</span>
+              <div className="liquid-capsule-slider" style={{ height: 34 }}>
+                <div
+                  className="liquid-capsule-fill"
+                  style={{ width: `${((speed - 0.5) / 1.5) * 100}%` }}
+                />
+                <div className="liquid-capsule-content" style={{ fontSize: 12.5 }}>
+                  <span>变色速度</span>
+                  <span className="tabular">{speed}×</span>
+                </div>
+                <input
+                  type="range"
+                  className="liquid-capsule-input"
+                  aria-label="变色速度"
+                  min={0.5}
+                  max={2}
+                  step={0.25}
+                  value={speed}
+                  onChange={(e) => setSpeed(Number(e.target.value))}
+                />
               </div>
-              <input
-                type="range"
-                className="pro-range v2"
-                min={0.5}
-                max={2}
-                step={0.25}
-                value={speed}
-                style={{
-                  background: `linear-gradient(90deg, var(--accent) 0%, var(--accent) ${((speed - 0.5) / 1.5) * 100}%, rgba(255,255,255,0.16) ${((speed - 0.5) / 1.5) * 100}%, rgba(255,255,255,0.16) 100%)`,
-                }}
-                onChange={(e) => setSpeed(Number(e.target.value))}
-              />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(229,233,240,0.62)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(229,233,240,0.62)', padding: '0 6px' }}>
                 <span>慢 · 0.5×</span>
                 <span>快 · 2×</span>
               </div>

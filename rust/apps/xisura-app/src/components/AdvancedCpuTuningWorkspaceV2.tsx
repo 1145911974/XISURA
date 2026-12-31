@@ -113,6 +113,7 @@ export function AdvancedCpuTuningWorkspaceV2({
   const [parkDc, setParkDc] = useState(25);
   const [pboScalar, setPboScalar] = useState(1);
   const [selectedCore, setSelectedCore] = useState(0);
+  const [coGroup, setCoGroup] = useState<'all' | 'ccd0' | 'ccd1'>('all');
 
   // Right manual OC controls
   const [ocEnabled, setOcEnabled] = useState(false);
@@ -363,22 +364,60 @@ export function AdvancedCpuTuningWorkspaceV2({
           </span>
 
           <div className={`collapsible-grid ${coMode === 'all' ? 'open' : ''}`}>
-            <div className="collapsible-inner">
-              <StepperRow
-                label="全核曲线偏移"
-                description="所有核心统一负偏移降压降温"
-                value={coAll}
-                min={-50}
-                max={0}
-                recommended={0}
-                limit={0}
-                unit="步"
-                onChange={(v) => {
-                  onCoAllChange(v);
-                  setHasUnsaved(true);
-                  onDirty();
-                }}
-              />
+            <div className="collapsible-inner" style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 4 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.14)' }}>
+                {([['all', '全核联动'], ['ccd0', 'CCD0 频核'], ['ccd1', 'CCD1 能效']] as const).map(([id, lbl]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setCoGroup(id)}
+                    style={{
+                      height: 26,
+                      borderRadius: 999,
+                      border: 'none',
+                      background: coGroup === id ? 'var(--accent)' : 'transparent',
+                      color: coGroup === id ? '#FFFFFF' : 'rgba(229,233,240,0.72)',
+                      fontSize: 11.5,
+                      fontWeight: 620,
+                      cursor: 'default',
+                      transition: 'background 160ms ease, color 160ms ease',
+                    }}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              <div className="liquid-capsule-slider" style={{ height: 36 }}>
+                <div
+                  className="liquid-capsule-fill"
+                  style={{ width: `${(Math.abs(coAll) / 50) * 100}%` }}
+                />
+                <div className="liquid-capsule-content" style={{ fontSize: 12.5 }}>
+                  <span>
+                    {coGroup === 'all' ? '全核曲线负压偏移' : coGroup === 'ccd0' ? 'CCD0 高频核偏移' : 'CCD1 能效核偏移'}
+                  </span>
+                  <span className="tabular">{coAll} 步</span>
+                </div>
+                <input
+                  type="range"
+                  className="liquid-capsule-input"
+                  aria-label="曲线负压偏移"
+                  min={-50}
+                  max={0}
+                  step={1}
+                  value={coAll}
+                  onChange={(e) => {
+                    onCoAllChange(Number(e.target.value));
+                    setHasUnsaved(true);
+                    onDirty();
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(229,233,240,0.62)', padding: '0 6px' }}>
+                <span>稳健 (-10)</span>
+                <span>甜点 (-18)</span>
+                <span>极限 (-50)</span>
+              </div>
             </div>
           </div>
 

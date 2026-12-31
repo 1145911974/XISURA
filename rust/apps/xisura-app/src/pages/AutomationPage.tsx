@@ -485,35 +485,51 @@ export function AutomationPage({
                   ＋ 添加
                 </button>
               </div>
-              {config.appRules.map((r) => (
-                <div key={r.exeName} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 2px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 13 }}>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleRule(r.exeName)}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: r.enabled ? '#fff' : 'rgba(255,255,255,0.48)' }}
+              {config.appRules.map((r) => {
+                const targetMeta = MODE_META[r.targetMode];
+                return (
+                  <div
+                    key={r.exeName}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '8px 12px',
+                      borderRadius: 10,
+                      background: 'rgba(18, 22, 32, 0.72)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      opacity: r.enabled ? 1 : 0.55,
+                      transition: 'opacity 180ms ease, border-color 180ms ease',
+                    }}
                   >
-                    <span className={`xis-checkbox ${r.enabled ? 'checked' : ''}`} style={{ width: 16, height: 16 }}>
-                      {r.enabled && (
-                        <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
-                          <path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      )}
-                    </span>
-                    {r.exeName}
-                  </button>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ color: 'var(--accent)', fontSize: 12.5 }}>{MODE_META[r.targetMode].label}</span>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      style={{ height: 24, padding: '0 7px', fontSize: 11 }}
-                      onClick={() => handleDeleteRule(r.exeName)}
-                    >
-                      删除
-                    </button>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+                      <strong style={{ fontSize: 13, color: '#F8FBFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {r.exeName}
+                      </strong>
+                      <span style={{ fontSize: 11, fontWeight: 560, color: targetMeta.accent }}>
+                        → {targetMeta.label}
+                      </span>
+                    </div>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        aria-label={`启用规则 ${r.exeName}`}
+                        aria-pressed={r.enabled}
+                        className={`toggle ${r.enabled ? 'on' : ''}`}
+                        onClick={() => handleToggleRule(r.exeName)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ height: 26, padding: '0 8px', fontSize: 11 }}
+                        onClick={() => handleDeleteRule(r.exeName)}
+                      >
+                        删除
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

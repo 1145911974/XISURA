@@ -1,57 +1,67 @@
 import { MorphIcon, type IconNode } from 'morphicons/react';
 import {
   Activity,
+  BarChart3,
   BatteryCharging,
   BluetoothConnected,
   BluetoothOff,
+  Bolt,
+  Briefcase,
   Clock,
+  Coffee,
+  Cog,
+  Compass,
   Cpu,
+  Eye,
+  EyeOff,
   Fan,
   Flame,
-  Gamepad,
-  Gamepad2,
   Gauge,
   Gpu,
   HardDrive,
-  House,
-  HousePlug,
+  Home,
+  Joystick,
   Keyboard,
-  Laptop,
-  LaptopMinimalCheck,
+  KeyboardOff,
   Layers,
   Layers2,
   LayoutGrid,
   Leaf,
   Lightbulb,
-  Lock,
+  LineChart,
   MemoryStick,
   Mic,
   MicOff,
+  Microchip,
   Monitor,
-  MonitorCheck,
-  MonitorOff,
   MonitorUp,
   Moon,
   MoonStar,
+  PlugZap,
   RefreshCw,
   Rocket,
+  Save,
   Scale,
+  Server,
   Settings,
+  Settings2,
   ShieldCheck,
-  SlidersHorizontal,
   Snowflake,
   Sparkles,
   SquareDot,
   SquareSparkles,
   Sun,
-  SunMedium,
+  Swords,
   Thermometer,
+  ThermometerSun,
   Touchpad,
   TouchpadOff,
   TrendingUp,
+  WandSparkles,
   Wifi,
   WifiOff,
   Wind,
+  Workflow,
   Zap,
 } from 'lucide';
 
@@ -112,7 +122,6 @@ interface KineticIconProps {
 }
 
 /* ── Custom Lucide-spec IconNode definitions (24×24 rounded-linear stroke) ── */
-
 function makeFaderNode(k1: number, k2: number, k3: number, spark = false): IconNode {
   const segs: Array<IconNode[number]> = [
     ['line', { x1: '3', y1: '6', x2: String(k1 - 2.2), y2: '6' }],
@@ -137,11 +146,11 @@ const CUSTOM_2 = makeFaderNode(12, 14.8, 10.5);
 const CUSTOM_3 = makeFaderNode(16.8, 17.6, 15.6, true);
 
 /**
- * Pure-White Studio Rounded-Linear Kinetic Icon System
+ * Pure-White Studio Rounded-Linear Kinetic Icon System (Round 1-3 Confirmed: 35/40 updated!)
  * Powered by official `morphicons` (Procrustes polar spring morphing) + `lucide` IconNodes.
  * - Zero theme-color tinting (100% pure crisp white hierarchy).
- * - Universal spring-physics transitions between distinct inactive/active icon silhouettes.
- * - `brightDefault` keeps unhovered mode-bar icons bright white (#FFFFFF).
+ * - Custom pure-white SVGs for `osd` (B), `high-refresh` (C), and `fn-lock` (B).
+ * - Pending Round-4 replacement: `lighting`, `auto-schedule`, `mux-hybrid`.
  */
 export function KineticIcon({
   name,
@@ -154,27 +163,43 @@ export function KineticIcon({
   const color = colorOverride ?? (active || brightDefault ? '#FFFFFF' : 'rgba(255, 255, 255, 0.78)');
   const strokeWidth = active ? 2.0 : 1.78;
 
-  // Special OSD display overlay preserving instant "OSD" readability while morphing Monitor <-> MonitorOff
+  // Confirmed OSD B: Monitor bezel with crisp "OSD" text inside, slashed when inactive
   if (name === 'osd') {
     return (
-      <span
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
         className={className}
-        style={{ position: 'relative', width: size, height: size, display: 'inline-grid', placeItems: 'center', flexShrink: 0 }}
+        style={{ display: 'block', flexShrink: 0, overflow: 'visible' }}
         aria-hidden="true"
       >
-        <MorphIcon
-          icon={active ? MonitorCheck : MonitorOff}
-          size={size}
-          color={color}
-          strokeWidth={strokeWidth}
-          spring="snappy"
-          reducedMotion="user"
-        />
-      </span>
+        <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
+        <path d="M8.5 20h7M12 17v3" />
+        <text
+          x="12"
+          y="12.6"
+          textAnchor="middle"
+          fill={color}
+          stroke="none"
+          fontSize="5.8"
+          fontWeight="700"
+          opacity={active ? 1 : 0.42}
+          style={{ transition: 'opacity 200ms ease' }}
+        >
+          OSD
+        </text>
+        {!active && <line x1="4" y1="3" x2="20" y2="18" stroke={color} strokeWidth="1.9" />}
+      </svg>
     );
   }
 
-  // Special 60 <-> 240 refresh-rate badge preserving exact Hz clarity inside Lucide rounded bezel
+  // Confirmed High-Refresh C: Circular dashed 60 <-> solid 240 ring badge
   if (name === 'high-refresh') {
     return (
       <svg
@@ -190,20 +215,71 @@ export function KineticIcon({
         style={{ display: 'block', flexShrink: 0, overflow: 'visible' }}
         aria-hidden="true"
       >
-        <rect x="2.5" y="4" width="19" height="16" rx="3.5" fill={active && !colorOverride ? 'rgba(255,255,255,0.14)' : 'none'} />
+        <circle
+          cx="12"
+          cy="12"
+          r="9.5"
+          strokeDasharray={active ? '60 0' : '4 3.5'}
+          style={{ transition: 'stroke-dasharray 280ms ease' }}
+        />
         <text
           x="12"
-          y={active ? '14.3' : '14.7'}
+          y="14.5"
           textAnchor="middle"
           fill={color}
           stroke="none"
-          fontSize={active ? '7.3' : '8.4'}
+          fontSize={active ? '7.2' : '8.2'}
           fontWeight="700"
           fontFamily="Segoe UI, system-ui, sans-serif"
-          style={{ transition: 'font-size 0.2s ease, opacity 0.2s ease' }}
+          style={{ transition: 'font-size 180ms ease' }}
         >
           {active ? '240' : '60'}
         </text>
+      </svg>
+    );
+  }
+
+  // Confirmed Fn-Lock B: Rounded "Fn" keycap with animated top-right lock badge when active
+  if (name === 'fn-lock') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+        style={{ display: 'block', flexShrink: 0, overflow: 'visible' }}
+        aria-hidden="true"
+      >
+        <rect x="2.5" y="5" width="19" height="14" rx="3.8" />
+        <text
+          x={active ? '10.6' : '12'}
+          y="14.7"
+          textAnchor="middle"
+          fill={color}
+          stroke="none"
+          fontSize="8.6"
+          fontWeight="700"
+          fontFamily="Segoe UI, system-ui, sans-serif"
+          style={{ transition: 'all 200ms ease' }}
+        >
+          Fn
+        </text>
+        <g
+          style={{
+            opacity: active ? 1 : 0,
+            transform: active ? 'scale(1)' : 'scale(0.5)',
+            transformOrigin: '18.5px 6.5px',
+            transition: 'all 220ms cubic-bezier(0.22,1,0.36,1)',
+          }}
+        >
+          <rect x="16" y="4.5" width="5.5" height="4.8" rx="1.2" fill={color} stroke="none" />
+          <path d="M17.2 4.5V3.4a1.55 1.55 0 0 1 3.1 0v1.1" strokeWidth="1.4" />
+        </g>
       </svg>
     );
   }
@@ -212,48 +288,47 @@ export function KineticIcon({
   switch (name) {
     // 7 Sidebar Nav
     case 'home':
-      iconNode = active ? HousePlug : House;
+      iconNode = active ? Compass : Home; // Confirmed C
       break;
     case 'performance':
-      iconNode = active ? Activity : Gauge;
+      iconNode = active ? Zap : Gauge; // Confirmed B
       break;
     case 'gpu':
     case 'gpu-chip':
-      iconNode = active ? Gpu : Monitor;
+      iconNode = active ? Gpu : Monitor; // Confirmed B
       break;
     case 'fan':
     case 'fan-blade':
-      iconNode = active ? Wind : Fan;
+      iconNode = active ? Wind : Fan; // Confirmed A
       break;
     case 'lighting':
-      iconNode = active ? Sun : Lightbulb;
+      iconNode = active ? Sun : Lightbulb; // Pending R4
       break;
     case 'automation':
-    case 'auto-schedule':
-      iconNode = active ? Sparkles : Clock;
+      iconNode = active ? Sparkles : Workflow; // Confirmed B
       break;
     case 'settings':
-      iconNode = active ? SlidersHorizontal : Settings;
+      iconNode = active ? Settings2 : Settings; // Confirmed A
       break;
 
-    // 4 Mode Bar Modes (with 3-tier Turbo & 3-preset Custom spring morphs)
+    // 4 Mode Bar Modes (3-tier Turbo & 3-preset Custom)
     case 'mode-office':
-      iconNode = active ? LaptopMinimalCheck : Laptop;
+      iconNode = active ? Coffee : Briefcase; // Confirmed C
       break;
     case 'mode-gaming':
-      iconNode = active ? Gamepad2 : Gamepad;
+      iconNode = active ? Swords : Joystick; // Confirmed C
       break;
     case 'mode-turbo':
-      iconNode = Zap;
+      iconNode = active ? Rocket : Zap; // Confirmed B
       break;
     case 'mode-turbo-quiet':
-      iconNode = active ? MoonStar : Zap;
+      iconNode = active ? MoonStar : Zap; // Keep
       break;
     case 'mode-turbo-extreme':
-      iconNode = active ? Flame : Zap;
+      iconNode = active ? Rocket : Bolt; // Confirmed C
       break;
     case 'mode-custom':
-      iconNode = CUSTOM_IDLE;
+      iconNode = active ? WandSparkles : Cog; // Confirmed C
       break;
     case 'mode-custom1':
       iconNode = active ? CUSTOM_1 : CUSTOM_IDLE;
@@ -267,82 +342,82 @@ export function KineticIcon({
 
     // 3 GPU MUX Modes
     case 'mux-hybrid':
-      iconNode = active ? Layers2 : Layers;
+      iconNode = active ? Layers2 : Layers; // Pending R4
       break;
     case 'mux-discrete':
-      iconNode = active ? MonitorUp : Monitor;
+      iconNode = active ? MonitorUp : Monitor; // Confirmed A
       break;
     case 'mux-integrated':
-      iconNode = active ? BatteryCharging : Leaf;
+      iconNode = active ? BatteryCharging : Leaf; // Confirmed A
       break;
 
     // 3 Automation Strategies
     case 'strategy-quiet':
-      iconNode = active ? MoonStar : Moon;
+      iconNode = active ? MoonStar : Moon; // Confirmed B
       break;
     case 'strategy-balanced':
-      iconNode = active ? RefreshCw : Scale;
+      iconNode = active ? RefreshCw : Scale; // Confirmed A
       break;
     case 'strategy-response':
-      iconNode = active ? Rocket : Zap;
+      iconNode = active ? Flame : TrendingUp; // Confirmed C
       break;
 
-    // 13 Quick Menu Tiles (minus osd & high-refresh handled above)
+    // Quick Menu Tiles (osd, high-refresh, fn-lock handled above)
     case 'wifi':
-      iconNode = active ? Wifi : WifiOff;
+      iconNode = active ? Wifi : WifiOff; // Confirmed A
       break;
     case 'bluetooth':
-      iconNode = active ? BluetoothConnected : BluetoothOff;
-      break;
-    case 'fn-lock':
-      iconNode = active ? Lock : Keyboard;
+      iconNode = active ? BluetoothConnected : BluetoothOff; // Confirmed B
       break;
     case 'win-lock':
-      iconNode = active ? ShieldCheck : LayoutGrid;
+      iconNode = active ? ShieldCheck : LayoutGrid; // Keep
       break;
     case 'touchpad':
-      iconNode = active ? Touchpad : TouchpadOff;
+      iconNode = active ? Touchpad : TouchpadOff; // Confirmed A
       break;
     case 'lid-logo':
-      iconNode = active ? SquareSparkles : SquareDot;
+      iconNode = active ? SquareSparkles : SquareDot; // Confirmed A
       break;
     case 'strong-cooling':
-      iconNode = active ? Snowflake : Fan;
+      iconNode = active ? Snowflake : Fan; // Confirmed A
       break;
     case 'mic-mute':
-      iconNode = active ? MicOff : Mic;
+      iconNode = active ? MicOff : Mic; // Confirmed A
       break;
     case 'keep-awake':
-      iconNode = active ? Sun : Moon;
+      iconNode = active ? Eye : EyeOff; // Confirmed A
+      break;
+    case 'auto-schedule':
+      iconNode = active ? Sparkles : Clock; // Pending R4
       break;
     case 'kb-backlight':
-      iconNode = active ? SunMedium : Keyboard;
+      iconNode = active ? Keyboard : KeyboardOff; // Confirmed B
       break;
 
     // Hardware & Performance Tuning Rows
     case 'cpu':
-      iconNode = Cpu;
+      iconNode = active ? Microchip : Cpu; // Confirmed A
       break;
     case 'ram-stick':
-      iconNode = MemoryStick;
+      iconNode = active ? Server : MemoryStick; // Confirmed B
       break;
     case 'storage-drive':
-      iconNode = HardDrive;
+      iconNode = active ? Save : HardDrive; // Confirmed A
       break;
     case 'perf-curve':
-      iconNode = TrendingUp;
+      iconNode = active ? Activity : LineChart; // Confirmed B
       break;
     case 'perf-clock':
-      iconNode = Gauge;
+      iconNode = active ? Gauge : BarChart3; // Confirmed B
       break;
     case 'perf-temp':
-      iconNode = Thermometer;
+      iconNode = active ? ThermometerSun : Thermometer; // Confirmed A
       break;
     case 'perf-spl':
-      iconNode = Zap;
+      iconNode = active ? PlugZap : Zap; // Confirmed A
       break;
     case 'perf-sppt':
-      iconNode = Flame;
+      iconNode = active ? Flame : Gauge; // Confirmed C
       break;
   }
 

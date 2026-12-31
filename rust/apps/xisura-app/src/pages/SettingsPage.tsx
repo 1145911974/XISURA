@@ -257,19 +257,30 @@ export function SettingsPage({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span style={{ fontSize: 13.5, fontWeight: 500 }}>屏幕刷新率</span>
-              <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.65)' }}>主屏当前输出频率</span>
+              <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.65)' }}>定宽切换输出频率</span>
             </div>
-            <select
-              className="xis-select"
-              style={{ width: 136, height: 36, borderRadius: 10, fontSize: 13 }}
-              value={refreshHz}
-              onChange={(e) => setRefreshHz(Number(e.target.value))}
-            >
-              <option value={240}>240 Hz</option>
-              <option value={165}>165 Hz</option>
-              <option value={144}>144 Hz</option>
-              <option value={60}>60 Hz</option>
-            </select>
+            <div style={{ width: 176, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 3, padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.16)', flexShrink: 0 }}>
+              {([60, 165, 240] as const).map((hz) => (
+                <button
+                  key={hz}
+                  type="button"
+                  onClick={() => setRefreshHz(hz)}
+                  style={{
+                    height: 28,
+                    borderRadius: 999,
+                    border: 'none',
+                    background: refreshHz === hz ? 'var(--accent)' : 'transparent',
+                    color: refreshHz === hz ? '#FFFFFF' : 'rgba(229,233,240,0.72)',
+                    fontSize: 11.5,
+                    fontWeight: refreshHz === hz ? 640 : 520,
+                    cursor: 'default',
+                    transition: 'background 160ms ease, color 160ms ease',
+                  }}
+                >
+                  {hz === 240 ? '240Hz' : `${hz}`}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div style={{ height: 38, background: 'rgba(255,255,255,0.12)' }} />
@@ -277,18 +288,30 @@ export function SettingsPage({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span style={{ fontSize: 13.5, fontWeight: 500 }}>Windows 电源模式</span>
-              <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.65)' }}>系统能效覆盖策略</span>
+              <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.65)' }}>定宽系统能效策略</span>
             </div>
-            <select
-              className="xis-select"
-              style={{ width: 148, height: 36, borderRadius: 10, fontSize: 13 }}
-              value={powerMode}
-              onChange={(e) => setPowerMode(e.target.value as 'efficiency' | 'balanced' | 'performance')}
-            >
-              <option value="efficiency">最佳能效</option>
-              <option value="balanced">平衡</option>
-              <option value="performance">最佳性能</option>
-            </select>
+            <div style={{ width: 176, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 3, padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.16)', flexShrink: 0 }}>
+              {([['efficiency', '能效'], ['balanced', '平衡'], ['performance', '性能']] as const).map(([id, lbl]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setPowerMode(id)}
+                  style={{
+                    height: 28,
+                    borderRadius: 999,
+                    border: 'none',
+                    background: powerMode === id ? 'var(--accent)' : 'transparent',
+                    color: powerMode === id ? '#FFFFFF' : 'rgba(229,233,240,0.72)',
+                    fontSize: 11.5,
+                    fontWeight: powerMode === id ? 640 : 520,
+                    cursor: 'default',
+                    transition: 'background 160ms ease, color 160ms ease',
+                  }}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div style={{ height: 38, background: 'rgba(255,255,255,0.12)' }} />

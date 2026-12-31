@@ -40,13 +40,24 @@ export interface FinalizedPanelSummary {
 }
 
 export const FINALIZED_PANELS_SUMMARY: FinalizedPanelSummary[] = [
-  { id: 'perf-sliders', page: '性能', title: '基础调校滑轨控件', status: '已定 · 方案 B', note: '胶囊液态填充轨（第 1 轮已确认）' },
-  { id: 'settings-layout', page: '设置', title: '电源与托盘规则排版', status: '已定 · 方案 A', note: '顶部指标流 + 定宽清单（第 2 轮已确认）' },
+  { id: 'perf-sliders', page: '性能', title: '基础调校滑轨控件', status: '已应用 · 液态胶囊', note: '统一为图二风格胶囊填充轨（全局滑轨一致）' },
+  { id: 'settings-layout', page: '设置', title: '电源与托盘规则排版', status: '已应用 · 方案 A', note: '顶部指标流 + 定宽分段开关' },
+  { id: 'perf-advanced', page: '性能', title: '高级 CPU 调校 / 逐核曲线', status: '已应用 · 方案 B', note: 'CCD 分组液态滑轨' },
+  { id: 'gpu-tuning', page: '显卡', title: '频率调节与 V/F 曲线', status: '已应用 · 方案 A', note: '液态双胶囊偏移轨（已统一 ProSlider）' },
+  { id: 'auto-rules', page: '自动', title: '触发条件与应用规则列表', status: '已应用 · 方案 A', note: '精简应用开关清单' },
+  { id: 'preset-picker', page: '全局', title: '模式与预设选择弹窗', status: '已应用 · 方案 A', note: '左模式右预设双栏' },
   { id: 'home-mode-bar', page: '首页', title: '性能模式切换栏', status: '保持现状', note: '无需再修改' },
   { id: 'home-telemetry', page: '首页', title: '硬件遥测双联卡', status: '保持现状', note: '无需再修改' },
+  { id: 'home-sys-cards', page: '首页', title: '内存 / 存储 / 风扇底部三联卡', status: '保持现状', note: '第 3 轮已标记不修改' },
+  { id: 'perf-boundary', page: '性能', title: 'CPU 运行边界可视化', status: '保持现状', note: '第 3 轮已标记不修改' },
   { id: 'fan-deck', page: '风扇', title: '转速仪表与控制策略', status: '保持现状', note: '无需再修改' },
+  { id: 'fan-curve', page: '风扇', title: '温度响应曲线编辑器', status: '保持现状', note: '第 3 轮已标记不修改' },
+  { id: 'lighting-studio', page: '灯光', title: '键盘灯效预览与调色区', status: '保持现状', note: '第 3 轮已标记不修改' },
+  { id: 'auto-decision', page: '自动', title: '当前判定与调度策略', status: '保持现状', note: '第 3 轮已标记不修改' },
+  { id: 'quick-console-layout', page: '快捷控制台', title: '快捷控制台整体排布结构', status: '保持现状', note: '第 3 轮已标记不修改' },
+  { id: 'quick-console-fan', page: '快捷控制台', title: '内联风扇控制区', status: '保持现状', note: '第 3 轮已标记不修改' },
   { id: 'sidebar-nav', page: '全局', title: '左侧导航栏排布', status: '保持现状', note: '无需再修改' },
-  { id: 'gpu-mux', page: '显卡', title: '显卡切换与信号链路', status: '保持视觉 · 已动态化', note: '保留现有设计并新增流动光包与端口脉冲动画' },
+  { id: 'gpu-mux', page: '显卡', title: '显卡切换与信号链路', status: '保持视觉 · 已动态化', note: '已新增流动光包与端口脉冲动画' },
 ];
 
 export interface PanelDemoGroup {
@@ -55,6 +66,8 @@ export interface PanelDemoGroup {
   title: string;
   summary: string;
   layout: 'grid3' | 'stack';
+  round4?: boolean;
+  renderCurrent: () => ReactNode;
   variants: [
     { id: VariantChoice; name: string; desc: string; render: () => ReactNode },
     { id: VariantChoice; name: string; desc: string; render: () => ReactNode },
@@ -302,21 +315,42 @@ function PerfAdvancedC() {
   );
 }
 
-/* ── 4. 显卡 · GPU 概览与核心参数卡 ── */
-function GpuOverviewA() {
+/* ── 4. 显卡 · GPU 概览与核心参数卡（第 4 轮全新三套 + 当前真实还原） ── */
+function GpuOverviewCurrent() {
   const tick = useSimPulse();
-  const temp = 52 + Math.round(Math.sin(tick * 0.6) * 4);
+  const util = 2 + Math.round(Math.abs(Math.sin(tick * 0.5)) * 18);
+  const temp = 45 + Math.round(Math.sin(tick * 0.4) * 3);
+  const pwr = 17 + Math.round(Math.abs(Math.cos(tick * 0.4)) * 12);
+  const r = 34;
+  const arcLen = 2 * Math.PI * r * 0.75;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong style={{ fontSize: 12.5 }}>RTX 4060 Laptop</strong>
-        <span className="tabular" style={{ fontSize: 18, fontWeight: 700, color: '#5bed63' }}>{temp}°C</span>
+    <div style={{ display: 'grid', gridTemplateColumns: '92px 1px 1fr', gap: 10, alignItems: 'center', padding: '6px 4px' }}>
+      <div style={{ position: 'relative', width: 92, height: 92, display: 'grid', placeItems: 'center' }}>
+        <svg width="92" height="92" viewBox="0 0 92 92">
+          <circle cx="46" cy="46" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="5.5" strokeLinecap="round" strokeDasharray={`${arcLen} 400`} transform="rotate(135 46 46)" />
+          <circle cx="46" cy="46" r={r} fill="none" stroke="#ff2560" strokeWidth="5.5" strokeLinecap="round" strokeDasharray={`${(util / 100) * arcLen} 400`} transform="rotate(135 46 46)" style={{ transition: 'stroke-dasharray 500ms ease' }} />
+          <rect x="27" y="27" width="38" height="38" rx="9" fill="#131924" stroke="rgba(255,255,255,0.22)" />
+        </svg>
+        <div style={{ position: 'absolute', textAlign: 'center', lineHeight: 1.05 }}>
+          <strong className="tabular" style={{ fontSize: 13 }}>{util}%</strong>
+          <div style={{ fontSize: 7.5, color: 'var(--studio-muted)' }}>利用率</div>
+        </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, fontSize: 10.5 }}>
-        {[['核心', '2175 MHz'], ['功耗', '78 W'], ['显存', '3.6 / 8.0 G']].map(([k, v]) => (
-          <div key={k} style={{ padding: '7px 6px', borderRadius: 9, background: 'var(--studio-card)', textAlign: 'center' }}>
-            <div style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>{k}</div>
-            <strong className="tabular" style={{ fontSize: 11 }}>{v}</strong>
+      <div style={{ width: 1, height: 82, background: 'var(--studio-hairline)' }} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+        {[
+          { k: 'GPU 温度', v: `${temp} °C`, pct: ((temp - 30) / 70) * 100, c: 'linear-gradient(90deg,#38a8ff,#ffaa2b,#ff2438)' },
+          { k: 'GPU 功耗', v: `${pwr} / 55W`, pct: (pwr / 55) * 100, c: 'linear-gradient(90deg,#ff7a1a,#ffb22f)' },
+          { k: '显存占用', v: '3.3 / 8.0 GB', pct: 41, c: 'linear-gradient(90deg,#38bdf8,#818cf8)' },
+        ].map((row) => (
+          <div key={row.k} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+              <span style={{ color: 'var(--studio-muted)' }}>{row.k}</span>
+              <strong className="tabular">{row.v}</strong>
+            </div>
+            <div style={{ height: 4, borderRadius: 99, background: 'rgba(148,163,184,0.18)', overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${row.pct}%`, borderRadius: 99, background: row.c, transition: 'width 500ms ease' }} />
+            </div>
           </div>
         ))}
       </div>
@@ -324,42 +358,111 @@ function GpuOverviewA() {
   );
 }
 
-function GpuOverviewB() {
+function GpuOverviewR4A() {
   const tick = useSimPulse();
-  const vram = 45 + Math.round(Math.sin(tick * 0.5) * 6);
-  const pwr = 62 + Math.round(Math.cos(tick * 0.6) * 8);
+  const util = 42 + Math.round(Math.sin(tick * 0.55) * 18);
+  const temp = 54 + Math.round(Math.cos(tick * 0.45) * 6);
+  const pwr = 56 + Math.round(Math.sin(tick * 0.6) * 14);
+  const vram = 48;
+  const r1 = 36;
+  const r2 = 27;
+  const arc1 = 2 * Math.PI * r1 * 0.78;
+  const arc2 = 2 * Math.PI * r2 * 0.78;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {[
-        { k: '核心频率', v: '2175 MHz', pct: 76, c: '#5bed63' },
-        { k: '显存占用', v: `${((vram / 100) * 8).toFixed(1)} / 8.0 GB`, pct: vram, c: '#2fe0f5' },
-        { k: '功耗余量', v: `${Math.round((pwr / 100) * 140)} / 140 W`, pct: pwr, c: '#ff7a18' },
-      ].map((r) => (
-        <div key={r.k} style={{ position: 'relative', height: 28, borderRadius: 999, background: 'rgba(148,163,184,0.14)', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${r.pct}%`, borderRadius: 999, background: `linear-gradient(90deg, ${r.c}66, ${r.c})`, transition: 'width 600ms ease' }} />
-          <div style={{ position: 'relative', zIndex: 1, height: '100%', padding: '0 11px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5, fontWeight: 600, color: '#fff' }}>
-            <span>{r.k}</span>
-            <span className="tabular">{r.v}</span>
+    <div style={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: 12, alignItems: 'center' }}>
+      <div style={{ position: 'relative', width: 96, height: 96, display: 'grid', placeItems: 'center' }}>
+        <svg width="96" height="96" viewBox="0 0 96 96">
+          <circle cx="48" cy="48" r={r1} fill="none" stroke="rgba(148,163,184,0.16)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${arc1} 400`} transform="rotate(130 48 48)" />
+          <circle cx="48" cy="48" r={r1} fill="none" stroke="#5bed63" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(util / 100) * arc1} 400`} transform="rotate(130 48 48)" style={{ transition: 'stroke-dasharray 500ms ease' }} />
+          <circle cx="48" cy="48" r={r2} fill="none" stroke="rgba(148,163,184,0.14)" strokeWidth="4.5" strokeLinecap="round" strokeDasharray={`${arc2} 400`} transform="rotate(130 48 48)" />
+          <circle cx="48" cy="48" r={r2} fill="none" stroke="#ff7a18" strokeWidth="4.5" strokeLinecap="round" strokeDasharray={`${((temp - 30) / 70) * arc2} 400`} transform="rotate(130 48 48)" style={{ transition: 'stroke-dasharray 500ms ease' }} />
+        </svg>
+        <div style={{ position: 'absolute', textAlign: 'center', lineHeight: 1.05 }}>
+          <strong className="tabular" style={{ fontSize: 15, color: '#5bed63' }}>{util}%</strong>
+          <div className="tabular" style={{ fontSize: 9, color: '#ffaa2b' }}>{temp}°C</div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ position: 'relative', height: 30, borderRadius: 999, background: 'rgba(148,163,184,0.16)', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${(pwr / 140) * 100}%`, background: 'linear-gradient(90deg, rgba(255,122,24,0.52), #ff7a18)', transition: 'width 500ms ease' }} />
+          <div style={{ position: 'relative', zIndex: 1, height: '100%', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 620, color: '#fff' }}>
+            <span>GPU 功耗</span>
+            <span className="tabular">{pwr} / 140W</span>
           </div>
         </div>
-      ))}
+        <div style={{ position: 'relative', height: 30, borderRadius: 999, background: 'rgba(148,163,184,0.16)', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${vram}%`, background: 'linear-gradient(90deg, rgba(47,224,245,0.48), #2fe0f5)', transition: 'width 500ms ease' }} />
+          <div style={{ position: 'relative', zIndex: 1, height: '100%', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 620, color: '#fff' }}>
+            <span>显存占用</span>
+            <span className="tabular">3.8 / 8.0G</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
 
-function GpuOverviewC() {
+function GpuOverviewR4B() {
   const tick = useSimPulse();
-  const util = 64 + Math.round(Math.sin(tick * 0.55) * 14);
+  const temp = 53 + Math.round(Math.sin(tick * 0.5) * 4);
+  const pwr = 68 + Math.round(Math.cos(tick * 0.6) * 12);
+  const clk = 1980 + Math.round(Math.sin(tick * 0.5) * 180);
+  const tiles = [
+    { k: '核心温度', v: `${temp}°C`, pct: ((temp - 30) / 70) * 100, c: '#ff7a18' },
+    { k: '实时功耗', v: `${pwr} W`, pct: (pwr / 140) * 100, c: '#ffb22f' },
+    { k: '显存占用', v: '3.8/8.0G', pct: 48, c: '#2fe0f5' },
+    { k: '核心频率', v: `${clk}`, pct: (clk / 2685) * 100, c: '#5bed63' },
+  ];
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 6px' }}>
-      <div>
-        <div style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>独显实时负载</div>
-        <strong className="tabular" style={{ fontSize: 30, color: '#5bed63', lineHeight: 1.1 }}>{util}<span style={{ fontSize: 13 }}>%</span></strong>
-        <div className="tabular" style={{ fontSize: 10.5, color: 'var(--studio-muted)', marginTop: 4 }}>54°C · 78 W · 2175 MHz</div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <strong style={{ fontSize: 12 }}>RTX 4060 Laptop</strong>
+        <span style={{ fontSize: 9.5, padding: '2px 7px', borderRadius: 99, background: 'rgba(91,237,99,0.16)', color: '#5bed63', fontWeight: 620 }}>● P0 实时遥测</span>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'flex-end', fontSize: 10.5 }}>
-        <span className="studio-badge-tag">显存 3.6/8.0 GB</span>
-        <span style={{ color: 'var(--studio-muted)' }}>驱动 566.14 · P0</span>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
+        {tiles.map((t) => (
+          <div key={t.k} style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--studio-card)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>{t.k}</span>
+              <strong className="tabular" style={{ fontSize: 12.5 }}>{t.v}</strong>
+            </div>
+            <div style={{ height: 4, borderRadius: 99, background: 'rgba(148,163,184,0.16)', overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${t.pct}%`, borderRadius: 99, background: t.c, transition: 'width 500ms ease' }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function GpuOverviewR4C() {
+  const tick = useSimPulse();
+  const util = 58 + Math.round(Math.sin(tick * 0.55) * 16);
+  const temp = 55 + Math.round(Math.cos(tick * 0.45) * 5);
+  const pwr = 74 + Math.round(Math.sin(tick * 0.6) * 14);
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '86px 1px 1fr', gap: 12, alignItems: 'center' }}>
+      <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>实时负载</span>
+        <strong className="tabular" style={{ fontSize: 28, color: '#5bed63', lineHeight: 1.05 }}>{util}<span style={{ fontSize: 12 }}>%</span></strong>
+        <span className="tabular" style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>2175 MHz</span>
+      </div>
+      <div style={{ width: 1, height: 86, background: 'var(--studio-hairline)' }} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {[
+          { k: '核心温度', v: `${temp} °C`, pct: ((temp - 30) / 70) * 100, c: 'linear-gradient(90deg, rgba(255,122,24,0.5), #ff3b5c)' },
+          { k: '实时功耗', v: `${pwr} W`, pct: (pwr / 140) * 100, c: 'linear-gradient(90deg, rgba(91,237,99,0.5), #5bed63)' },
+          { k: '显存占用', v: '3.8 / 8.0G', pct: 48, c: 'linear-gradient(90deg, rgba(56,168,255,0.5), #2fe0f5)' },
+        ].map((r) => (
+          <div key={r.k} style={{ position: 'relative', height: 26, borderRadius: 999, background: 'rgba(148,163,184,0.16)', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', inset: '0 auto 0 0', width: `${r.pct}%`, background: r.c, transition: 'width 500ms ease' }} />
+            <div style={{ position: 'relative', zIndex: 1, height: '100%', padding: '0 11px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5, fontWeight: 620, color: '#fff' }}>
+              <span>{r.k}</span>
+              <span className="tabular">{r.v}</span>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -910,6 +1013,76 @@ function PresetPickerC() {
   );
 }
 
+/* ── Extra current baselines for unified Before/After overview ── */
+function CurrentSimpleLabel({ title, lines }: { title: string; lines: string[] }) {
+  return (
+    <div style={{ padding: '10px 12px', borderRadius: 11, background: 'var(--studio-card)', border: '1px dashed var(--studio-border)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+      <strong style={{ fontSize: 11.5, color: 'var(--studio-fg)' }}>{title}</strong>
+      {lines.map((l) => (
+        <span key={l} style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>{l}</span>
+      ))}
+    </div>
+  );
+}
+
+export const GLOBAL_REPLACED_HIGHLIGHTS: Array<{
+  id: string;
+  page: string;
+  title: string;
+  status: string;
+  renderBefore: () => ReactNode;
+  renderAfter: () => ReactNode;
+}> = [
+  {
+    id: 'perf-sliders',
+    page: '全局',
+    title: '所有拖动条统一样式（图二液态胶囊）',
+    status: '已应用',
+    renderBefore: () => (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}><span>核心偏移</span><strong>+80 MHz</strong></div>
+        <div style={{ height: 5, borderRadius: 99, background: 'rgba(148,163,184,0.2)', position: 'relative' }}>
+          <div style={{ width: '54%', height: '100%', borderRadius: 99, background: 'var(--studio-accent)' }} />
+          <span style={{ position: 'absolute', left: '54%', top: -5, width: 14, height: 14, borderRadius: '50%', background: '#fff', border: '2px solid var(--studio-accent)', transform: 'translateX(-50%)' }} />
+        </div>
+      </div>
+    ),
+    renderAfter: () => (
+      <div style={{ position: 'relative', height: 36, borderRadius: 999, background: 'rgba(148,163,184,0.16)', border: '1px solid rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', inset: '0 auto 0 0', width: '54%', background: 'linear-gradient(90deg, rgba(91,237,99,0.52), #5bed63)' }} />
+        <div style={{ position: 'relative', zIndex: 1, height: '100%', padding: '0 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, fontWeight: 620, color: '#fff' }}>
+          <span>核心偏移</span>
+          <span className="tabular">+80 MHz</span>
+        </div>
+      </div>
+    ),
+  },
+  {
+    id: 'settings-layout',
+    page: '设置',
+    title: '显示与电源联动（定宽分段开关）',
+    status: '已应用 · 方案 A',
+    renderBefore: () => (
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5 }}>
+        <span>屏幕刷新率</span>
+        <div style={{ width: 150, height: 30, borderRadius: 8, border: '1px solid var(--studio-border)', background: 'var(--studio-card)', padding: '0 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span>240 Hz</span><span style={{ opacity: 0.6 }}>▾</span>
+        </div>
+      </div>
+    ),
+    renderAfter: () => (
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5 }}>
+        <span>屏幕刷新率</span>
+        <div style={{ width: 168, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 3, padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.16)' }}>
+          {['60', '165', '240Hz'].map((v, i) => (
+            <span key={v} style={{ height: 24, borderRadius: 999, background: i === 2 ? 'var(--studio-accent)' : 'transparent', color: i === 2 ? '#fff' : 'var(--studio-muted)', fontSize: 10.5, fontWeight: 620, display: 'grid', placeItems: 'center' }}>{v}</span>
+          ))}
+        </div>
+      </div>
+    ),
+  },
+];
+
 export const _STUDIO_UNUSED_REF = [BatteryCharging, Cpu, Flame, Gauge, Thermometer];
 
 export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
@@ -919,6 +1092,7 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     title: '内存 / 存储 / 风扇底部三联卡',
     summary: '对比液态进度条、圆环仪表卡与无框单排数值带三种表现方式。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="当前：首页底部三张独立玻璃卡" lines={['内存 · 存储 · 风扇各自独立边框与标题', '已标记：不修改此板块']} />,
     variants: [
       { id: 'A', name: '液态水平进度行', desc: '紧致横排条形进度 + 等宽右侧读数', render: () => <HomeSysCardsA /> },
       { id: 'B', name: '三联圆环仪表卡', desc: '百分比环形扫盘，直观对比三项余量', render: () => <HomeSysCardsB /> },
@@ -931,6 +1105,7 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     title: 'CPU 运行边界可视化',
     summary: '拖动模拟负载滑轨，对比涡轮双弧功率计、液态竖柱舱与 2D 功耗-温度相图。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="当前：四象限 CpuBoundaryGauge" lines={['居中边界圆盘 + 底部 60 秒趋势条', '已标记：不修改此板块']} />,
     variants: [
       { id: 'A', name: '涡轮双弧功率计', desc: '外刻度功耗弧 + 内热力弧 + 降频状态徽标', render: () => <BoundaryWrapperR2 mode="A" /> },
       { id: 'B', name: '液态三联竖柱舱', desc: 'SPL / SPPT / 温度墙液位实时起伏', render: () => <BoundaryWrapperR2 mode="B" /> },
@@ -941,8 +1116,9 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     id: 'perf-advanced',
     page: '性能',
     title: '高级 CPU 调校 / 逐核曲线',
-    summary: '对比逐核紧凑矩阵、CCD 分组统一滑轨与三档预设折叠区。',
+    summary: '第 3 轮已选定并应用：方案 B（CCD 分组液态滑轨）。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="更换前：传统加减步进框" lines={['逐核 / 全核仅用 ± 数值步进框调节', '无 CCD 快速分组切换']} />,
     variants: [
       { id: 'A', name: '8 核紧凑微调矩阵', desc: '逐核独立 +/- 步进，硬核玩家直控', render: () => <PerfAdvancedA /> },
       { id: 'B', name: 'CCD 分组液态滑轨', desc: '全核 / CCD0 / CCD1 快速批量偏移', render: () => <PerfAdvancedB /> },
@@ -953,20 +1129,23 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     id: 'gpu-overview',
     page: '显卡',
     title: 'GPU 概览与核心参数卡',
-    summary: '对比三宫格精简卡、液态占比能量条与大号负载直读视图。',
+    summary: '第 4 轮全新三套方案（已排除上轮未满意样式），上方可实时对比“当前效果 vs 更换后效果”。',
     layout: 'grid3',
+    round4: true,
+    renderCurrent: () => <GpuOverviewCurrent />,
     variants: [
-      { id: 'A', name: '标题 + 三宫格参数', desc: '显卡型号、温度与频率/功耗/显存同览', render: () => <GpuOverviewA /> },
-      { id: 'B', name: '液态三轨能量条', desc: '与已选滑轨方案 B 风格高度统一', render: () => <GpuOverviewB /> },
-      { id: 'C', name: '负载大数字锚点卡', desc: '突出实时占用率，副参数紧凑右对齐', render: () => <GpuOverviewC /> },
+      { id: 'A', name: '双环遥测仪表台', desc: '外环利用率 + 内环温度，右侧液态胶囊功耗/显存', render: () => <GpuOverviewR4A /> },
+      { id: 'B', name: '芯片状态矩阵卡', desc: '顶部 P0 状态头 + 2×2 精致四宫格指标卡', render: () => <GpuOverviewR4B /> },
+      { id: 'C', name: '液态全景遥测带', desc: '大号负载锚点 + 三轨图二风液态胶囊条', render: () => <GpuOverviewR4C /> },
     ],
   },
   {
     id: 'gpu-tuning',
     page: '显卡',
     title: '频率调节与 V/F 曲线',
-    summary: '对比双胶囊偏移轨、可拖动抬升的 V/F 折线与三档预设快捷区。',
+    summary: '第 3 轮已选定并应用：方案 A（已统一为图二液态胶囊滑轨）。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="更换前：细线圆点滑轨 + 右侧步进器" lines={['名称在轨道上方，滑块与刻度分散', '视觉层级较碎']} />,
     variants: [
       { id: 'A', name: '液态双胶囊偏移轨', desc: '核心与显存偏移一体化拖拽', render: () => <GpuTuningA /> },
       { id: 'B', name: '实时 V/F 曲线联动', desc: '对照虚线基准实时显示曲线抬升', render: () => <GpuTuningB /> },
@@ -979,6 +1158,7 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     title: '温度响应曲线编辑器',
     summary: '对比经典可点选折线图、五温阶液态竖柱 equalizer 与极简三档预设曲线。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="当前：独立/共用双曲线折线编辑器" lines={['5 节点可拖动，虚线推荐参考', '已标记：不修改此板块']} />,
     variants: [
       { id: 'A', name: '交互节点折线图', desc: '点击任意节点实时微调对应温阶转速', render: () => <FanCurveA /> },
       { id: 'B', name: '五温阶液态竖柱组', desc: '点击柱体升降，视觉层级直观清晰', render: () => <FanCurveB /> },
@@ -991,6 +1171,7 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     title: '键盘灯效预览与调色区',
     summary: '对比实景键盘矩阵预览、四格灯效卡片与色相环 + 分区开关。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="当前：色盘 + 常亮/渐变 + 亮度速度" lines={['本次已将亮度/变色速度滑轨升级为液态胶囊', '整体排版保持不变']} />,
     variants: [
       { id: 'A', name: '实时键帽矩阵预览', desc: '选色与亮度滑轨实时反馈键盘发光', render: () => <LightingA /> },
       { id: 'B', name: '四格灯效场景坞', desc: '常亮 / 呼吸 / 流光 / 随模式直观切换', render: () => <LightingB /> },
@@ -1003,6 +1184,7 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     title: '当前判定与调度策略',
     summary: '对比三枚策略方卡、液态滑动三段条与极简状态开关条。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="当前：8 列判定条 + 3 张策略单选卡" lines={['已标记：不修改此板块']} />,
     variants: [
       { id: 'A', name: '判定摘要 + 策略三卡', desc: '图标与状态清晰分层', render: () => <AutoDecisionA /> },
       { id: 'B', name: '建议条 + 液态滑段', desc: '流畅弹簧滑块切换调度倾向', render: () => <AutoDecisionB /> },
@@ -1013,8 +1195,9 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     id: 'auto-rules',
     page: '自动',
     title: '触发条件与应用规则列表',
-    summary: '对比开关列表行、插电/电池双视图规则与紧凑可勾选标签云。',
+    summary: '第 3 轮已选定并应用：方案 A（精简应用开关清单）。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="更换前：底线分隔勾选列表" lines={['复选框 + 单行文字，无卡片分组', '启用/禁用视觉区分较弱']} />,
     variants: [
       { id: 'A', name: '精简应用开关清单', desc: '每条规则一行，独立启停清晰克制', render: () => <AutoRulesA /> },
       { id: 'B', name: '插电 / 电池双标签页', desc: '按供电场景归类规则并快捷新增', render: () => <AutoRulesB /> },
@@ -1027,6 +1210,7 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     title: '快捷控制台整体排布结构',
     summary: '按 368×496 真实紧凑比例模拟三种无边框层次结构。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="当前：368×496 无框紧凑单屏" lines={['遥测带 + 3×2 快捷磁贴 + 内联风扇区', '已标记：不修改此板块']} />,
     variants: [
       { id: 'A', name: '顶栏模式 + 3×2 磁贴 + 底扇', desc: '延续当前高效率紧凑单屏布局', render: () => <QuickConsoleLayoutA /> },
       { id: 'B', name: '遥测条 + 2×2 大磁贴', desc: '点击面积更大，信息更稀疏大气', render: () => <QuickConsoleLayoutB /> },
@@ -1039,6 +1223,7 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     title: '内联风扇控制区',
     summary: '对比四档文字切换、单条全宽液态风量轨与强冷 + 三档曲线并排。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="当前：自动 / 固定 / 曲线 / 强冷四档" lines={['本次已将滑轨升级为液态胶囊，整体保持不变']} />,
     variants: [
       { id: 'A', name: '四档液态切换条', desc: '自动 / 固定 / 曲线 / 强冷平滑切换', render: () => <QuickFanA /> },
       { id: 'B', name: '全宽风量液态胶囊轨', desc: '单手拖动直接从静音过渡到全速强冷', render: () => <QuickFanB /> },
@@ -1049,8 +1234,9 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     id: 'preset-picker',
     page: '全局',
     title: '模式与预设选择弹窗',
-    summary: '对比左模式右预设双栏、顶部下划线分页与全模式矩阵药丸三种交互。',
+    summary: '第 3 轮已选定：方案 A（左模式右预设双栏，已与控制台保持一致）。',
     layout: 'grid3',
+    renderCurrent: () => <CurrentSimpleLabel title="当前：左模式右预设双栏弹窗" lines={['600px 宽双栏，沿用 C++ 终版排布', '已选定方案 A']} />,
     variants: [
       { id: 'A', name: '左模式右预设双栏', desc: '延续 C++ 终版结构，切换路径最短', render: () => <PresetPickerA /> },
       { id: 'B', name: '顶部页签 + 三卡片', desc: '横向舒展感更强，卡片对比直观', render: () => <PresetPickerB /> },

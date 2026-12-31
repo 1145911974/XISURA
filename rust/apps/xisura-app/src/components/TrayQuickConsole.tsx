@@ -373,7 +373,6 @@ export function TrayQuickConsole() {
   const activeRgb = lightTheme ? lAcc.rgb : meta.rgb;
   const strongHex = lightTheme ? '#E11D48' : '#FF3B5C';
   const strongRgb = lightTheme ? '225, 29, 72' : '255, 59, 92';
-  const trackRest = lightTheme ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.16)';
 
   const baseFanPlan = (): FanPlan =>
     boot.activeFanPlan ?? {
@@ -946,8 +945,8 @@ export function TrayQuickConsole() {
             </button>
           </div>
 
-          {/* Row 2: Single clean inline slider or status line — auto-applies on release */}
-          <div style={{ height: 24, display: 'flex', alignItems: 'center', gap: 10 }}>
+          {/* Row 2: Single clean inline liquid capsule slider or status line — auto-applies on release */}
+          <div style={{ height: 28, display: 'flex', alignItems: 'center', gap: 8 }}>
             {fanTab === 'auto' && (
               <>
                 <button
@@ -968,8 +967,8 @@ export function TrayQuickConsole() {
                 >
                   <span
                     style={{
-                      width: 13,
-                      height: 13,
+                      width: 14,
+                      height: 14,
                       borderRadius: 4,
                       border: `1.5px solid ${autoCeilingEnabled ? activeColor : lightTheme ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.32)'}`,
                       background: autoCeilingEnabled ? activeColor : 'transparent',
@@ -982,52 +981,60 @@ export function TrayQuickConsole() {
                   >
                     {autoCeilingEnabled ? '✓' : ''}
                   </span>
-                  <span>上限</span>
                 </button>
-                <input
-                  type="range"
-                  aria-label="EC 自动最大目标上限转速"
-                  className="tray-fan-slider"
-                  min={RPM_MIN}
-                  max={RPM_MAX}
-                  step={RPM_STEP}
-                  disabled={!autoCeilingEnabled}
-                  value={autoCeilingRpm}
-                  onChange={(e) => setAutoCeilingRpm(Number(e.target.value))}
-                  onPointerUp={(e) => {
-                    if (autoCeilingEnabled) applyFanAuto(true, Number(e.currentTarget.value));
-                  }}
-                  onKeyUp={(e) => {
-                    if (autoCeilingEnabled) applyFanAuto(true, Number(e.currentTarget.value));
-                  }}
-                  style={{
-                    flex: 1,
-                    background: `linear-gradient(to right, ${activeColor} 0%, ${activeColor} ${autoPct}%, ${trackRest} ${autoPct}%, ${trackRest} 100%)`,
-                  }}
-                />
-                <span
-                  className="tabular"
-                  style={{
-                    width: 56,
-                    textAlign: 'right',
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    color: autoCeilingEnabled ? fgPrimary : fgMuted,
-                    flexShrink: 0,
-                  }}
+                <div
+                  className={`liquid-capsule-slider ${!autoCeilingEnabled ? 'is-disabled' : ''}`}
+                  style={{ height: 26, flex: 1 }}
                 >
-                  {autoCeilingEnabled ? `${autoCeilingRpm} RPM` : '不限'}
-                </span>
+                  <div
+                    className="liquid-capsule-fill"
+                    style={{
+                      width: `${autoCeilingEnabled ? autoPct : 0}%`,
+                      background: `linear-gradient(90deg, ${activeColor}99, ${activeColor})`,
+                    }}
+                  />
+                  <div className="liquid-capsule-content" style={{ fontSize: 10.5, padding: '0 11px' }}>
+                    <span>自动上限</span>
+                    <span className="tabular">{autoCeilingEnabled ? `${autoCeilingRpm} RPM` : '不限'}</span>
+                  </div>
+                  <input
+                    type="range"
+                    aria-label="EC 自动最大目标上限转速"
+                    className="liquid-capsule-input"
+                    min={RPM_MIN}
+                    max={RPM_MAX}
+                    step={RPM_STEP}
+                    disabled={!autoCeilingEnabled}
+                    value={autoCeilingRpm}
+                    onChange={(e) => setAutoCeilingRpm(Number(e.target.value))}
+                    onPointerUp={(e) => {
+                      if (autoCeilingEnabled) applyFanAuto(true, Number(e.currentTarget.value));
+                    }}
+                    onKeyUp={(e) => {
+                      if (autoCeilingEnabled) applyFanAuto(true, Number(e.currentTarget.value));
+                    }}
+                  />
+                </div>
               </>
             )}
 
             {fanTab === 'fixed' && (
-              <>
-                <span style={{ fontSize: 10.5, color: fgMuted, flexShrink: 0, width: 42 }}>共同</span>
+              <div className="liquid-capsule-slider" style={{ height: 26, flex: 1 }}>
+                <div
+                  className="liquid-capsule-fill"
+                  style={{
+                    width: `${fixedPct}%`,
+                    background: `linear-gradient(90deg, ${activeColor}99, ${activeColor})`,
+                  }}
+                />
+                <div className="liquid-capsule-content" style={{ fontSize: 10.5, padding: '0 11px' }}>
+                  <span>共同固定</span>
+                  <span className="tabular">{fixedRpm} RPM</span>
+                </div>
                 <input
                   type="range"
                   aria-label="CPU GPU 共同固定转速"
-                  className="tray-fan-slider"
+                  className="liquid-capsule-input"
                   min={RPM_MIN}
                   max={RPM_MAX}
                   step={RPM_STEP}
@@ -1035,25 +1042,8 @@ export function TrayQuickConsole() {
                   onChange={(e) => setFixedRpm(Number(e.target.value))}
                   onPointerUp={(e) => applyFanFixed(Number(e.currentTarget.value))}
                   onKeyUp={(e) => applyFanFixed(Number(e.currentTarget.value))}
-                  style={{
-                    flex: 1,
-                    background: `linear-gradient(to right, ${activeColor} 0%, ${activeColor} ${fixedPct}%, ${trackRest} ${fixedPct}%, ${trackRest} 100%)`,
-                  }}
                 />
-                <span
-                  className="tabular"
-                  style={{
-                    width: 56,
-                    textAlign: 'right',
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    color: fgPrimary,
-                    flexShrink: 0,
-                  }}
-                >
-                  {fixedRpm} RPM
-                </span>
-              </>
+              </div>
             )}
 
             {fanTab === 'curve' && (() => {
