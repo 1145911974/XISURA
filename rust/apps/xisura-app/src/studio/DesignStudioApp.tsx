@@ -29,14 +29,16 @@ import {
   type ControlVariantId,
 } from './ControlDemos';
 
-const STORAGE_KEY = 'xisura.designStudio.choices.v7';
+const STORAGE_KEY = 'xisura.designStudio.choices.v8';
 
 export type DecisionChoice = ControlVariantId | 'keep' | 'unsatisfied';
+export type SingleStateRef = ControlVariantId | 'current';
+export type IconChoiceValue = DecisionChoice | { off: SingleStateRef; on: SingleStateRef };
 
 interface SavedChoices {
   controls: Record<string, DecisionChoice>;
   panels: Record<string, DecisionChoice>;
-  icons: Record<string, DecisionChoice>;
+  icons: Record<string, IconChoiceValue>;
 }
 
 const DEFAULT_LOCKED_CHOICES: SavedChoices = {
@@ -111,6 +113,45 @@ const DEFAULT_LOCKED_CHOICES: SavedChoices = {
 
 function fpNode(node: IconNode, special?: string): string {
   return special ? `special:${special}` : JSON.stringify(node);
+}
+
+function isSplitChoice(v: IconChoiceValue | undefined): v is { off: SingleStateRef; on: SingleStateRef } {
+  return typeof v === 'object' && v !== null && 'off' in v && 'on' in v;
+}
+
+function resolveIconState(item: IconCatalogEntry, choice: IconChoiceValue | undefined) {
+  let offRef: SingleStateRef = 'current';
+  let onRef: SingleStateRef = 'current';
+  if (isSplitChoice(choice)) {
+    offRef = choice.off;
+    onRef = choice.on;
+  } else if (choice && choice !== 'keep' && choice !== 'unsatisfied') {
+    offRef = choice;
+    onRef = choice;
+  }
+  const offOpt = offRef !== 'current' ? item.options.find((o) => o.id === offRef) : undefined;
+  const onOpt = onRef !== 'current' ? item.options.find((o) => o.id === onRef) : undefined;
+  const isSplit = offRef !== onRef;
+  return {
+    offRef,
+    onRef,
+    offOpt,
+    onOpt,
+    offNode: offOpt ? offOpt.offIcon : item.currentOff,
+    offSpecial: offOpt ? offOpt.special : item.currentSpecial,
+    onNode: onOpt ? onOpt.onIcon : item.currentOn,
+    onSpecial: onOpt ? onOpt.special : item.currentSpecial,
+    isSplit,
+    label: isSplit
+      ? `关:${offRef === 'current' ? '原' : offRef}·开:${onRef === 'current' ? '原' : onRef}`
+      : choice === 'keep'
+      ? '保持'
+      : choice === 'unsatisfied'
+      ? '重做'
+      : choice
+      ? String(choice)
+      : '待选',
+  };
 }
 
 function loadChoices(): SavedChoices {
@@ -426,6 +467,41 @@ function StudioIconGlyph({
   );
 }
 
+function StudioResolvedGlyph({
+  entry,
+  choice,
+  checked,
+  size = 18,
+  color,
+}: {
+  entry: IconCatalogEntry;
+  choice: IconChoiceValue | undefined;
+  checked: boolean;
+  size?: number;
+  color: string;
+}) {
+  const st = resolveIconState(entry, choice);
+  const activeOpt = checked ? st.onOpt : st.offOpt;
+  const activeSpecial = checked ? st.onSpecial : st.offSpecial;
+
+  if (activeSpecial && activeOpt) {
+    return <StudioIconGlyph opt={activeOpt} checked={checked} size={size} color={color} />;
+  }
+  if (activeSpecial && !activeOpt) {
+    return <StudioBaselineGlyph entry={entry} checked={checked} size={size} color={color} />;
+  }
+  return (
+    <MorphIcon
+      icon={checked ? st.onNode : st.offNode}
+      size={size}
+      color={color}
+      strokeWidth={checked ? 2.0 : 1.75}
+      spring="snappy"
+      reducedMotion="user"
+    />
+  );
+}
+
 export function DesignStudioApp() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const [tab, setTab] = useState<'controls' | 'panels' | 'icons' | 'compare'>(() => {
@@ -483,64 +559,85 @@ export function DesignStudioApp() {
   const activePanel = PANEL_DEMO_GROUPS.find((p) => p.id === activePanelId) ?? PANEL_DEMO_GROUPS[0];
   const round7IconsCount = ICON_CATALOG.filter((ic) => ic.round7).length;
 
-  // Global live collision audit engine across all 40 icons
+  // Corrected live collision engine:
+  // 1) Shared OFF silhouettes are ALLOWED (never flagged!).
+  // 2) TRUE conflict (red) = SAME group sharing identical ON silhouette!
+  // 3) Cross-group shared ON silhouette = calm info note only (not counted as conflict!).
   const collisionAudit = useMemo(() => {
-    const onMap = new Map<string, Array<{ id: string; label: string }>>();
-    const offMap = new Map<string, Array<{ id: string; label: string }>>();
-    const selectedOnById = new Map<string, string>();
-    const selectedOffById = new Map<string, string>();
+    const onByGroup = new Map<string, Map<string, Array<{ id: string; label: string }>>>();
+    const onGlobal = new Map<string, Array<{ id: string; label: string; group: IconGroupId }>>();
 
     for (const item of ICON_CATALOG) {
-      const pick = choices.icons[item.id];
-      const opt = item.options.find((o) => o.id === pick);
-      const offFp = opt ? fpNode(opt.offIcon, opt.special) : fpNode(item.currentOff, item.currentSpecial);
-      const onFp = opt ? fpNode(opt.onIcon, opt.special) : fpNode(item.currentOn, item.currentSpecial);
-      selectedOffById.set(item.id, offFp);
-      selectedOnById.set(item.id, onFp);
-      (onMap.get(onFp) ?? onMap.set(onFp, []).get(onFp)!).push({ id: item.id, label: item.label });
-      (offMap.get(offFp) ?? offMap.set(offFp, []).get(offFp)!).push({ id: item.id, label: item.label });
-    }
-
-    const onCollisions: Record<string, string[]> = {};
-    const offCollisions: Record<string, string[]> = {};
-    let onPairCount = 0;
-    let offPairCount = 0;
-
-    for (const list of onMap.values()) {
-      if (list.length > 1) {
-        onPairCount += 1;
-        for (const it of list) {
-          onCollisions[it.id] = list.filter((o) => o.id !== it.id).map((o) => o.label);
-        }
+      const st = resolveIconState(item, choices.icons[item.id]);
+      const onFp = fpNode(st.onNode, st.onSpecial);
+      let gMap = onByGroup.get(item.group);
+      if (!gMap) {
+        gMap = new Map();
+        onByGroup.set(item.group, gMap);
       }
+      (gMap.get(onFp) ?? gMap.set(onFp, []).get(onFp)!).push({ id: item.id, label: item.label });
+      (onGlobal.get(onFp) ?? onGlobal.set(onFp, []).get(onFp)!).push({ id: item.id, label: item.label, group: item.group });
     }
-    for (const list of offMap.values()) {
-      if (list.length > 1) {
-        offPairCount += 1;
-        for (const it of list) {
-          offCollisions[it.id] = list.filter((o) => o.id !== it.id).map((o) => o.label);
+
+    const sameGroupOnCollisions: Record<string, string[]> = {};
+    const crossGroupOnNotes: Record<string, string[]> = {};
+    let sameGroupPairCount = 0;
+    let crossGroupPairCount = 0;
+
+    for (const gMap of onByGroup.values()) {
+      for (const list of gMap.values()) {
+        if (list.length > 1) {
+          sameGroupPairCount += 1;
+          for (const it of list) {
+            sameGroupOnCollisions[it.id] = list.filter((o) => o.id !== it.id).map((o) => o.label);
+          }
         }
       }
     }
 
-    const conflictIds = new Set<string>([
-      ...Object.keys(onCollisions),
-      ...Object.keys(offCollisions),
-    ]);
+    for (const list of onGlobal.values()) {
+      const distinctGroups = new Set(list.map((x) => x.group));
+      if (distinctGroups.size > 1) {
+        crossGroupPairCount += 1;
+        for (const it of list) {
+          const others = list.filter((o) => o.group !== it.group).map((o) => o.label);
+          if (others.length > 0) crossGroupOnNotes[it.id] = others;
+        }
+      }
+    }
 
-    const optionTakenBy = (iconId: string, opt: IconStyleOption): string[] => {
+    const conflictIds = new Set<string>(Object.keys(sameGroupOnCollisions));
+
+    const optionSameGroupTakenBy = (item: IconCatalogEntry, opt: IconStyleOption): string[] => {
       const fp = fpNode(opt.onIcon, opt.special);
-      const owners = onMap.get(fp) ?? [];
-      return owners.filter((o) => o.id !== iconId).map((o) => o.label);
+      const owners = onByGroup.get(item.group)?.get(fp) ?? [];
+      return owners.filter((o) => o.id !== item.id).map((o) => o.label);
     };
 
-    return { onCollisions, offCollisions, onPairCount, offPairCount, conflictIds, optionTakenBy };
+    const optionCrossGroupUsedBy = (item: IconCatalogEntry, opt: IconStyleOption): string[] => {
+      const fp = fpNode(opt.onIcon, opt.special);
+      const owners = onGlobal.get(fp) ?? [];
+      return owners.filter((o) => o.group !== item.group).map((o) => o.label);
+    };
+
+    return {
+      sameGroupOnCollisions,
+      crossGroupOnNotes,
+      sameGroupPairCount,
+      crossGroupPairCount,
+      conflictIds,
+      optionSameGroupTakenBy,
+      optionCrossGroupUsedBy,
+    };
   }, [choices.icons]);
 
   const filteredIcons = useMemo(() => {
     const q = search.trim().toLowerCase();
     return ICON_CATALOG.filter((item) => {
-      if (iconGroup === 'conflicts' && !collisionAudit.conflictIds.has(item.id) && !item.round7) return false;
+      if (iconGroup === 'conflicts') {
+        // Show true same-group colliding icons + sibling mode cluster so user can mix/match effortlessly
+        if (!collisionAudit.conflictIds.has(item.id) && item.group !== 'modes') return false;
+      }
       if (iconGroup === 'round7' && !item.round7) return false;
       if (iconGroup !== 'all' && iconGroup !== 'conflicts' && iconGroup !== 'round7' && item.group !== iconGroup) return false;
       if (!q) return true;
@@ -556,8 +653,20 @@ export function DesignStudioApp() {
     setChoices((prev) => ({ ...prev, panels: { ...prev.panels, [id]: variant } }));
   };
 
-  const pickIcon = (id: string, variant: DecisionChoice) => {
+  const pickIcon = (id: string, variant: IconChoiceValue) => {
     setChoices((prev) => ({ ...prev, icons: { ...prev.icons, [id]: variant } }));
+  };
+
+  const pickIconSingleState = (item: IconCatalogEntry, side: 'off' | 'on', optId: ControlVariantId) => {
+    setChoices((prev) => {
+      const st = resolveIconState(item, prev.icons[item.id]);
+      const nextOff: SingleStateRef = side === 'off' ? optId : st.offRef;
+      const nextOn: SingleStateRef = side === 'on' ? optId : st.onRef;
+      const nextVal: IconChoiceValue = nextOff === nextOn && nextOff !== 'current'
+        ? nextOff
+        : { off: nextOff, on: nextOn };
+      return { ...prev, icons: { ...prev.icons, [item.id]: nextVal } };
+    });
   };
 
   const resetAll = () => {
@@ -602,14 +711,20 @@ export function DesignStudioApp() {
     lines.push('', '## 四、全量图标结果（40 项）');
     for (const ic of ICON_CATALOG) {
       const pick = choices.icons[ic.id];
-      const info = ic.options.find((o) => o.id === pick);
-      lines.push(
-        `- **${ic.label}** (\`${ic.id}\`)：${
-          pick === 'A' || pick === 'B' || pick === 'C' || pick === 'D' || pick === 'E' || pick === 'F'
-            ? `样式 ${pick} · ${info?.name} (${info?.pairLabel})`
-            : formatDecision(pick)
-        }`,
-      );
+      if (isSplitChoice(pick)) {
+        const offName = pick.off === 'current' ? '原关闭态' : `样式 ${pick.off}`;
+        const onName = pick.on === 'current' ? '原启用态' : `样式 ${pick.on}`;
+        lines.push(`- **${ic.label}** (\`${ic.id}\`)：单态混搭（关闭态：${offName} / 启用态：${onName}）`);
+      } else {
+        const info = ic.options.find((o) => o.id === pick);
+        lines.push(
+          `- **${ic.label}** (\`${ic.id}\`)：${
+            pick && pick !== 'keep' && pick !== 'unsatisfied'
+              ? `样式 ${pick} · ${info?.name} (${info?.pairLabel})`
+              : formatDecision(pick)
+          }`,
+        );
+      }
     }
     lines.push('', '## 五、JSON 数据', '```json', JSON.stringify(choices, null, 2), '```');
     return lines.join('\n');
@@ -635,7 +750,7 @@ export function DesignStudioApp() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'xisura-design-choices-r7.json';
+    a.download = 'xisura-design-choices-r8.json';
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -980,7 +1095,7 @@ export function DesignStudioApp() {
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 <button type="button" className={`pick-btn ${iconGroup === 'conflicts' ? 'is-picked' : ''}`} style={{ height: 30, padding: '0 12px' }} onClick={() => setIconGroup('conflicts')}>
-                  冲突待去重 {collisionAudit.conflictIds.size}
+                  同区撞车 {collisionAudit.sameGroupPairCount}（含模式组）
                 </button>
                 <button type="button" className={`pick-btn ${iconGroup === 'round7' ? 'is-picked' : ''}`} style={{ height: 30, padding: '0 12px' }} onClick={() => setIconGroup('round7')}>
                   6 样式扩充 {round7IconsCount}
@@ -1043,22 +1158,20 @@ export function DesignStudioApp() {
               </div>
             </div>
 
-            {/* Live Global Collision Audit Banner */}
-            <div className={`conflict-banner ${collisionAudit.conflictIds.size > 0 ? 'has-issues' : 'is-clean'}`}>
+            {/* Corrected Live Same-Group Collision Banner */}
+            <div className={`conflict-banner ${collisionAudit.sameGroupPairCount > 0 ? 'has-issues' : 'is-clean'}`}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <strong style={{ fontSize: 13 }}>
-                  {collisionAudit.conflictIds.size > 0
-                    ? `⚠ 实时冲突检测：发现 ${collisionAudit.onPairCount} 组启用态撞车 · ${collisionAudit.offPairCount} 组关闭态复用`
-                    : '✓ 实时冲突检测：全量 40 枚图标零重复！'}
+                  {collisionAudit.sameGroupPairCount > 0
+                    ? `⚠ 同区启用态撞车：${collisionAudit.sameGroupPairCount} 组（共 ${collisionAudit.conflictIds.size} 枚）`
+                    : '✓ 同区启用态零撞车！'}
                 </strong>
-                {collisionAudit.conflictIds.size > 0 && (
-                  <span style={{ fontSize: 11.5, color: 'var(--studio-muted)' }}>
-                    共 {collisionAudit.conflictIds.size} 枚图标存在重复，已为你扩充至 6 套样式（A–F），重新选定即可实时消除红/黄提示
-                  </span>
-                )}
+                <span style={{ fontSize: 11.5, color: 'var(--studio-muted)' }}>
+                  已修正规则：允许同系列共享关闭态、允许跨页面同语义复用；每个候选卡支持「选定整套」或单独「仅用关闭态 / 仅用启用态」
+                </span>
               </div>
-              <span className="tabular" style={{ fontSize: 11, fontWeight: 620, color: collisionAudit.conflictIds.size > 0 ? '#fda4af' : '#34d399' }}>
-                ON 撞车 {collisionAudit.onPairCount} · OFF 复用 {collisionAudit.offPairCount}
+              <span className="tabular" style={{ fontSize: 11, fontWeight: 620, color: collisionAudit.sameGroupPairCount > 0 ? '#fda4af' : '#34d399' }}>
+                同区撞车 {collisionAudit.sameGroupPairCount} · 跨区参考 {collisionAudit.crossGroupPairCount}
               </span>
             </div>
 
@@ -1066,43 +1179,45 @@ export function DesignStudioApp() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {filteredIcons.map((item) => {
                 const picked = choices.icons[item.id];
+                const resolved = resolveIconState(item, picked);
                 const cmpKey = `cmp-${item.id}`;
                 const cmpOn = localToggle[cmpKey] ?? globalOn;
-                const chosenOpt = item.options.find((o) => o.id === picked);
-                const onCols = collisionAudit.onCollisions[item.id] ?? [];
-                const offCols = collisionAudit.offCollisions[item.id] ?? [];
-                const hasRowConflict = onCols.length > 0 || offCols.length > 0;
+                const onCols = collisionAudit.sameGroupOnCollisions[item.id] ?? [];
+                const crossNotes = collisionAudit.crossGroupOnNotes[item.id] ?? [];
+                const hasRowConflict = onCols.length > 0;
                 const glyphBaseColor = lightTheme ? (cmpOn ? '#ffffff' : '#334155') : cmpOn ? '#ffffff' : 'rgba(241,245,249,0.8)';
                 return (
                   <div key={item.id} className={`icon-row ${hasRowConflict ? 'has-row-conflict' : ''}`}>
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <strong style={{ fontSize: 13.5 }}>{item.label}</strong>
-                        {picked === 'keep' ? (
+                        {resolved.isSplit ? (
+                          <span className="studio-badge-tag" style={{ fontSize: 9.5 }}>{resolved.label}</span>
+                        ) : picked === 'keep' ? (
                           <span className="studio-badge-keep">保持</span>
                         ) : picked === 'unsatisfied' ? (
                           <span className="studio-badge-redo">重做</span>
                         ) : picked ? (
-                          <span className="studio-badge-ok">{picked}</span>
+                          <span className="studio-badge-ok">{String(picked)}</span>
                         ) : null}
                         {item.round7 && (
                           <span className="studio-badge-tag" style={{ fontSize: 9.5 }}>{item.options.length} 套</span>
                         )}
                       </div>
 
-                      {/* Real-time collision tags */}
+                      {/* Real-time same-group error vs calm cross-group info note */}
                       {onCols.length > 0 && (
                         <span className="conflict-pill is-on" style={{ width: 'fit-content' }}>
-                          ⚠ 启用态撞车：{onCols.join('、')}
+                          ⚠ 同区撞车：{onCols.join('、')}
                         </span>
                       )}
-                      {offCols.length > 0 && (
-                        <span className="conflict-pill is-off" style={{ width: 'fit-content' }}>
-                          ⚠ 关闭态复用：{offCols.join('、')}
+                      {onCols.length === 0 && crossNotes.length > 0 && (
+                        <span className="conflict-pill is-info" style={{ width: 'fit-content' }}>
+                          跨区同图：{crossNotes.join('、')}
                         </span>
                       )}
 
-                      {/* Live Current -> After Preview Pair */}
+                      {/* Live Current -> Resolved After Preview Pair (supports split states!) */}
                       <button
                         type="button"
                         onClick={() => setLocalToggle((prev) => ({ ...prev, [cmpKey]: !cmpOn }))}
@@ -1124,14 +1239,10 @@ export function DesignStudioApp() {
                         </span>
                         <span style={{ fontSize: 11, color: 'var(--studio-accent)', fontWeight: 700 }}>→</span>
                         <span className={`icon-mini-well ${cmpOn ? 'is-on' : ''}`}>
-                          {chosenOpt ? (
-                            <StudioIconGlyph opt={chosenOpt} checked={cmpOn} size={18} color={glyphBaseColor} />
-                          ) : (
-                            <StudioBaselineGlyph entry={item} checked={cmpOn} size={18} color={glyphBaseColor} />
-                          )}
+                          <StudioResolvedGlyph entry={item} choice={picked} checked={cmpOn} size={18} color={glyphBaseColor} />
                         </span>
                         <span style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>
-                          {chosenOpt ? '对比' : picked === 'keep' ? '保持' : '待选'}
+                          {resolved.isSplit ? '混搭' : '对比'}
                         </span>
                       </button>
 
@@ -1150,12 +1261,15 @@ export function DesignStudioApp() {
                       {item.options.map((opt) => {
                         const tKey = `${item.id}-${opt.id}`;
                         const isOn = localToggle[tKey] ?? globalOn;
-                        const isPicked = picked === opt.id;
-                        const takenBy = collisionAudit.optionTakenBy(item.id, opt);
+                        const isFullPicked = !isSplitChoice(picked) && picked === opt.id;
+                        const isOffPicked = resolved.offRef === opt.id;
+                        const isOnPicked = resolved.onRef === opt.id;
+                        const sameTaken = collisionAudit.optionSameGroupTakenBy(item, opt);
+                        const crossUsed = collisionAudit.optionCrossGroupUsedBy(item, opt);
                         const glyphColor = lightTheme ? (isOn ? '#ffffff' : '#334155') : isOn ? '#ffffff' : 'rgba(241,245,249,0.8)';
                         const staticOffColor = lightTheme ? '#64748b' : 'rgba(226,232,240,0.58)';
                         return (
-                          <div key={opt.id} className={`icon-option-card ${isPicked ? 'is-picked' : ''} ${takenBy.length > 0 ? 'has-conflict' : ''}`}>
+                          <div key={opt.id} className={`icon-option-card ${isFullPicked ? 'is-picked' : ''} ${sameTaken.length > 0 ? 'has-conflict' : ''}`}>
                             <button
                               type="button"
                               className={`icon-preview-well ${isOn ? 'is-on' : ''}`}
@@ -1172,32 +1286,51 @@ export function DesignStudioApp() {
                                 </strong>
                                 <button
                                   type="button"
-                                  className={`pick-btn ${isPicked ? 'is-picked' : ''}`}
-                                  style={{ height: 22, padding: '0 9px', fontSize: 10.5 }}
+                                  className={`pick-btn ${isFullPicked ? 'is-picked' : ''}`}
+                                  style={{ height: 22, padding: '0 8px', fontSize: 10 }}
                                   onClick={() => pickIcon(item.id, opt.id)}
                                 >
-                                  {isPicked ? '已选' : '选定'}
+                                  {isFullPicked ? '已选整套' : '选定整套'}
                                 </button>
                               </div>
                               <span style={{ fontSize: 10.5, color: 'var(--studio-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {opt.note}
                               </span>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
                                 <span className="icon-pair-chip">
                                   <StudioIconGlyph opt={opt} checked={false} size={12} color={staticOffColor} />
                                   <span>→</span>
                                   <StudioIconGlyph opt={opt} checked={true} size={12} color={accent.hex} />
                                 </span>
-                                {takenBy.length > 0 ? (
-                                  <span className="conflict-pill is-on" style={{ fontSize: 9 }}>
-                                    已被「{takenBy[0]}」使用
-                                  </span>
-                                ) : (
-                                  <span style={{ fontSize: 9.5, color: 'var(--studio-muted)' }}>
-                                    {isOn ? '当前：已勾选' : '当前：未勾选'}
-                                  </span>
-                                )}
+                                <div className="state-split-btns">
+                                  <button
+                                    type="button"
+                                    className={`state-mini-btn ${isOffPicked ? 'is-state-picked' : ''}`}
+                                    title="仅将此样式的关闭态图标应用到当前项"
+                                    onClick={() => pickIconSingleState(item, 'off', opt.id)}
+                                  >
+                                    {isOffPicked ? '✓ 关闭态' : '仅用关闭态'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={`state-mini-btn ${isOnPicked ? 'is-state-picked' : ''}`}
+                                    title="仅将此样式的启用态图标应用到当前项"
+                                    onClick={() => pickIconSingleState(item, 'on', opt.id)}
+                                  >
+                                    {isOnPicked ? '✓ 启用态' : '仅用启用态'}
+                                  </button>
+                                </div>
                               </div>
+                              {sameTaken.length > 0 && (
+                                <span className="conflict-pill is-on" style={{ fontSize: 9, width: 'fit-content' }}>
+                                  同区已被「{sameTaken[0]}」占用
+                                </span>
+                              )}
+                              {sameTaken.length === 0 && crossUsed.length > 0 && (
+                                <span className="conflict-pill is-info" style={{ fontSize: 9, width: 'fit-content' }}>
+                                  跨区同图：{crossUsed[0]}
+                                </span>
+                              )}
                             </div>
                           </div>
                         );
@@ -1313,13 +1446,16 @@ export function DesignStudioApp() {
             <div className="compare-icon-grid">
               {ICON_CATALOG.map((item) => {
                 const pk = choices.icons[item.id];
-                const opt = item.options.find((o) => o.id === pk);
+                const resolved = resolveIconState(item, pk);
+                const opt = !isSplitChoice(pk) ? item.options.find((o) => o.id === pk) : undefined;
                 const glyphColor = lightTheme ? (globalOn ? '#ffffff' : '#334155') : globalOn ? '#ffffff' : 'rgba(241,245,249,0.85)';
                 return (
                   <div key={item.id} className="compare-icon-tile">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                       <strong style={{ fontSize: 12 }}>{item.label}</strong>
-                      {opt ? (
+                      {resolved.isSplit ? (
+                        <span className="studio-badge-tag" style={{ fontSize: 9 }}>{resolved.label}</span>
+                      ) : opt ? (
                         <span className="studio-badge-ok" title={`已更换：样式 ${opt.id}`}>{opt.id}</span>
                       ) : pk === 'keep' ? (
                         <span className="studio-badge-keep">保持</span>
@@ -1334,15 +1470,11 @@ export function DesignStudioApp() {
                         </span>
                         <span style={{ color: 'var(--studio-accent)', fontWeight: 700 }}>→</span>
                         <span className={`icon-mini-well ${globalOn ? 'is-on' : ''}`}>
-                          {opt ? (
-                            <StudioIconGlyph opt={opt} checked={globalOn} size={18} color={glyphColor} />
-                          ) : (
-                            <StudioBaselineGlyph entry={item} checked={globalOn} size={18} color={glyphColor} />
-                          )}
+                          <StudioResolvedGlyph entry={item} choice={pk} checked={globalOn} size={18} color={glyphColor} />
                         </span>
                       </div>
                       <span style={{ fontSize: 9.5, color: 'var(--studio-muted)', textAlign: 'right' }}>
-                        {opt ? opt.name : pk === 'keep' ? '保持原样' : '第 4 轮待选'}
+                        {resolved.isSplit ? '单态混搭' : opt ? opt.name : pk === 'keep' ? '保持原样' : '待选'}
                       </span>
                     </div>
                   </div>
