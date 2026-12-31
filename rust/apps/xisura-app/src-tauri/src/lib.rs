@@ -102,10 +102,7 @@ fn merged_telemetry(backend: &AppBackend) -> TelemetrySnapshot {
     let rt = backend.runtime_state.lock().unwrap();
     snap.active_mode = Some(rt.active_mode);
     snap.strong_cooling_active = Some(rt.strong_cooling);
-    if rt.strong_cooling {
-        snap.cpu_fan_rpm = Some(5200);
-        snap.gpu_fan_rpm = Some(5280);
-    } else if rt.active_fan_plan.mode == FanControlMode::Fixed && snap.cpu_fan_rpm.is_none() {
+    if !rt.strong_cooling && rt.active_fan_plan.mode == FanControlMode::Fixed && snap.cpu_fan_rpm.is_none() {
         if let Some(rpm) = rt.active_fan_plan.fixed_rpm {
             snap.cpu_fan_rpm = Some(rpm.into());
             if snap.gpu_fan_rpm.is_none() {

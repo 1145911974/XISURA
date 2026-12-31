@@ -1131,10 +1131,10 @@ export function TrayQuickConsole() {
             {fanTab === 'strong' && (
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontSize: 11, fontWeight: 560, color: strongHex }}>
-                  双风扇全速散热运行中 · 不改变性能模式
+                  双风扇拉升至最高转速 · 不改变性能模式
                 </span>
-                <span className="tabular" style={{ fontSize: 10.5, fontWeight: 620, color: strongHex, flexShrink: 0 }}>
-                  {t.cpuFanRpm ?? 5200} RPM
+                <span style={{ fontSize: 10.5, fontWeight: 620, color: strongHex, flexShrink: 0 }}>
+                  最高转速
                 </span>
               </div>
             )}
