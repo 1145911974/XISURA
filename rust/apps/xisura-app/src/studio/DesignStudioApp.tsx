@@ -21,11 +21,67 @@ import {
 } from './iconCatalog';
 import { PANEL_DEMO_GROUPS } from './PanelDemos';
 
-const STORAGE_KEY = 'xisura.designStudio.choices.v1';
+const STORAGE_KEY = 'xisura.designStudio.choices.v2';
 
 interface SavedChoices {
   panels: Record<string, VariantChoice>;
   icons: Record<string, VariantChoice>;
+}
+
+const DEFAULT_LOCKED_CHOICES: SavedChoices = {
+  panels: {
+    'perf-sliders': 'B',
+  },
+  icons: {
+    home: 'C',
+    performance: 'B',
+    fan: 'A',
+    'mode-office': 'C',
+    'mode-gaming': 'C',
+    'mode-turbo': 'B',
+    'mode-turbo-extreme': 'C',
+    'mode-custom': 'C',
+    osd: 'B',
+    'high-refresh': 'C',
+    'kb-backlight': 'B',
+    'mux-integrated': 'A',
+    'strategy-balanced': 'A',
+    'strategy-response': 'C',
+    cpu: 'A',
+    'storage-drive': 'A',
+    'perf-curve': 'B',
+    'perf-clock': 'B',
+    'perf-temp': 'A',
+    'perf-spl': 'A',
+  },
+};
+
+function loadChoices(): SavedChoices {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return {
+        panels: { ...DEFAULT_LOCKED_CHOICES.panels },
+        icons: { ...DEFAULT_LOCKED_CHOICES.icons },
+      };
+    }
+    const parsed = JSON.parse(raw) as Partial<SavedChoices>;
+    return {
+      panels: {
+        ...DEFAULT_LOCKED_CHOICES.panels,
+        ...(parsed.panels && typeof parsed.panels === 'object' ? parsed.panels : {}),
+      },
+      icons: {
+        ...DEFAULT_LOCKED_CHOICES.icons,
+        ...(parsed.icons && typeof parsed.icons === 'object' ? parsed.icons : {}),
+      },
+    };
+  } catch {
+    return {
+      panels: { ...DEFAULT_LOCKED_CHOICES.panels },
+      icons: { ...DEFAULT_LOCKED_CHOICES.icons },
+    };
+  }
 }
 
 const ACCENTS = [
@@ -35,20 +91,6 @@ const ACCENTS = [
   { id: 'custom2', label: '翡翠绿', hex: '#10b981', rgb: '16, 185, 129' },
   { id: 'custom3', label: '极光紫', hex: '#a855f7', rgb: '168, 85, 247' },
 ] as const;
-
-function loadChoices(): SavedChoices {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { panels: {}, icons: {} };
-    const parsed = JSON.parse(raw) as Partial<SavedChoices>;
-    return {
-      panels: parsed.panels && typeof parsed.panels === 'object' ? parsed.panels : {},
-      icons: parsed.icons && typeof parsed.icons === 'object' ? parsed.icons : {},
-    };
-  } catch {
-    return { panels: {}, icons: {} };
-  }
-}
 
 function StudioIconGlyph({
   opt,
@@ -112,6 +154,122 @@ function StudioIconGlyph({
     );
   }
 
+  // Round-2 explicit Fn keycap variants
+  if (opt.special === 'fn-a' || opt.special === 'fn-b') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={checked ? 2.0 : 1.75} strokeLinecap="round" strokeLinejoin="round">
+        <rect
+          x="2.5"
+          y="5"
+          width="19"
+          height="14"
+          rx="3.8"
+          strokeDasharray={opt.special === 'fn-a' && !checked ? '3.2 2.4' : 'none'}
+          fill={opt.special === 'fn-a' && checked ? 'rgba(255,255,255,0.16)' : 'none'}
+          style={{ transition: 'all 220ms ease' }}
+        />
+        <text
+          x={opt.special === 'fn-b' && checked ? '10.6' : '12'}
+          y="14.7"
+          textAnchor="middle"
+          fill={color}
+          stroke="none"
+          fontSize="8.6"
+          fontWeight="700"
+          fontFamily="Segoe UI, system-ui, sans-serif"
+          style={{ transition: 'all 200ms ease' }}
+        >
+          Fn
+        </text>
+        {opt.special === 'fn-b' && (
+          <g style={{ opacity: checked ? 1 : 0, transform: checked ? 'scale(1)' : 'scale(0.5)', transformOrigin: '18.5px 6.5px', transition: 'all 220ms cubic-bezier(0.22,1,0.36,1)' }}>
+            <rect x="16" y="4.5" width="5.5" height="4.8" rx="1.2" fill={color} stroke="none" />
+            <path d="M17.2 4.5V3.4a1.55 1.55 0 0 1 3.1 0v1.1" strokeWidth="1.4" />
+          </g>
+        )}
+      </svg>
+    );
+  }
+
+  // Round-2 explicit Win 4-pane keycap variants
+  if (opt.special === 'win-a' || opt.special === 'win-b') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={checked ? 2.0 : 1.7} strokeLinecap="round" strokeLinejoin="round">
+        {opt.special === 'win-a' && (
+          <rect x="2" y="2" width="20" height="20" rx="5" opacity={checked ? 1 : 0.25} style={{ transition: 'opacity 220ms ease' }} />
+        )}
+        <rect x="5.5" y="5.5" width="5.5" height="5.5" rx="1.2" fill={checked ? color : 'none'} fillOpacity={checked ? 0.22 : 0} />
+        <rect x="13" y="5.5" width="5.5" height="5.5" rx="1.2" fill={checked ? color : 'none'} fillOpacity={checked ? 0.22 : 0} />
+        <rect x="5.5" y="13" width="5.5" height="5.5" rx="1.2" fill={checked ? color : 'none'} fillOpacity={checked ? 0.22 : 0} />
+        <rect x="13" y="13" width="5.5" height="5.5" rx="1.2" fill={checked ? color : 'none'} fillOpacity={checked ? 0.22 : 0} />
+        {opt.special === 'win-b' && checked && (
+          <g>
+            <circle cx="18.2" cy="5.8" r="4.2" fill="#0f172a" fillOpacity="0.82" stroke="none" />
+            <rect x="15.8" y="5.2" width="4.8" height="3.8" rx="0.9" fill={color} stroke="none" />
+            <path d="M16.9 5.2V4.1a1.3 1.3 0 0 1 2.6 0v1.1" stroke={color} strokeWidth="1.3" />
+          </g>
+        )}
+      </svg>
+    );
+  }
+
+  // Round-2 explicit dual-button touchpad with ripple
+  if (opt.special === 'touchpad-b') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={checked ? 2.0 : 1.75} strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2.5" y="4.5" width="19" height="15" rx="3" />
+        <line x1="2.5" y1="14.5" x2="21.5" y2="14.5" />
+        <line x1="12" y1="14.5" x2="12" y2="19.5" />
+        {checked ? (
+          <>
+            <circle cx="12" cy="9.5" r="2.2" fill={color} stroke="none" />
+            <circle cx="12" cy="9.5" r="4.2" opacity="0.55" strokeWidth="1.2" />
+          </>
+        ) : (
+          <path d="M9.5 7l5 5M14.5 7l-5 5" strokeWidth="1.7" />
+        )}
+      </svg>
+    );
+  }
+
+  // Round-2 simplified XISURA wave A-side lid lighting
+  if (opt.special === 'lid-wave-b') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={checked ? 2.0 : 1.7} strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2.5" y="4" width="19" height="14" rx="3" fill={checked ? 'rgba(255,255,255,0.12)' : 'none'} />
+        <line x1="7" y1="20.5" x2="17" y2="20.5" strokeWidth="1.8" />
+        <path
+          d="M5.8 11.4c2.1-3.2 4.1-3.2 6.2 0s4.1 3.2 6.2 0"
+          strokeWidth={checked ? 2.35 : 1.6}
+          opacity={checked ? 1 : 0.45}
+          style={{ transition: 'all 240ms ease' }}
+        />
+        {checked && (
+          <>
+            <path d="M12 1.2v1.6M4.2 1.9l1.1 1.1M19.8 1.9l-1.1 1.1" strokeWidth="1.6" />
+          </>
+        )}
+      </svg>
+    );
+  }
+
+  // Round-2 A-side lid center glowing diamond emblem
+  if (opt.special === 'lid-emblem-c') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={checked ? 2.0 : 1.7} strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2.5" y="4" width="19" height="14" rx="3" />
+        <line x1="7" y1="20.5" x2="17" y2="20.5" strokeWidth="1.8" />
+        <polygon
+          points="12,7.2 15.6,11 12,14.8 8.4,11"
+          fill={checked ? color : 'none'}
+          fillOpacity={checked ? 0.35 : 0}
+          style={{ transition: 'all 220ms ease' }}
+        />
+        {checked && <path d="M12 1.2v1.5M18.6 7.4h1.3M4.1 7.4h1.3" strokeWidth="1.5" />}
+      </svg>
+    );
+  }
+
   return (
     <MorphIcon
       icon={checked ? opt.onIcon : opt.offIcon}
@@ -127,10 +285,15 @@ function StudioIconGlyph({
 export function DesignStudioApp() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const [tab, setTab] = useState<'panels' | 'icons'>(() => (params.get('tab') === 'icons' ? 'icons' : 'panels'));
-  const [activePanelId, setActivePanelId] = useState<string>(PANEL_DEMO_GROUPS[0].id);
-  const [iconGroup, setIconGroup] = useState<'all' | IconGroupId>('all');
+  const [activePanelId, setActivePanelId] = useState<string>(() => params.get('panel') ?? PANEL_DEMO_GROUPS[0].id);
+  const [panelFilter, setPanelFilter] = useState<'round2' | 'all'>('round2');
+  const [iconGroup, setIconGroup] = useState<'round2' | 'all' | IconGroupId>(() => {
+    const g = params.get('group');
+    if (g === 'all' || g === 'nav' || g === 'modes' || g === 'quick' || g === 'muxStrategy' || g === 'hardware') return g;
+    return 'round2';
+  });
   const [search, setSearch] = useState('');
-  const [globalOn, setGlobalOn] = useState(false);
+  const [globalOn, setGlobalOn] = useState(() => params.get('checked') === '1');
   const [autoCycle, setAutoCycle] = useState(false);
   const [localToggle, setLocalToggle] = useState<Record<string, boolean>>({});
   const [lightTheme, setLightTheme] = useState(() => params.get('theme') === 'light');
@@ -167,10 +330,15 @@ export function DesignStudioApp() {
   const iconCount = Object.keys(choices.icons).length;
   const activePanel = PANEL_DEMO_GROUPS.find((p) => p.id === activePanelId) ?? PANEL_DEMO_GROUPS[0];
 
+  const round2Panels = PANEL_DEMO_GROUPS.filter((p) => p.round2);
+  const visiblePanels = panelFilter === 'round2' ? round2Panels : PANEL_DEMO_GROUPS;
+  const round2IconsCount = ICON_CATALOG.filter((ic) => ic.round2).length;
+
   const filteredIcons = useMemo(() => {
     const q = search.trim().toLowerCase();
     return ICON_CATALOG.filter((item) => {
-      if (iconGroup !== 'all' && item.group !== iconGroup) return false;
+      if (iconGroup === 'round2' && !item.round2) return false;
+      if (iconGroup !== 'all' && iconGroup !== 'round2' && item.group !== iconGroup) return false;
       if (!q) return true;
       return item.label.toLowerCase().includes(q) || item.id.toLowerCase().includes(q);
     });
@@ -296,10 +464,25 @@ export function DesignStudioApp() {
         {tab === 'panels' ? (
           <>
             <aside className="studio-nav">
-              <div style={{ padding: '4px 10px 8px', fontSize: 11, fontWeight: 600, color: 'var(--studio-muted)' }}>
-                待选板块（{PANEL_DEMO_GROUPS.length} 组）
+              <div style={{ display: 'flex', gap: 5, padding: '2px 6px 10px' }}>
+                <button
+                  type="button"
+                  className={`pick-btn ${panelFilter === 'round2' ? 'is-picked' : ''}`}
+                  style={{ flex: 1, height: 26, fontSize: 10.5 }}
+                  onClick={() => setPanelFilter('round2')}
+                >
+                  第 2 轮 ({round2Panels.length})
+                </button>
+                <button
+                  type="button"
+                  className={`pick-btn ${panelFilter === 'all' ? 'is-picked' : ''}`}
+                  style={{ flex: 1, height: 26, fontSize: 10.5 }}
+                  onClick={() => setPanelFilter('all')}
+                >
+                  全部 ({PANEL_DEMO_GROUPS.length})
+                </button>
               </div>
-              {PANEL_DEMO_GROUPS.map((g) => {
+              {visiblePanels.map((g) => {
                 const picked = choices.panels[g.id];
                 const isAct = g.id === activePanelId;
                 return (
@@ -365,6 +548,14 @@ export function DesignStudioApp() {
             {/* Icon Toolbar */}
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <button
+                  type="button"
+                  className={`pick-btn ${iconGroup === 'round2' ? 'is-picked' : ''}`}
+                  style={{ height: 30, padding: '0 12px' }}
+                  onClick={() => setIconGroup('round2')}
+                >
+                  第 2 轮待选 {round2IconsCount}
+                </button>
                 <button
                   type="button"
                   className={`pick-btn ${iconGroup === 'all' ? 'is-picked' : ''}`}
