@@ -5,7 +5,6 @@ import {
   BatteryCharging,
   BluetoothConnected,
   BluetoothOff,
-  Bolt,
   Briefcase,
   Coffee,
   Cog,
@@ -122,36 +121,12 @@ interface KineticIconProps {
   className?: string;
 }
 
-/* ── Custom Lucide-spec IconNode definitions (24×24 rounded-linear stroke) ── */
-function makeFaderNode(k1: number, k2: number, k3: number, spark = false): IconNode {
-  const segs: Array<IconNode[number]> = [
-    ['line', { x1: '3', y1: '6', x2: String(k1 - 2.2), y2: '6' }],
-    ['line', { x1: String(k1 + 2.2), y1: '6', x2: '21', y2: '6' }],
-    ['circle', { cx: String(k1), cy: '6', r: '2.1' }],
-    ['line', { x1: '3', y1: '12', x2: String(k2 - 2.2), y2: '12' }],
-    ['line', { x1: String(k2 + 2.2), y1: '12', x2: '21', y2: '12' }],
-    ['circle', { cx: String(k2), cy: '12', r: '2.1' }],
-    ['line', { x1: '3', y1: '18', x2: String(k3 - 2.2), y2: '18' }],
-    ['line', { x1: String(k3 + 2.2), y1: '18', x2: '21', y2: '18' }],
-    ['circle', { cx: String(k3), cy: '18', r: '2.1' }],
-  ];
-  if (spark) {
-    segs.push(['path', { d: 'M19.5 2v3M18 3.5h3' }]);
-  }
-  return segs;
-}
-
-const CUSTOM_IDLE = makeFaderNode(12, 12, 12);
-const CUSTOM_1 = makeFaderNode(7, 9.5, 6.8);
-const CUSTOM_2 = makeFaderNode(12, 14.8, 10.5);
-const CUSTOM_3 = makeFaderNode(16.8, 17.6, 15.6, true);
-
 /**
- * Pure-White Studio Rounded-Linear Kinetic Icon System (Round 1-3 Confirmed: 35/40 updated!)
+ * Pure-White Studio Rounded-Linear Kinetic Icon System (Finalized 40/40)
  * Powered by official `morphicons` (Procrustes polar spring morphing) + `lucide` IconNodes.
  * - Zero theme-color tinting (100% pure crisp white hierarchy).
  * - Custom pure-white SVGs for `osd` (B), `high-refresh` (C), and `fn-lock` (B).
- * - Pending Round-4 replacement: `lighting`, `auto-schedule`, `mux-hybrid`.
+ * - Round-8 finalized: deduplicated Turbo tiers & unified Custom presets.
  */
 export function KineticIcon({
   name,
@@ -320,25 +295,19 @@ export function KineticIcon({
       iconNode = active ? Swords : Joystick; // Confirmed C
       break;
     case 'mode-turbo':
-      iconNode = active ? Rocket : Zap; // Confirmed B
+      iconNode = Zap; // Round-8: off B (Zap) → on E (Zap)
       break;
     case 'mode-turbo-quiet':
       iconNode = active ? MoonStar : Zap; // Keep
       break;
     case 'mode-turbo-extreme':
-      iconNode = active ? Rocket : Bolt; // Confirmed C
+      iconNode = active ? Rocket : Zap; // Round-8: off A (Zap) → on C (Rocket)
       break;
     case 'mode-custom':
-      iconNode = active ? WandSparkles : Cog; // Confirmed C
-      break;
     case 'mode-custom1':
-      iconNode = active ? CUSTOM_1 : CUSTOM_IDLE;
-      break;
     case 'mode-custom2':
-      iconNode = active ? CUSTOM_2 : CUSTOM_IDLE;
-      break;
     case 'mode-custom3':
-      iconNode = active ? CUSTOM_3 : CUSTOM_IDLE;
+      iconNode = active ? WandSparkles : Cog; // Round-8: unified C (Cog → WandSparkles)
       break;
 
     // 3 GPU MUX Modes
