@@ -124,8 +124,25 @@ export function PerformancePage({
       <div style={{ display: 'grid', gridTemplateColumns: '1.53fr 1fr', gap: 16, minHeight: 708 }}>
         {/* Left: 基础调校 (58px header + 5 single-row PerformanceParameterRowV2) */}
         <div className="glass-card" style={{ padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div style={{ height: 58, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 25, fontWeight: 600, color: '#F8FBFF' }}>基础调校</span>
+          <div style={{ height: 58, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
+              <span style={{ fontSize: 25, fontWeight: 600, color: '#F8FBFF' }}>基础调校</span>
+              <span
+                className="tabular"
+                style={{
+                  padding: '3px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(var(--accent-rgb), 0.18)',
+                  border: '1px solid rgba(var(--accent-rgb), 0.45)',
+                  color: '#F8FBFF',
+                  fontSize: 11.5,
+                  fontWeight: 620,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                爆发余量 +{Math.max(0, plan.spptWatts - plan.splWatts)}W
+              </span>
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 12, color: 'rgba(229,233,240,0.72)' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                 <span style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--accent)' }} />
@@ -255,7 +272,7 @@ export function PerformancePage({
 
             <div style={{ height: 1, background: 'rgba(255,255,255,0.12)' }} />
 
-            {/* Row 4: 持续功耗 SPL */}
+            {/* Row 4: 持续功耗 SPL (Linked: keeps SPL <= SPPT) */}
             <ProSlider
               variant="row-v2"
               icon={<KineticIcon name="perf-spl" size={26} active brightDefault />}
@@ -269,9 +286,9 @@ export function PerformancePage({
               recommended={rec.spl}
               trailingWidth={52}
               formatValue={(v) => `${v} W`}
-              onChange={(v) => patchPlan((p) => ({ ...p, splWatts: v }))}
+              onChange={(v) => patchPlan((p) => ({ ...p, splWatts: v, spptWatts: Math.max(p.spptWatts, v) }))}
               help={{
-                effect: '设置处理器长时间负载功耗 SPL。',
+                effect: '设置处理器长时间负载功耗 SPL（拖动高于 SPPT 时自动同步上推 SPPT）。',
                 safeRange: '45–75 W。',
                 recommended: `${rec.spl} W。`,
                 risk: '提高会增加持续温度与噪声。',
@@ -280,12 +297,12 @@ export function PerformancePage({
 
             <div style={{ height: 1, background: 'rgba(255,255,255,0.12)' }} />
 
-            {/* Row 5: 短时功耗 SPPT */}
+            {/* Row 5: 短时功耗 SPPT (Linked: keeps SPL <= SPPT) */}
             <ProSlider
               variant="row-v2"
               icon={<KineticIcon name="perf-sppt" size={26} active brightDefault />}
               label="短时功耗"
-              description="短时加速最大功耗 · SPPT"
+              description="短时加速 · 自动联动 SPL ≤ SPPT"
               value={plan.spptWatts}
               min={45}
               max={75}
@@ -294,9 +311,9 @@ export function PerformancePage({
               recommended={rec.sppt}
               trailingWidth={52}
               formatValue={(v) => `${v} W`}
-              onChange={(v) => patchPlan((p) => ({ ...p, spptWatts: v }))}
+              onChange={(v) => patchPlan((p) => ({ ...p, spptWatts: v, splWatts: Math.min(p.splWatts, v) }))}
               help={{
-                effect: '设置处理器短时加速功耗 SPPT，改善突发任务响应。',
+                effect: '设置处理器短时加速功耗 SPPT（低于 SPL 时自动联动下调 SPL）。',
                 safeRange: '45–75 W。',
                 recommended: `${rec.sppt} W。`,
                 risk: '提高会造成温度短时上冲。',

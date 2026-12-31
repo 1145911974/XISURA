@@ -156,58 +156,128 @@ export function LightingPage({
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div className="liquid-capsule-slider" style={{ height: 34 }}>
-                <div
-                  className="liquid-capsule-fill"
-                  style={{ width: `${(brightnessLevel / 3) * 100}%` }}
-                />
-                <div className="liquid-capsule-content" style={{ fontSize: 12.5 }}>
-                  <span>亮度</span>
-                  <span className="tabular">{['关闭', '低', '中', '高'][brightnessLevel]}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: 13.5, color: '#fff', fontWeight: 560 }}>亮度</span>
+              <div style={{ position: 'relative', width: '100%', paddingTop: 22 }}>
+                <span
+                  className="tabular"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: `clamp(24px, ${(brightnessLevel / 3) * 100}%, calc(100% - 24px))`,
+                    transform: 'translateX(-50%)',
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    background: 'var(--accent)',
+                    color: '#fff',
+                    fontSize: 10.5,
+                    fontWeight: 680,
+                    boxShadow: '0 4px 12px rgba(var(--accent-rgb), 0.42)',
+                    pointerEvents: 'none',
+                    whiteSpace: 'nowrap',
+                    transition: 'left 70ms linear',
+                  }}
+                >
+                  {['关闭', '低', '中', '高'][brightnessLevel]}
+                </span>
+                <div style={{ position: 'relative', height: 16, display: 'flex', alignItems: 'center' }}>
+                  <div style={{ width: '100%', height: 5, borderRadius: 99, background: 'rgba(148,163,184,0.22)', overflow: 'hidden' }}>
+                    <div style={{ width: `${(brightnessLevel / 3) * 100}%`, height: '100%', background: 'var(--accent)', transition: 'width 70ms linear' }} />
+                  </div>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: `calc(${(brightnessLevel / 3) * 100}% - 7px)`,
+                      width: 14,
+                      height: 14,
+                      borderRadius: '50%',
+                      background: '#fff',
+                      border: '2.5px solid var(--accent)',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.45)',
+                      pointerEvents: 'none',
+                      transition: 'left 70ms linear',
+                    }}
+                  />
+                  <input
+                    type="range"
+                    className="liquid-capsule-input"
+                    aria-label="键盘背光亮度"
+                    min={0}
+                    max={3}
+                    step={1}
+                    value={brightnessLevel}
+                    onChange={(e) => setBrightnessLevel(Number(e.target.value))}
+                  />
                 </div>
-                <input
-                  type="range"
-                  className="liquid-capsule-input"
-                  aria-label="键盘背光亮度"
-                  min={0}
-                  max={3}
-                  step={1}
-                  value={brightnessLevel}
-                  onChange={(e) => setBrightnessLevel(Number(e.target.value))}
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'rgba(229,233,240,0.68)', padding: '0 6px' }}>
-                {['关闭', '低', '中', '高'].map((lbl, idx) => (
-                  <span key={lbl} style={{ color: brightnessLevel === idx ? '#fff' : undefined, fontWeight: brightnessLevel === idx ? 600 : 400 }}>{lbl}</span>
-                ))}
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 2px 0', pointerEvents: 'none' }}>
+                  {['关闭', '低', '中', '高'].map((lbl, idx) => (
+                    <div key={lbl} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+                      <span style={{ width: 1, height: 5, background: 'rgba(148,163,184,0.36)' }} />
+                      <span style={{ fontSize: 10.5, color: brightnessLevel === idx ? '#fff' : 'rgba(229,233,240,0.62)', fontWeight: brightnessLevel === idx ? 600 : 400 }}>{lbl}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div className="liquid-capsule-slider" style={{ height: 34 }}>
-                <div
-                  className="liquid-capsule-fill"
-                  style={{ width: `${((speed - 0.5) / 1.5) * 100}%` }}
-                />
-                <div className="liquid-capsule-content" style={{ fontSize: 12.5 }}>
-                  <span>变色速度</span>
-                  <span className="tabular">{speed}×</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: 13.5, color: '#fff', fontWeight: 560 }}>变色速度</span>
+              <div style={{ position: 'relative', width: '100%', paddingTop: 22 }}>
+                <span
+                  className="tabular"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: `clamp(26px, ${((speed - 0.5) / 1.5) * 100}%, calc(100% - 26px))`,
+                    transform: 'translateX(-50%)',
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    background: 'var(--accent)',
+                    color: '#fff',
+                    fontSize: 10.5,
+                    fontWeight: 680,
+                    boxShadow: '0 4px 12px rgba(var(--accent-rgb), 0.42)',
+                    pointerEvents: 'none',
+                    whiteSpace: 'nowrap',
+                    transition: 'left 70ms linear',
+                  }}
+                >
+                  {speed}×
+                </span>
+                <div style={{ position: 'relative', height: 16, display: 'flex', alignItems: 'center' }}>
+                  <div style={{ width: '100%', height: 5, borderRadius: 99, background: 'rgba(148,163,184,0.22)', overflow: 'hidden' }}>
+                    <div style={{ width: `${((speed - 0.5) / 1.5) * 100}%`, height: '100%', background: 'var(--accent)', transition: 'width 70ms linear' }} />
+                  </div>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: `calc(${((speed - 0.5) / 1.5) * 100}% - 7px)`,
+                      width: 14,
+                      height: 14,
+                      borderRadius: '50%',
+                      background: '#fff',
+                      border: '2.5px solid var(--accent)',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.45)',
+                      pointerEvents: 'none',
+                      transition: 'left 70ms linear',
+                    }}
+                  />
+                  <input
+                    type="range"
+                    className="liquid-capsule-input"
+                    aria-label="变色速度"
+                    min={0.5}
+                    max={2}
+                    step={0.25}
+                    value={speed}
+                    onChange={(e) => setSpeed(Number(e.target.value))}
+                  />
                 </div>
-                <input
-                  type="range"
-                  className="liquid-capsule-input"
-                  aria-label="变色速度"
-                  min={0.5}
-                  max={2}
-                  step={0.25}
-                  value={speed}
-                  onChange={(e) => setSpeed(Number(e.target.value))}
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(229,233,240,0.62)', padding: '0 6px' }}>
-                <span>慢 · 0.5×</span>
-                <span>快 · 2×</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 2px 0', fontSize: 10.5, color: 'rgba(229,233,240,0.62)', pointerEvents: 'none' }}>
+                  <span>0.5×</span>
+                  <span>1.25×</span>
+                  <span>2×</span>
+                </div>
               </div>
             </div>
           </div>

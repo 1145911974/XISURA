@@ -425,21 +425,63 @@ export function AutomationPage({
 
           <div className={`collapsible-grid ${!editingConditions ? 'open' : ''}`}>
             <div className="collapsible-inner" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 104px 1fr', gap: 12, alignItems: 'center' }}>
-                <img src="./Automation/TargetGame.png" alt="" width={36} height={30} style={{ objectFit: 'contain' }} />
-                <span style={{ fontSize: 16.5, fontWeight: 600 }}>进入游戏</span>
-                <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>GPU ≥ {gameGpuLoad}% 或温度 ≥ {downTemp}°C 持续 {holdSec}s</span>
-              </div>
-              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 104px 1fr', gap: 12, alignItems: 'center' }}>
-                <img src="./Automation/TargetTurbo.png" alt="" width={36} height={30} style={{ objectFit: 'contain' }} />
-                <span style={{ fontSize: 16.5, fontWeight: 600 }}>进入狂飙</span>
-                <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>CPU ≥ {upTemp}°C 且交流电供电持续 {holdSec}s</span>
-              </div>
-              <div style={{ minHeight: 46, padding: '4px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 104px 1fr', gap: 12, alignItems: 'center' }}>
-                <img src="./Automation/ConditionReturn.png" alt="" width={34} height={34} style={{ objectFit: 'contain' }} />
-                <span style={{ fontSize: 16.5, fontWeight: 600 }}>回到办公</span>
-                <span className="tabular" style={{ fontSize: 14.5, color: 'rgba(229,233,240,0.72)' }}>双核心负载低于 {returnLoad}% 且温度 &lt; {downTemp}°C</span>
-              </div>
+              {(() => {
+                const cycleVal = (cur: number, min: number, max: number, step: number, back: boolean) => {
+                  if (back) return cur - step < min ? max : cur - step;
+                  return cur + step > max ? min : cur + step;
+                };
+                const inlineChip = (text: string, onStep: (back: boolean) => void) => (
+                  <button
+                    type="button"
+                    className="tabular"
+                    title="点击步进调节（Shift+点击减小）"
+                    onClick={(e) => onStep(e.shiftKey)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '1px 8px',
+                      margin: '0 3px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(var(--accent-rgb), 0.55)',
+                      background: 'rgba(var(--accent-rgb), 0.18)',
+                      color: '#FFFFFF',
+                      fontSize: 13.5,
+                      fontWeight: 660,
+                      cursor: 'default',
+                      verticalAlign: 'baseline',
+                      transition: 'background 140ms ease, border-color 140ms ease',
+                    }}
+                  >
+                    {text}
+                  </button>
+                );
+
+                return (
+                  <>
+                    <div style={{ minHeight: 48, padding: '6px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 96px 1fr', gap: 12, alignItems: 'center' }}>
+                      <img src="./Automation/TargetGame.png" alt="" width={36} height={30} style={{ objectFit: 'contain' }} />
+                      <span style={{ fontSize: 16.5, fontWeight: 600 }}>进入游戏</span>
+                      <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.82)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 4 }}>
+                        GPU ≥ {inlineChip(`${gameGpuLoad}%`, (b) => setGameGpuLoad((v) => cycleVal(v, 15, 90, 5, b)))} 或温度 ≥ {inlineChip(`${downTemp}°C`, (b) => setDownTemp((v) => cycleVal(v, 45, 80, 2, b)))} 持续 {inlineChip(`${holdSec}s`, (b) => setHoldSec((v) => cycleVal(v, 2, 20, 2, b)))}
+                      </span>
+                    </div>
+                    <div style={{ minHeight: 48, padding: '6px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 96px 1fr', gap: 12, alignItems: 'center' }}>
+                      <img src="./Automation/TargetTurbo.png" alt="" width={36} height={30} style={{ objectFit: 'contain' }} />
+                      <span style={{ fontSize: 16.5, fontWeight: 600 }}>进入狂飙</span>
+                      <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.82)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 4 }}>
+                        CPU ≥ {inlineChip(`${upTemp}°C`, (b) => setUpTemp((v) => cycleVal(v, 65, 95, 2, b)))} 且交流电供电持续 {inlineChip(`${holdSec}s`, (b) => setHoldSec((v) => cycleVal(v, 2, 20, 2, b)))}
+                      </span>
+                    </div>
+                    <div style={{ minHeight: 48, padding: '6px 12px', borderRadius: 10, background: 'rgba(18,22,32,0.68)', border: '1px solid rgba(255,255,255,0.14)', display: 'grid', gridTemplateColumns: '36px 96px 1fr', gap: 12, alignItems: 'center' }}>
+                      <img src="./Automation/ConditionReturn.png" alt="" width={34} height={34} style={{ objectFit: 'contain' }} />
+                      <span style={{ fontSize: 16.5, fontWeight: 600 }}>回到办公</span>
+                      <span style={{ fontSize: 14, color: 'rgba(229,233,240,0.82)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 4 }}>
+                        双核心负载低于 {inlineChip(`${returnLoad}%`, (b) => setReturnLoad((v) => cycleVal(v, 5, 50, 5, b)))} 且温度 &lt; {inlineChip(`${downTemp}°C`, (b) => setDownTemp((v) => cycleVal(v, 45, 80, 2, b)))}
+                      </span>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
 

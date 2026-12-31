@@ -45,34 +45,107 @@ function StepperRow({
   onAction,
 }: FieldRowProps) {
   const clamp = (v: number) => Math.max(min, Math.min(max, Number((Math.round(v / step) * step).toFixed(2))));
+  const pct = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
 
+  // Scheme C: 紧凑微进度参数卡
   return (
-    <div className={`adv-cpu-row ${actionText ? '' : 'no-action'}`} style={{ opacity: disabled ? 0.48 : 1, transition: 'opacity 0.2s ease' }}>
-      <div className="adv-cpu-meta">
-        <span className="adv-cpu-label">{label}</span>
-        <span className="adv-cpu-desc">{description}</span>
+    <div
+      style={{
+        borderRadius: 11,
+        padding: '9px 12px',
+        background: 'rgba(14,18,28,0.68)',
+        border: '1px solid rgba(255,255,255,0.10)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 7,
+        opacity: disabled ? 0.48 : 1,
+        transition: 'opacity 0.2s ease, border-color 0.16s ease',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+          <strong style={{ fontSize: 13, color: '#F8FBFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {label}
+          </strong>
+          <span style={{ fontSize: 10.5, color: 'rgba(229,233,240,0.60)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {description}
+          </span>
+        </div>
+
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <span
+            className="tabular"
+            style={{
+              padding: '2px 7px',
+              borderRadius: 6,
+              background: 'rgba(var(--accent-rgb), 0.18)',
+              color: '#F8FBFF',
+              fontSize: 10,
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            推荐 {recommended} {unit}
+          </span>
+          <span className="tabular" style={{ fontSize: 10, color: 'rgba(229,233,240,0.56)', whiteSpace: 'nowrap' }}>
+            上限 {limit}
+          </span>
+          {actionText && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={disabled}
+              style={{ height: 24, minWidth: 46, padding: '0 9px', borderRadius: 7, fontSize: 11 }}
+              onClick={onAction}
+            >
+              {actionText}
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="stepper-box" style={{ width: 118, height: 34 }}>
-        <button type="button" className="stepper-btn" disabled={disabled} onClick={() => onChange(clamp(value - step))}>−</button>
-        <span className="stepper-val">{value}</span>
-        <button type="button" className="stepper-btn" disabled={disabled} onClick={() => onChange(clamp(value + step))}>+</button>
-      </div>
-
-      <span className="adv-cpu-num">{recommended} {unit}</span>
-      <span className="adv-cpu-num limit">{limit} {unit}</span>
-
-      {actionText && (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <button
           type="button"
           className="btn btn-sm"
           disabled={disabled}
-          style={{ height: 30, minWidth: 52, padding: '0 10px', borderRadius: 8, fontSize: 12 }}
-          onClick={onAction}
+          aria-label={`降低 ${label}`}
+          style={{ width: 24, height: 24, padding: 0, borderRadius: 999, display: 'grid', placeItems: 'center', fontSize: 13, cursor: 'default', flexShrink: 0 }}
+          onClick={() => onChange(clamp(value - step))}
         >
-          {actionText}
+          −
         </button>
-      )}
+
+        <div className="liquid-capsule-slider" style={{ height: 28, flex: 1 }}>
+          <div className="liquid-capsule-fill" style={{ width: `${pct}%` }} />
+          <div className="liquid-capsule-content" style={{ fontSize: 11.5, padding: '0 12px' }}>
+            <span style={{ opacity: 0.85 }}>目标</span>
+            <span className="tabular">{value} {unit}</span>
+          </div>
+          <input
+            type="range"
+            className="liquid-capsule-input"
+            aria-label={label}
+            min={min}
+            max={max}
+            step={step}
+            value={value}
+            disabled={disabled}
+            onChange={(e) => onChange(clamp(Number(e.target.value)))}
+          />
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={disabled}
+          aria-label={`提高 ${label}`}
+          style={{ width: 24, height: 24, padding: 0, borderRadius: 999, display: 'grid', placeItems: 'center', fontSize: 13, cursor: 'default', flexShrink: 0 }}
+          onClick={() => onChange(clamp(value + step))}
+        >
+          +
+        </button>
+      </div>
     </div>
   );
 }
@@ -166,11 +239,7 @@ export function AdvancedCpuTuningWorkspaceV2({
         <div className="glass-card" style={{ padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ height: 38, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <span style={{ fontSize: 20, fontWeight: 600, color: '#F8FBFF' }}>功耗与电流 · 温度边界</span>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 20, fontSize: 11, color: 'rgba(229,233,240,0.62)', flexShrink: 0 }}>
-              <span>编辑值</span>
-              <span>推荐值</span>
-              <span>上限</span>
-            </div>
+            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.58)' }}>微进度参数卡 · 支持拖动与 ± 微调</span>
           </div>
 
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
@@ -231,11 +300,7 @@ export function AdvancedCpuTuningWorkspaceV2({
         <div className="glass-card" style={{ padding: 18, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ height: 38, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <span style={{ fontSize: 20, fontWeight: 600, color: '#F8FBFF' }}>核心与自动加速</span>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 20, fontSize: 11, color: 'rgba(229,233,240,0.62)', flexShrink: 0 }}>
-              <span>编辑值</span>
-              <span>推荐值</span>
-              <span>上限</span>
-            </div>
+            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.58)' }}>逐项推荐 / 上限直显</span>
           </div>
 
           {/* Core Status (read-only) */}

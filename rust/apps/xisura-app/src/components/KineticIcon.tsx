@@ -7,9 +7,9 @@ import {
   BluetoothOff,
   Bolt,
   Briefcase,
-  Clock,
   Coffee,
   Cog,
+  Combine,
   Compass,
   Cpu,
   Eye,
@@ -23,8 +23,6 @@ import {
   Joystick,
   Keyboard,
   KeyboardOff,
-  Layers,
-  Layers2,
   LayoutGrid,
   Leaf,
   Lightbulb,
@@ -37,7 +35,9 @@ import {
   MonitorUp,
   Moon,
   MoonStar,
+  Orbit,
   PlugZap,
+  Radar,
   RefreshCw,
   Rocket,
   Save,
@@ -58,6 +58,7 @@ import {
   TouchpadOff,
   TrendingUp,
   WandSparkles,
+  Waypoints,
   Wifi,
   WifiOff,
   Wind,
@@ -302,7 +303,7 @@ export function KineticIcon({
       iconNode = active ? Wind : Fan; // Confirmed A
       break;
     case 'lighting':
-      iconNode = active ? Sun : Lightbulb; // Pending R4
+      iconNode = active ? Sun : Lightbulb; // Confirmed keep
       break;
     case 'automation':
       iconNode = active ? Sparkles : Workflow; // Confirmed B
@@ -342,7 +343,7 @@ export function KineticIcon({
 
     // 3 GPU MUX Modes
     case 'mux-hybrid':
-      iconNode = active ? Layers2 : Layers; // Pending R4
+      iconNode = active ? Combine : Waypoints; // Confirmed C
       break;
     case 'mux-discrete':
       iconNode = active ? MonitorUp : Monitor; // Confirmed A
@@ -388,7 +389,7 @@ export function KineticIcon({
       iconNode = active ? Eye : EyeOff; // Confirmed A
       break;
     case 'auto-schedule':
-      iconNode = active ? Sparkles : Clock; // Pending R4
+      iconNode = active ? Radar : Orbit; // Confirmed C
       break;
     case 'kb-backlight':
       iconNode = active ? Keyboard : KeyboardOff; // Confirmed B
