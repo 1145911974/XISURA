@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:studio": "vite build --config vite.studio.config.ts",
+    "build:bg-studio": "vite build --config vite.bg-studio.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {
