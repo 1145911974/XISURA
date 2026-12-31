@@ -177,24 +177,14 @@ export function TrayQuickConsole() {
   const [autoCeilingEnabled, setAutoCeilingEnabled] = useState<boolean>(false);
   const [autoCeilingRpm, setAutoCeilingRpm] = useState<number>(4800);
   const [fixedRpm, setFixedRpm] = useState<number>(3200);
-  const [fanFeedback, setFanFeedback] = useState<string | null>(null);
 
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const fanInitRef = useRef(false);
-  const fanFeedbackTimerRef = useRef<number | null>(null);
 
   const syncAccentVars = (mode: ControlModeId, isLight: boolean) => {
     const acc = isLight ? LIGHT_ACCENT[mode] : { hex: MODE_META[mode].accent, rgb: MODE_META[mode].rgb };
     document.documentElement.style.setProperty('--accent', acc.hex);
     document.documentElement.style.setProperty('--accent-rgb', acc.rgb);
-  };
-
-  const flashFanFeedback = (text: string) => {
-    setFanFeedback(text);
-    if (fanFeedbackTimerRef.current != null) window.clearTimeout(fanFeedbackTimerRef.current);
-    fanFeedbackTimerRef.current = window.setTimeout(() => {
-      setFanFeedback(null);
-    }, 1500);
   };
 
   const applyBootFanState = (data: BootstrapPayload, force = false) => {
@@ -251,7 +241,6 @@ export function TrayQuickConsole() {
     return () => {
       alive = false;
       window.clearInterval(timer);
-      if (fanFeedbackTimerRef.current != null) window.clearTimeout(fanFeedbackTimerRef.current);
       unlisten?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -416,7 +405,6 @@ export function TrayQuickConsole() {
         : prev,
     );
     void bridge.applyFanPlan(plan);
-    flashFanFeedback(ceilingOn ? `上限 ${rpm}` : '已自动');
   };
 
   const applyFanFixed = (rpm: number) => {
@@ -440,7 +428,6 @@ export function TrayQuickConsole() {
         : prev,
     );
     void bridge.applyFanPlan(plan);
-    flashFanFeedback(`已设 ${rpm}`);
   };
 
   const applyFanCurve = (profile: 'quiet' | 'balanced' | 'aggressive') => {
@@ -464,7 +451,6 @@ export function TrayQuickConsole() {
         : prev,
     );
     void bridge.applyFanPlan(plan);
-    flashFanFeedback(`曲线 · ${preset.label}`);
   };
 
   const toggleStrongCooling = (enabled: boolean) => {
@@ -480,7 +466,6 @@ export function TrayQuickConsole() {
         : prev,
     );
     void bridge.setStrongCooling(enabled);
-    flashFanFeedback(enabled ? '强冷中' : '已退出');
   };
 
   const selectMode = (mode: ControlModeId) => {
@@ -929,11 +914,6 @@ export function TrayQuickConsole() {
               >
                 强冷
               </button>
-              {fanFeedback && (
-                <span style={{ fontSize: 9.5, color: lightTheme ? lAcc.deep : activeColor, marginLeft: 2, whiteSpace: 'nowrap' }}>
-                  {fanFeedback}
-                </span>
-              )}
             </div>
             <button
               type="button"
