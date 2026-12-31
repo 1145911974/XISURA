@@ -3413,3 +3413,15 @@ input[type="range"].pro-range::-webkit-slider-thumb:hover {
 .tray-light .tray-mode-drill-btn:hover {
   background: rgba(15, 23, 42, 0.09) !important;
 }
+
+.tray-flat-btn {
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.tray-dark .tray-flat-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #F1F5F9 !important;
+}
+.tray-light .tray-flat-btn:hover {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #0F172A !important;
+}

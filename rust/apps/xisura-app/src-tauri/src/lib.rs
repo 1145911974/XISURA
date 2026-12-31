@@ -726,8 +726,8 @@ fn apply_win11_rounded_corners(win: &tauri::WebviewWindow) {
 fn apply_win11_rounded_corners(_win: &tauri::WebviewWindow) {}
 
 fn position_quick_console(win: &tauri::WebviewWindow) {
-    const LOGICAL_W: f64 = 400.0;
-    const LOGICAL_H: f64 = 632.0;
+    const LOGICAL_W: f64 = 368.0;
+    const LOGICAL_H: f64 = 496.0;
     const MARGIN: f64 = 12.0;
     if let Ok(Some(mon)) = win.primary_monitor() {
         let scale = mon.scale_factor();
@@ -758,7 +758,7 @@ fn toggle_quick_console(app: &AppHandle) {
         WebviewUrl::App("index.html?surface=tray-console".into()),
     )
     .title("XISURA 快捷控制台")
-    .inner_size(400.0, 632.0)
+    .inner_size(368.0, 496.0)
     .decorations(false)
     .resizable(false)
     .always_on_top(true)

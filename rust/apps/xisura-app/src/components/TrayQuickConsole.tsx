@@ -33,7 +33,6 @@ const WAVE_LOGO_BY_MODE: Record<ControlModeId, string> = {
   custom3: './Brand/JiaolongCCustom3-Home.svg',
 };
 
-// High-contrast saturated mode accents tailored for Light Mode surfaces
 const LIGHT_ACCENT: Record<ControlModeId, { hex: string; deep: string; rgb: string }> = {
   office: { hex: '#1A73E8', deep: '#1558B0', rgb: '26, 115, 232' },
   gaming: { hex: '#EA580C', deep: '#C2410C', rgb: '234, 88, 12' },
@@ -122,11 +121,12 @@ function loadInitialFanTab(): 'auto' | 'fixed' | 'strong' | null {
 }
 
 /**
- * Tray Quick Console (400 × 632):
- * - Native Windows 11 DWM hardware rounded corners (flush edge-to-edge inside Tauri).
+ * Compact Tray Quick Console (368 × 496):
+ * - Flat hairline-separated layout (zero box-in-box nesting).
+ * - Native Windows 11 DWM rounded corners (flush edge-to-edge inside Tauri).
  * - Circular View Transition ripple expanding outward from the Sun/Moon toggle button.
+ * - Direct inline full Fan Control (EC 自动 + 上限, 固定转速, 强冷全速) with auto-apply on release.
  * - Exact C++终版 two-step Mode → 3-Preset drill-down picker + Adaptive Strategy picker.
- * - Direct inline Full Fan Control Deck (EC 自动 + 最大目标上限 RPM, CPU·GPU 固定转速 RPM, 强冷全速).
  */
 export function TrayQuickConsole() {
   const [boot, setBoot] = useState<BootstrapPayload | null>(null);
@@ -136,7 +136,6 @@ export function TrayQuickConsole() {
   const [browsingMode, setBrowsingMode] = useState<ControlModeId>('office');
   const [quickKeys] = useState<QuickSettingKey[]>(loadQuickKeys);
 
-  // Direct inline fan control state synced with backend activeFanPlan / strongCoolingActive
   const [fanTab, setFanTab] = useState<'auto' | 'fixed' | 'strong'>(() => loadInitialFanTab() ?? 'auto');
   const [autoCeilingEnabled, setAutoCeilingEnabled] = useState<boolean>(false);
   const [autoCeilingRpm, setAutoCeilingRpm] = useState<number>(4800);
@@ -158,7 +157,7 @@ export function TrayQuickConsole() {
     if (fanFeedbackTimerRef.current != null) window.clearTimeout(fanFeedbackTimerRef.current);
     fanFeedbackTimerRef.current = window.setTimeout(() => {
       setFanFeedback(null);
-    }, 1800);
+    }, 1500);
   };
 
   const applyBootFanState = (data: BootstrapPayload, force = false) => {
@@ -321,29 +320,28 @@ export function TrayQuickConsole() {
     STRATEGY_META.find((s) => s.id === boot.automationConfig.strategy) ?? STRATEGY_META[1];
 
   const bgPanel = lightTheme
-    ? 'linear-gradient(160deg, #F5F8FC 0%, #E7EEF7 100%)'
-    : 'linear-gradient(160deg, #161E2C 0%, #0E131D 100%)';
-  const bgCard = lightTheme ? 'rgba(255, 255, 255, 0.90)' : 'rgba(28, 36, 51, 0.78)';
-  const bgSegTrack = lightTheme ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.06)';
-  const bgSubtlePill = lightTheme ? 'rgba(15, 23, 42, 0.055)' : 'rgba(255, 255, 255, 0.08)';
-  const cardShadow = lightTheme
-    ? '0 2px 8px rgba(15, 23, 42, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.9)'
-    : 'inset 0 1px 0 rgba(255, 255, 255, 0.08)';
-  const borderCol = lightTheme ? 'rgba(15, 23, 42, 0.09)' : 'rgba(255, 255, 255, 0.13)';
+    ? 'linear-gradient(160deg, #F4F7FC 0%, #E7EEF7 100%)'
+    : 'linear-gradient(160deg, #151D2B 0%, #0D121B 100%)';
+  const telemetryBg = lightTheme ? 'rgba(255, 255, 255, 0.86)' : 'rgba(255, 255, 255, 0.055)';
+  const tileInactiveBg = lightTheme ? 'rgba(255, 255, 255, 0.80)' : 'rgba(255, 255, 255, 0.06)';
+  const softOverlayRowBg = lightTheme ? 'rgba(15, 23, 42, 0.04)' : 'rgba(255, 255, 255, 0.055)';
+  const hairline = lightTheme ? 'rgba(15, 23, 42, 0.09)' : 'rgba(255, 255, 255, 0.09)';
+  const cardShadow = lightTheme ? '0 2px 8px rgba(15, 23, 42, 0.045)' : 'none';
   const fgPrimary = lightTheme ? '#0F172A' : '#F1F5F9';
   const fgMuted = lightTheme ? '#475569' : '#94A3B8';
-  const iconInactiveColor = lightTheme ? '#334155' : 'rgba(255, 255, 255, 0.80)';
+  const iconInactiveColor = lightTheme ? '#334155' : 'rgba(255, 255, 255, 0.82)';
   const activeColor = lightTheme ? lAcc.hex : meta.accent;
   const activeRgb = lightTheme ? lAcc.rgb : meta.rgb;
   const strongHex = lightTheme ? '#E11D48' : '#FF3B5C';
   const strongRgb = lightTheme ? '225, 29, 72' : '255, 59, 92';
+  const trackRest = lightTheme ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.16)';
 
   const baseFanPlan = (): FanPlan =>
     boot.activeFanPlan ?? {
       mode: 'auto',
       fixedDutyPercent: 60,
       maxRpm: null,
-      fixedRpm: fixedRpm,
+      fixedRpm,
       cpuCurve: [
         { tempC: 40, dutyPercent: 22 },
         { tempC: 55, dutyPercent: 36 },
@@ -379,7 +377,7 @@ export function TrayQuickConsole() {
         : prev,
     );
     void bridge.applyFanPlan(plan);
-    flashFanFeedback(ceilingOn ? `已应用上限 ${rpm}` : '已切换 EC 自动');
+    flashFanFeedback(ceilingOn ? `上限 ${rpm}` : '已自动');
   };
 
   const applyFanFixed = (rpm: number) => {
@@ -403,7 +401,7 @@ export function TrayQuickConsole() {
         : prev,
     );
     void bridge.applyFanPlan(plan);
-    flashFanFeedback(`已固定 ${rpm} RPM`);
+    flashFanFeedback(`已设 ${rpm}`);
   };
 
   const toggleStrongCooling = (enabled: boolean) => {
@@ -419,7 +417,7 @@ export function TrayQuickConsole() {
         : prev,
     );
     void bridge.setStrongCooling(enabled);
-    flashFanFeedback(enabled ? '强冷已开启' : '已退出强冷');
+    flashFanFeedback(enabled ? '强冷中' : '已退出');
   };
 
   const selectMode = (mode: ControlModeId) => {
@@ -505,20 +503,8 @@ export function TrayQuickConsole() {
     void bridge.updateAutomation({ ...boot.automationConfig, enabled: next });
   };
 
-  const isStrongActive = boot.strongCoolingActive || fanTab === 'strong';
-  const fanStatusLabel = fanFeedback
-    ? fanFeedback
-    : boot.strongCoolingActive
-    ? '强冷全速'
-    : boot.activeFanPlan?.mode === 'fixed' && boot.activeFanPlan.fixedRpm != null
-    ? `固定 ${boot.activeFanPlan.fixedRpm}`
-    : boot.activeFanPlan?.maxRpm != null
-    ? `上限 ${boot.activeFanPlan.maxRpm}`
-    : 'EC 自动';
-
   const autoPct = ((autoCeilingRpm - RPM_MIN) / (RPM_MAX - RPM_MIN)) * 100;
   const fixedPct = ((fixedRpm - RPM_MIN) / (RPM_MAX - RPM_MIN)) * 100;
-  const trackRest = lightTheme ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.16)';
 
   return (
     <div
@@ -531,8 +517,7 @@ export function TrayQuickConsole() {
         color: fgPrimary,
         overflow: 'hidden',
         userSelect: 'none',
-        // Inside Tauri, native DWM Win11 hardware rounded corners clip cleanly with zero double border!
-        border: inTauri ? 'none' : `1px solid ${borderCol}`,
+        border: inTauri ? 'none' : `1px solid ${hairline}`,
         borderRadius: inTauri ? 0 : 12,
         boxSizing: 'border-box',
       }}
@@ -543,7 +528,7 @@ export function TrayQuickConsole() {
         style={{
           position: 'absolute',
           inset: 0,
-          background: `linear-gradient(135deg, rgba(${activeRgb}, ${lightTheme ? 0.12 : 0.19}) 0%, rgba(${activeRgb}, ${lightTheme ? 0.03 : 0.04}) 46%, transparent 100%)`,
+          background: `linear-gradient(135deg, rgba(${activeRgb}, ${lightTheme ? 0.11 : 0.18}) 0%, rgba(${activeRgb}, ${lightTheme ? 0.02 : 0.03}) 45%, transparent 100%)`,
           pointerEvents: 'none',
         }}
       />
@@ -553,58 +538,57 @@ export function TrayQuickConsole() {
           position: 'relative',
           zIndex: 1,
           height: '100%',
-          padding: '14px 16px',
+          padding: '14px 16px 12px',
           display: 'flex',
           flexDirection: 'column',
           gap: 10,
           boxSizing: 'border-box',
         }}
       >
-        {/* 1. Header Bar (34px) */}
-        <div style={{ height: 34, flexShrink: 0, display: 'grid', gridTemplateColumns: '30px 1fr auto', columnGap: 9, alignItems: 'center' }}>
-          <img src={WAVE_LOGO_BY_MODE[boot.activeMode]} alt="XISURA" width={30} height={30} style={{ display: 'block' }} />
-          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
+        {/* 1. Flat Header Bar (30px) — zero bordered pills */}
+        <div style={{ height: 30, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <img src={WAVE_LOGO_BY_MODE[boot.activeMode]} alt="XISURA" width={26} height={26} style={{ display: 'block' }} />
             <span style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: '0.03em' }}>XISURA</span>
-            <span style={{ fontSize: 9.5, color: fgMuted, letterSpacing: '0.08em' }}>快捷控制台</span>
           </div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
             <button
               type="button"
-              className="tray-pill-btn"
+              className="tray-flat-btn"
               onClick={() => setPowerLabel((p) => (p === '能效' ? '平衡' : p === '平衡' ? '性能' : '能效'))}
+              title="切换电源策略"
               style={{
-                height: 25,
-                padding: '0 8px',
-                borderRadius: 8,
-                background: bgCard,
-                border: `1px solid ${borderCol}`,
-                boxShadow: cardShadow,
-                color: fgPrimary,
+                height: 24,
+                padding: '0 7px',
+                borderRadius: 6,
+                background: 'transparent',
+                border: 'none',
+                color: fgMuted,
                 fontSize: 10.5,
-                fontWeight: 600,
+                fontWeight: 580,
                 cursor: 'default',
               }}
-              title="切换电源策略"
             >
               {powerLabel}
             </button>
+            <span style={{ color: fgMuted, opacity: 0.35, fontSize: 10 }}>·</span>
             <button
               type="button"
-              className="tray-pill-btn"
+              className="tray-flat-btn"
               onClick={() => toggleQuick('highRefresh')}
+              title="切换屏幕刷新率"
               style={{
-                height: 25,
-                padding: '0 8px',
-                borderRadius: 8,
-                background: bgCard,
-                border: `1px solid ${borderCol}`,
-                boxShadow: cardShadow,
-                color: fgPrimary,
+                height: 24,
+                padding: '0 7px',
+                borderRadius: 6,
+                background: 'transparent',
+                border: 'none',
+                color: fgMuted,
                 fontSize: 10.5,
-                fontWeight: 600,
+                fontWeight: 580,
                 cursor: 'default',
               }}
-              title="切换屏幕刷新率"
             >
               {hzText}
             </button>
@@ -615,20 +599,21 @@ export function TrayQuickConsole() {
               onClick={handleToggleTheme}
               title={lightTheme ? '切换深色主题' : '切换浅色主题'}
               style={{
-                width: 27,
-                height: 27,
-                borderRadius: 8,
+                width: 26,
+                height: 26,
+                borderRadius: 7,
                 background: 'transparent',
                 border: 'none',
                 color: fgPrimary,
                 display: 'grid',
                 placeItems: 'center',
                 cursor: 'default',
+                marginLeft: 2,
               }}
             >
               <MorphIcon
                 icon={lightTheme ? Moon : Sun}
-                size={15.5}
+                size={15}
                 color={fgPrimary}
                 strokeWidth={1.95}
                 spring="snappy"
@@ -641,9 +626,9 @@ export function TrayQuickConsole() {
               onClick={() => void bridge.openMainPage('settings')}
               title="打开设置"
               style={{
-                width: 27,
-                height: 27,
-                borderRadius: 8,
+                width: 26,
+                height: 26,
+                borderRadius: 7,
                 background: 'transparent',
                 border: 'none',
                 color: fgPrimary,
@@ -654,7 +639,7 @@ export function TrayQuickConsole() {
             >
               <MorphIcon
                 icon={Settings}
-                size={15.5}
+                size={15}
                 color={fgPrimary}
                 strokeWidth={1.9}
                 spring="snappy"
@@ -664,25 +649,12 @@ export function TrayQuickConsole() {
           </div>
         </div>
 
-        {/* 2. Unified Hero Mode & Adaptive Card (72px) */}
-        <div
-          style={{
-            height: 72,
-            flexShrink: 0,
-            borderRadius: 13,
-            background: bgCard,
-            border: `1px solid ${borderCol}`,
-            boxShadow: cardShadow,
-            padding: '10px 13px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            boxSizing: 'border-box',
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: 1 }}>
-            <span style={{ fontSize: 10, color: fgMuted }}>当前性能模式</span>
+        {/* 2. Flat Mode & Adaptive Header (52px) — directly on canvas, zero outer box */}
+        <div style={{ height: 52, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+            <span style={{ fontSize: 10, color: fgMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              性能模式 · {activePreset?.name ?? `预设 ${activeSlot}`}
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -692,50 +664,31 @@ export function TrayQuickConsole() {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 7,
+                gap: 6,
                 background: 'transparent',
                 border: 'none',
                 padding: 0,
                 color: fgPrimary,
                 cursor: 'default',
                 textAlign: 'left',
-                minWidth: 0,
               }}
             >
-              <span style={{ fontSize: 21, fontWeight: 700, lineHeight: 1.1, whiteSpace: 'nowrap' }}>{meta.label}</span>
-              <span
-                style={{
-                  fontSize: 10.5,
-                  fontWeight: 560,
-                  padding: '2px 7px',
-                  borderRadius: 999,
-                  background: `rgba(${activeRgb}, ${lightTheme ? 0.14 : 0.20})`,
-                  color: lightTheme ? lAcc.deep : '#FFFFFF',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: 96,
-                }}
-              >
-                {activePreset?.name ?? `预设 ${activeSlot}`}
-              </span>
+              <span style={{ fontSize: 23, fontWeight: 700, lineHeight: 1.1 }}>{meta.label}</span>
               <span
                 style={{
                   display: 'inline-flex',
-                  color: fgMuted,
                   transform: overlay === 'modes' || overlay === 'presets' ? 'rotate(180deg)' : 'none',
                   transition: 'transform 0.2s ease',
-                  flexShrink: 0,
                 }}
               >
-                <MorphIcon icon={ChevronDown} size={13} color={fgMuted} strokeWidth={2} reducedMotion="user" />
+                <MorphIcon icon={ChevronDown} size={14} color={fgMuted} strokeWidth={2.1} reducedMotion="user" />
               </span>
             </button>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              <span style={{ fontSize: 11, fontWeight: 600, color: fgPrimary }}>自适应模式</span>
+              <span style={{ fontSize: 11, fontWeight: 600, color: fgPrimary }}>自适应</span>
               <button
                 type="button"
                 aria-label="自适应模式"
@@ -745,419 +698,348 @@ export function TrayQuickConsole() {
             </div>
             <button
               type="button"
+              className="tray-flat-btn"
               onClick={() => setOverlay((v) => (v === 'strategies' ? 'none' : 'strategies'))}
               style={{
-                height: 22,
-                padding: '0 8px',
-                borderRadius: 7,
-                border: `1px solid ${overlay === 'strategies' ? activeColor : borderCol}`,
-                background: bgSubtlePill,
-                color: fgPrimary,
+                height: 20,
+                padding: '0 4px',
+                borderRadius: 5,
+                border: 'none',
+                background: 'transparent',
+                color: fgMuted,
                 fontSize: 10,
-                fontWeight: 560,
+                fontWeight: 540,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 4,
+                gap: 3,
                 cursor: 'default',
               }}
               title="选择自适应调度策略"
             >
               <span>{activeStrategyMeta.label}</span>
-              <MorphIcon icon={ChevronDown} size={10.5} color={fgMuted} strokeWidth={2} reducedMotion="user" />
+              <MorphIcon icon={ChevronDown} size={10} color={fgMuted} strokeWidth={2} reducedMotion="user" />
             </button>
           </div>
         </div>
 
-        {/* 3. Dual Compact Telemetry Cards (82px) */}
-        <div style={{ height: 82, flexShrink: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 8 }}>
-          <div
-            style={{
-              borderRadius: 12,
-              background: bgCard,
-              border: `1px solid ${borderCol}`,
-              boxShadow: cardShadow,
-              padding: '9px 11px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-            className="tabular"
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5 }}>
-              <strong>CPU</strong>
-              <span style={{ color: fgMuted, fontSize: 10 }}>
-                {t.cpuUsagePercent != null ? `${t.cpuUsagePercent.toFixed(0)}%` : '--%'} · {t.cpuPackagePowerW != null ? `${t.cpuPackagePowerW.toFixed(0)} W` : '-- W'}
-              </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <strong style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.05 }}>{t.cpuTempC != null ? `${t.cpuTempC.toFixed(0)} °C` : '-- °C'}</strong>
-              <span style={{ fontSize: 10, color: fgMuted }}>{t.cpuFanRpm != null ? `${t.cpuFanRpm} RPM` : '-- RPM'}</span>
-            </div>
-            <div style={{ fontSize: 9.5, color: fgMuted }}>内存 {memUsed} / {memTotal} GB</div>
-          </div>
-
-          <div
-            style={{
-              borderRadius: 12,
-              background: bgCard,
-              border: `1px solid ${borderCol}`,
-              boxShadow: cardShadow,
-              padding: '9px 11px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-            className="tabular"
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5 }}>
-              <strong>GPU</strong>
-              <span style={{ color: fgMuted, fontSize: 10 }}>
-                {t.gpuUsagePercent != null ? `${t.gpuUsagePercent.toFixed(0)}%` : '--%'} · {t.gpuPowerW != null ? `${t.gpuPowerW.toFixed(0)} W` : '-- W'}
-              </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <strong style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.05 }}>{t.gpuTempC != null ? `${t.gpuTempC.toFixed(0)} °C` : '-- °C'}</strong>
-              <span style={{ fontSize: 10, color: fgMuted }}>{t.gpuFanRpm != null ? `${t.gpuFanRpm} RPM` : '-- RPM'}</span>
-            </div>
-            <div style={{ fontSize: 9.5, color: fgMuted }}>
-              {t.acPowerConnected ? `交流电 · ${t.batteryPercent ?? '--'}%` : `电池 · ${t.batteryPercent ?? '--'}%`}
-            </div>
-          </div>
-        </div>
-
-        {/* 4. Direct Inline Full Fan Control Deck (142px) */}
+        {/* 3. Unified Single Telemetry Strip (66px) — ONE surface + 1px divider */}
         <div
+          className="tabular"
           style={{
-            height: 142,
+            height: 66,
             flexShrink: 0,
-            borderRadius: 13,
-            background: bgCard,
-            border: `1px solid ${isStrongActive && boot.strongCoolingActive ? `rgba(${strongRgb}, 0.48)` : borderCol}`,
+            borderRadius: 12,
+            background: telemetryBg,
             boxShadow: cardShadow,
-            padding: '10px 12px',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            gap: 8,
+            display: 'grid',
+            gridTemplateColumns: '1fr 1px 1fr',
+            alignItems: 'stretch',
+            padding: '8px 12px',
             boxSizing: 'border-box',
           }}
         >
-          {/* Top row */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', paddingRight: 11 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+              <strong style={{ color: fgPrimary }}>CPU</strong>
+              <span style={{ color: fgMuted }}>
+                {t.cpuUsagePercent != null ? `${t.cpuUsagePercent.toFixed(0)}%` : '--%'} · {t.cpuPackagePowerW != null ? `${t.cpuPackagePowerW.toFixed(0)}W` : '--W'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <strong style={{ fontSize: 18.5, fontWeight: 700, lineHeight: 1.05 }}>{t.cpuTempC != null ? `${t.cpuTempC.toFixed(0)} °C` : '-- °C'}</strong>
+              <span style={{ fontSize: 9.5, color: fgMuted }}>{t.cpuFanRpm != null ? `${t.cpuFanRpm} RPM` : '-- RPM'}</span>
+            </div>
+            <span style={{ fontSize: 9.5, color: fgMuted }}>内存 {memUsed} / {memTotal} GB</span>
+          </div>
+
+          <div style={{ width: 1, background: hairline, margin: '2px 0' }} />
+
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', paddingLeft: 11 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+              <strong style={{ color: fgPrimary }}>GPU</strong>
+              <span style={{ color: fgMuted }}>
+                {t.gpuUsagePercent != null ? `${t.gpuUsagePercent.toFixed(0)}%` : '--%'} · {t.gpuPowerW != null ? `${t.gpuPowerW.toFixed(0)}W` : '--W'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <strong style={{ fontSize: 18.5, fontWeight: 700, lineHeight: 1.05 }}>{t.gpuTempC != null ? `${t.gpuTempC.toFixed(0)} °C` : '-- °C'}</strong>
+              <span style={{ fontSize: 9.5, color: fgMuted }}>{t.gpuFanRpm != null ? `${t.gpuFanRpm} RPM` : '-- RPM'}</span>
+            </div>
+            <span style={{ fontSize: 9.5, color: fgMuted }}>
+              {t.acPowerConnected ? `交流电 · ${t.batteryPercent ?? '--'}%` : `电池 · ${t.batteryPercent ?? '--'}%`}
+            </span>
+          </div>
+        </div>
+
+        {/* 4. Flat Direct Inline Fan Control (82px) — thin hairlines only, zero nested boxes */}
+        <div
+          style={{
+            flexShrink: 0,
+            padding: '10px 0',
+            borderTop: `1px solid ${hairline}`,
+            borderBottom: `1px solid ${hairline}`,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 9,
+          }}
+        >
+          {/* Row 1: Icon + label + inline borderless tabs + curve link */}
+          <div style={{ height: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
               <KineticIcon
                 name="strong-cooling"
-                size={15}
+                size={14}
                 active={boot.strongCoolingActive}
                 colorOverride={boot.strongCoolingActive ? strongHex : activeColor}
               />
-              <span style={{ fontSize: 12, fontWeight: 620, color: fgPrimary }}>风扇控制</span>
-              <span
-                className="tabular"
+              <span style={{ fontSize: 11.5, fontWeight: 620, color: fgPrimary, marginRight: 2 }}>风扇</span>
+              <button
+                type="button"
+                className={`tray-seg-btn ${fanTab === 'auto' ? 'is-active' : ''}`}
+                onClick={() => applyFanAuto(autoCeilingEnabled, autoCeilingRpm)}
                 style={{
-                  fontSize: 9.5,
-                  fontWeight: 600,
-                  padding: '2px 7px',
-                  borderRadius: 999,
-                  background: boot.strongCoolingActive
-                    ? `rgba(${strongRgb}, ${lightTheme ? 0.14 : 0.24})`
-                    : bgSubtlePill,
-                  color: boot.strongCoolingActive ? strongHex : fgMuted,
-                  whiteSpace: 'nowrap',
+                  height: 22,
+                  padding: '0 8px',
+                  borderRadius: 6,
+                  border: 'none',
+                  fontSize: 10.5,
+                  background: fanTab === 'auto' ? `rgba(${activeRgb}, ${lightTheme ? 0.14 : 0.24})` : 'transparent',
+                  color: fanTab === 'auto' ? (lightTheme ? lAcc.deep : '#FFFFFF') : fgMuted,
+                  fontWeight: fanTab === 'auto' ? 620 : 520,
                 }}
               >
-                {fanStatusLabel}
-              </span>
+                EC 自动
+              </button>
+              <button
+                type="button"
+                className={`tray-seg-btn ${fanTab === 'fixed' ? 'is-active' : ''}`}
+                onClick={() => setFanTab('fixed')}
+                style={{
+                  height: 22,
+                  padding: '0 8px',
+                  borderRadius: 6,
+                  border: 'none',
+                  fontSize: 10.5,
+                  background: fanTab === 'fixed' ? `rgba(${activeRgb}, ${lightTheme ? 0.14 : 0.24})` : 'transparent',
+                  color: fanTab === 'fixed' ? (lightTheme ? lAcc.deep : '#FFFFFF') : fgMuted,
+                  fontWeight: fanTab === 'fixed' ? 620 : 520,
+                }}
+              >
+                固定
+              </button>
+              <button
+                type="button"
+                className={`tray-seg-btn ${fanTab === 'strong' || boot.strongCoolingActive ? 'is-active' : ''}`}
+                onClick={() => toggleStrongCooling(!boot.strongCoolingActive)}
+                style={{
+                  height: 22,
+                  padding: '0 8px',
+                  borderRadius: 6,
+                  border: 'none',
+                  fontSize: 10.5,
+                  background:
+                    fanTab === 'strong' || boot.strongCoolingActive
+                      ? lightTheme
+                        ? strongHex
+                        : `rgba(${strongRgb}, 0.28)`
+                      : 'transparent',
+                  color: fanTab === 'strong' || boot.strongCoolingActive ? '#FFFFFF' : fgMuted,
+                  fontWeight: fanTab === 'strong' || boot.strongCoolingActive ? 620 : 520,
+                }}
+              >
+                强冷
+              </button>
+              {fanFeedback && (
+                <span style={{ fontSize: 9.5, color: lightTheme ? lAcc.deep : activeColor, marginLeft: 2, whiteSpace: 'nowrap' }}>
+                  {fanFeedback}
+                </span>
+              )}
             </div>
             <button
               type="button"
+              className="tray-flat-btn"
               onClick={() => void bridge.openMainPage('fan')}
               style={{
                 background: 'transparent',
                 border: 'none',
-                padding: 0,
-                color: lightTheme ? lAcc.deep : fgMuted,
-                fontSize: 10.5,
-                fontWeight: 560,
+                padding: '2px 4px',
+                borderRadius: 5,
+                color: fgMuted,
+                fontSize: 10,
                 cursor: 'default',
                 whiteSpace: 'nowrap',
               }}
             >
-              完整曲线 →
+              曲线 →
             </button>
           </div>
 
-          {/* Segmented 3-mode strip */}
-          <div
-            style={{
-              height: 30,
-              padding: 3,
-              borderRadius: 9,
-              background: bgSegTrack,
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: 3,
-              boxSizing: 'border-box',
-            }}
-          >
-            <button
-              type="button"
-              className={`tray-seg-btn ${fanTab === 'auto' ? 'is-active' : ''}`}
-              onClick={() => applyFanAuto(autoCeilingEnabled, autoCeilingRpm)}
-              style={{
-                background: fanTab === 'auto' ? (lightTheme ? '#FFFFFF' : `rgba(${activeRgb}, 0.26)`) : 'transparent',
-                borderColor: fanTab === 'auto' ? (lightTheme ? 'rgba(15,23,42,0.10)' : `rgba(${activeRgb}, 0.55)`) : 'transparent',
-                color: fanTab === 'auto' ? fgPrimary : fgMuted,
-                boxShadow: fanTab === 'auto' && lightTheme ? '0 1px 4px rgba(15,23,42,0.08)' : 'none',
-              }}
-            >
-              EC 自动
-            </button>
-            <button
-              type="button"
-              className={`tray-seg-btn ${fanTab === 'fixed' ? 'is-active' : ''}`}
-              onClick={() => setFanTab('fixed')}
-              style={{
-                background: fanTab === 'fixed' ? (lightTheme ? '#FFFFFF' : `rgba(${activeRgb}, 0.26)`) : 'transparent',
-                borderColor: fanTab === 'fixed' ? (lightTheme ? 'rgba(15,23,42,0.10)' : `rgba(${activeRgb}, 0.55)`) : 'transparent',
-                color: fanTab === 'fixed' ? fgPrimary : fgMuted,
-                boxShadow: fanTab === 'fixed' && lightTheme ? '0 1px 4px rgba(15,23,42,0.08)' : 'none',
-              }}
-            >
-              固定转速
-            </button>
-            <button
-              type="button"
-              className={`tray-seg-btn ${fanTab === 'strong' ? 'is-active' : ''}`}
-              onClick={() => toggleStrongCooling(!boot.strongCoolingActive)}
-              style={{
-                background:
-                  fanTab === 'strong' || boot.strongCoolingActive
-                    ? lightTheme
-                      ? 'linear-gradient(145deg, #E11D48 0%, #BE123C 100%)'
-                      : 'rgba(255, 59, 92, 0.30)'
-                    : 'transparent',
-                borderColor:
-                  fanTab === 'strong' || boot.strongCoolingActive
-                    ? strongHex
-                    : 'transparent',
-                color: fanTab === 'strong' || boot.strongCoolingActive ? '#FFFFFF' : fgMuted,
-              }}
-            >
-              强冷全速
-            </button>
-          </div>
-
-          {/* Contextual inline control body */}
-          <div style={{ height: 54, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6 }}>
+          {/* Row 2: Single clean inline slider or status line — auto-applies on release */}
+          <div style={{ height: 24, display: 'flex', alignItems: 'center', gap: 10 }}>
             {fanTab === 'auto' && (
               <>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !autoCeilingEnabled;
-                      applyFanAuto(next, autoCeilingRpm);
-                    }}
+                <button
+                  type="button"
+                  onClick={() => applyFanAuto(!autoCeilingEnabled, autoCeilingRpm)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    color: fgMuted,
+                    fontSize: 10.5,
+                    cursor: 'default',
+                    flexShrink: 0,
+                  }}
+                >
+                  <span
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      background: 'transparent',
-                      border: 'none',
-                      padding: 0,
-                      color: fgPrimary,
-                      fontSize: 10.5,
-                      fontWeight: 540,
-                      cursor: 'default',
+                      width: 13,
+                      height: 13,
+                      borderRadius: 4,
+                      border: `1.5px solid ${autoCeilingEnabled ? activeColor : lightTheme ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.32)'}`,
+                      background: autoCeilingEnabled ? activeColor : 'transparent',
+                      display: 'inline-grid',
+                      placeItems: 'center',
+                      color: '#FFFFFF',
+                      fontSize: 9,
+                      lineHeight: 1,
                     }}
                   >
-                    <span
-                      style={{
-                        width: 13,
-                        height: 13,
-                        borderRadius: 4,
-                        border: `1.5px solid ${autoCeilingEnabled ? activeColor : lightTheme ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.30)'}`,
-                        background: autoCeilingEnabled ? activeColor : 'transparent',
-                        display: 'inline-grid',
-                        placeItems: 'center',
-                        color: '#FFFFFF',
-                        fontSize: 9,
-                        lineHeight: 1,
-                      }}
-                    >
-                      {autoCeilingEnabled ? '✓' : ''}
-                    </span>
-                    <span>最大目标上限</span>
-                  </button>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span className="tabular" style={{ fontSize: 10.5, fontWeight: 600, color: autoCeilingEnabled ? fgPrimary : fgMuted }}>
-                      {autoCeilingEnabled ? `${autoCeilingRpm} RPM` : '不限制'}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={!autoCeilingEnabled}
-                      onClick={() => applyFanAuto(true, autoCeilingRpm)}
-                      style={{
-                        height: 22,
-                        padding: '0 9px',
-                        borderRadius: 6,
-                        border: `1px solid ${autoCeilingEnabled ? activeColor : borderCol}`,
-                        background: autoCeilingEnabled
-                          ? lightTheme
-                            ? activeColor
-                            : `rgba(${activeRgb}, 0.24)`
-                          : 'transparent',
-                        color: autoCeilingEnabled ? '#FFFFFF' : fgMuted,
-                        fontSize: 10,
-                        fontWeight: 600,
-                        cursor: 'default',
-                        opacity: autoCeilingEnabled ? 1 : 0.45,
-                      }}
-                    >
-                      应用
-                    </button>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className="tabular" style={{ fontSize: 9, color: fgMuted, width: 26 }}>1800</span>
-                  <input
-                    type="range"
-                    aria-label="EC 自动最大目标上限转速"
-                    className="tray-fan-slider"
-                    min={RPM_MIN}
-                    max={RPM_MAX}
-                    step={RPM_STEP}
-                    disabled={!autoCeilingEnabled}
-                    value={autoCeilingRpm}
-                    onChange={(e) => setAutoCeilingRpm(Number(e.target.value))}
-                    style={{
-                      background: `linear-gradient(to right, ${activeColor} 0%, ${activeColor} ${autoPct}%, ${trackRest} ${autoPct}%, ${trackRest} 100%)`,
-                    }}
-                  />
-                  <span className="tabular" style={{ fontSize: 9, color: fgMuted, width: 26, textAlign: 'right' }}>5800</span>
-                </div>
+                    {autoCeilingEnabled ? '✓' : ''}
+                  </span>
+                  <span>上限</span>
+                </button>
+                <input
+                  type="range"
+                  aria-label="EC 自动最大目标上限转速"
+                  className="tray-fan-slider"
+                  min={RPM_MIN}
+                  max={RPM_MAX}
+                  step={RPM_STEP}
+                  disabled={!autoCeilingEnabled}
+                  value={autoCeilingRpm}
+                  onChange={(e) => setAutoCeilingRpm(Number(e.target.value))}
+                  onPointerUp={(e) => {
+                    if (autoCeilingEnabled) applyFanAuto(true, Number(e.currentTarget.value));
+                  }}
+                  onKeyUp={(e) => {
+                    if (autoCeilingEnabled) applyFanAuto(true, Number(e.currentTarget.value));
+                  }}
+                  style={{
+                    flex: 1,
+                    background: `linear-gradient(to right, ${activeColor} 0%, ${activeColor} ${autoPct}%, ${trackRest} ${autoPct}%, ${trackRest} 100%)`,
+                  }}
+                />
+                <span
+                  className="tabular"
+                  style={{
+                    width: 56,
+                    textAlign: 'right',
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    color: autoCeilingEnabled ? fgPrimary : fgMuted,
+                    flexShrink: 0,
+                  }}
+                >
+                  {autoCeilingEnabled ? `${autoCeilingRpm} RPM` : '不限'}
+                </span>
               </>
             )}
 
             {fanTab === 'fixed' && (
               <>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                  <span style={{ fontSize: 10.5, fontWeight: 540, color: fgPrimary }}>CPU · GPU 共同固定转速</span>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span className="tabular" style={{ fontSize: 10.5, fontWeight: 600, color: fgPrimary }}>
-                      {fixedRpm} RPM
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => applyFanFixed(fixedRpm)}
-                      style={{
-                        height: 22,
-                        padding: '0 9px',
-                        borderRadius: 6,
-                        border: `1px solid ${activeColor}`,
-                        background: lightTheme ? activeColor : `rgba(${activeRgb}, 0.24)`,
-                        color: '#FFFFFF',
-                        fontSize: 10,
-                        fontWeight: 600,
-                        cursor: 'default',
-                      }}
-                    >
-                      应用
-                    </button>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className="tabular" style={{ fontSize: 9, color: fgMuted, width: 26 }}>1800</span>
-                  <input
-                    type="range"
-                    aria-label="CPU GPU 共同固定转速"
-                    className="tray-fan-slider"
-                    min={RPM_MIN}
-                    max={RPM_MAX}
-                    step={RPM_STEP}
-                    value={fixedRpm}
-                    onChange={(e) => setFixedRpm(Number(e.target.value))}
-                    style={{
-                      background: `linear-gradient(to right, ${activeColor} 0%, ${activeColor} ${fixedPct}%, ${trackRest} ${fixedPct}%, ${trackRest} 100%)`,
-                    }}
-                  />
-                  <span className="tabular" style={{ fontSize: 9, color: fgMuted, width: 26, textAlign: 'right' }}>5800</span>
-                </div>
+                <span style={{ fontSize: 10.5, color: fgMuted, flexShrink: 0, width: 42 }}>共同</span>
+                <input
+                  type="range"
+                  aria-label="CPU GPU 共同固定转速"
+                  className="tray-fan-slider"
+                  min={RPM_MIN}
+                  max={RPM_MAX}
+                  step={RPM_STEP}
+                  value={fixedRpm}
+                  onChange={(e) => setFixedRpm(Number(e.target.value))}
+                  onPointerUp={(e) => applyFanFixed(Number(e.currentTarget.value))}
+                  onKeyUp={(e) => applyFanFixed(Number(e.currentTarget.value))}
+                  style={{
+                    flex: 1,
+                    background: `linear-gradient(to right, ${activeColor} 0%, ${activeColor} ${fixedPct}%, ${trackRest} ${fixedPct}%, ${trackRest} 100%)`,
+                  }}
+                />
+                <span
+                  className="tabular"
+                  style={{
+                    width: 56,
+                    textAlign: 'right',
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    color: fgPrimary,
+                    flexShrink: 0,
+                  }}
+                >
+                  {fixedRpm} RPM
+                </span>
               </>
             )}
 
             {fanTab === 'strong' && (
-              <div
-                style={{
-                  height: 44,
-                  padding: '0 10px',
-                  borderRadius: 9,
-                  background: `rgba(${strongRgb}, ${lightTheme ? 0.10 : 0.14})`,
-                  border: `1px solid rgba(${strongRgb}, 0.36)`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                  <span style={{ fontSize: 11, fontWeight: 620, color: strongHex }}>
-                    {boot.strongCoolingActive ? '双风扇全速散热运行中' : '强冷全速待命'}
-                  </span>
-                  <span style={{ fontSize: 9.5, color: fgMuted }}>不改变当前性能模式</span>
-                </div>
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 560, color: strongHex }}>
+                  {boot.strongCoolingActive ? '双风扇全速散热中 · 不改性能模式' : '强冷待命 · 点击右侧立即全速'}
+                </span>
                 <button
                   type="button"
                   onClick={() => toggleStrongCooling(!boot.strongCoolingActive)}
                   style={{
-                    height: 26,
-                    padding: '0 10px',
-                    borderRadius: 7,
-                    border: `1px solid ${strongHex}`,
-                    background: boot.strongCoolingActive ? strongHex : 'transparent',
+                    height: 22,
+                    padding: '0 9px',
+                    borderRadius: 6,
+                    border: 'none',
+                    background: boot.strongCoolingActive ? strongHex : `rgba(${strongRgb}, 0.16)`,
                     color: boot.strongCoolingActive ? '#FFFFFF' : strongHex,
-                    fontSize: 10.5,
+                    fontSize: 10,
                     fontWeight: 600,
                     cursor: 'default',
                     flexShrink: 0,
                   }}
                 >
-                  {boot.strongCoolingActive ? '关闭强冷' : '立即开启'}
+                  {boot.strongCoolingActive ? '关闭强冷' : '开启强冷'}
                 </button>
               </div>
             )}
           </div>
         </div>
 
-        {/* 5. Quick Controls Section + 3×2 Grid */}
-        <div style={{ flex: 1, minHeight: 132, display: 'flex', flexDirection: 'column', gap: 7, justifyContent: 'center' }}>
+        {/* 5. Quick Controls 3×2 Grid (flat, clean rounded tiles) */}
+        <div style={{ flex: 1, minHeight: 128, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 10.5, color: fgMuted, fontWeight: 560 }}>快捷控制</span>
             <button
               type="button"
+              className="tray-flat-btn"
               onClick={() => void bridge.openMainPage('home')}
-              style={{ background: 'transparent', border: 'none', padding: 0, color: fgMuted, fontSize: 10, cursor: 'default' }}
+              style={{ background: 'transparent', border: 'none', padding: '1px 4px', borderRadius: 5, color: fgMuted, fontSize: 10, cursor: 'default' }}
             >
               编辑
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: 'repeat(2, 56px)', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: 'repeat(2, 52px)', gap: 7 }}>
             {quickKeys.slice(0, 6).map((key) => {
               const info = QUICK_META[key];
               const isOn = !!boot.quickSettings.values[key] || (key === 'strongCooling' && boot.strongCoolingActive);
               const tileBg = isOn
                 ? lightTheme
                   ? `linear-gradient(145deg, ${lAcc.hex} 0%, ${lAcc.deep} 100%)`
-                  : `rgba(${meta.rgb}, 0.26)`
-                : bgCard;
-              const tileBorder = isOn ? activeColor : borderCol;
+                  : `rgba(${meta.rgb}, 0.28)`
+                : tileInactiveBg;
               const tileFg = isOn ? '#FFFFFF' : fgPrimary;
               const tileIconColor = isOn ? '#FFFFFF' : iconInactiveColor;
               const tileShadow = isOn
                 ? lightTheme
-                  ? `0 4px 12px rgba(${lAcc.rgb}, 0.28)`
-                  : `inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 14px rgba(${meta.rgb}, 0.20)`
+                  ? `0 3px 10px rgba(${lAcc.rgb}, 0.26)`
+                  : `0 0 12px rgba(${meta.rgb}, 0.16)`
                 : cardShadow;
 
               return (
@@ -1167,8 +1049,8 @@ export function TrayQuickConsole() {
                   className={`tray-quick-tile ${isOn ? 'is-on' : ''}`}
                   onClick={() => toggleQuick(key)}
                   style={{
-                    borderRadius: 11,
-                    border: `1px solid ${tileBorder}`,
+                    borderRadius: 10,
+                    border: isOn && !lightTheme ? `1px solid rgba(${meta.rgb}, 0.55)` : '1px solid transparent',
                     background: tileBg,
                     boxShadow: tileShadow,
                     color: tileFg,
@@ -1176,11 +1058,11 @@ export function TrayQuickConsole() {
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 4,
+                    gap: 3,
                     cursor: 'default',
                   }}
                 >
-                  <KineticIcon name={info.icon} size={19} active={isOn} colorOverride={tileIconColor} />
+                  <KineticIcon name={info.icon} size={18} active={isOn} colorOverride={tileIconColor} />
                   <span style={{ fontSize: 10.5, fontWeight: isOn ? 620 : 520 }}>{info.label}</span>
                 </button>
               );
@@ -1188,14 +1070,14 @@ export function TrayQuickConsole() {
           </div>
         </div>
 
-        {/* 6. Clean Footer Bar (28px) */}
-        <div style={{ height: 28, flexShrink: 0, borderTop: `1px solid ${borderCol}`, paddingTop: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 10.5 }}>
+        {/* 6. Minimal Footer Bar (26px) */}
+        <div style={{ height: 26, flexShrink: 0, borderTop: `1px solid ${hairline}`, paddingTop: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 10.5 }}>
           <button
             type="button"
             onClick={() => void bridge.setQuickSetting('keepAwake', false)}
             style={{ background: 'transparent', border: 'none', color: fgMuted, display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, cursor: 'default', fontWeight: 520 }}
           >
-            <MorphIcon icon={MonitorOff} size={13.5} color={fgMuted} strokeWidth={1.9} reducedMotion="user" />
+            <MorphIcon icon={MonitorOff} size={13} color={fgMuted} strokeWidth={1.9} reducedMotion="user" />
             <span>息屏</span>
           </button>
           <button
@@ -1204,12 +1086,12 @@ export function TrayQuickConsole() {
             style={{ background: 'transparent', border: 'none', color: fgPrimary, fontWeight: 620, display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, cursor: 'default' }}
           >
             <span>开启控制台</span>
-            <MorphIcon icon={ExternalLink} size={12.5} color={fgPrimary} strokeWidth={2} reducedMotion="user" />
+            <MorphIcon icon={ExternalLink} size={12} color={fgPrimary} strokeWidth={2} reducedMotion="user" />
           </button>
         </div>
       </div>
 
-      {/* C++终版 Two-Step Selector Overlays: Modes → 3-Preset Drill-down / Strategies */}
+      {/* Flattened C++终版 Two-Step Selector Overlays */}
       {overlay !== 'none' && (
         <div
           onMouseDown={() => setOverlay('none')}
@@ -1218,32 +1100,32 @@ export function TrayQuickConsole() {
             inset: 0,
             zIndex: 20,
             background: lightTheme ? 'rgba(15, 23, 42, 0.20)' : 'rgba(0, 0, 0, 0.44)',
-            backdropFilter: 'blur(5px)',
-            WebkitBackdropFilter: 'blur(5px)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
           }}
         >
           <div
             className="popover-animate"
             onMouseDown={(e) => e.stopPropagation()}
             style={{
-              margin: '126px 16px 0',
-              padding: 13,
+              margin: '86px 14px 0',
+              padding: 12,
               borderRadius: 13,
               background: lightTheme ? 'rgba(255, 255, 255, 0.97)' : 'rgba(18, 24, 36, 0.97)',
-              border: `1px solid ${borderCol}`,
-              boxShadow: lightTheme ? '0 18px 40px rgba(15, 23, 42, 0.18)' : '0 20px 44px rgba(0, 0, 0, 0.56)',
+              border: `1px solid ${hairline}`,
+              boxShadow: lightTheme ? '0 16px 36px rgba(15, 23, 42, 0.16)' : '0 18px 40px rgba(0, 0, 0, 0.52)',
               display: 'flex',
               flexDirection: 'column',
-              gap: 10,
+              gap: 9,
             }}
           >
             {overlay === 'modes' && (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span style={{ fontSize: 12, fontWeight: 640, color: fgPrimary }}>选择性能模式</span>
-                  <span style={{ fontSize: 9.5, color: fgMuted }}>点击右侧 › 展开 3 个预设</span>
+                  <span style={{ fontSize: 9.5, color: fgMuted }}>右侧 › 展开预设</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
                   {(['office', 'gaming', 'turbo', 'custom1', 'custom2', 'custom3'] as ControlModeId[]).map((mid) => {
                     const m = MODE_META[mid];
                     const ma = lightTheme ? LIGHT_ACCENT[mid] : { hex: m.accent, rgb: m.rgb };
@@ -1252,15 +1134,14 @@ export function TrayQuickConsole() {
                       <div
                         key={mid}
                         style={{
-                          position: 'relative',
-                          height: 58,
-                          borderRadius: 10,
-                          border: `1px solid ${active ? ma.hex : borderCol}`,
+                          height: 56,
+                          borderRadius: 9,
+                          border: active ? `1px solid ${ma.hex}` : '1px solid transparent',
                           background: active
                             ? lightTheme
                               ? `rgba(${ma.rgb}, 0.12)`
                               : `rgba(${ma.rgb}, 0.22)`
-                            : bgCard,
+                            : softOverlayRowBg,
                           display: 'flex',
                           overflow: 'hidden',
                         }}
@@ -1284,11 +1165,11 @@ export function TrayQuickConsole() {
                         >
                           <KineticIcon
                             name={MODE_ICON[mid]}
-                            size={17}
+                            size={16}
                             active={active}
                             colorOverride={active ? ma.hex : iconInactiveColor}
                           />
-                          <span style={{ fontSize: 10.5, fontWeight: 600 }}>{m.label}</span>
+                          <span style={{ fontSize: 10, fontWeight: 600 }}>{m.label}</span>
                         </button>
                         <button
                           type="button"
@@ -1299,10 +1180,10 @@ export function TrayQuickConsole() {
                             setOverlay('presets');
                           }}
                           style={{
-                            width: 22,
+                            width: 20,
                             background: 'transparent',
                             border: 'none',
-                            borderLeft: `1px solid ${borderCol}`,
+                            borderLeft: `1px solid ${hairline}`,
                             color: fgMuted,
                             padding: 0,
                             display: 'grid',
@@ -1310,7 +1191,7 @@ export function TrayQuickConsole() {
                             cursor: 'default',
                           }}
                         >
-                          <MorphIcon icon={ChevronRight} size={12} color={fgMuted} strokeWidth={2} reducedMotion="user" />
+                          <MorphIcon icon={ChevronRight} size={11} color={fgMuted} strokeWidth={2} reducedMotion="user" />
                         </button>
                       </div>
                     );
@@ -1324,16 +1205,17 @@ export function TrayQuickConsole() {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <button
                     type="button"
+                    className="tray-flat-btn"
                     onClick={() => setOverlay('modes')}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 3,
-                      height: 24,
-                      padding: '0 8px 0 4px',
-                      borderRadius: 7,
-                      border: `1px solid ${borderCol}`,
-                      background: bgSubtlePill,
+                      gap: 2,
+                      height: 22,
+                      padding: '0 6px 0 3px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: softOverlayRowBg,
                       color: fgPrimary,
                       fontSize: 10.5,
                       fontWeight: 560,
@@ -1346,10 +1228,10 @@ export function TrayQuickConsole() {
                   <span style={{ fontSize: 12, fontWeight: 640, color: fgPrimary }}>
                     {MODE_META[browsingMode].label} · 预设
                   </span>
-                  <span style={{ width: 46 }} />
+                  <span style={{ width: 42 }} />
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {[1, 2, 3].map((slot) => {
                     const preset = boot.presetCatalog.presets[catalogKey(browsingMode, slot)];
                     const bAcc = lightTheme ? LIGHT_ACCENT[browsingMode] : { hex: MODE_META[browsingMode].accent, rgb: MODE_META[browsingMode].rgb };
@@ -1362,16 +1244,16 @@ export function TrayQuickConsole() {
                         onClick={() => selectPresetSlot(browsingMode, slot)}
                         style={{
                           width: '100%',
-                          padding: '9px 11px',
+                          padding: '9px 10px',
                           borderRadius: 9,
-                          border: `1px solid ${isUsing ? bAcc.hex : borderCol}`,
+                          border: isUsing ? `1px solid ${bAcc.hex}` : '1px solid transparent',
                           background: isUsing
                             ? lightTheme
                               ? `rgba(${bAcc.rgb}, 0.12)`
                               : `rgba(${bAcc.rgb}, 0.22)`
-                            : bgCard,
+                            : softOverlayRowBg,
                           display: 'grid',
-                          gridTemplateColumns: '16px 1fr auto',
+                          gridTemplateColumns: '14px 1fr auto',
                           columnGap: 8,
                           alignItems: 'center',
                           textAlign: 'left',
@@ -1393,7 +1275,7 @@ export function TrayQuickConsole() {
                             fontWeight: 600,
                             padding: '2px 7px',
                             borderRadius: 999,
-                            background: isUsing ? 'rgba(32, 138, 85, 0.88)' : bgSubtlePill,
+                            background: isUsing ? 'rgba(32, 138, 85, 0.88)' : 'transparent',
                             color: isUsing ? '#FFFFFF' : fgMuted,
                           }}
                         >
@@ -1406,14 +1288,15 @@ export function TrayQuickConsole() {
 
                 <button
                   type="button"
+                  className="tray-flat-btn"
                   onClick={() => void bridge.openMainPage('performance')}
                   style={{
-                    height: 32,
-                    borderRadius: 8,
-                    border: `1px solid ${borderCol}`,
+                    height: 28,
+                    borderRadius: 7,
+                    border: 'none',
                     background: 'transparent',
                     color: fgMuted,
-                    fontSize: 11,
+                    fontSize: 10.5,
                     fontWeight: 560,
                     cursor: 'default',
                   }}
@@ -1426,7 +1309,7 @@ export function TrayQuickConsole() {
             {overlay === 'strategies' && (
               <>
                 <span style={{ fontSize: 12, fontWeight: 640, color: fgPrimary }}>自适应调度策略</span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {STRATEGY_META.map((s) => {
                     const active = boot.automationConfig.strategy === s.id;
                     return (
@@ -1436,14 +1319,14 @@ export function TrayQuickConsole() {
                         onClick={() => selectStrategy(s.id)}
                         style={{
                           width: '100%',
-                          padding: '9px 11px',
+                          padding: '9px 10px',
                           borderRadius: 9,
-                          border: `1px solid ${active ? activeColor : borderCol}`,
+                          border: active ? `1px solid ${activeColor}` : '1px solid transparent',
                           background: active
                             ? lightTheme
                               ? `rgba(${activeRgb}, 0.12)`
                               : `rgba(${activeRgb}, 0.22)`
-                            : bgCard,
+                            : softOverlayRowBg,
                           display: 'flex',
                           flexDirection: 'column',
                           alignItems: 'flex-start',
