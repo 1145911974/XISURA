@@ -18,24 +18,29 @@ import {
   type IconCatalogEntry,
   type IconGroupId,
   type IconStyleOption,
-  type VariantChoice,
 } from './iconCatalog';
 import {
   FINALIZED_PANELS_SUMMARY,
   GLOBAL_REPLACED_HIGHLIGHTS,
   PANEL_DEMO_GROUPS,
 } from './PanelDemos';
+import {
+  CONTROL_DEMO_GROUPS,
+  type ControlVariantId,
+} from './ControlDemos';
 
-const STORAGE_KEY = 'xisura.designStudio.choices.v5';
+const STORAGE_KEY = 'xisura.designStudio.choices.v6';
 
-export type DecisionChoice = VariantChoice | 'keep' | 'unsatisfied';
+export type DecisionChoice = ControlVariantId | 'keep' | 'unsatisfied';
 
 interface SavedChoices {
+  controls: Record<string, DecisionChoice>;
   panels: Record<string, DecisionChoice>;
   icons: Record<string, DecisionChoice>;
 }
 
 const DEFAULT_LOCKED_CHOICES: SavedChoices = {
+  controls: {},
   panels: {
     'home-sys-cards': 'keep',
     'perf-boundary': 'keep',
@@ -96,12 +101,17 @@ function loadChoices(): SavedChoices {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       return {
+        controls: { ...DEFAULT_LOCKED_CHOICES.controls },
         panels: { ...DEFAULT_LOCKED_CHOICES.panels },
         icons: { ...DEFAULT_LOCKED_CHOICES.icons },
       };
     }
     const parsed = JSON.parse(raw) as Partial<SavedChoices>;
     return {
+      controls: {
+        ...DEFAULT_LOCKED_CHOICES.controls,
+        ...(parsed.controls && typeof parsed.controls === 'object' ? parsed.controls : {}),
+      },
       panels: {
         ...DEFAULT_LOCKED_CHOICES.panels,
         ...(parsed.panels && typeof parsed.panels === 'object' ? parsed.panels : {}),
@@ -113,6 +123,7 @@ function loadChoices(): SavedChoices {
     };
   } catch {
     return {
+      controls: { ...DEFAULT_LOCKED_CHOICES.controls },
       panels: { ...DEFAULT_LOCKED_CHOICES.panels },
       icons: { ...DEFAULT_LOCKED_CHOICES.icons },
     };
@@ -400,11 +411,14 @@ function StudioIconGlyph({
 
 export function DesignStudioApp() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
-  const [tab, setTab] = useState<'panels' | 'icons' | 'compare'>(() => {
+  const [tab, setTab] = useState<'controls' | 'panels' | 'icons' | 'compare'>(() => {
     const t = params.get('tab');
-    if (t === 'panels' || t === 'compare' || t === 'icons') return t;
-    return 'icons';
+    if (t === 'panels' || t === 'compare' || t === 'icons' || t === 'controls') return t;
+    return 'controls';
   });
+  const [activeControlId, setActiveControlId] = useState<string>(
+    () => params.get('control') ?? CONTROL_DEMO_GROUPS[0].id,
+  );
   const [activePanelId, setActivePanelId] = useState<string>(() => params.get('panel') ?? 'gpu-overview');
   const [iconGroup, setIconGroup] = useState<'round5' | 'replaced' | 'all' | IconGroupId>(() => {
     const g = params.get('group');
@@ -445,8 +459,10 @@ export function DesignStudioApp() {
     return () => window.clearInterval(id);
   }, [autoCycle]);
 
+  const controlsCount = Object.keys(choices.controls).length;
   const panelCount = Object.keys(choices.panels).length;
   const iconCount = Object.keys(choices.icons).length;
+  const activeControl = CONTROL_DEMO_GROUPS.find((c) => c.id === activeControlId) ?? CONTROL_DEMO_GROUPS[0];
   const activePanel = PANEL_DEMO_GROUPS.find((p) => p.id === activePanelId) ?? PANEL_DEMO_GROUPS[0];
   const round5IconsCount = ICON_CATALOG.filter((ic) => ic.round5).length;
   const replacedIconsCount = ICON_CATALOG.filter((ic) => {
@@ -468,6 +484,10 @@ export function DesignStudioApp() {
     });
   }, [iconGroup, search, choices.icons]);
 
+  const pickControl = (id: string, variant: DecisionChoice) => {
+    setChoices((prev) => ({ ...prev, controls: { ...prev.controls, [id]: variant } }));
+  };
+
   const pickPanel = (id: string, variant: DecisionChoice) => {
     setChoices((prev) => ({ ...prev, panels: { ...prev.panels, [id]: variant } }));
   };
@@ -478,6 +498,7 @@ export function DesignStudioApp() {
 
   const resetAll = () => {
     setChoices({
+      controls: {},
       panels: { ...DEFAULT_LOCKED_CHOICES.panels },
       icons: { ...DEFAULT_LOCKED_CHOICES.icons },
     });
@@ -492,23 +513,29 @@ export function DesignStudioApp() {
 
   const exportMarkdown = useMemo(() => {
     const lines: string[] = [
-      '# XISURA 设计选择清单（第 4 轮 · 含更换前后对比）',
+      '# XISURA 设计选择清单（第 6 轮 · 全板块 + 拖动条与数值调节 + 图标）',
       '',
       `> 导出时间：${new Date().toLocaleString('zh-CN')}`,
-      `> 进度：板块 ${panelCount}/${PANEL_DEMO_GROUPS.length} · 全部图标 ${iconCount}/${ICON_CATALOG.length}`,
+      `> 进度：拖动条与数值调节 ${controlsCount}/${CONTROL_DEMO_GROUPS.length} · 板块 ${panelCount}/${PANEL_DEMO_GROUPS.length} · 图标 ${iconCount}/${ICON_CATALOG.length}`,
       '',
-      '## 一、控制台已定案 / 保持现状清单',
+      '## 一、拖动条与数值调节选择（9 项）',
     ];
+    for (const c of CONTROL_DEMO_GROUPS) {
+      const pick = choices.controls[c.id];
+      const info = c.variants.find((v) => v.id === pick);
+      lines.push(`- **${c.scope} · ${c.title}** (\`${c.id}\`)：${formatDecision(pick, info?.name)}`);
+    }
+    lines.push('', '## 二、控制台已定案 / 保持现状清单');
     for (const fp of FINALIZED_PANELS_SUMMARY) {
       lines.push(`- **${fp.page} · ${fp.title}** (\`${fp.id}\`)：${fp.status} — ${fp.note}`);
     }
-    lines.push('', '## 二、第 4 轮板块结果');
+    lines.push('', '## 三、全板块选择结果（12 项）');
     for (const p of PANEL_DEMO_GROUPS) {
       const pick = choices.panels[p.id];
       const info = p.variants.find((v) => v.id === pick);
       lines.push(`- **${p.page} · ${p.title}** (\`${p.id}\`)：${formatDecision(pick, info?.name)}`);
     }
-    lines.push('', '## 三、全量图标结果（40 项）');
+    lines.push('', '## 四、全量图标结果（40 项）');
     for (const ic of ICON_CATALOG) {
       const pick = choices.icons[ic.id];
       const info = ic.options.find((o) => o.id === pick);
@@ -520,9 +547,9 @@ export function DesignStudioApp() {
         }`,
       );
     }
-    lines.push('', '## 四、JSON 数据', '```json', JSON.stringify(choices, null, 2), '```');
+    lines.push('', '## 五、JSON 数据', '```json', JSON.stringify(choices, null, 2), '```');
     return lines.join('\n');
-  }, [choices, panelCount, iconCount]);
+  }, [choices, controlsCount, panelCount, iconCount]);
 
   const copyExport = async () => {
     try {
@@ -544,11 +571,13 @@ export function DesignStudioApp() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'xisura-design-choices-r4.json';
+    a.download = 'xisura-design-choices-r6.json';
     a.click();
     URL.revokeObjectURL(url);
   };
 
+  const activeControlPick = choices.controls[activeControl.id];
+  const activeControlVariant = activeControl.variants.find((v) => v.id === activeControlPick);
   const activePick = choices.panels[activePanel.id];
   const activeVariantObj = activePanel.variants.find((v) => v.id === activePick);
 
@@ -560,11 +589,15 @@ export function DesignStudioApp() {
           <img src="./Brand/JiaolongWaveApp.svg" width={28} height={28} alt="XISURA" />
           <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
             <strong style={{ fontSize: 14.5, letterSpacing: '0.02em' }}>XISURA 设计选择工坊</strong>
-            <span style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>第 5 轮 · 最终 3 枚图标确认（板块已 12/12 全部定案）</span>
+            <span style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>第 6 轮 · 全覆盖：6 套拖动条 + 8 类数值调节 + 12 板块 + 40 图标</span>
           </div>
         </div>
 
         <nav className="studio-tabs" aria-label="工坊模式切换">
+          <button type="button" className={`studio-tab ${tab === 'controls' ? 'is-active' : ''}`} onClick={() => setTab('controls')}>
+            <span>拖动条与数值调节</span>
+            <span className="tabular" style={{ fontSize: 11, opacity: 0.8 }}>{controlsCount}/{CONTROL_DEMO_GROUPS.length}</span>
+          </button>
           <button type="button" className={`studio-tab ${tab === 'panels' ? 'is-active' : ''}`} onClick={() => setTab('panels')}>
             <span>板块排版方案</span>
             <span className="tabular" style={{ fontSize: 11, opacity: 0.8 }}>{panelCount}/{PANEL_DEMO_GROUPS.length}</span>
@@ -611,6 +644,135 @@ export function DesignStudioApp() {
 
       {/* Main Body */}
       <div className="studio-body">
+        {tab === 'controls' && (
+          <>
+            <aside className="studio-nav">
+              <div style={{ padding: '2px 8px 8px', fontSize: 10.5, fontWeight: 640, color: 'var(--studio-accent)', letterSpacing: '0.02em' }}>
+                拖动条与数值调节 ({controlsCount}/{CONTROL_DEMO_GROUPS.length})
+              </div>
+              {CONTROL_DEMO_GROUPS.map((g) => {
+                const picked = choices.controls[g.id];
+                const isAct = g.id === activeControl.id;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`studio-nav-item ${isAct ? 'is-active' : ''}`}
+                    onClick={() => setActiveControlId(g.id)}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+                      <span style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>{g.scope}</span>
+                      <span style={{ fontSize: 12.2, fontWeight: isAct ? 640 : 540, color: 'var(--studio-fg)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {g.title}
+                      </span>
+                    </div>
+                    {picked === 'keep' ? (
+                      <span className="studio-badge-keep">保持</span>
+                    ) : picked === 'unsatisfied' ? (
+                      <span className="studio-badge-redo">重做</span>
+                    ) : picked ? (
+                      <span className="studio-badge-ok">{picked}</span>
+                    ) : (
+                      <span style={{ fontSize: 10, color: 'var(--studio-muted)', opacity: 0.78, whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        {g.variants.length}套
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </aside>
+
+            <main className="studio-main">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 14, gap: 16, flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontSize: 11.5, color: 'var(--studio-accent)', fontWeight: 620, marginBottom: 2 }}>
+                    {activeControl.scope} · 交互控件与数值调节（{activeControl.variants.length} 套可选）
+                  </div>
+                  <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700 }}>{activeControl.title}</h1>
+                  <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--studio-muted)' }}>{activeControl.summary}</p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={`pick-btn ${activeControlPick === 'keep' ? 'is-keep' : ''}`}
+                    style={{ height: 30, padding: '0 13px' }}
+                    onClick={() => pickControl(activeControl.id, 'keep')}
+                  >
+                    {activeControlPick === 'keep' ? '✓ 已标记不修改' : '不修改此板块'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`pick-btn ${activeControlPick === 'unsatisfied' ? 'is-unsatisfied' : ''}`}
+                    style={{ height: 30, padding: '0 13px' }}
+                    onClick={() => pickControl(activeControl.id, 'unsatisfied')}
+                  >
+                    {activeControlPick === 'unsatisfied' ? '✓ 已标记均不满意' : '均不满意'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Before / After Comparison Banner */}
+              <div className="compare-banner">
+                <div className="compare-box">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ fontSize: 12.5 }}>当前效果（更换前）</strong>
+                    <span style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>控制台现有样式</span>
+                  </div>
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 54 }}>
+                    {activeControl.renderCurrent()}
+                  </div>
+                </div>
+                <div className="compare-arrow">→</div>
+                <div className="compare-box is-after">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ fontSize: 12.5, color: 'var(--studio-accent)' }}>更换后效果（实时预览）</strong>
+                    <span className="studio-badge-tag">
+                      {activeControlPick === 'keep'
+                        ? '保持当前效果'
+                        : activeControlPick === 'unsatisfied'
+                        ? '待重新设计'
+                        : activeControlVariant
+                        ? `方案 ${activeControlVariant.id} · ${activeControlVariant.name}`
+                        : `请在下方选定 A–${activeControl.variants[activeControl.variants.length - 1].id}`}
+                    </span>
+                  </div>
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 54 }}>
+                    {activeControlPick === 'keep'
+                      ? activeControl.renderCurrent()
+                      : activeControlVariant
+                      ? activeControlVariant.render()
+                      : activeControl.variants[Math.min(1, activeControl.variants.length - 1)].render()}
+                  </div>
+                </div>
+              </div>
+
+              <div className={activeControl.columns === 2 ? 'panel-grid-2' : 'panel-grid-3'}>
+                {activeControl.variants.map((v) => {
+                  const picked = activeControlPick === v.id;
+                  return (
+                    <section key={v.id} className={`variant-card ${picked ? 'is-picked' : ''}`}>
+                      <div className="variant-head">
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+                          <strong style={{ fontSize: 13.5 }}>方案 {v.id} · {v.name}</strong>
+                          <span style={{ fontSize: 11.5, color: 'var(--studio-muted)' }}>{v.desc}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className={`pick-btn ${picked ? 'is-picked' : ''}`}
+                          onClick={() => pickControl(activeControl.id, v.id)}
+                        >
+                          {picked ? '✓ 已选定' : '选定此方案'}
+                        </button>
+                      </div>
+                      <div className="variant-stage" style={{ minHeight: 132 }}>{v.render()}</div>
+                    </section>
+                  );
+                })}
+              </div>
+            </main>
+          </>
+        )}
+
         {tab === 'panels' && (
           <>
             <aside className="studio-nav">
@@ -961,6 +1123,39 @@ export function DesignStudioApp() {
               </button>
             </div>
 
+            {/* Section 0: Selected Controls & Numeric Tuning */}
+            {CONTROL_DEMO_GROUPS.some((c) => {
+              const pk = choices.controls[c.id];
+              return pk && pk !== 'keep' && pk !== 'unsatisfied';
+            }) && (
+              <>
+                <h2 style={{ fontSize: 14.5, margin: '0 0 10px' }}>零、已选拖动条与数值调节对比</h2>
+                <div className="compare-overview-grid" style={{ marginBottom: 24 }}>
+                  {CONTROL_DEMO_GROUPS.filter((c) => {
+                    const pk = choices.controls[c.id];
+                    return pk && pk !== 'keep' && pk !== 'unsatisfied';
+                  }).map((c) => {
+                    const pk = choices.controls[c.id];
+                    const chosen = c.variants.find((v) => v.id === pk);
+                    if (!chosen) return null;
+                    return (
+                      <div key={c.id} className="compare-box">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <strong style={{ fontSize: 12.5 }}>{c.scope} · {c.title}</strong>
+                          <span className="studio-badge-tag">方案 {chosen.id} · {chosen.name}</span>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 22px 1fr', gap: 8, alignItems: 'center' }}>
+                          <div><div style={{ fontSize: 9.5, color: 'var(--studio-muted)', marginBottom: 4 }}>更换前</div>{c.renderCurrent()}</div>
+                          <div className="compare-arrow" style={{ fontSize: 14 }}>→</div>
+                          <div><div style={{ fontSize: 9.5, color: 'var(--studio-accent)', marginBottom: 4 }}>更换后</div>{chosen.render()}</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
             {/* Section 1: Replaced Panels */}
             <h2 style={{ fontSize: 14.5, margin: '0 0 10px' }}>一、已应用 / 待定板块对比</h2>
             <div className="compare-overview-grid" style={{ marginBottom: 24 }}>
@@ -1060,7 +1255,7 @@ export function DesignStudioApp() {
               <div>
                 <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>导出选择清单</h2>
                 <span style={{ fontSize: 11.5, color: 'var(--studio-muted)' }}>
-                  板块 {panelCount}/{PANEL_DEMO_GROUPS.length} · 图标 {iconCount}/{ICON_CATALOG.length}（自动本地保存）
+                  控件 {controlsCount}/{CONTROL_DEMO_GROUPS.length} · 板块 {panelCount}/{PANEL_DEMO_GROUPS.length} · 图标 {iconCount}/{ICON_CATALOG.length}（自动本地保存）
                 </span>
               </div>
               <button
