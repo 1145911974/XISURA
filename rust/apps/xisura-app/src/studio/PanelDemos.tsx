@@ -43,6 +43,7 @@ export const FINALIZED_PANELS_SUMMARY: FinalizedPanelSummary[] = [
   { id: 'perf-sliders', page: '性能', title: '基础调校滑轨控件', status: '已应用 · 液态胶囊', note: '统一为图二风格胶囊填充轨（全局滑轨一致）' },
   { id: 'settings-layout', page: '设置', title: '电源与托盘规则排版', status: '已应用 · 方案 A', note: '顶部指标流 + 定宽分段开关' },
   { id: 'perf-advanced', page: '性能', title: '高级 CPU 调校 / 逐核曲线', status: '已应用 · 方案 B', note: 'CCD 分组液态滑轨' },
+  { id: 'gpu-overview', page: '显卡', title: 'GPU 概览与核心参数卡', status: '已应用 · 方案 C', note: '液态全景遥测带（全部 12 板块已定案）' },
   { id: 'gpu-tuning', page: '显卡', title: '频率调节与 V/F 曲线', status: '已应用 · 方案 A', note: '液态双胶囊偏移轨（已统一 ProSlider）' },
   { id: 'auto-rules', page: '自动', title: '触发条件与应用规则列表', status: '已应用 · 方案 A', note: '精简应用开关清单' },
   { id: 'preset-picker', page: '全局', title: '模式与预设选择弹窗', status: '已应用 · 方案 A', note: '左模式右预设双栏' },
@@ -1129,9 +1130,8 @@ export const PANEL_DEMO_GROUPS: PanelDemoGroup[] = [
     id: 'gpu-overview',
     page: '显卡',
     title: 'GPU 概览与核心参数卡',
-    summary: '第 4 轮全新三套方案（已排除上轮未满意样式），上方可实时对比“当前效果 vs 更换后效果”。',
+    summary: '第 4 轮已选定并应用：方案 C（液态全景遥测带）。全部 12 个板块已定案！',
     layout: 'grid3',
-    round4: true,
     renderCurrent: () => <GpuOverviewCurrent />,
     variants: [
       { id: 'A', name: '双环遥测仪表台', desc: '外环利用率 + 内环温度，右侧液态胶囊功耗/显存', render: () => <GpuOverviewR4A /> },

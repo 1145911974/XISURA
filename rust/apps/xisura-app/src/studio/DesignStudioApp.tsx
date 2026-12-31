@@ -26,7 +26,7 @@ import {
   PANEL_DEMO_GROUPS,
 } from './PanelDemos';
 
-const STORAGE_KEY = 'xisura.designStudio.choices.v4';
+const STORAGE_KEY = 'xisura.designStudio.choices.v5';
 
 export type DecisionChoice = VariantChoice | 'keep' | 'unsatisfied';
 
@@ -40,6 +40,7 @@ const DEFAULT_LOCKED_CHOICES: SavedChoices = {
     'home-sys-cards': 'keep',
     'perf-boundary': 'keep',
     'perf-advanced': 'B',
+    'gpu-overview': 'C',
     'gpu-tuning': 'A',
     'fan-curve': 'keep',
     'lighting-studio': 'keep',
@@ -327,6 +328,64 @@ function StudioIconGlyph({
     );
   }
 
+  if (opt.special === 'auto-ring-a') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={checked ? 2.0 : 1.75} strokeLinecap="round" strokeLinejoin="round">
+        <circle
+          cx="12"
+          cy="12"
+          r="9.5"
+          strokeDasharray={checked ? '60 0' : '3.8 3.2'}
+          style={{ transition: 'stroke-dasharray 280ms ease' }}
+        />
+        <text
+          x="12"
+          y="14.1"
+          textAnchor="middle"
+          fill={color}
+          stroke="none"
+          fontSize="5.4"
+          fontWeight="750"
+          fontFamily="Segoe UI, system-ui, sans-serif"
+          opacity={checked ? 1 : 0.72}
+          style={{ transition: 'opacity 200ms ease' }}
+        >
+          AUTO
+        </text>
+        {checked && <path d="M18.6 5.2l1.8 1.2-1.8 1.2" strokeWidth="1.5" />}
+      </svg>
+    );
+  }
+
+  if (opt.special === 'auto-badge-b') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={checked ? 2.0 : 1.75} strokeLinecap="round" strokeLinejoin="round">
+        <rect
+          x="3.5"
+          y="4.5"
+          width="17"
+          height="15"
+          rx="4"
+          fill={checked ? 'rgba(255,255,255,0.14)' : 'none'}
+          style={{ transition: 'fill 200ms ease' }}
+        />
+        <text
+          x="12"
+          y="15.1"
+          textAnchor="middle"
+          fill={color}
+          stroke="none"
+          fontSize="9.6"
+          fontWeight="750"
+          fontFamily="Segoe UI, system-ui, sans-serif"
+        >
+          A
+        </text>
+        {checked && <path d="M16.2 3.2a8.2 8.2 0 0 1 4.6 4.4" strokeWidth="1.6" />}
+      </svg>
+    );
+  }
+
   return (
     <MorphIcon
       icon={checked ? opt.onIcon : opt.offIcon}
@@ -343,17 +402,14 @@ export function DesignStudioApp() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const [tab, setTab] = useState<'panels' | 'icons' | 'compare'>(() => {
     const t = params.get('tab');
-    if (t === 'icons' || t === 'compare') return t;
-    return 'panels';
+    if (t === 'panels' || t === 'compare' || t === 'icons') return t;
+    return 'icons';
   });
-  const [panelFilter, setPanelFilter] = useState<'round4' | 'all'>(() =>
-    params.get('panel') ? 'all' : 'round4',
-  );
   const [activePanelId, setActivePanelId] = useState<string>(() => params.get('panel') ?? 'gpu-overview');
-  const [iconGroup, setIconGroup] = useState<'round4' | 'replaced' | 'all' | IconGroupId>(() => {
+  const [iconGroup, setIconGroup] = useState<'round5' | 'replaced' | 'all' | IconGroupId>(() => {
     const g = params.get('group');
     if (g === 'all' || g === 'replaced' || g === 'nav' || g === 'modes' || g === 'quick' || g === 'muxStrategy' || g === 'hardware') return g;
-    return 'round4';
+    return 'round5';
   });
   const [search, setSearch] = useState('');
   const [globalOn, setGlobalOn] = useState(() => params.get('checked') === '1');
@@ -392,9 +448,7 @@ export function DesignStudioApp() {
   const panelCount = Object.keys(choices.panels).length;
   const iconCount = Object.keys(choices.icons).length;
   const activePanel = PANEL_DEMO_GROUPS.find((p) => p.id === activePanelId) ?? PANEL_DEMO_GROUPS[0];
-  const visiblePanels = panelFilter === 'round4' ? PANEL_DEMO_GROUPS.filter((p) => p.round4) : PANEL_DEMO_GROUPS;
-  const round4PanelsCount = PANEL_DEMO_GROUPS.filter((p) => p.round4).length;
-  const round4IconsCount = ICON_CATALOG.filter((ic) => ic.round4).length;
+  const round5IconsCount = ICON_CATALOG.filter((ic) => ic.round5).length;
   const replacedIconsCount = ICON_CATALOG.filter((ic) => {
     const p = choices.icons[ic.id];
     return p === 'A' || p === 'B' || p === 'C';
@@ -403,12 +457,12 @@ export function DesignStudioApp() {
   const filteredIcons = useMemo(() => {
     const q = search.trim().toLowerCase();
     return ICON_CATALOG.filter((item) => {
-      if (iconGroup === 'round4' && !item.round4) return false;
+      if (iconGroup === 'round5' && !item.round5) return false;
       if (iconGroup === 'replaced') {
         const p = choices.icons[item.id];
         if (p !== 'A' && p !== 'B' && p !== 'C') return false;
       }
-      if (iconGroup !== 'all' && iconGroup !== 'round4' && iconGroup !== 'replaced' && item.group !== iconGroup) return false;
+      if (iconGroup !== 'all' && iconGroup !== 'round5' && iconGroup !== 'replaced' && item.group !== iconGroup) return false;
       if (!q) return true;
       return item.label.toLowerCase().includes(q) || item.id.toLowerCase().includes(q);
     });
@@ -506,7 +560,7 @@ export function DesignStudioApp() {
           <img src="./Brand/JiaolongWaveApp.svg" width={28} height={28} alt="XISURA" />
           <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
             <strong style={{ fontSize: 14.5, letterSpacing: '0.02em' }}>XISURA 设计选择工坊</strong>
-            <span style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>第 4 轮 · 更换前后实时对比</span>
+            <span style={{ fontSize: 10.5, color: 'var(--studio-muted)' }}>第 5 轮 · 最终 3 枚图标确认（板块已 12/12 全部定案）</span>
           </div>
         </div>
 
@@ -560,25 +614,10 @@ export function DesignStudioApp() {
         {tab === 'panels' && (
           <>
             <aside className="studio-nav">
-              <div style={{ display: 'flex', gap: 5, padding: '2px 6px 10px' }}>
-                <button
-                  type="button"
-                  className={`pick-btn ${panelFilter === 'round4' ? 'is-picked' : ''}`}
-                  style={{ flex: 1, height: 26, fontSize: 10.5 }}
-                  onClick={() => setPanelFilter('round4')}
-                >
-                  第 4 轮待定 ({round4PanelsCount})
-                </button>
-                <button
-                  type="button"
-                  className={`pick-btn ${panelFilter === 'all' ? 'is-picked' : ''}`}
-                  style={{ flex: 1, height: 26, fontSize: 10.5 }}
-                  onClick={() => setPanelFilter('all')}
-                >
-                  全部 ({PANEL_DEMO_GROUPS.length})
-                </button>
+              <div style={{ padding: '2px 8px 8px', fontSize: 10.5, fontWeight: 640, color: '#34d399', letterSpacing: '0.02em' }}>
+                全部板块已定案 ({PANEL_DEMO_GROUPS.length}/{PANEL_DEMO_GROUPS.length})
               </div>
-              {visiblePanels.map((g) => {
+              {PANEL_DEMO_GROUPS.map((g) => {
                 const picked = choices.panels[g.id];
                 const isAct = g.id === activePanelId;
                 return (
@@ -714,8 +753,8 @@ export function DesignStudioApp() {
             {/* Icon Toolbar */}
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                <button type="button" className={`pick-btn ${iconGroup === 'round4' ? 'is-picked' : ''}`} style={{ height: 30, padding: '0 12px' }} onClick={() => setIconGroup('round4')}>
-                  第 4 轮待选 {round4IconsCount}
+                <button type="button" className={`pick-btn ${iconGroup === 'round5' ? 'is-picked' : ''}`} style={{ height: 30, padding: '0 12px' }} onClick={() => setIconGroup('round5')}>
+                  第 5 轮待选 {round5IconsCount}
                 </button>
                 <button type="button" className={`pick-btn ${iconGroup === 'replaced' ? 'is-picked' : ''}`} style={{ height: 30, padding: '0 12px' }} onClick={() => setIconGroup('replaced')}>
                   已更换 {replacedIconsCount}

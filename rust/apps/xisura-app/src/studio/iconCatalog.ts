@@ -2,13 +2,11 @@ import type { IconNode } from 'morphicons/react';
 import {
   Activity,
   Aperture,
-  ArrowLeftRight,
   AudioLines,
   BarChart3,
   BatteryCharging,
   BatteryFull,
   BellOff,
-  Blend,
   Bluetooth,
   BluetoothConnected,
   BluetoothOff,
@@ -17,16 +15,17 @@ import {
   Briefcase,
   Cable,
   ChartArea,
-  CircleDashed,
   CircuitBoard,
   Clock,
   Coffee,
   Cog,
+  Combine,
   Compass,
   Cpu,
   Crosshair,
   Database,
   Disc,
+  Eclipse,
   Eye,
   EyeOff,
   Fan,
@@ -36,7 +35,6 @@ import {
   Gamepad,
   Gamepad2,
   Gauge,
-  GitBranch,
   Gpu,
   Grid2x2,
   HardDrive,
@@ -72,10 +70,12 @@ import {
   MoonStar,
   MouseOff,
   MousePointerClick,
-  Palette,
+  Orbit,
   PictureInPicture2,
   PlugZap,
   Power,
+  Radar,
+  Rainbow,
   RefreshCw,
   Rocket,
   RotateCw,
@@ -88,6 +88,7 @@ import {
   Sliders,
   SlidersHorizontal,
   Snowflake,
+  Sparkle,
   Sparkles,
   SquareCode,
   SquareDot,
@@ -109,6 +110,7 @@ import {
   VolumeX,
   WandSparkles,
   Waves,
+  Waypoints,
   Wifi,
   WifiHigh,
   WifiLow,
@@ -143,7 +145,9 @@ export interface IconStyleOption {
     | 'win-b'
     | 'touchpad-b'
     | 'lid-wave-b'
-    | 'lid-emblem-c';
+    | 'lid-emblem-c'
+    | 'auto-ring-a'
+    | 'auto-badge-b';
 }
 
 export interface IconCatalogEntry {
@@ -155,7 +159,7 @@ export interface IconCatalogEntry {
   currentOff: IconNode;
   currentOn: IconNode;
   currentSpecial?: 'osd-current' | 'high-refresh-current';
-  round4?: boolean;
+  round5?: boolean;
   options: [IconStyleOption, IconStyleOption, IconStyleOption];
 }
 
@@ -238,6 +242,48 @@ const RAM_ON: IconNode = [
   ['path', { d: 'M5.5 16v3M9.5 16v3M14.5 16v3M18.5 16v3' }],
 ];
 
+// Round-5 bespoke optical prism refracting light beams
+const PRISM_OFF: IconNode = [
+  ['polygon', { points: '12,4 20,18.5 4,18.5' }],
+  ['line', { x1: '2', y1: '13', x2: '7', y2: '13' }],
+];
+const PRISM_ON: IconNode = [
+  ['polygon', { points: '11,4 18,18.5 4,18.5' }],
+  ['line', { x1: '1.5', y1: '13', x2: '6.8', y2: '13' }],
+  ['line', { x1: '15.5', y1: '10.5', x2: '21.5', y2: '7.5' }],
+  ['line', { x1: '16.5', y1: '13.5', x2: '22', y2: '13.5' }],
+  ['line', { x1: '17.2', y1: '16.5', x2: '21.5', y2: '19.5' }],
+];
+
+// Round-5 bespoke MUX dual-chip merge into display screen (mirrors GpuRouteDiagram!)
+const MUX_MERGE_OFF: IconNode = [
+  ['rect', { x: '2', y: '4.5', width: '6', height: '5.5', rx: '1.4' }],
+  ['rect', { x: '2', y: '14', width: '6', height: '5.5', rx: '1.4' }],
+  ['rect', { x: '15', y: '8', width: '7', height: '8', rx: '1.6' }],
+  ['path', { d: 'M8 7.5c3.5 0 3.5 4.5 7 4.5' }],
+];
+const MUX_MERGE_ON: IconNode = [
+  ['rect', { x: '2', y: '4.5', width: '6', height: '5.5', rx: '1.4' }],
+  ['rect', { x: '2', y: '14', width: '6', height: '5.5', rx: '1.4' }],
+  ['rect', { x: '15', y: '7.5', width: '7', height: '9', rx: '1.6' }],
+  ['path', { d: 'M8 7.2c3.8 0 3.6 4.8 7 4.8' }],
+  ['path', { d: 'M8 16.8c3.8 0 3.6-4.8 7-4.8' }],
+  ['circle', { cx: '18.5', cy: '12', r: '1.2' }],
+];
+
+// Round-5 bespoke dual overlapping GPU chips with sync link
+const MUX_DUAL_OFF: IconNode = [
+  ['rect', { x: '2.5', y: '4', width: '11.5', height: '9.5', rx: '2' }],
+  ['rect', { x: '10', y: '10.5', width: '11.5', height: '9.5', rx: '2' }],
+];
+const MUX_DUAL_ON: IconNode = [
+  ['rect', { x: '2.5', y: '4', width: '11.5', height: '9.5', rx: '2' }],
+  ['rect', { x: '10', y: '10.5', width: '11.5', height: '9.5', rx: '2' }],
+  ['path', { d: 'M16.5 6.5h2.5v2.5' }],
+  ['path', { d: 'M7.5 17.5H5V15' }],
+  ['circle', { cx: '12', cy: '12', r: '1.3' }],
+];
+
 export const ICON_CATALOG: IconCatalogEntry[] = [
   // ── 1. 侧边栏导航 (7) ──
   {
@@ -296,14 +342,14 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'lighting',
     label: '灯光',
     group: 'nav',
-    currentNote: '第 4 轮新方案：原 Lightbulb ↔ Sun',
+    currentNote: '第 5 轮精修：原 Lightbulb ↔ Sun',
     currentOff: Lightbulb,
     currentOn: Sun,
-    round4: true,
+    round5: true,
     options: [
-      { id: 'A', name: '光谱调色', pairLabel: 'Palette → Sparkles', note: '直白表达 RGB 调色与绽放氛围', offIcon: Palette, onIcon: Sparkles },
-      { id: 'B', name: '柔光光晕', pairLabel: 'CircleDashed → SunMedium', note: '由暗环过渡为柔和发光光晕', offIcon: CircleDashed, onIcon: SunMedium },
-      { id: 'C', name: '键盘星光', pairLabel: 'Keyboard → Sparkles', note: '紧扣笔记本键盘背光控制语义', offIcon: Keyboard, onIcon: Sparkles },
+      { id: 'A', name: '棱镜色散光束', pairLabel: 'Prism → PrismBeams', note: '三棱镜折射出三道光谱光束，高辨识度', offIcon: PRISM_OFF, onIcon: PRISM_ON },
+      { id: 'B', name: '彩虹流光弧', pairLabel: 'Eclipse → Rainbow', note: '暗蚀展开为三道圆润流光弧', offIcon: Eclipse, onIcon: Rainbow },
+      { id: 'C', name: '星芒微光', pairLabel: 'Sparkle → Sparkles', note: '单星芒点亮为群星璀璨灯效', offIcon: Sparkle, onIcon: Sparkles },
     ],
   },
   {
@@ -563,14 +609,14 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'auto-schedule',
     label: '自动调度',
     group: 'quick',
-    currentNote: '第 4 轮新方案：原 Clock ↔ Sparkles',
+    currentNote: '第 5 轮精修：原 Clock ↔ Sparkles',
     currentOff: Clock,
     currentOn: Sparkles,
-    round4: true,
+    round5: true,
     options: [
-      { id: 'A', name: '负载脉动', pairLabel: 'Activity → Zap', note: '监测负载后即时触发高能调度', offIcon: Activity, onIcon: Zap },
-      { id: 'B', name: '规则分流', pairLabel: 'GitBranch → Sparkles', note: '直观区分分支规则与导航“自动”', offIcon: GitBranch, onIcon: Sparkles },
-      { id: 'C', name: '智能仪表', pairLabel: 'Gauge → WandSparkles', note: '仪表检测并自动调优', offIcon: Gauge, onIcon: WandSparkles },
+      { id: 'A', name: '圆环 AUTO 徽章', pairLabel: 'AUTO 虚环 → 实环流光', note: '与已选 60/240 圆环同系，直读即懂', offIcon: Clock, onIcon: Sparkles, special: 'auto-ring-a' },
+      { id: 'B', name: '键帽 A 循环', pairLabel: 'A 键帽 → A + 环绕弧', note: '与已选 Fn 键帽同系，紧凑辨识度高', offIcon: Clock, onIcon: Sparkles, special: 'auto-badge-b' },
+      { id: 'C', name: '轨道雷达巡航', pairLabel: 'Orbit → Radar', note: '自动侦测负载并智能切换语义', offIcon: Orbit, onIcon: Radar },
     ],
   },
   {
@@ -592,14 +638,14 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
     id: 'mux-hybrid',
     label: '混合输出',
     group: 'muxStrategy',
-    currentNote: '第 4 轮新方案：原 Layers ↔ Layers2',
+    currentNote: '第 5 轮精修：原 Layers ↔ Layers2',
     currentOff: Layers,
     currentOn: Layers2,
-    round4: true,
+    round5: true,
     options: [
-      { id: 'A', name: '双显协同', pairLabel: 'Monitor → Layers', note: '屏幕切入双显卡分层协作', offIcon: Monitor, onIcon: Layers },
-      { id: 'B', name: '动态切流', pairLabel: 'ArrowLeftRight → MonitorCheck', note: '双向箭头直观表达自动切换输出', offIcon: ArrowLeftRight, onIcon: MonitorCheck },
-      { id: 'C', name: '独核融合', pairLabel: 'Gpu → Blend', note: 'GPU 核心融合输出，极简辨识度高', offIcon: Gpu, onIcon: Blend },
+      { id: 'A', name: '双路合流进屏', pairLabel: 'MuxMergeOff → MuxMergeOn', note: '与显卡页信号拓扑图 1:1 同源呼应', offIcon: MUX_MERGE_OFF, onIcon: MUX_MERGE_ON },
+      { id: 'B', name: '双显协同芯片', pairLabel: 'DualGpuOff → DualGpuOn', note: '双显卡芯片重叠并亮起协同互联', offIcon: MUX_DUAL_OFF, onIcon: MUX_DUAL_ON },
+      { id: 'C', name: '节点智能汇流', pairLabel: 'Waypoints → Combine', note: '极简路径汇合语义', offIcon: Waypoints, onIcon: Combine },
     ],
   },
   {

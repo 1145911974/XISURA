@@ -55,28 +55,8 @@ const GpuOverviewCard = memo(function GpuOverviewCard({
   const tempPct = gpuTemp != null ? Math.max(4, Math.min(100, ((gpuTemp - 30) / 70) * 100)) : 0;
   const powerPct = gpuPower != null ? Math.max(2, Math.min(100, (gpuPower / Math.max(1, powerLimitW)) * 100)) : 0;
   const vramPct = Math.max(0, Math.min(100, sg.vramPct ?? 0));
-
-  const arcR = 74;
-  const arcLen = 2 * Math.PI * arcR * 0.75;
-  const arcDash = (gpuLoad / 100) * arcLen;
-  const tipAngleDeg = 135 + (gpuLoad / 100) * 270;
-  const tipRad = (tipAngleDeg * Math.PI) / 180;
-  const tipX = 100 + arcR * Math.cos(tipRad);
-  const tipY = 100 + arcR * Math.sin(tipRad);
-  const gaugeTicks = Array.from({ length: 25 }, (_, i) => {
-    const deg = 135 + (i / 24) * 270;
-    const rad = (deg * Math.PI) / 180;
-    const isMajor = i % 6 === 0;
-    const r1 = isMajor ? 84 : 86;
-    const r2 = 91;
-    return {
-      x1: 100 + r1 * Math.cos(rad),
-      y1: 100 + r1 * Math.sin(rad),
-      x2: 100 + r2 * Math.cos(rad),
-      y2: 100 + r2 * Math.sin(rad),
-      isMajor,
-    };
-  });
+  const gpuClockText =
+    telemetry.gpuCoreClockMhz != null ? `${Math.round(telemetry.gpuCoreClockMhz)} MHz` : '-- MHz';
 
   return (
     <div
@@ -120,117 +100,118 @@ const GpuOverviewCard = memo(function GpuOverviewCard({
         </span>
       </div>
 
-      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '216px 1px 1fr', alignItems: 'stretch', padding: '0 18px 16px 10px' }}>
-        <div style={{ display: 'grid', placeItems: 'center' }}>
-          <svg viewBox="0 0 200 200" width="194" height="194" style={{ display: 'block' }} aria-label="GPU 利用率仪表">
-            <defs>
-              <linearGradient id="gpu-util-grad" x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0%" stopColor="#FF2560" />
-                <stop offset="100%" stopColor="#FF6B4A" />
-              </linearGradient>
-              <linearGradient id="gpu-die-sub" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#202837" />
-                <stop offset="50%" stopColor="#0f141e" />
-                <stop offset="100%" stopColor="#181f2c" />
-              </linearGradient>
-              <linearGradient id="gpu-die-core" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#353f52" />
-                <stop offset="100%" stopColor="#1d2432" />
-              </linearGradient>
-            </defs>
-            {gaugeTicks.map((tk, i) => (
-              <line
-                key={i}
-                x1={tk.x1}
-                y1={tk.y1}
-                x2={tk.x2}
-                y2={tk.y2}
-                stroke={tk.isMajor ? 'rgba(255,255,255,0.44)' : 'rgba(255,255,255,0.16)'}
-                strokeWidth={tk.isMajor ? 1.5 : 1}
-                strokeLinecap="round"
-              />
-            ))}
-            <circle cx="100" cy="100" r={arcR} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${arcLen} 500`} transform="rotate(135 100 100)" />
-            <circle cx="100" cy="100" r={arcR} fill="none" stroke="#FF2560" strokeOpacity="0.22" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${arcDash} 500`} transform="rotate(135 100 100)" />
-            <circle cx="100" cy="100" r={arcR} fill="none" stroke="url(#gpu-util-grad)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${arcDash} 500`} transform="rotate(135 100 100)" />
-            {gpuLoad > 0 && <circle cx={tipX} cy={tipY} r="4.5" fill="#FFFFFF" stroke="#FF3B6B" strokeWidth="2" />}
-            <g>
-              {[-28, -17, -6, 6, 17, 28].map((o) => (
-                <g key={o} stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" strokeLinecap="round">
-                  <line x1={100 + o} y1={50} x2={100 + o} y2={55} />
-                  <line x1={100 + o} y1={145} x2={100 + o} y2={150} />
-                  <line x1={50} y1={100 + o} x2={55} y2={100 + o} />
-                  <line x1={145} y1={100 + o} x2={150} y2={100 + o} />
-                </g>
-              ))}
-              <rect x="55" y="55" width="90" height="90" rx="18" fill="url(#gpu-die-sub)" stroke="rgba(255,255,255,0.24)" strokeWidth="1.2" />
-              <rect x="65" y="65" width="70" height="70" rx="12" fill="url(#gpu-die-core)" stroke="rgba(255,255,255,0.34)" strokeWidth="1" />
-              <text x="100" y="99" textAnchor="middle" fill="#FFFFFF" fontSize="28" fontWeight="650">
-                {telemetry.gpuUsagePercent != null ? gpuLoad.toFixed(0) : '--'}
-                <tspan fontSize="13" fontWeight="600" fill="rgba(255,255,255,0.72)"> %</tspan>
-              </text>
-              <text x="100" y="120" textAnchor="middle" fill="rgba(255,255,255,0.66)" fontSize="10.5" fontWeight="560" letterSpacing="0.5">
-                GPU 利用率
-              </text>
-            </g>
-          </svg>
+      {/* Scheme C: 液态全景遥测带 */}
+      <div
+        style={{
+          flex: 1,
+          display: 'grid',
+          gridTemplateColumns: '176px 1px 1fr',
+          columnGap: 18,
+          alignItems: 'center',
+          padding: '6px 20px 18px 18px',
+        }}
+      >
+        {/* Left utilization & core clock anchor */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 4,
+            textAlign: 'center',
+          }}
+        >
+          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.68)', fontWeight: 560 }}>实时负载</span>
+          <div
+            style={{
+              fontSize: 52,
+              fontWeight: 700,
+              lineHeight: 1.05,
+              color: telemetry.gpuUsagePercent != null ? '#5BED63' : '#FFFFFF',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            {telemetry.gpuUsagePercent != null ? gpuLoad.toFixed(0) : '--'}
+            <span style={{ fontSize: 20, fontWeight: 600, color: 'rgba(255,255,255,0.72)', marginLeft: 3 }}>%</span>
+          </div>
+          <span style={{ fontSize: 13.5, fontWeight: 620, color: 'rgba(255,255,255,0.9)' }}>
+            {gpuClockText}
+          </span>
+          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>RTX / 独显遥测</span>
         </div>
 
-        <div style={{ background: 'rgba(255,255,255,0.12)', margin: '10px 0' }} />
+        <div style={{ width: 1, height: 176, background: 'rgba(255,255,255,0.12)' }} />
 
-        <div style={{ display: 'grid', gridTemplateRows: '1fr 1px 1fr 1px 1fr', paddingLeft: 18 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
-                <KineticIcon name="perf-temp" size={16} active brightDefault />
-                GPU 温度
-              </span>
-              <span style={{ fontSize: 22, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
-                {gpuTemp != null ? gpuTemp.toFixed(0) : '--'}
-                <span style={{ fontSize: 13, fontWeight: 560, color: 'rgba(255,255,255,0.68)', marginLeft: 3 }}>°C</span>
-              </span>
+        {/* Right 3 unified liquid capsule telemetry bars */}
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 16 }}>
+          {[
+            {
+              icon: 'perf-temp' as const,
+              label: '核心温度',
+              pct: tempPct,
+              fill: 'linear-gradient(90deg, rgba(255,122,24,0.48), #FF3B5C)',
+              value: gpuTemp != null ? `${gpuTemp.toFixed(0)} °C` : '-- °C',
+            },
+            {
+              icon: 'perf-spl' as const,
+              label: '实时功耗',
+              pct: powerPct,
+              fill: 'linear-gradient(90deg, rgba(91,237,99,0.48), #5BED63)',
+              value: `${gpuPower != null ? gpuPower.toFixed(0) : '--'} / ${powerLimitW} W`,
+            },
+            {
+              icon: 'ram-stick' as const,
+              label: '显存占用',
+              pct: vramPct,
+              fill: 'linear-gradient(90deg, rgba(56,168,255,0.48), #2FE0F5)',
+              value: `${vramUsedGb} / ${vramTotalGb} GB`,
+            },
+          ].map((bar) => (
+            <div
+              key={bar.label}
+              style={{
+                position: 'relative',
+                height: 44,
+                borderRadius: 999,
+                background: 'rgba(148,163,184,0.14)',
+                border: '1px solid rgba(255,255,255,0.09)',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: '0 auto 0 0',
+                  width: `${bar.pct}%`,
+                  background: bar.fill,
+                  transition: 'width 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              />
+              <div
+                style={{
+                  position: 'relative',
+                  zIndex: 1,
+                  height: '100%',
+                  padding: '0 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  color: '#FFFFFF',
+                  textShadow: '0 1px 3px rgba(0,0,0,0.42)',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 620 }}>
+                  <KineticIcon name={bar.icon} size={16} active brightDefault />
+                  {bar.label}
+                </span>
+                <strong style={{ fontSize: 14.5, fontWeight: 680, whiteSpace: 'nowrap' }}>
+                  {bar.value}
+                </strong>
+              </div>
             </div>
-            <div className="thermal-spectrum-bar" style={{ height: 5, borderRadius: 999 }}>
-              <div className="thermal-dot" style={{ left: `${tempPct}%`, width: 10, height: 10, borderWidth: 1.5, transition: 'none' }} />
-            </div>
-          </div>
-
-          <div style={{ background: 'rgba(255,255,255,0.10)' }} />
-
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
-                <KineticIcon name="perf-spl" size={16} active brightDefault />
-                GPU 功耗
-              </span>
-              <span style={{ fontSize: 22, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
-                {gpuPower != null ? gpuPower.toFixed(0) : '--'}
-                <span style={{ fontSize: 13, fontWeight: 560, color: 'rgba(255,255,255,0.68)', marginLeft: 3 }}>W</span>
-                <span style={{ fontSize: 11, fontWeight: 500, color: 'rgba(255,255,255,0.46)', marginLeft: 6 }}>/ {powerLimitW}W</span>
-              </span>
-            </div>
-            <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.10)', overflow: 'hidden' }}>
-              <div style={{ width: `${powerPct}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #FF7A1A 0%, #FFB22F 100%)' }} />
-            </div>
-          </div>
-
-          <div style={{ background: 'rgba(255,255,255,0.10)' }} />
-
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'rgba(255,255,255,0.74)' }}>
-                <KineticIcon name="ram-stick" size={16} active brightDefault />
-                显存占用
-              </span>
-              <span style={{ fontSize: 19, fontWeight: 650, color: '#FFFFFF', lineHeight: 1 }}>
-                {vramUsedGb} / {vramTotalGb}
-                <span style={{ fontSize: 12, fontWeight: 560, color: 'rgba(255,255,255,0.68)', marginLeft: 4 }}>GB</span>
-              </span>
-            </div>
-            <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.10)', overflow: 'hidden' }}>
-              <div style={{ width: `${vramPct}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #38BDF8 0%, #818CF8 100%)' }} />
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     </div>
