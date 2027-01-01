@@ -19,12 +19,14 @@ interface GpuPageProps {
   telemetry: TelemetrySnapshot;
   activePreset: ModePreset;
   presetCatalog: PresetCatalogState;
+  currentMuxMode?: MuxMode;
   gpuTempHistory: Array<number | null>;
   gpuUsageHistory: Array<number | null>;
   gpuPowerHistory: Array<number | null>;
   gpuClockHistory: Array<number | null>;
   gpuVoltageHistory: Array<number | null>;
   onApplyGpu: (plan: GpuTuningPlan) => void;
+  onApplyMux?: (mode: MuxMode) => void;
   onApplyPreset: (preset: ModePreset) => void;
   onSavePreset: (preset: ModePreset) => void;
 }
@@ -230,18 +232,20 @@ export function GpuPage({
   telemetry,
   activePreset,
   presetCatalog,
+  currentMuxMode = 'hybrid',
   gpuTempHistory,
   gpuUsageHistory,
   gpuPowerHistory,
   gpuClockHistory,
   gpuVoltageHistory,
   onApplyGpu,
+  onApplyMux,
   onApplyPreset,
   onSavePreset,
 }: GpuPageProps) {
   const [plan, setPlan] = useState<GpuTuningPlan>(activePreset.gpu);
   const [isDirty, setIsDirty] = useState(false);
-  const [muxMode, setMuxMode] = useState<MuxMode>('hybrid');
+  const [muxMode, setMuxMode] = useState<MuxMode>(currentMuxMode);
   const [coreLimitMhz, setCoreLimitMhz] = useState(2280);
   const [voltBoostPct, setVoltBoostPct] = useState(0);
   const [voltLockMv, setVoltLockMv] = useState(800);
@@ -279,7 +283,16 @@ export function GpuPage({
 
       {/* Row 1 (286px, 1.38fr | 1fr): GpuRouteDiagram | isolated memo GpuOverviewCard */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.38fr 1fr', gap: 16, height: 286 }}>
-        <GpuRouteDiagram currentMode="hybrid" configuredMode={muxMode} gpuName={telemetry.gpuName} onSelectMode={setMuxMode} />
+        <GpuRouteDiagram
+          currentMode={currentMuxMode}
+          configuredMode={muxMode}
+          gpuName={telemetry.gpuName}
+          onSelectMode={(next) => {
+            setMuxMode(next);
+            patchPlan((p) => ({ ...p, muxMode: next }));
+            onApplyMux?.(next);
+          }}
+        />
         <GpuOverviewCard telemetry={telemetry} powerLimitW={plan.powerLimitW} />
       </div>
 

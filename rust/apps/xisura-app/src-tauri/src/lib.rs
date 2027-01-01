@@ -1,20 +1,32 @@
+mod service_ipc;
+mod win_system;
+
 use jiaolong_contracts::{
     AutomationConfig, AutomationStatus, BackgroundAssetDescriptor, ControlModeId, CpuTuningPlan,
     FanControlMode, FanPlan, GpuTuningPlan, HardwareCommand, KeyboardLightingPlan, ModePreset,
-    PresetCatalogState, QuickSettingKey, QuickSettingsState, StaticBackgroundCatalog,
+    MuxMode, PresetCatalogState, QuickSettingKey, QuickSettingsState, StaticBackgroundCatalog,
     TelemetrySnapshot, TurboBranchTier,
 };
 use jiaolong_hardware::{MockHardwareProvider, WindowsReadOnlyTelemetryReader};
 use jiaolong_service::ServiceCoordinator;
 use serde::Serialize;
+use service_ipc::{
+    apply_quick_settings_overlay, control_mode_from_perf, ServiceDeviceState, ServiceIpcClient,
+};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::{
     image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
     WindowEvent,
+};
+use win_system::{
+    get_windows_power_mode, list_supported_refresh_rates, load_app_settings, read_battery_health,
+    save_app_settings, set_autostart, set_display_refresh_rate as win_set_refresh_rate,
+    set_windows_power_mode as win_set_power_mode, turn_off_display_native, AppSettings,
 };
 
 const ICON_OFFICE: &[u8] = include_bytes!("../icons/mode-office.png");
@@ -52,10 +64,31 @@ fn notify_state_changed(app: &AppHandle) {
     let _ = app.emit("xisura-state-changed", ());
 }
 
+fn backend_mode_label(connected: bool) -> String {
+    if connected {
+        "JiaolongControlService · 硬件直连".to_owned()
+    } else {
+        "只读回退模式（未连接核心服务）".to_owned()
+    }
+}
+
+struct ServiceLiveCache {
+    connected: bool,
+    last_error: Option<String>,
+    bios_version: Option<String>,
+    current_mux: MuxMode,
+    last_snapshot: Option<TelemetrySnapshot>,
+    battery_health: Option<(Instant, Option<(f64, u64, u64)>)>,
+    last_ac_state: Option<bool>,
+}
+
 struct AppBackend {
     coord: Arc<ServiceCoordinator<MockHardwareProvider>>,
     live_ro: Arc<WindowsReadOnlyTelemetryReader>,
+    service_ipc: Arc<ServiceIpcClient>,
     runtime_state: Mutex<UiRuntimeState>,
+    app_settings: Mutex<AppSettings>,
+    live_cache: Mutex<ServiceLiveCache>,
 }
 
 struct UiRuntimeState {
@@ -64,7 +97,6 @@ struct UiRuntimeState {
     turbo_tier: TurboBranchTier,
     strong_cooling: bool,
     active_fan_plan: FanPlan,
-    close_behavior: String,
     recovery_note: Option<String>,
 }
 
@@ -85,6 +117,13 @@ struct BootstrapPayload {
     recovery_note: Option<String>,
     app_version: String,
     backend_mode: String,
+    service_connected: bool,
+    service_error: Option<String>,
+    bios_version: Option<String>,
+    current_mux_mode: MuxMode,
+    supported_refresh_rates: Vec<u32>,
+    windows_power_mode: String,
+    app_settings: AppSettings,
 }
 
 fn app_data_dir() -> PathBuf {
@@ -94,16 +133,116 @@ fn app_data_dir() -> PathBuf {
         .join("XisuraRustDev")
 }
 
+fn get_cached_battery_health(backend: &AppBackend) -> Option<(f64, u64, u64)> {
+    {
+        let cache = backend.live_cache.lock().unwrap();
+        if let Some((ts, val)) = cache.battery_health {
+            if ts.elapsed() < Duration::from_secs(60) {
+                return val;
+            }
+        }
+    }
+    let val = read_battery_health();
+    backend.live_cache.lock().unwrap().battery_health = Some((Instant::now(), val));
+    val
+}
+
 fn merged_telemetry(backend: &AppBackend) -> TelemetrySnapshot {
-    let mut snap = backend
-        .live_ro
-        .read_snapshot()
-        .unwrap_or_default();
-    let rt = backend.runtime_state.lock().unwrap();
-    snap.active_mode = Some(rt.active_mode);
-    snap.strong_cooling_active = Some(rt.strong_cooling);
-    if !rt.strong_cooling && rt.active_fan_plan.mode == FanControlMode::Fixed && snap.cpu_fan_rpm.is_none() {
-        if let Some(rpm) = rt.active_fan_plan.fixed_rpm {
+    let mut snap = backend.live_ro.read_snapshot().unwrap_or_default();
+    let (svc_snap, active_mode, strong_cooling, active_fan_plan) = {
+        let lc = backend.live_cache.lock().unwrap();
+        let rt = backend.runtime_state.lock().unwrap();
+        (
+            lc.last_snapshot.clone(),
+            rt.active_mode,
+            rt.strong_cooling,
+            rt.active_fan_plan.clone(),
+        )
+    };
+
+    if let Some(svc) = svc_snap {
+        if svc.cpu_temp_c.is_some() {
+            snap.cpu_temp_c = svc.cpu_temp_c;
+        }
+        if svc.cpu_package_power_w.is_some() {
+            snap.cpu_package_power_w = svc.cpu_package_power_w;
+        }
+        if svc.cpu_usage_percent.is_some() {
+            snap.cpu_usage_percent = svc.cpu_usage_percent;
+        }
+        if svc.cpu_freq_mhz.is_some() {
+            snap.cpu_freq_mhz = svc.cpu_freq_mhz;
+        }
+        if svc.gpu_temp_c.is_some() {
+            snap.gpu_temp_c = svc.gpu_temp_c;
+        }
+        if svc.gpu_usage_percent.is_some() {
+            snap.gpu_usage_percent = svc.gpu_usage_percent;
+        }
+        if svc.gpu_power_w.is_some() {
+            snap.gpu_power_w = svc.gpu_power_w;
+        }
+        if svc.gpu_vram_used_mb.is_some() {
+            snap.gpu_vram_used_mb = svc.gpu_vram_used_mb;
+        }
+        if svc.gpu_vram_total_mb.is_some() {
+            snap.gpu_vram_total_mb = svc.gpu_vram_total_mb;
+        }
+        if svc.gpu_core_clock_mhz.is_some() {
+            snap.gpu_core_clock_mhz = svc.gpu_core_clock_mhz;
+        }
+        if svc.gpu_voltage_mv.is_some() {
+            snap.gpu_voltage_mv = svc.gpu_voltage_mv;
+        }
+        if svc.gpu_pstate.is_some() {
+            snap.gpu_pstate = svc.gpu_pstate;
+        }
+        if svc.ram_used_mb.is_some() {
+            snap.ram_used_mb = svc.ram_used_mb;
+        }
+        if svc.ram_total_mb.is_some() {
+            snap.ram_total_mb = svc.ram_total_mb;
+        }
+        if svc.system_drive_used_gb.is_some() {
+            snap.system_drive_used_gb = svc.system_drive_used_gb;
+        }
+        if svc.system_drive_total_gb.is_some() {
+            snap.system_drive_total_gb = svc.system_drive_total_gb;
+        }
+        if svc.all_drives_used_gb.is_some() {
+            snap.all_drives_used_gb = svc.all_drives_used_gb;
+        }
+        if svc.all_drives_total_gb.is_some() {
+            snap.all_drives_total_gb = svc.all_drives_total_gb;
+        }
+        if svc.disk_usage_percent.is_some() {
+            snap.disk_usage_percent = svc.disk_usage_percent;
+        }
+        if svc.cpu_fan_rpm.is_some() {
+            snap.cpu_fan_rpm = svc.cpu_fan_rpm;
+        }
+        if svc.gpu_fan_rpm.is_some() {
+            snap.gpu_fan_rpm = svc.gpu_fan_rpm;
+        }
+        if svc.ac_power_connected.is_some() {
+            snap.ac_power_connected = svc.ac_power_connected;
+        }
+        if svc.battery_percent.is_some() {
+            snap.battery_percent = svc.battery_percent;
+        }
+    }
+
+    if let Some((pct, design, full)) = get_cached_battery_health(backend) {
+        snap.battery_health_percent = Some(pct);
+        snap.battery_design_mwh = Some(design);
+        snap.battery_full_mwh = Some(full);
+    }
+
+    snap.active_mode = Some(active_mode);
+    snap.strong_cooling_active = Some(strong_cooling);
+    if !strong_cooling && active_fan_plan.mode == FanControlMode::Fixed && snap.cpu_fan_rpm.is_none()
+    {
+        if let Some(rpm) = active_fan_plan.fixed_rpm {
             snap.cpu_fan_rpm = Some(rpm.into());
             if snap.gpu_fan_rpm.is_none() {
                 snap.gpu_fan_rpm = Some(rpm.into());
@@ -113,15 +252,80 @@ fn merged_telemetry(backend: &AppBackend) -> TelemetrySnapshot {
     snap
 }
 
-#[tauri::command]
-async fn get_bootstrap(backend: State<'_, Arc<AppBackend>>) -> Result<BootstrapPayload, String> {
+fn sync_device_state_into_cache(backend: &AppBackend, ds: ServiceDeviceState) {
+    let mut lc = backend.live_cache.lock().unwrap();
+    lc.connected = true;
+    lc.last_error = None;
+    if ds.bios_version.is_some() {
+        lc.bios_version = ds.bios_version;
+    }
+    if let Some(mux) = ds.mux_mode {
+        lc.current_mux = mux;
+    }
+    if let Some(tel) = ds.telemetry {
+        lc.last_ac_state = tel.ac_power_connected;
+        lc.last_snapshot = Some(tel);
+    }
+    drop(lc);
+
+    let mut rt = backend.runtime_state.lock().unwrap();
+    if let Some(perf) = ds.performance_mode {
+        rt.active_mode = control_mode_from_perf(perf, rt.active_mode);
+    }
+    if let Some(sc) = ds.strong_cooling {
+        rt.strong_cooling = sc;
+        if sc {
+            rt.active_fan_plan.mode = FanControlMode::StrongCooling;
+        } else if rt.active_fan_plan.mode == FanControlMode::StrongCooling {
+            rt.active_fan_plan.mode = FanControlMode::Auto;
+        }
+    }
+}
+
+async fn refresh_service_state(backend: &Arc<AppBackend>, force_reconnect: bool) -> Vec<(QuickSettingKey, bool)> {
+    let ipc = Arc::clone(&backend.service_ipc);
+    let res = tokio::task::spawn_blocking(move || {
+        if force_reconnect {
+            ipc.reconnect()?;
+        }
+        ipc.get_device_state()
+    })
+    .await;
+
+    match res {
+        Ok(Ok(ds)) => {
+            let qs_pairs = ds.quick_settings.clone();
+            sync_device_state_into_cache(backend, ds);
+            qs_pairs
+        }
+        Ok(Err(err)) => {
+            let mut lc = backend.live_cache.lock().unwrap();
+            lc.connected = false;
+            lc.last_error = Some(err);
+            Vec::new()
+        }
+        Err(join_err) => {
+            let mut lc = backend.live_cache.lock().unwrap();
+            lc.connected = false;
+            lc.last_error = Some(format!("服务状态任务异常: {join_err}"));
+            Vec::new()
+        }
+    }
+}
+
+fn is_service_connected(backend: &AppBackend) -> bool {
+    backend.live_cache.lock().unwrap().connected
+}
+
+async fn build_bootstrap_payload(backend: &Arc<AppBackend>, force_reconnect: bool) -> Result<BootstrapPayload, String> {
+    let qs_pairs = refresh_service_state(backend, force_reconnect).await;
     let ping = backend
         .coord
         .execute(HardwareCommand::Ping {
             operation_id: "boot-ping".into(),
         })
         .await;
-    let qs = backend
+    let mut qs = backend
         .coord
         .execute(HardwareCommand::GetQuickSettings {
             operation_id: "boot-qs".into(),
@@ -129,6 +333,8 @@ async fn get_bootstrap(backend: State<'_, Arc<AppBackend>>) -> Result<BootstrapP
         .await
         .quick_settings
         .unwrap_or_else(QuickSettingsState::default_state);
+    apply_quick_settings_overlay(&mut qs, &qs_pairs);
+
     let mut presets = backend
         .coord
         .execute(HardwareCommand::GetPresetCatalog {
@@ -147,6 +353,7 @@ async fn get_bootstrap(backend: State<'_, Arc<AppBackend>>) -> Result<BootstrapP
             operation_id: "boot-auto".into(),
         })
         .await;
+
     let (active_mode, active_preset_slot, turbo_tier, strong_cooling_active, active_fan_plan, rt_recovery) = {
         let rt = backend.runtime_state.lock().unwrap();
         (
@@ -158,13 +365,22 @@ async fn get_bootstrap(backend: State<'_, Arc<AppBackend>>) -> Result<BootstrapP
             rt.recovery_note.clone(),
         )
     };
+    let (service_connected, service_error, bios_version, current_mux_mode) = {
+        let lc = backend.live_cache.lock().unwrap();
+        (lc.connected, lc.last_error.clone(), lc.bios_version.clone(), lc.current_mux)
+    };
+    let app_settings = backend.app_settings.lock().unwrap().clone();
+    let telemetry = merged_telemetry(backend);
+    let supported_refresh_rates = list_supported_refresh_rates();
+    let windows_power_mode = get_windows_power_mode();
+
     Ok(BootstrapPayload {
         active_mode,
         active_preset_slot,
         turbo_tier,
         strong_cooling_active,
         active_fan_plan,
-        telemetry: merged_telemetry(&backend),
+        telemetry,
         quick_settings: qs,
         preset_catalog: presets,
         automation_config: auto_res.automation_config.unwrap_or_default(),
@@ -177,8 +393,48 @@ async fn get_bootstrap(backend: State<'_, Arc<AppBackend>>) -> Result<BootstrapP
         backgrounds: StaticBackgroundCatalog::all(),
         recovery_note: ping.recovery_note.or(rt_recovery),
         app_version: env!("CARGO_PKG_VERSION").to_owned(),
-        backend_mode: "Tauri v2 · 隔离只读遥测".to_owned(),
+        backend_mode: backend_mode_label(service_connected),
+        service_connected,
+        service_error,
+        bios_version,
+        current_mux_mode,
+        supported_refresh_rates,
+        windows_power_mode,
+        app_settings,
     })
+}
+
+async fn run_ipc_cmd<F>(backend: &Arc<AppBackend>, f: F) -> Result<(), String>
+where
+    F: FnOnce(&ServiceIpcClient) -> Result<(), String> + Send + 'static,
+{
+    let ipc = Arc::clone(&backend.service_ipc);
+    match tokio::task::spawn_blocking(move || f(&ipc)).await {
+        Ok(Ok(())) => {
+            let mut lc = backend.live_cache.lock().unwrap();
+            lc.connected = true;
+            lc.last_error = None;
+            Ok(())
+        }
+        Ok(Err(err)) => Err(err),
+        Err(join_err) => Err(format!("异步调用异常: {join_err}")),
+    }
+}
+
+#[tauri::command]
+async fn get_bootstrap(backend: State<'_, Arc<AppBackend>>) -> Result<BootstrapPayload, String> {
+    build_bootstrap_payload(backend.inner(), false).await
+}
+
+#[tauri::command]
+async fn reconnect_service(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+) -> Result<BootstrapPayload, String> {
+    let payload = build_bootstrap_payload(backend.inner(), true).await?;
+    apply_mode_icon(&app, payload.active_mode);
+    notify_state_changed(&app);
+    Ok(payload)
 }
 
 #[tauri::command]
@@ -193,6 +449,9 @@ async fn set_mode(
     logical_mode: ControlModeId,
 ) -> Result<(), String> {
     let hw = logical_mode.default_hardware_mode();
+    if is_service_connected(&backend) {
+        run_ipc_cmd(backend.inner(), move |ipc| ipc.set_performance_mode(hw)).await?;
+    }
     let _ = backend
         .coord
         .execute(HardwareCommand::SetPerformanceMode {
@@ -226,12 +485,16 @@ async fn apply_preset_slot(
     slot: u8,
 ) -> Result<(), String> {
     let clamped_slot = slot.clamp(1, 3);
+    let connected = is_service_connected(&backend);
     if mode == ControlModeId::Turbo {
         let tier = match clamped_slot {
             1 => TurboBranchTier::Quiet,
             3 => TurboBranchTier::Extreme,
             _ => TurboBranchTier::Standard,
         };
+        if connected {
+            run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_turbo_branch(tier)).await?;
+        }
         let _ = backend
             .coord
             .execute(HardwareCommand::ApplyTurboBranch {
@@ -245,6 +508,9 @@ async fn apply_preset_slot(
         rt.turbo_tier = tier;
     } else {
         let hw = mode.default_hardware_mode();
+        if connected {
+            run_ipc_cmd(backend.inner(), move |ipc| ipc.set_performance_mode(hw)).await?;
+        }
         let _ = backend
             .coord
             .execute(HardwareCommand::SetPerformanceMode {
@@ -268,6 +534,9 @@ async fn apply_turbo_branch(
     backend: State<'_, Arc<AppBackend>>,
     tier: TurboBranchTier,
 ) -> Result<(), String> {
+    if is_service_connected(&backend) {
+        run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_turbo_branch(tier)).await?;
+    }
     let _ = backend
         .coord
         .execute(HardwareCommand::ApplyTurboBranch {
@@ -296,6 +565,9 @@ async fn set_strong_cooling(
     backend: State<'_, Arc<AppBackend>>,
     enabled: bool,
 ) -> Result<(), String> {
+    if is_service_connected(&backend) {
+        run_ipc_cmd(backend.inner(), move |ipc| ipc.set_strong_cooling(enabled)).await?;
+    }
     let _ = backend
         .coord
         .execute(HardwareCommand::SetStrongCooling {
@@ -322,6 +594,10 @@ async fn apply_fan_plan(
     backend: State<'_, Arc<AppBackend>>,
     plan: FanPlan,
 ) -> Result<(), String> {
+    if is_service_connected(&backend) {
+        let svc_plan = plan.clone();
+        run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_fan_plan(&svc_plan)).await?;
+    }
     let res = backend
         .coord
         .execute(HardwareCommand::ApplyFanPlan {
@@ -346,6 +622,10 @@ async fn apply_cpu_tuning(
     backend: State<'_, Arc<AppBackend>>,
     plan: CpuTuningPlan,
 ) -> Result<(), String> {
+    if is_service_connected(&backend) {
+        let svc_plan = plan.clone();
+        run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_cpu_tuning(&svc_plan)).await?;
+    }
     let res = backend
         .coord
         .execute(HardwareCommand::ApplyCpuTuning {
@@ -361,9 +641,19 @@ async fn apply_cpu_tuning(
 
 #[tauri::command]
 async fn apply_gpu_tuning(
+    app: AppHandle,
     backend: State<'_, Arc<AppBackend>>,
     plan: GpuTuningPlan,
 ) -> Result<(), String> {
+    if is_service_connected(&backend) {
+        let current_mux = backend.live_cache.lock().unwrap().current_mux;
+        let svc_plan = plan.clone();
+        run_ipc_cmd(backend.inner(), move |ipc| {
+            ipc.apply_gpu_tuning(&svc_plan, Some(current_mux))
+        })
+        .await?;
+        backend.live_cache.lock().unwrap().current_mux = plan.mux_mode;
+    }
     let res = backend
         .coord
         .execute(HardwareCommand::ApplyGpuTuning {
@@ -374,6 +664,22 @@ async fn apply_gpu_tuning(
     if let Some(err) = res.error {
         return Err(format!("{:?}", err.code));
     }
+    notify_state_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_mux_mode(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+    mode: MuxMode,
+) -> Result<(), String> {
+    if !is_service_connected(&backend) {
+        return Err("未连接到 JiaolongControlService，无法切换显卡输出模式".to_owned());
+    }
+    run_ipc_cmd(backend.inner(), move |ipc| ipc.set_mux_mode(mode)).await?;
+    backend.live_cache.lock().unwrap().current_mux = mode;
+    notify_state_changed(&app);
     Ok(())
 }
 
@@ -382,6 +688,10 @@ async fn apply_lighting(
     backend: State<'_, Arc<AppBackend>>,
     plan: KeyboardLightingPlan,
 ) -> Result<(), String> {
+    if is_service_connected(&backend) {
+        let svc_plan = plan.clone();
+        run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_lighting(&svc_plan)).await?;
+    }
     let res = backend
         .coord
         .execute(HardwareCommand::ApplyLighting {
@@ -402,6 +712,26 @@ async fn set_quick_setting(
     key: QuickSettingKey,
     enabled: bool,
 ) -> Result<QuickSettingsState, String> {
+    if key == QuickSettingKey::HighRefresh {
+        let rates = list_supported_refresh_rates();
+        let target_hz = if enabled {
+            rates.iter().copied().max().unwrap_or(240)
+        } else {
+            rates
+                .iter()
+                .copied()
+                .min_by_key(|r| (*r as i32 - 60).abs())
+                .unwrap_or(60)
+        };
+        let _ = win_set_refresh_rate(target_hz)?;
+    }
+
+    if is_service_connected(&backend) {
+        run_ipc_cmd(backend.inner(), move |ipc| {
+            ipc.set_quick_setting(key, enabled)
+        })
+        .await?;
+    }
     if key == QuickSettingKey::StrongCooling {
         let mut rt = backend.runtime_state.lock().unwrap();
         rt.strong_cooling = enabled;
@@ -474,6 +804,64 @@ async fn release_manual_override(backend: State<'_, Arc<AppBackend>>) -> Result<
 }
 
 #[tauri::command]
+fn get_app_settings(backend: State<'_, Arc<AppBackend>>) -> AppSettings {
+    backend.app_settings.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn update_app_settings(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+    mut settings: AppSettings,
+) -> Result<AppSettings, String> {
+    let prev = backend.app_settings.lock().unwrap().clone();
+    if settings.startup != prev.startup {
+        set_autostart(settings.startup)?;
+    }
+    if settings.tray_theme != "light" {
+        settings.tray_theme = "dark".to_owned();
+    }
+    settings.close_behavior = match settings.close_behavior.as_str() {
+        "hide" => "hide".to_owned(),
+        "exit" => "exit".to_owned(),
+        _ => "destroy".to_owned(),
+    };
+    save_app_settings(&app_data_dir(), &settings)?;
+    *backend.app_settings.lock().unwrap() = settings.clone();
+    if settings.tray_theme != prev.tray_theme {
+        let _ = app.emit("xisura-theme-changed", settings.tray_theme.clone());
+    }
+    Ok(settings)
+}
+
+#[tauri::command]
+fn set_display_refresh_rate(app: AppHandle, hz: u32) -> Result<u32, String> {
+    let chosen = win_set_refresh_rate(hz)?;
+    notify_state_changed(&app);
+    Ok(chosen)
+}
+
+#[tauri::command]
+fn set_windows_power_mode(app: AppHandle, mode: String) -> Result<String, String> {
+    let norm = win_set_power_mode(&mode)?;
+    notify_state_changed(&app);
+    Ok(norm)
+}
+
+#[tauri::command]
+async fn turn_off_display(backend: State<'_, Arc<AppBackend>>) -> Result<(), String> {
+    if is_service_connected(&backend) {
+        if run_ipc_cmd(backend.inner(), |ipc| ipc.turn_off_display())
+            .await
+            .is_ok()
+        {
+            return Ok(());
+        }
+    }
+    turn_off_display_native()
+}
+
+#[tauri::command]
 fn window_minimize(app: AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.minimize();
@@ -498,7 +886,9 @@ fn set_close_behavior(backend: State<'_, Arc<AppBackend>>, behavior: String) {
         "exit" => "exit",
         _ => "destroy",
     };
-    backend.runtime_state.lock().unwrap().close_behavior = normalized.to_owned();
+    let mut s = backend.app_settings.lock().unwrap();
+    s.close_behavior = normalized.to_owned();
+    let _ = save_app_settings(&app_data_dir(), &s);
 }
 
 fn detect_image_mime(bytes: &[u8]) -> Option<&'static str> {
@@ -564,7 +954,10 @@ fn read_windows_wallpaper_data_url() -> Option<String> {
     if ok != 0 {
         let len = wide.iter().position(|&c| c == 0).unwrap_or(wide.len());
         if len > 0 {
-            candidates.push((PathBuf::from(String::from_utf16_lossy(&wide[..len])), 8_388_608));
+            candidates.push((
+                PathBuf::from(String::from_utf16_lossy(&wide[..len])),
+                8_388_608,
+            ));
         }
     }
 
@@ -619,23 +1012,34 @@ async fn export_diagnostics_json(backend: State<'_, Arc<AppBackend>>) -> Result<
         })
         .await;
     let telemetry = merged_telemetry(&backend);
-    let (active_mode, turbo_tier, strong_cooling, close_behavior) = {
+    let (active_mode, turbo_tier, strong_cooling) = {
         let rt = backend.runtime_state.lock().unwrap();
+        (rt.active_mode, rt.turbo_tier, rt.strong_cooling)
+    };
+    let (connected, last_error, bios_version, mux_mode) = {
+        let lc = backend.live_cache.lock().unwrap();
         (
-            rt.active_mode,
-            rt.turbo_tier,
-            rt.strong_cooling,
-            rt.close_behavior.clone(),
+            lc.connected,
+            lc.last_error.clone(),
+            lc.bios_version.clone(),
+            lc.current_mux,
         )
     };
+    let settings = backend.app_settings.lock().unwrap().clone();
     let payload = serde_json::json!({
         "app": "XISURA 蛟龙控制台",
         "version": env!("CARGO_PKG_VERSION"),
-        "backendMode": "Tauri v2 · 隔离只读遥测",
+        "backendMode": backend_mode_label(connected),
+        "serviceConnected": connected,
+        "serviceError": last_error,
+        "biosVersion": bios_version,
+        "currentMuxMode": mux_mode,
+        "windowsPowerMode": get_windows_power_mode(),
+        "supportedRefreshRates": list_supported_refresh_rates(),
+        "appSettings": settings,
         "activeMode": active_mode,
         "turboTier": turbo_tier,
         "strongCoolingActive": strong_cooling,
-        "closeBehavior": close_behavior,
         "recoveryNote": ping.recovery_note,
         "presetCatalogRevision": presets.revision,
         "presetCount": presets.presets.len(),
@@ -645,12 +1049,45 @@ async fn export_diagnostics_json(backend: State<'_, Arc<AppBackend>>) -> Result<
     serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())
 }
 
-/// Applies configured close behavior (`destroy` to release WebView2 RAM, `hide`, or `exit`).
+fn persist_window_size(app: &AppHandle, win: &tauri::WebviewWindow) {
+    let Some(backend) = app.try_state::<Arc<AppBackend>>() else {
+        return;
+    };
+    let mut s = backend.app_settings.lock().unwrap();
+    if !s.remember_size {
+        return;
+    }
+    if win.is_maximized().unwrap_or(false) || win.is_minimized().unwrap_or(false) {
+        return;
+    }
+    if let (Ok(sz), Ok(scale)) = (win.inner_size(), win.scale_factor()) {
+        let lw = (sz.width as f64 / scale).round() as u32;
+        let lh = (sz.height as f64 / scale).round() as u32;
+        if (960..=3840).contains(&lw) && (600..=2400).contains(&lh) {
+            s.window_width = Some(lw);
+            s.window_height = Some(lh);
+            let _ = save_app_settings(&app_data_dir(), &s);
+        }
+    }
+}
+
+fn graceful_exit(app: &AppHandle) {
+    if let Some(backend) = app.try_state::<Arc<AppBackend>>() {
+        let keep = backend.app_settings.lock().unwrap().keep_on_exit;
+        let ipc = Arc::clone(&backend.service_ipc);
+        let _ = std::thread::spawn(move || ipc.end_session(keep)).join();
+    }
+    app.exit(0);
+}
+
 #[tauri::command]
 fn window_close_to_tray(app: AppHandle, backend: State<'_, Arc<AppBackend>>) {
-    let mode = backend.runtime_state.lock().unwrap().close_behavior.clone();
+    if let Some(win) = app.get_webview_window("main") {
+        persist_window_size(&app, &win);
+    }
+    let mode = backend.app_settings.lock().unwrap().close_behavior.clone();
     match mode.as_str() {
-        "exit" => app.exit(0),
+        "exit" => graceful_exit(&app),
         "hide" => {
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.hide();
@@ -675,9 +1112,24 @@ fn show_or_recreate_main(app: &AppHandle) {
         }
         return;
     }
+    let (w, h) = app
+        .try_state::<Arc<AppBackend>>()
+        .map(|b| {
+            let s = b.app_settings.lock().unwrap();
+            if s.remember_size {
+                (
+                    s.window_width.unwrap_or(1360) as f64,
+                    s.window_height.unwrap_or(850) as f64,
+                )
+            } else {
+                (1360.0, 850.0)
+            }
+        })
+        .unwrap_or((1360.0, 850.0));
+
     if let Ok(win) = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("XISURA 蛟龙控制台")
-        .inner_size(1360.0, 850.0)
+        .inner_size(w, h)
         .min_inner_size(1120.0, 700.0)
         .decorations(false)
         .center()
@@ -790,13 +1242,123 @@ fn hide_quick_console(app: AppHandle) {
     }
 }
 
+fn spawn_service_poller(backend: Arc<AppBackend>) {
+    tauri::async_runtime::spawn(async move {
+        let mut backoff_ticks = 0u32;
+        loop {
+            tokio::time::sleep(Duration::from_millis(1200)).await;
+            if backoff_ticks > 0 {
+                backoff_ticks -= 1;
+                continue;
+            }
+            let ipc = Arc::clone(&backend.service_ipc);
+            let snap_res = tokio::task::spawn_blocking(move || ipc.get_snapshot()).await;
+            match snap_res {
+                Ok(Ok(snap)) => {
+                    let ac_now = snap.ac_power_connected;
+                    let prev_ac = {
+                        let mut lc = backend.live_cache.lock().unwrap();
+                        lc.connected = true;
+                        lc.last_error = None;
+                        let prev = lc.last_ac_state;
+                        if ac_now.is_some() {
+                            lc.last_ac_state = ac_now;
+                        }
+                        lc.last_snapshot = Some(snap);
+                        prev
+                    };
+                    if let (Some(prev), Some(curr)) = (prev_ac, ac_now) {
+                        if prev != curr {
+                            let auto_hz = backend.app_settings.lock().unwrap().auto_refresh_on_power;
+                            if auto_hz {
+                                let rates = list_supported_refresh_rates();
+                                let target = if curr {
+                                    rates.iter().copied().max().unwrap_or(240)
+                                } else {
+                                    rates
+                                        .iter()
+                                        .copied()
+                                        .min_by_key(|r| (*r as i32 - 60).abs())
+                                        .unwrap_or(60)
+                                };
+                                let _ = win_set_refresh_rate(target);
+                            }
+                        }
+                    }
+                }
+                Ok(Err(err)) => {
+                    let mut lc = backend.live_cache.lock().unwrap();
+                    lc.connected = false;
+                    lc.last_error = Some(err);
+                    // Wait ~6s before next reconnect attempt when service is offline
+                    backoff_ticks = 5;
+                }
+                Err(_) => {
+                    backoff_ticks = 5;
+                }
+            }
+        }
+    });
+}
+
+fn spawn_tray_mode_change(app: &AppHandle, mode: ControlModeId) {
+    let app_c = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Some(b) = app_c.try_state::<Arc<AppBackend>>() {
+            let hw = mode.default_hardware_mode();
+            if is_service_connected(&b) {
+                if run_ipc_cmd(b.inner(), move |ipc| ipc.set_performance_mode(hw))
+                    .await
+                    .is_err()
+                {
+                    notify_state_changed(&app_c);
+                    return;
+                }
+            }
+            b.runtime_state.lock().unwrap().active_mode = mode;
+        }
+        apply_mode_icon(&app_c, mode);
+        notify_state_changed(&app_c);
+    });
+}
+
+fn spawn_tray_strong_cooling_toggle(app: &AppHandle) {
+    let app_c = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Some(b) = app_c.try_state::<Arc<AppBackend>>() {
+            let target = !b.runtime_state.lock().unwrap().strong_cooling;
+            if is_service_connected(&b) {
+                if run_ipc_cmd(b.inner(), move |ipc| ipc.set_strong_cooling(target))
+                    .await
+                    .is_err()
+                {
+                    notify_state_changed(&app_c);
+                    return;
+                }
+            }
+            let mut rt = b.runtime_state.lock().unwrap();
+            rt.strong_cooling = target;
+            rt.active_fan_plan.mode = if target {
+                FanControlMode::StrongCooling
+            } else {
+                FanControlMode::Auto
+            };
+        }
+        notify_state_changed(&app_c);
+    });
+}
+
 pub fn run() {
+    let data_dir = app_data_dir();
+    let loaded_settings = load_app_settings(&data_dir);
     let provider = Arc::new(MockHardwareProvider::default());
-    let coord = Arc::new(ServiceCoordinator::open(provider, app_data_dir()));
+    let coord = Arc::new(ServiceCoordinator::open(provider, data_dir));
     let live_ro = Arc::new(WindowsReadOnlyTelemetryReader::new(true));
+    let service_ipc = Arc::new(ServiceIpcClient::default());
     let backend = Arc::new(AppBackend {
         coord,
         live_ro,
+        service_ipc,
         runtime_state: Mutex::new(UiRuntimeState {
             active_mode: ControlModeId::Office,
             active_preset_slot: ControlModeId::Office.default_slot(),
@@ -810,14 +1372,36 @@ pub fn run() {
                 cpu_curve: FanPlan::recommended_curve(0),
                 gpu_curve: FanPlan::recommended_curve(0),
             },
-            close_behavior: "destroy".to_owned(),
             recovery_note: None,
+        }),
+        app_settings: Mutex::new(loaded_settings.clone()),
+        live_cache: Mutex::new(ServiceLiveCache {
+            connected: false,
+            last_error: None,
+            bios_version: None,
+            current_mux: MuxMode::Hybrid,
+            last_snapshot: None,
+            battery_health: None,
+            last_ac_state: None,
         }),
     });
 
+    let poller_backend = Arc::clone(&backend);
+
     tauri::Builder::default()
         .manage(backend)
-        .setup(|app| {
+        .setup(move |app| {
+            // Restore remembered main window size on cold start
+            if loaded_settings.remember_size {
+                if let (Some(w), Some(h)) = (loaded_settings.window_width, loaded_settings.window_height) {
+                    if let Some(win) = app.get_webview_window("main") {
+                        let _ = win.set_size(tauri::LogicalSize::new(w as f64, h as f64));
+                    }
+                }
+            }
+
+            spawn_service_poller(poller_backend);
+
             let open_item = MenuItem::with_id(app, "open", "打开控制台", true, None::<&str>)?;
             let sep1 = PredefinedMenuItem::separator(app)?;
             let mode_office = MenuItem::with_id(app, "mode_office", "切换 · 办公", true, None::<&str>)?;
@@ -845,35 +1429,11 @@ pub fn run() {
                 .tooltip("XISURA 蛟龙控制台")
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => show_or_recreate_main(app),
-                    "mode_office" => {
-                        if let Some(b) = app.try_state::<Arc<AppBackend>>() {
-                            b.runtime_state.lock().unwrap().active_mode = ControlModeId::Office;
-                        }
-                        apply_mode_icon(app, ControlModeId::Office);
-                        notify_state_changed(app);
-                    }
-                    "mode_gaming" => {
-                        if let Some(b) = app.try_state::<Arc<AppBackend>>() {
-                            b.runtime_state.lock().unwrap().active_mode = ControlModeId::Gaming;
-                        }
-                        apply_mode_icon(app, ControlModeId::Gaming);
-                        notify_state_changed(app);
-                    }
-                    "mode_turbo" => {
-                        if let Some(b) = app.try_state::<Arc<AppBackend>>() {
-                            b.runtime_state.lock().unwrap().active_mode = ControlModeId::Turbo;
-                        }
-                        apply_mode_icon(app, ControlModeId::Turbo);
-                        notify_state_changed(app);
-                    }
-                    "toggle_cool" => {
-                        if let Some(b) = app.try_state::<Arc<AppBackend>>() {
-                            let mut rt = b.runtime_state.lock().unwrap();
-                            rt.strong_cooling = !rt.strong_cooling;
-                        }
-                        notify_state_changed(app);
-                    }
-                    "quit" => app.exit(0),
+                    "mode_office" => spawn_tray_mode_change(app, ControlModeId::Office),
+                    "mode_gaming" => spawn_tray_mode_change(app, ControlModeId::Gaming),
+                    "mode_turbo" => spawn_tray_mode_change(app, ControlModeId::Turbo),
+                    "toggle_cool" => spawn_tray_strong_cooling_toggle(app),
+                    "quit" => graceful_exit(app),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
@@ -900,15 +1460,17 @@ pub fn run() {
             if window.label() == "quick-console" {
                 return;
             }
-            // Honor configured close behavior (default: destroy WebView2 to release RAM while keeping tray).
             if let WindowEvent::CloseRequested { api, .. } = event {
+                if let Some(win) = window.app_handle().get_webview_window("main") {
+                    persist_window_size(window.app_handle(), &win);
+                }
                 let mode = window
                     .app_handle()
                     .try_state::<Arc<AppBackend>>()
-                    .map(|b| b.runtime_state.lock().unwrap().close_behavior.clone())
+                    .map(|b| b.app_settings.lock().unwrap().close_behavior.clone())
                     .unwrap_or_else(|| "destroy".to_owned());
                 match mode.as_str() {
-                    "exit" => {}
+                    "exit" => graceful_exit(window.app_handle()),
                     "hide" => {
                         api.prevent_close();
                         let _ = window.hide();
@@ -922,6 +1484,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_bootstrap,
+            reconnect_service,
             get_telemetry,
             set_mode,
             apply_preset_slot,
@@ -930,11 +1493,17 @@ pub fn run() {
             apply_fan_plan,
             apply_cpu_tuning,
             apply_gpu_tuning,
+            set_mux_mode,
             apply_lighting,
             set_quick_setting,
             save_preset,
             update_automation,
             release_manual_override,
+            get_app_settings,
+            update_app_settings,
+            set_display_refresh_rate,
+            set_windows_power_mode,
+            turn_off_display,
             set_close_behavior,
             get_desktop_wallpaper_data_url,
             open_main_page,
@@ -963,12 +1532,18 @@ mod wallpaper_tests {
 
     #[test]
     fn detects_image_mimes() {
-        assert_eq!(detect_image_mime(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg"));
+        assert_eq!(
+            detect_image_mime(&[0xFF, 0xD8, 0xFF, 0xE0]),
+            Some("image/jpeg")
+        );
         assert_eq!(
             detect_image_mime(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0]),
             Some("image/png")
         );
-        assert_eq!(detect_image_mime(b"RIFF\x00\x00\x00\x00WEBP"), Some("image/webp"));
+        assert_eq!(
+            detect_image_mime(b"RIFF\x00\x00\x00\x00WEBP"),
+            Some("image/webp")
+        );
         assert_eq!(detect_image_mime(b"BM\x00\x00"), Some("image/bmp"));
         assert_eq!(detect_image_mime(b"GIF89a"), None);
     }

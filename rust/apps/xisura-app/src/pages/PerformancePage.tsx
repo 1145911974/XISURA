@@ -19,10 +19,12 @@ interface PerformancePageProps {
   activePreset: ModePreset;
   presetCatalog: PresetCatalogState;
   telemetry: TelemetrySnapshot;
+  windowsPowerMode?: 'efficiency' | 'balanced' | 'performance';
   cpuTempHistory: Array<number | null>;
   cpuUsageHistory: Array<number | null>;
   initialAdvancedOpen?: boolean;
   onApplyCpu: (plan: CpuTuningPlan) => void;
+  onChangePowerMode?: (mode: 'efficiency' | 'balanced' | 'performance') => void;
   onApplyPreset: (preset: ModePreset) => void;
   onSavePreset: (preset: ModePreset) => void;
   onNotify?: (title: string, detail?: string, tone?: 'info' | 'ok' | 'error') => void;
@@ -50,10 +52,12 @@ export function PerformancePage({
   activePreset,
   presetCatalog,
   telemetry,
+  windowsPowerMode = 'balanced',
   cpuTempHistory,
   cpuUsageHistory,
   initialAdvancedOpen = false,
   onApplyCpu,
+  onChangePowerMode,
   onApplyPreset,
   onSavePreset,
   onNotify,
@@ -71,7 +75,8 @@ export function PerformancePage({
   const [coMode, setCoMode] = useState<'bios' | 'all' | 'per'>('bios');
   const [coAll, setCoAll] = useState(0);
   const [boostEnabled, setBoostEnabled] = useState(true);
-  const [winPlan, setWinPlan] = useState<'balanced' | 'efficiency' | 'high'>('balanced');
+  const winPlan: 'balanced' | 'efficiency' | 'high' =
+    windowsPowerMode === 'performance' ? 'high' : windowsPowerMode;
   const [advancedOpen, setAdvancedOpen] = useState(initialAdvancedOpen);
   const [perCore, setPerCore] = useState<number[]>(Array(8).fill(0));
 
@@ -413,7 +418,10 @@ export function PerformancePage({
                 className="xis-select"
                 style={{ width: 176, height: 38, borderRadius: 8, fontSize: 13.5 }}
                 value={winPlan}
-                onChange={(e) => setWinPlan(e.target.value as 'balanced' | 'efficiency' | 'high')}
+                onChange={(e) => {
+                  const v = e.target.value as 'balanced' | 'efficiency' | 'high';
+                  onChangePowerMode?.(v === 'high' ? 'performance' : v);
+                }}
               >
                 <option value="efficiency">最佳能效</option>
                 <option value="balanced">平衡</option>

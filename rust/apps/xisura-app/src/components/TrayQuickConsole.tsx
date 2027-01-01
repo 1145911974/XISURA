@@ -230,6 +230,19 @@ export function TrayQuickConsole() {
         if (!isSync) {
           setBrowsingMode(data.activeMode);
           applyBootFanState(data, false);
+          if (data.windowsPowerMode) {
+            setPowerLabel(
+              data.windowsPowerMode === 'efficiency'
+                ? '能效'
+                : data.windowsPowerMode === 'performance'
+                ? '性能'
+                : '平衡',
+            );
+          }
+          if (data.appSettings?.trayTheme) {
+            const qp = new URLSearchParams(window.location.search).get('theme');
+            if (!qp) setLightTheme(data.appSettings.trayTheme === 'light');
+          }
         }
       });
     };
@@ -243,9 +256,15 @@ export function TrayQuickConsole() {
     }, 1000);
 
     let unlisten: (() => void) | undefined;
+    let unTheme: (() => void) | undefined;
     if (bridge.isTauri()) {
       void listen('xisura-state-changed', () => load(true)).then((fn) => {
         unlisten = fn;
+      });
+      void listen<string>('xisura-theme-changed', (ev) => {
+        setLightTheme(ev.payload === 'light');
+      }).then((fn) => {
+        unTheme = fn;
       });
     }
 
@@ -253,6 +272,7 @@ export function TrayQuickConsole() {
       alive = false;
       window.clearInterval(timer);
       unlisten?.();
+      unTheme?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -614,8 +634,21 @@ export function TrayQuickConsole() {
             <button
               type="button"
               className="tray-flat-btn"
-              onClick={() => setPowerLabel((p) => (p === '能效' ? '平衡' : p === '平衡' ? '性能' : '能效'))}
-              title="切换电源策略"
+              onClick={() => {
+                const nextMode =
+                  powerLabel === '能效'
+                    ? 'balanced'
+                    : powerLabel === '平衡'
+                    ? 'performance'
+                    : 'efficiency';
+                const nextLabel = nextMode === 'efficiency' ? '能效' : nextMode === 'performance' ? '性能' : '平衡';
+                setPowerLabel(nextLabel);
+                void bridge.setWindowsPowerMode(nextMode).catch(() => {
+                  // Revert silently if OS rejects overlay switch
+                  setPowerLabel(powerLabel);
+                });
+              }}
+              title="切换 Windows 电源策略"
               style={{
                 height: 24,
                 padding: '0 7px',
@@ -1212,7 +1245,7 @@ export function TrayQuickConsole() {
         <div style={{ height: 26, flexShrink: 0, borderTop: `1px solid ${hairline}`, paddingTop: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 10.5 }}>
           <button
             type="button"
-            onClick={() => void bridge.setQuickSetting('keepAwake', false)}
+            onClick={() => void bridge.turnOffDisplay()}
             style={{ background: 'transparent', border: 'none', color: fgMuted, display: 'inline-flex', alignItems: 'center', gap: 5, padding: 0, cursor: 'default', fontWeight: 520 }}
           >
             <MorphIcon icon={MonitorOff} size={13} color={fgMuted} strokeWidth={1.9} reducedMotion="user" />

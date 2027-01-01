@@ -168,6 +168,17 @@ export interface AutomationStatus {
   lastDecision: AutomationDecision | null;
 }
 
+export interface AppSettings {
+  startup: boolean;
+  rememberSize: boolean;
+  keepOnExit: boolean;
+  trayTheme: 'dark' | 'light';
+  autoRefreshOnPower: boolean;
+  closeBehavior: 'destroy' | 'hide' | 'exit';
+  windowWidth?: number | null;
+  windowHeight?: number | null;
+}
+
 export interface BootstrapPayload {
   activeMode: ControlModeId;
   activePresetSlot?: number;
@@ -183,6 +194,13 @@ export interface BootstrapPayload {
   recoveryNote: string | null;
   appVersion: string;
   backendMode: string;
+  serviceConnected?: boolean;
+  serviceError?: string | null;
+  biosVersion?: string | null;
+  currentMuxMode?: MuxMode;
+  supportedRefreshRates?: number[];
+  windowsPowerMode?: 'efficiency' | 'balanced' | 'performance';
+  appSettings?: AppSettings;
 }
 
 export const MODE_META: Record<

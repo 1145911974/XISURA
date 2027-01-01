@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import {
+  type AppSettings,
   type AutomationConfig,
   type BackgroundAssetDescriptor,
   type BootstrapPayload,
@@ -9,6 +10,7 @@ import {
   type GpuTuningPlan,
   type KeyboardLightingPlan,
   type ModePreset,
+  type MuxMode,
   type PresetCatalogState,
   type QuickSettingKey,
   type QuickSettingsState,
@@ -135,6 +137,18 @@ const sim = {
     ],
   } as AutomationConfig,
   manualOverride: false,
+  windowsPowerMode: 'balanced' as 'efficiency' | 'balanced' | 'performance',
+  currentMuxMode: 'hybrid' as MuxMode,
+  appSettings: {
+    startup: false,
+    rememberSize: true,
+    keepOnExit: true,
+    trayTheme: 'dark' as 'dark' | 'light',
+    autoRefreshOnPower: true,
+    closeBehavior: 'destroy' as 'destroy' | 'hide' | 'exit',
+    windowWidth: null,
+    windowHeight: null,
+  } as AppSettings,
 };
 
 function sampleSimTelemetry(): TelemetrySnapshot {
@@ -211,7 +225,45 @@ export const bridge = {
       recoveryNote: null,
       appVersion: '2.0.0-alpha.1',
       backendMode: '浏览器预览模式（独立隔离）',
+      serviceConnected: false,
+      serviceError: null,
+      biosVersion: 'PREVIEW',
+      currentMuxMode: sim.currentMuxMode,
+      supportedRefreshRates: [60, 165, 240],
+      windowsPowerMode: sim.windowsPowerMode,
+      appSettings: { ...sim.appSettings },
     };
+  },
+  async reconnectService(): Promise<BootstrapPayload> {
+    if (isTauri()) return invoke<BootstrapPayload>('reconnect_service');
+    return bridge.getBootstrap();
+  },
+  async updateAppSettings(settings: AppSettings): Promise<AppSettings> {
+    if (isTauri()) return invoke<AppSettings>('update_app_settings', { settings });
+    sim.appSettings = { ...settings };
+    return { ...sim.appSettings };
+  },
+  async setDisplayRefreshRate(hz: number): Promise<number> {
+    if (isTauri()) return invoke<number>('set_display_refresh_rate', { hz });
+    sim.quickSettings.values.highRefresh = hz >= 120;
+    return hz;
+  },
+  async setWindowsPowerMode(
+    mode: 'efficiency' | 'balanced' | 'performance',
+  ): Promise<'efficiency' | 'balanced' | 'performance'> {
+    if (isTauri()) return invoke<'efficiency' | 'balanced' | 'performance'>('set_windows_power_mode', { mode });
+    sim.windowsPowerMode = mode;
+    return mode;
+  },
+  async setMuxMode(mode: MuxMode): Promise<void> {
+    if (isTauri()) {
+      await invoke('set_mux_mode', { mode });
+      return;
+    }
+    sim.currentMuxMode = mode;
+  },
+  async turnOffDisplay(): Promise<void> {
+    if (isTauri()) await invoke('turn_off_display');
   },
   async getTelemetry(): Promise<TelemetrySnapshot> {
     if (isTauri()) return invoke<TelemetrySnapshot>('get_telemetry');

@@ -16,10 +16,12 @@ import { PerformancePage } from './pages/PerformancePage';
 import { SettingsPage } from './pages/SettingsPage';
 import {
   MODE_META,
+  type AppSettings,
   type BootstrapPayload,
   type ControlModeId,
   type ControlPageId,
   type ModePreset,
+  type MuxMode,
   type QuickSettingKey,
   type TurboBranchTier,
 } from './types/contracts';
@@ -155,7 +157,7 @@ function MainConsoleApp() {
     setNotice({ id: nextNoticeId.current++, title, detail, tone });
   }, []);
 
-  // Keyboard shortcuts Ctrl+1..7
+  // Keyboard shortcuts Ctrl+1..7 & F5 refresh/reconnect
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
@@ -164,11 +166,26 @@ function MainConsoleApp() {
           e.preventDefault();
           setPage(VALID_PAGES[idx]);
         }
+      } else if (e.key === 'F5') {
+        e.preventDefault();
+        void bridge
+          .reconnectService()
+          .then((data) => {
+            setBoot(data);
+            setActiveMode(data.activeMode);
+            setTurboTier(data.turboTier);
+            notify(
+              data.serviceConnected ? '已刷新并连接核心服务' : '已刷新（只读回退模式）',
+              data.serviceError ?? undefined,
+              data.serviceConnected ? 'ok' : 'info',
+            );
+          })
+          .catch((err) => notify('刷新失败', String(err), 'error'));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     let alive = true;
@@ -361,23 +378,37 @@ function MainConsoleApp() {
     notify('快捷菜单已更新', `当前显示 ${next.length} 项快捷控制`, 'ok');
   };
 
+  const errMsg = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
   // Mode switches intentionally suppress Dynamic Island for instant zero-stutter feedback
   const handleSelectMode = (mode: ControlModeId) => {
+    const prevMode = activeMode;
     setActiveMode(mode);
     setOverrideSceneId(null);
-    void bridge.setMode(mode);
+    void bridge.setMode(mode).catch((err) => {
+      setActiveMode(prevMode);
+      notify('模式切换未生效', errMsg(err), 'error');
+    });
   };
 
   const handleSelectTurboTier = (tier: TurboBranchTier) => {
+    const prevMode = activeMode;
+    const prevTier = turboTier;
     const slot = tier === 'quiet' ? 1 : tier === 'extreme' ? 3 : 2;
     setActiveMode('turbo');
     setTurboTier(tier);
     setActiveSlots((prev) => ({ ...prev, turbo: slot }));
     setOverrideSceneId(null);
-    void bridge.applyTurboBranch(tier);
+    void bridge.applyTurboBranch(tier).catch((err) => {
+      setActiveMode(prevMode);
+      setTurboTier(prevTier);
+      notify('狂飙分支切换未生效', errMsg(err), 'error');
+    });
   };
 
   const handleApplyPreset = (preset: ModePreset) => {
+    const prevMode = activeMode;
+    const prevTier = turboTier;
     setActiveMode(preset.key.mode);
     setActiveSlots((prev) => ({ ...prev, [preset.key.mode]: preset.key.slot }));
     if (preset.turboTier) setTurboTier(preset.turboTier);
@@ -385,43 +416,112 @@ function MainConsoleApp() {
       setTurboTier(preset.key.slot === 1 ? 'quiet' : preset.key.slot === 3 ? 'extreme' : 'standard');
     }
     setOverrideSceneId(null);
-    void bridge.applyPresetSlot(preset.key.mode, preset.key.slot);
-    notify('已载入预设', `${MODE_META[preset.key.mode].label} · ${preset.name}`, 'ok');
+    void bridge
+      .applyPresetSlot(preset.key.mode, preset.key.slot)
+      .then(() => notify('已载入预设', `${MODE_META[preset.key.mode].label} · ${preset.name}`, 'ok'))
+      .catch((err) => {
+        setActiveMode(prevMode);
+        setTurboTier(prevTier);
+        notify('预设应用失败', errMsg(err), 'error');
+      });
   };
 
   const handleSavePreset = (preset: ModePreset) => {
-    void bridge.savePreset(preset).then((presetCatalog) => {
-      setBoot((prev) => (prev ? { ...prev, presetCatalog } : prev));
-      notify('预设已保存', `${preset.name} 已写入本地目录`, 'ok');
-    });
+    void bridge
+      .savePreset(preset)
+      .then((presetCatalog) => {
+        setBoot((prev) => (prev ? { ...prev, presetCatalog } : prev));
+        notify('预设已保存', `${preset.name} 已写入本地目录`, 'ok');
+      })
+      .catch((err) => notify('预设保存失败', errMsg(err), 'error'));
   };
 
   const handleToggleQuick = (key: QuickSettingKey) => {
     const nextVal = !boot.quickSettings.values[key];
-    void bridge.setQuickSetting(key, nextVal).then((qs) => {
-      setBoot((prev) =>
-        prev
-          ? {
-              ...prev,
-              quickSettings: qs,
-              strongCoolingActive: key === 'strongCooling' ? nextVal : prev.strongCoolingActive,
-              automationConfig: key === 'autoSchedule' ? { ...prev.automationConfig, enabled: nextVal } : prev.automationConfig,
-              automationStatus: key === 'autoSchedule' ? { ...prev.automationStatus, enabled: nextVal } : prev.automationStatus,
-            }
-          : prev,
-      );
-      if (key === 'strongCooling') {
-        notify(
-          nextVal ? '强冷散热 · 已开启' : '强冷散热 · 已关闭',
-          nextVal ? '双风扇已拉高至全速散热' : '已恢复智能风扇温控',
-          'ok',
+    void bridge
+      .setQuickSetting(key, nextVal)
+      .then((qs) => {
+        setBoot((prev) =>
+          prev
+            ? {
+                ...prev,
+                quickSettings: qs,
+                strongCoolingActive: key === 'strongCooling' ? nextVal : prev.strongCoolingActive,
+                automationConfig: key === 'autoSchedule' ? { ...prev.automationConfig, enabled: nextVal } : prev.automationConfig,
+                automationStatus: key === 'autoSchedule' ? { ...prev.automationStatus, enabled: nextVal } : prev.automationStatus,
+              }
+            : prev,
         );
-      } else if (key === 'highRefresh') {
-        notify('高刷切换', nextVal ? '已切换至 240 Hz' : '已切换至 60 Hz', 'info');
-      } else if (key === 'osdEnabled') {
-        notify('系统 OSD 提示', nextVal ? '已开启显示' : '已隐藏显示', 'info');
-      }
-    });
+        if (key === 'strongCooling') {
+          notify(
+            nextVal ? '强冷散热 · 已开启' : '强冷散热 · 已关闭',
+            nextVal ? '双风扇已拉高至全速散热' : '已恢复智能风扇温控',
+            'ok',
+          );
+        } else if (key === 'highRefresh') {
+          notify('高刷切换', nextVal ? '已切换至高刷新率' : '已切换至 60 Hz', 'ok');
+        } else if (key === 'osdEnabled') {
+          notify('系统 OSD 提示', nextVal ? '已开启显示' : '已隐藏显示', 'ok');
+        }
+      })
+      .catch((err) => notify('快捷设置未生效', errMsg(err), 'error'));
+  };
+
+  const handleUpdateAppSettings = (next: AppSettings) => {
+    void bridge
+      .updateAppSettings(next)
+      .then((saved) => {
+        setBoot((prev) => (prev ? { ...prev, appSettings: saved } : prev));
+        notify('设置已保存', saved.startup !== boot.appSettings?.startup ? (saved.startup ? '已开启开机自启动' : '已关闭开机自启动') : undefined, 'ok');
+      })
+      .catch((err) => notify('保存设置失败', errMsg(err), 'error'));
+  };
+
+  const handleChangeRefreshRate = (hz: number) => {
+    void bridge
+      .setDisplayRefreshRate(hz)
+      .then((actual) => {
+        setBoot((prev) => (prev ? { ...prev, telemetry: { ...prev.telemetry, refreshRateHz: actual } } : prev));
+        notify('刷新率已切换', `当前屏幕输出 ${actual} Hz`, 'ok');
+      })
+      .catch((err) => notify('刷新率切换失败', errMsg(err), 'error'));
+  };
+
+  const handleChangePowerMode = (mode: 'efficiency' | 'balanced' | 'performance') => {
+    void bridge
+      .setWindowsPowerMode(mode)
+      .then((norm) => {
+        setBoot((prev) => (prev ? { ...prev, windowsPowerMode: norm } : prev));
+        const lbl = norm === 'efficiency' ? '最佳能效' : norm === 'performance' ? '最佳性能' : '平衡';
+        notify('Windows 电源模式已切换', `当前策略：${lbl}`, 'ok');
+      })
+      .catch((err) => notify('电源模式切换失败', errMsg(err), 'error'));
+  };
+
+  const handleReconnect = () => {
+    void bridge
+      .reconnectService()
+      .then((data) => {
+        setBoot(data);
+        setActiveMode(data.activeMode);
+        setTurboTier(data.turboTier);
+        notify(
+          data.serviceConnected ? '核心服务连接正常' : '未连接到核心服务',
+          data.serviceError ?? `BIOS ${data.biosVersion ?? '已同步'}`,
+          data.serviceConnected ? 'ok' : 'error',
+        );
+      })
+      .catch((err) => notify('重连失败', errMsg(err), 'error'));
+  };
+
+  const handleApplyMux = (mode: MuxMode) => {
+    void bridge
+      .setMuxMode(mode)
+      .then(() => {
+        setBoot((prev) => (prev ? { ...prev, currentMuxMode: mode } : prev));
+        notify('输出模式已提交', '部分机型切换独显/混合后需重启生效', 'ok');
+      })
+      .catch((err) => notify('输出模式切换失败', errMsg(err), 'error'));
   };
 
   const handleToggleAutomation = () => {
@@ -489,13 +589,19 @@ function MainConsoleApp() {
                     activePreset={activePreset}
                     presetCatalog={boot.presetCatalog}
                     telemetry={boot.telemetry}
+                    windowsPowerMode={boot.windowsPowerMode ?? 'balanced'}
                     cpuTempHistory={hist.cpuTemp}
                     cpuUsageHistory={hist.cpuUsage}
                     initialAdvancedOpen={initialAdvancedOpen}
                     onApplyCpu={(plan) => {
-                      void bridge.applyCpuTuning(plan);
-                      notify('CPU 参数已应用', `SPL ${plan.splWatts}W / SPPT ${plan.spptWatts}W / ${plan.tempLimitC}°C`, 'ok');
+                      void bridge
+                        .applyCpuTuning(plan)
+                        .then(() =>
+                          notify('CPU 参数已应用', `SPL ${plan.splWatts}W / SPPT ${plan.spptWatts}W / ${plan.tempLimitC}°C`, 'ok'),
+                        )
+                        .catch((err) => notify('CPU 参数未生效', errMsg(err), 'error'));
                     }}
+                    onChangePowerMode={handleChangePowerMode}
                     onApplyPreset={handleApplyPreset}
                     onSavePreset={handleSavePreset}
                     onNotify={notify}
@@ -507,15 +613,19 @@ function MainConsoleApp() {
                   telemetry={boot.telemetry}
                   activePreset={activePreset}
                   presetCatalog={boot.presetCatalog}
+                  currentMuxMode={boot.currentMuxMode ?? 'hybrid'}
                   gpuTempHistory={hist.gpuTemp}
                   gpuUsageHistory={hist.gpuUsage}
                   gpuPowerHistory={hist.gpuPower}
                   gpuClockHistory={hist.gpuClock}
                   gpuVoltageHistory={hist.gpuVoltage}
                   onApplyGpu={(plan) => {
-                    void bridge.applyGpuTuning(plan);
-                    notify('显卡参数已应用', `功耗墙 ${plan.powerLimitW}W`, 'ok');
+                    void bridge
+                      .applyGpuTuning(plan)
+                      .then(() => notify('显卡参数已应用', `功耗墙 ${plan.powerLimitW}W`, 'ok'))
+                      .catch((err) => notify('显卡参数未生效', errMsg(err), 'error'));
                   }}
+                  onApplyMux={handleApplyMux}
                   onApplyPreset={handleApplyPreset}
                   onSavePreset={handleSavePreset}
                 />
@@ -529,17 +639,23 @@ function MainConsoleApp() {
                   telemetry={boot.telemetry}
                   strongCooling={boot.strongCoolingActive}
                   onToggleStrongCooling={(enabled) => {
-                    void bridge.setStrongCooling(enabled);
-                    setBoot((prev) => (prev ? { ...prev, strongCoolingActive: enabled } : prev));
-                    notify(
-                      enabled ? '强冷散热 · 已开启' : '强冷散热 · 已关闭',
-                      enabled ? '双风扇已拉高至全速散热' : '已恢复温控策略',
-                      'ok',
-                    );
+                    void bridge
+                      .setStrongCooling(enabled)
+                      .then(() => {
+                        setBoot((prev) => (prev ? { ...prev, strongCoolingActive: enabled } : prev));
+                        notify(
+                          enabled ? '强冷散热 · 已开启' : '强冷散热 · 已关闭',
+                          enabled ? '双风扇已拉高至全速散热' : '已恢复温控策略',
+                          'ok',
+                        );
+                      })
+                      .catch((err) => notify('强冷切换未生效', errMsg(err), 'error'));
                   }}
                   onApplyFan={(plan) => {
-                    void bridge.applyFanPlan(plan);
-                    notify('风扇方案已应用', plan.mode === 'curve' ? '自定义曲线已生效' : '模式已更新', 'ok');
+                    void bridge
+                      .applyFanPlan(plan)
+                      .then(() => notify('风扇方案已应用', plan.mode === 'curve' ? '自定义曲线已生效' : '模式已更新', 'ok'))
+                      .catch((err) => notify('风扇方案未生效', errMsg(err), 'error'));
                   }}
                   onApplyPreset={handleApplyPreset}
                   onSavePreset={handleSavePreset}
@@ -552,8 +668,10 @@ function MainConsoleApp() {
                   activePreset={activePreset}
                   presetCatalog={boot.presetCatalog}
                   onApplyLighting={(plan) => {
-                    void bridge.applyLighting(plan);
-                    notify('灯光已更新', `亮度 ${plan.brightnessPercent}%`, 'ok');
+                    void bridge
+                      .applyLighting(plan)
+                      .then(() => notify('灯光已更新', `亮度 ${plan.brightnessPercent}%`, 'ok'))
+                      .catch((err) => notify('灯光设置未生效', errMsg(err), 'error'));
                   }}
                   onApplyPreset={handleApplyPreset}
                   onSavePreset={handleSavePreset}
@@ -591,12 +709,33 @@ function MainConsoleApp() {
                 <SettingsPage
                   version={boot.appVersion}
                   backendMode={boot.backendMode}
+                  serviceConnected={boot.serviceConnected ?? false}
+                  serviceError={boot.serviceError}
+                  biosVersion={boot.biosVersion}
                   telemetry={boot.telemetry}
                   backgrounds={boot.backgrounds}
                   selectedSceneId={activeBg.sceneId}
                   quickMenuCount={visibleQuickKeys.length}
+                  osdEnabled={boot.quickSettings.values.osdEnabled}
+                  appSettings={
+                    boot.appSettings ?? {
+                      startup: false,
+                      rememberSize: true,
+                      keepOnExit: true,
+                      trayTheme: 'dark',
+                      autoRefreshOnPower: true,
+                      closeBehavior: 'destroy',
+                    }
+                  }
+                  supportedRefreshRates={boot.supportedRefreshRates ?? [60, 165, 240]}
+                  windowsPowerMode={boot.windowsPowerMode ?? 'balanced'}
                   onSelectBackground={setOverrideSceneId}
                   onOpenQuickEditor={() => setGlobalQuickEditorOpen(true)}
+                  onToggleOsd={() => handleToggleQuick('osdEnabled')}
+                  onUpdateAppSettings={handleUpdateAppSettings}
+                  onChangeRefreshRate={handleChangeRefreshRate}
+                  onChangePowerMode={handleChangePowerMode}
+                  onReconnect={handleReconnect}
                   onNotify={notify}
                 />
               )}

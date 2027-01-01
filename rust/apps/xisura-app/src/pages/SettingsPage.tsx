@@ -1,46 +1,65 @@
 import { useEffect, useState } from 'react';
 import { bridge } from '../api/bridge';
-import type { BackgroundAssetDescriptor, TelemetrySnapshot } from '../types/contracts';
+import type { AppSettings, BackgroundAssetDescriptor, TelemetrySnapshot } from '../types/contracts';
 
 interface SettingsPageProps {
   version: string;
   backendMode: string;
+  serviceConnected: boolean;
+  serviceError?: string | null;
+  biosVersion?: string | null;
   telemetry: TelemetrySnapshot;
   backgrounds: BackgroundAssetDescriptor[];
   selectedSceneId: string;
   quickMenuCount: number;
+  osdEnabled: boolean;
+  appSettings: AppSettings;
+  supportedRefreshRates: number[];
+  windowsPowerMode: 'efficiency' | 'balanced' | 'performance';
   onSelectBackground: (sceneId: string) => void;
   onOpenQuickEditor: () => void;
+  onToggleOsd: () => void;
+  onUpdateAppSettings: (next: AppSettings) => void;
+  onChangeRefreshRate: (hz: number) => void;
+  onChangePowerMode: (mode: 'efficiency' | 'balanced' | 'performance') => void;
+  onReconnect: () => void;
   onNotify: (title: string, detail?: string, tone?: 'info' | 'ok' | 'error') => void;
+}
+
+function pickRefreshChoices(supported: number[]): number[] {
+  const unique = Array.from(new Set(supported.filter((n) => n >= 30 && n <= 1000))).sort((a, b) => a - b);
+  if (unique.length === 0) return [60, 165, 240];
+  if (unique.length <= 3) return unique;
+  return [unique[0], unique[Math.floor((unique.length - 1) / 2)], unique[unique.length - 1]];
 }
 
 /**
  * 1:1 4-band PrototypePageWorkspace.xaml Settings (100% New Wave Logo ONLY, zero classic logo option!):
- * - Header (126px): 31px 设置 + pills
- * - Band 1: Full-width 运行总览 ribbon (5 cols separated by 1×36px dividers)
- * - Band 2: 1.45fr 应用行为 | 1fr 外观与快捷菜单
- * - Band 3: 显示与电源联动 (3 equal cols separated by 1×38px dividers)
- * - Band 4: Collapsible 设备与服务 (1.35fr) | Collapsible 静态背景场景 (1fr) — both collapsed by default matching v1.0.174!
+ * - Fully wired to live JiaolongControlService + native Win32 Registry/Display/Power/Battery APIs.
  */
 export function SettingsPage({
   version,
   backendMode,
+  serviceConnected,
+  serviceError,
+  biosVersion,
   telemetry,
   backgrounds,
   selectedSceneId,
   quickMenuCount,
+  osdEnabled,
+  appSettings,
+  supportedRefreshRates,
+  windowsPowerMode,
   onSelectBackground,
   onOpenQuickEditor,
+  onToggleOsd,
+  onUpdateAppSettings,
+  onChangeRefreshRate,
+  onChangePowerMode,
+  onReconnect,
   onNotify,
 }: SettingsPageProps) {
-  const [startup, setStartup] = useState(false);
-  const [rememberSize, setRememberSize] = useState(true);
-  const [keepOnExit, setKeepOnExit] = useState(true);
-  const [osdEnabled, setOsdEnabled] = useState(true);
-  const [trayTheme, setTrayTheme] = useState<'dark' | 'light'>('dark');
-  const [refreshHz, setRefreshHz] = useState<number>(telemetry.refreshRateHz ?? 240);
-  const [powerMode, setPowerMode] = useState<'efficiency' | 'balanced' | 'performance'>('balanced');
-  const [autoRefresh, setAutoRefresh] = useState(true);
   const [deviceOpen, setDeviceOpen] = useState(false);
   const [bgOpen, setBgOpen] = useState(false);
   const [uptimeSec, setUptimeSec] = useState(0);
@@ -53,12 +72,6 @@ export function SettingsPage({
     return () => window.clearInterval(t);
   }, []);
 
-  useEffect(() => {
-    if (telemetry.refreshRateHz && (telemetry.refreshRateHz === 60 || telemetry.refreshRateHz === 240 || telemetry.refreshRateHz === 165 || telemetry.refreshRateHz === 144)) {
-      setRefreshHz(telemetry.refreshRateHz);
-    }
-  }, [telemetry.refreshRateHz]);
-
   const formatUptime = (s: number) => {
     const h = Math.floor(s / 3600).toString().padStart(2, '0');
     const m = Math.floor((s % 3600) / 60).toString().padStart(2, '0');
@@ -67,6 +80,8 @@ export function SettingsPage({
   };
 
   const healthPct = telemetry.batteryHealthPercent;
+  const refreshChoices = pickRefreshChoices(supportedRefreshRates);
+  const currentHz = telemetry.refreshRateHz ?? refreshChoices[refreshChoices.length - 1];
 
   const handleExportDiag = async () => {
     try {
@@ -114,9 +129,23 @@ export function SettingsPage({
             <span style={{ fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>· {backendMode}</span>
           </div>
 
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '5px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', fontSize: 12, fontWeight: 600 }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)' }} />
-            已连接
+          <div
+            title={serviceError ?? (serviceConnected ? '核心服务已连接' : '当前为只读回退模式')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 7,
+              padding: '5px 10px',
+              borderRadius: 10,
+              background: serviceConnected ? 'rgba(46,232,154,0.12)' : 'rgba(245,158,11,0.14)',
+              border: `1px solid ${serviceConnected ? 'rgba(46,232,154,0.42)' : 'rgba(245,158,11,0.42)'}`,
+              fontSize: 12,
+              fontWeight: 600,
+              color: serviceConnected ? '#A7F3D0' : '#FDE68A',
+            }}
+          >
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: serviceConnected ? '#2EE89A' : '#F59E0B' }} />
+            {serviceConnected ? '已连接核心服务' : '只读回退模式'}
           </div>
         </div>
 
@@ -130,15 +159,22 @@ export function SettingsPage({
           <div style={{ height: 36, background: 'rgba(255,255,255,0.12)' }} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.68)' }}>最近配置</span>
-            <strong style={{ fontSize: 15 }}>已同步</strong>
+            <strong style={{ fontSize: 15 }}>{serviceConnected ? '已同步' : '本地缓存'}</strong>
           </div>
           <div style={{ height: 36, background: 'rgba(255,255,255,0.12)' }} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.68)' }}>待处理</span>
-            <strong className="tabular" style={{ fontSize: 15 }}>0 项</strong>
+            <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.68)' }}>服务状态</span>
+            <strong className="tabular" style={{ fontSize: 15 }}>{serviceConnected ? '正常' : '未连接'}</strong>
           </div>
           <div style={{ height: 36, background: 'rgba(255,255,255,0.12)' }} />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <div
+            style={{ display: 'flex', flexDirection: 'column', gap: 5 }}
+            title={
+              telemetry.batteryDesignMwh && telemetry.batteryFullMwh
+                ? `设计容量 ${telemetry.batteryDesignMwh} mWh · 当前满充 ${telemetry.batteryFullMwh} mWh`
+                : '当前未读取到电池设计容量'
+            }
+          >
             <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.68)' }}>电池健康</span>
             <strong className="tabular" style={{ fontSize: 15 }}>{healthPct != null ? `${healthPct.toFixed(1)}%` : '--'}</strong>
             <div style={{ height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
@@ -164,24 +200,35 @@ export function SettingsPage({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 20, rowGap: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 14 }}>开机自启动</span>
-                <button type="button" className={`toggle ${startup ? 'on' : ''}`} onClick={() => setStartup((v) => !v)} />
+                <button
+                  type="button"
+                  className={`toggle ${appSettings.startup ? 'on' : ''}`}
+                  onClick={() => onUpdateAppSettings({ ...appSettings, startup: !appSettings.startup })}
+                />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 14 }}>记住窗口大小</span>
-                <button type="button" className={`toggle ${rememberSize ? 'on' : ''}`} onClick={() => setRememberSize((v) => !v)} />
+                <button
+                  type="button"
+                  className={`toggle ${appSettings.rememberSize ? 'on' : ''}`}
+                  onClick={() => onUpdateAppSettings({ ...appSettings, rememberSize: !appSettings.rememberSize })}
+                />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 14 }}>退出后保留配置修改</span>
-                <button type="button" className={`toggle ${keepOnExit ? 'on' : ''}`} onClick={() => setKeepOnExit((v) => !v)} />
+                <button
+                  type="button"
+                  className={`toggle ${appSettings.keepOnExit ? 'on' : ''}`}
+                  onClick={() => onUpdateAppSettings({ ...appSettings, keepOnExit: !appSettings.keepOnExit })}
+                />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 14 }}>桌面屏幕浮窗提示（OSD）</span>
-                <button type="button" className={`toggle ${osdEnabled ? 'on' : ''}`} onClick={() => setOsdEnabled((v) => !v)} />
+                <button type="button" className={`toggle ${osdEnabled ? 'on' : ''}`} onClick={onToggleOsd} />
               </div>
             </div>
           </div>
 
-          {/* Left-accent-bar tray residence strip (1:1 v1.0.174 — clean, single layer) */}
           <div style={{ borderRadius: 10, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.13)', padding: '10px 14px', display: 'flex', gap: 12, alignItems: 'stretch' }}>
             <div style={{ width: 3, borderRadius: 1.5, background: 'var(--accent)', flexShrink: 0 }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -215,8 +262,8 @@ export function SettingsPage({
               <select
                 className="xis-select"
                 style={{ width: 154, height: 36, borderRadius: 10, fontSize: 13 }}
-                value={trayTheme}
-                onChange={(e) => setTrayTheme(e.target.value as 'dark' | 'light')}
+                value={appSettings.trayTheme}
+                onChange={(e) => onUpdateAppSettings({ ...appSettings, trayTheme: e.target.value as 'dark' | 'light' })}
               >
                 <option value="dark">深色主题</option>
                 <option value="light">浅色主题</option>
@@ -259,27 +306,30 @@ export function SettingsPage({
               <span style={{ fontSize: 13.5, fontWeight: 500 }}>屏幕刷新率</span>
               <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.65)' }}>定宽切换输出频率</span>
             </div>
-            <div style={{ width: 176, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 3, padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.16)', flexShrink: 0 }}>
-              {([60, 165, 240] as const).map((hz) => (
-                <button
-                  key={hz}
-                  type="button"
-                  onClick={() => setRefreshHz(hz)}
-                  style={{
-                    height: 28,
-                    borderRadius: 999,
-                    border: 'none',
-                    background: refreshHz === hz ? 'var(--accent)' : 'transparent',
-                    color: refreshHz === hz ? '#FFFFFF' : 'rgba(229,233,240,0.72)',
-                    fontSize: 11.5,
-                    fontWeight: refreshHz === hz ? 640 : 520,
-                    cursor: 'default',
-                    transition: 'background 160ms ease, color 160ms ease',
-                  }}
-                >
-                  {hz === 240 ? '240Hz' : `${hz}`}
-                </button>
-              ))}
+            <div style={{ width: 176, display: 'grid', gridTemplateColumns: `repeat(${refreshChoices.length}, 1fr)`, gap: 3, padding: 3, borderRadius: 999, background: 'rgba(148,163,184,0.16)', flexShrink: 0 }}>
+              {refreshChoices.map((hz) => {
+                const active = Math.abs(currentHz - hz) <= 1;
+                return (
+                  <button
+                    key={hz}
+                    type="button"
+                    onClick={() => onChangeRefreshRate(hz)}
+                    style={{
+                      height: 28,
+                      borderRadius: 999,
+                      border: 'none',
+                      background: active ? 'var(--accent)' : 'transparent',
+                      color: active ? '#FFFFFF' : 'rgba(229,233,240,0.72)',
+                      fontSize: 11.5,
+                      fontWeight: active ? 640 : 520,
+                      cursor: 'default',
+                      transition: 'background 160ms ease, color 160ms ease',
+                    }}
+                  >
+                    {hz === refreshChoices[refreshChoices.length - 1] ? `${hz}Hz` : `${hz}`}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -295,15 +345,15 @@ export function SettingsPage({
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setPowerMode(id)}
+                  onClick={() => onChangePowerMode(id)}
                   style={{
                     height: 28,
                     borderRadius: 999,
                     border: 'none',
-                    background: powerMode === id ? 'var(--accent)' : 'transparent',
-                    color: powerMode === id ? '#FFFFFF' : 'rgba(229,233,240,0.72)',
+                    background: windowsPowerMode === id ? 'var(--accent)' : 'transparent',
+                    color: windowsPowerMode === id ? '#FFFFFF' : 'rgba(229,233,240,0.72)',
                     fontSize: 11.5,
-                    fontWeight: powerMode === id ? 640 : 520,
+                    fontWeight: windowsPowerMode === id ? 640 : 520,
                     cursor: 'default',
                     transition: 'background 160ms ease, color 160ms ease',
                   }}
@@ -321,12 +371,16 @@ export function SettingsPage({
               <span style={{ fontSize: 13.5, fontWeight: 500 }}>电源切换自动调刷</span>
               <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.65)' }}>插电高刷 · 电池节能</span>
             </div>
-            <button type="button" className={`toggle ${autoRefresh ? 'on' : ''}`} onClick={() => setAutoRefresh((v) => !v)} />
+            <button
+              type="button"
+              className={`toggle ${appSettings.autoRefreshOnPower ? 'on' : ''}`}
+              onClick={() => onUpdateAppSettings({ ...appSettings, autoRefreshOnPower: !appSettings.autoRefreshOnPower })}
+            />
           </div>
         </div>
       </div>
 
-      {/* Band 4: Asymmetric Expandable Footer (smooth .collapsible-grid, full v1.0.174 设备与服务 controls) */}
+      {/* Band 4: Asymmetric Expandable Footer */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: 14, alignItems: 'start' }}>
         <div className="glass-card" style={{ padding: 0, borderRadius: 16, overflow: 'hidden' }}>
           <button
@@ -336,7 +390,7 @@ export function SettingsPage({
           >
             <span style={{ fontSize: 17, fontWeight: 600 }}>设备与服务</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>
-              {deviceOpen ? '收起' : '隔离运行 · 点击展开'}
+              {deviceOpen ? '收起' : `${serviceConnected ? '核心服务直连' : '回退模式'} · 点击展开`}
               <span style={{ display: 'inline-flex', transform: deviceOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.24s cubic-bezier(0.22,1,0.36,1)' }}>▼</span>
             </span>
           </button>
@@ -347,21 +401,26 @@ export function SettingsPage({
                 <span style={{ fontSize: 14.5, fontWeight: 600 }}>设备与固件</span>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                   <div><div className="card-hint">主板 / 型号</div><strong>{telemetry.deviceModel || 'MECHREVO 蛟龙 16 Pro'}</strong></div>
-                  <div><div className="card-hint">BIOS / 模式</div><strong>隔离只读检测</strong></div>
+                  <div><div className="card-hint">BIOS 版本</div><strong>{biosVersion || (serviceConnected ? '已连接（未上报）' : '未连接核心服务')}</strong></div>
                   <div><div className="card-hint">处理器</div><strong>{telemetry.cpuName || '未知'}</strong></div>
                   <div><div className="card-hint">独立显卡</div><strong>{telemetry.gpuName || '未知'}</strong></div>
                 </div>
                 <div style={{ height: 1, background: 'rgba(255,255,255,0.1)' }} />
                 <span style={{ fontSize: 14.5, fontWeight: 600 }}>服务与依赖</span>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div><div className="card-hint">核心服务</div><strong>JiaolongControlService</strong></div>
+                  <div><div className="card-hint">核心服务</div><strong>JiaolongControlService · {serviceConnected ? '在线' : '离线'}</strong></div>
                   <div><div className="card-hint">恢复策略</div><strong>WAL 原子日志与断电回滚</strong></div>
                 </div>
+                {serviceError && (
+                  <div style={{ fontSize: 11.5, color: '#FDE68A', padding: '8px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.28)' }}>
+                    最近连接信息：{serviceError}
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 2 }}>
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => onNotify('自检完成', 'Rust 开发宿主与只读遥测链路正常', 'ok')}
+                    onClick={onReconnect}
                   >
                     一键重连与自检
                   </button>
@@ -371,9 +430,9 @@ export function SettingsPage({
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => onNotify('隔离说明', '数据目录：%LOCALAPPDATA%\\XisuraRustDev', 'info')}
+                    onClick={() => onNotify('数据目录说明', '配置保存于 %LOCALAPPDATA%\\XisuraRustDev\\app_settings.json', 'info')}
                   >
-                    查看修复说明
+                    查看配置说明
                   </button>
                 </div>
               </div>
