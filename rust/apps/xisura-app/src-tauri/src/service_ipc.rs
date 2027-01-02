@@ -3,7 +3,9 @@ use jiaolong_contracts::{
     KeyboardEffect, KeyboardLightingPlan, MuxMode, PerformanceMode, QuickSettingKey,
     QuickSettingsState, TelemetrySnapshot, TurboBranchTier,
 };
-use serde_json::{json, Value};
+use serde::Serialize;
+use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
 use std::io;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -104,15 +106,61 @@ pub fn decode_frame_body(body: &[u8]) -> io::Result<Value> {
     serde_json::from_slice(body).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveCpuReadback {
+    pub temperature_limit_c: Option<i32>,
+    pub spl_watts: Option<i32>,
+    pub sppt_watts: Option<i32>,
+    pub max_frequency_mhz: Option<i32>,
+    pub ac_max_frequency_mhz: Option<i32>,
+    pub dc_max_frequency_mhz: Option<i32>,
+    pub boost_enabled: Option<bool>,
+    pub enabled_core_count: Option<i32>,
+    pub installed_logical_processors: Option<i32>,
+    pub negative_curve_optimizer: Option<i32>,
+    pub pbo_scalar: Option<i32>,
+    pub per_core_curve_optimizer: Option<BTreeMap<String, i32>>,
+    pub stapm_watts: Option<f64>,
+    pub fast_ppt_watts: Option<f64>,
+    pub slow_ppt_watts: Option<f64>,
+    pub ppt_watts: Option<f64>,
+    pub vrm_current_ma: Option<i32>,
+    pub tdc_current_ma: Option<i32>,
+    pub edc_current_ma: Option<i32>,
+    pub mp1_temperature_c: Option<i32>,
+    pub rsmu_temperature_c: Option<i32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveGpuReadback {
+    pub power_min_w: Option<i32>,
+    pub power_max_w: Option<i32>,
+    pub power_submitted_w: Option<i32>,
+    pub clock_min_mhz: Option<i32>,
+    pub clock_max_mhz: Option<i32>,
+    pub clock_submitted_mhz: Option<i32>,
+    pub core_offset_mhz: Option<i32>,
+    pub mem_offset_mhz: Option<i32>,
+    pub voltage_boost_percent: Option<u32>,
+    pub vf_node_count: usize,
+}
+
 #[allow(dead_code)]
 #[derive(Debug, Clone, Default)]
 pub struct ServiceDeviceState {
+    pub board_product: Option<String>,
     pub bios_version: Option<String>,
+    pub cpu_model: Option<String>,
+    pub gpu_name: Option<String>,
     pub performance_mode: Option<PerformanceMode>,
     pub strong_cooling: Option<bool>,
     pub mux_mode: Option<MuxMode>,
     pub quick_settings: Vec<(QuickSettingKey, bool)>,
     pub telemetry: Option<TelemetrySnapshot>,
+    pub cpu_tuning: Option<LiveCpuReadback>,
+    pub gpu_limits: Option<LiveGpuReadback>,
     pub support_state: Option<String>,
     pub device_reason: Option<String>,
 }
@@ -143,6 +191,7 @@ mod win32_pipe {
     pub const GENERIC_WRITE: u32 = 0x4000_0000;
     pub const OPEN_EXISTING: u32 = 3;
     pub const INVALID_HANDLE_VALUE: *mut c_void = -1isize as *mut c_void;
+    pub const ERROR_FILE_NOT_FOUND: u32 = 2;
     pub const ERROR_PIPE_BUSY: u32 = 231;
 
     #[link(name = "kernel32")]
@@ -180,7 +229,7 @@ mod win32_pipe {
 impl RawPipeHandle {
     fn open(pipe_name: &str) -> io::Result<Self> {
         let wide: Vec<u16> = pipe_name.encode_utf16().chain(Some(0)).collect();
-        for attempt in 0..3 {
+        for attempt in 0..6 {
             let h = unsafe {
                 win32_pipe::CreateFileW(
                     wide.as_ptr(),
@@ -196,9 +245,15 @@ impl RawPipeHandle {
                 return Ok(Self(h));
             }
             let err = unsafe { win32_pipe::GetLastError() };
-            if err == win32_pipe::ERROR_PIPE_BUSY && attempt < 2 {
-                unsafe {
-                    win32_pipe::WaitNamedPipeW(wide.as_ptr(), 1500);
+            if (err == win32_pipe::ERROR_PIPE_BUSY || err == win32_pipe::ERROR_FILE_NOT_FOUND)
+                && attempt < 5
+            {
+                if err == win32_pipe::ERROR_PIPE_BUSY {
+                    unsafe {
+                        win32_pipe::WaitNamedPipeW(wide.as_ptr(), 500);
+                    }
+                } else {
+                    std::thread::sleep(std::time::Duration::from_millis(120));
                 }
                 continue;
             }
@@ -497,7 +552,7 @@ impl ServiceIpcClient {
     }
 
     #[cfg(target_os = "windows")]
-    fn exec_command(&self, mut cmd: Value) -> Result<Value, String> {
+    fn exec_command(&self, cmd: Value) -> Result<Value, String> {
         let mut guard = self.session.lock().unwrap();
         for attempt in 0..2 {
             if guard.is_none() {
@@ -505,12 +560,7 @@ impl ServiceIpcClient {
             }
             let sess = guard.as_ref().unwrap();
             let op_id = new_uuid_v4();
-            if let Some(obj) = cmd.as_object_mut() {
-                obj.insert("operationId".to_owned(), Value::String(op_id.clone()));
-                if let Some(sid) = sess.client_session_id.as_deref() {
-                    obj.insert("clientSessionId".to_owned(), Value::String(sid.to_owned()));
-                }
-            }
+            let ordered_cmd = order_command_payload(cmd.clone(), &op_id, sess.client_session_id.as_deref());
             let req = json!({
                 "kind": "request",
                 "protocolVersion": { "major": 1, "minor": sess.protocol_minor },
@@ -519,7 +569,7 @@ impl ServiceIpcClient {
                 "operationId": op_id,
                 "operation": "executeCommand",
                 "deadlineUtc": now_rfc3339(15),
-                "payload": cmd
+                "payload": ordered_cmd
             });
             if let Err(e) = sess.handle.write_msg(&req) {
                 *guard = None;
@@ -798,6 +848,95 @@ impl ServiceIpcClient {
         }))?;
         Ok(())
     }
+
+    pub fn submit_cpu_smu_limit(&self, field: &str, value: i32) -> Result<(), String> {
+        let _ = self.exec_command(json!({
+            "type": "submitCpuSmuLimit",
+            "field": field,
+            "value": value,
+            "riskConfirmed": true
+        }))?;
+        Ok(())
+    }
+
+    pub fn apply_advanced_cpu_limits(&self, advanced: Value) -> Result<(), String> {
+        let _ = self.exec_command(json!({
+            "type": "setCpuTuning",
+            "plan": {
+                "advanced": advanced
+            },
+            "riskConfirmed": true
+        }))?;
+        Ok(())
+    }
+
+    pub fn set_gpu_frequency_limit(&self, megahertz: Option<i32>) -> Result<(), String> {
+        let _ = self.exec_command(json!({
+            "type": "setGpuFrequencyLimit",
+            "megahertz": megahertz,
+            "riskConfirmed": true
+        }))?;
+        Ok(())
+    }
+
+    pub fn set_gpu_voltage_boost(&self, expected_percent: u32, percent: u32) -> Result<(), String> {
+        let _ = self.exec_command(json!({
+            "type": "setGpuVoltageBoost",
+            "expectedPercent": expected_percent,
+            "percent": percent,
+            "riskConfirmed": true
+        }))?;
+        Ok(())
+    }
+
+    pub fn set_gpu_voltage_lock(&self, millivolts: i32) -> Result<(), String> {
+        let _ = self.exec_command(json!({
+            "type": "setGpuVoltageLock",
+            "millivolts": millivolts,
+            "riskConfirmed": true
+        }))?;
+        Ok(())
+    }
+
+    pub fn reset_gpu_vf_curve(&self) -> Result<(), String> {
+        let _ = self.set_gpu_frequency_limit(None);
+        let _ = self.exec_command(json!({
+            "type": "setGpuCoreOffset",
+            "expectedOffsetKhz": 0,
+            "offsetKhz": 0,
+            "riskConfirmed": true
+        }));
+        let _ = self.exec_command(json!({
+            "type": "setGpuMemoryOffset",
+            "expectedOffsetKhz": 0,
+            "offsetKhz": 0,
+            "riskConfirmed": true
+        }));
+        Ok(())
+    }
+}
+
+/// Ensures `"type"` is strictly the first JSON key so .NET System.Text.Json
+/// `[JsonPolymorphic]` discriminator deserialization always succeeds.
+pub fn order_command_payload(cmd: Value, op_id: &str, session_id: Option<&str>) -> Value {
+    let Some(src) = cmd.as_object() else {
+        return cmd;
+    };
+    let mut out = Map::new();
+    if let Some(ty) = src.get("type") {
+        out.insert("type".to_owned(), ty.clone());
+    }
+    out.insert("operationId".to_owned(), Value::String(op_id.to_owned()));
+    if let Some(sid) = session_id {
+        out.insert("clientSessionId".to_owned(), Value::String(sid.to_owned()));
+    }
+    for (k, v) in src {
+        if k == "type" || k == "operationId" || k == "clientSessionId" {
+            continue;
+        }
+        out.insert(k.clone(), v.clone());
+    }
+    Value::Object(out)
 }
 
 #[cfg(target_os = "windows")]
@@ -1038,6 +1177,21 @@ pub fn parse_device_state(v: &Value) -> ServiceDeviceState {
         .get("telemetry")
         .filter(|t| t.is_object())
         .map(parse_hardware_snapshot);
+    let board_product = v
+        .pointer("/capabilities/identity/boardProduct")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+    let cpu_model = v
+        .pointer("/capabilities/identity/cpuModel")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+    let gpu_name = v
+        .pointer("/capabilities/identity/gpuName")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
     let bios_version = v
         .pointer("/capabilities/identity/biosVersion")
         .and_then(Value::as_str)
@@ -1049,6 +1203,73 @@ pub fn parse_device_state(v: &Value) -> ServiceDeviceState {
                 .filter(|s| !s.is_empty())
                 .map(ToOwned::to_owned)
         });
+
+    let cpu_tuning = v.pointer("/controls/cpuTuning").and_then(Value::as_object).map(|c| {
+        let i32_opt = |m: &Map<String, Value>, k: &str| {
+            m.get(k).and_then(Value::as_i64).map(|n| n as i32)
+        };
+        let adv = c.get("advancedLimits").and_then(Value::as_object);
+        let f64_adv = |k: &str| adv.and_then(|a| a.get(k)).and_then(Value::as_f64);
+        let i32_adv = |k: &str| adv.and_then(|a| a.get(k)).and_then(Value::as_i64).map(|n| n as i32);
+        let per_core = c
+            .get("perCoreCurveOptimizer")
+            .and_then(Value::as_object)
+            .map(|m| {
+                m.iter()
+                    .filter_map(|(k, val)| val.as_i64().map(|n| (k.clone(), n as i32)))
+                    .collect()
+            });
+        LiveCpuReadback {
+            temperature_limit_c: i32_opt(c, "temperatureLimitC"),
+            spl_watts: i32_opt(c, "splWatts"),
+            sppt_watts: i32_opt(c, "spptWatts"),
+            max_frequency_mhz: i32_opt(c, "maxFrequencyMhz"),
+            ac_max_frequency_mhz: i32_opt(c, "acMaxFrequencyMhz"),
+            dc_max_frequency_mhz: i32_opt(c, "dcMaxFrequencyMhz"),
+            boost_enabled: c.get("boostEnabled").and_then(Value::as_bool),
+            enabled_core_count: i32_opt(c, "enabledCoreCount"),
+            installed_logical_processors: i32_opt(c, "installedLogicalProcessors"),
+            negative_curve_optimizer: i32_opt(c, "negativeCurveOptimizer"),
+            pbo_scalar: i32_opt(c, "pboScalar"),
+            per_core_curve_optimizer: per_core,
+            stapm_watts: f64_adv("stapmWatts"),
+            fast_ppt_watts: f64_adv("fastPptWatts"),
+            slow_ppt_watts: f64_adv("slowPptWatts"),
+            ppt_watts: f64_adv("pptWatts"),
+            vrm_current_ma: i32_adv("vrmCurrentMilliamps"),
+            tdc_current_ma: i32_adv("tdcCurrentMilliamps"),
+            edc_current_ma: i32_adv("edcCurrentMilliamps"),
+            mp1_temperature_c: i32_adv("mp1TemperatureC"),
+            rsmu_temperature_c: i32_adv("rsmuTemperatureC"),
+        }
+    });
+
+    let gpu_limits = v.pointer("/controls").and_then(Value::as_object).map(|c| {
+        let p_i32 = |ptr: &str| v.pointer(ptr).and_then(Value::as_i64).map(|n| n as i32);
+        let core_khz = v.pointer("/controls/gpuVf/coreOffsetKhz").and_then(Value::as_i64);
+        let mem_khz = v.pointer("/controls/gpuVf/memoryOffsetKhz").and_then(Value::as_i64);
+        let boost = v
+            .pointer("/controls/gpuVf/voltageBoostPercent")
+            .and_then(Value::as_u64)
+            .map(|n| n as u32);
+        let vf_node_count = v
+            .pointer("/controls/gpuVf/nodes")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+        let _ = c;
+        LiveGpuReadback {
+            power_min_w: p_i32("/controls/gpuPowerLimit/minimumWatts"),
+            power_max_w: p_i32("/controls/gpuPowerLimit/maximumWatts"),
+            power_submitted_w: p_i32("/controls/gpuPowerLimit/submittedWatts"),
+            clock_min_mhz: p_i32("/controls/gpuClockLimit/minimumMhz"),
+            clock_max_mhz: p_i32("/controls/gpuClockLimit/maximumMhz"),
+            clock_submitted_mhz: p_i32("/controls/gpuClockLimit/submittedMhz"),
+            core_offset_mhz: core_khz.map(|k| (k / 1000) as i32),
+            mem_offset_mhz: mem_khz.map(|k| (k / 1000) as i32),
+            voltage_boost_percent: boost,
+            vf_node_count,
+        }
+    });
 
     let performance_mode = v
         .pointer("/controls/performanceMode")
@@ -1071,12 +1292,17 @@ pub fn parse_device_state(v: &Value) -> ServiceDeviceState {
         .map(ToOwned::to_owned);
 
     ServiceDeviceState {
+        board_product,
         bios_version,
+        cpu_model,
+        gpu_name,
         performance_mode,
         strong_cooling,
         mux_mode,
         quick_settings,
         telemetry,
+        cpu_tuning,
+        gpu_limits,
         support_state,
         device_reason,
     }
@@ -1194,8 +1420,45 @@ mod tests {
         let cmd = build_set_performance_mode_cmd(PerformanceMode::Turbo);
         assert_eq!(cmd["type"], "setPerformanceMode");
         assert_eq!(cmd["mode"], "turbo");
+        let ordered = order_command_payload(cmd, "op-123", Some("sess-456"));
+        let serialized = serde_json::to_string(&ordered).unwrap();
+        assert!(serialized.starts_with(r#"{"type":"setPerformanceMode","#), "got {serialized}");
+        let req = json!({
+            "kind": "request",
+            "protocolVersion": { "major": 1, "minor": 1 },
+            "messageId": "m-1",
+            "operation": "getDeviceState"
+        });
+        let req_str = serde_json::to_string(&req).unwrap();
+        assert!(req_str.starts_with(r#"{"kind":"request","#), "got {req_str}");
         assert_eq!(quick_setting_to_wire(QuickSettingKey::OsdEnabled), "osd");
         assert_eq!(quick_setting_to_wire(QuickSettingKey::WinKeyLock), "winKey");
         assert_eq!(quick_setting_to_wire(QuickSettingKey::MicMute), "microphoneMute");
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn live_service_pipe_handshake_read_only() {
+        let client = ServiceIpcClient::default();
+        match client.get_device_state() {
+            Ok(ds) => {
+                println!(
+                    "LIVE_OK board={:?} bios={:?} mode={:?} mux={:?} cpu_temp={:?} cpu_fan={:?} gpu_fan={:?}",
+                    ds.board_product,
+                    ds.bios_version,
+                    ds.performance_mode,
+                    ds.mux_mode,
+                    ds.telemetry.as_ref().and_then(|t| t.cpu_temp_c),
+                    ds.telemetry.as_ref().and_then(|t| t.cpu_fan_rpm),
+                    ds.telemetry.as_ref().and_then(|t| t.gpu_fan_rpm),
+                );
+                assert!(ds.bios_version.is_some());
+                // Do not alter hardware on test exit
+                client.end_session(true);
+            }
+            Err(e) => {
+                panic!("Live service handshake failed: {e}");
+            }
+        }
     }
 }

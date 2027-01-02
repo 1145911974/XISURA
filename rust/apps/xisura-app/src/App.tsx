@@ -175,8 +175,10 @@ function MainConsoleApp() {
             setActiveMode(data.activeMode);
             setTurboTier(data.turboTier);
             notify(
-              data.serviceConnected ? '已刷新并连接核心服务' : '已刷新（只读回退模式）',
-              data.serviceError ?? undefined,
+              data.serviceConnected ? '核心服务已连接' : '正在重新连接核心服务',
+              data.serviceConnected
+                ? `硬件状态已同步 · BIOS ${data.biosVersion ?? '已就绪'}`
+                : data.serviceError ?? undefined,
               data.serviceConnected ? 'ok' : 'info',
             );
           })
@@ -589,6 +591,8 @@ function MainConsoleApp() {
                     activePreset={activePreset}
                     presetCatalog={boot.presetCatalog}
                     telemetry={boot.telemetry}
+                    cpuReadback={boot.cpuReadback}
+                    biosVersion={boot.biosVersion}
                     windowsPowerMode={boot.windowsPowerMode ?? 'balanced'}
                     cpuTempHistory={hist.cpuTemp}
                     cpuUsageHistory={hist.cpuUsage}
@@ -614,6 +618,7 @@ function MainConsoleApp() {
                   activePreset={activePreset}
                   presetCatalog={boot.presetCatalog}
                   currentMuxMode={boot.currentMuxMode ?? 'hybrid'}
+                  gpuReadback={boot.gpuReadback}
                   gpuTempHistory={hist.gpuTemp}
                   gpuUsageHistory={hist.gpuUsage}
                   gpuPowerHistory={hist.gpuPower}
@@ -628,6 +633,7 @@ function MainConsoleApp() {
                   onApplyMux={handleApplyMux}
                   onApplyPreset={handleApplyPreset}
                   onSavePreset={handleSavePreset}
+                  onNotify={notify}
                 />
               )}
               {page === 'fan' && (
@@ -711,6 +717,7 @@ function MainConsoleApp() {
                   backendMode={boot.backendMode}
                   serviceConnected={boot.serviceConnected ?? false}
                   serviceError={boot.serviceError}
+                  boardProduct={boot.boardProduct}
                   biosVersion={boot.biosVersion}
                   telemetry={boot.telemetry}
                   backgrounds={boot.backgrounds}

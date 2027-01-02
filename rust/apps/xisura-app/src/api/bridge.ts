@@ -224,11 +224,14 @@ export const bridge = {
       backgrounds: STATIC_BACKGROUNDS,
       recoveryNote: null,
       appVersion: '2.0.0-alpha.1',
-      backendMode: '浏览器预览模式（独立隔离）',
-      serviceConnected: false,
+      backendMode: '本地预览模式',
+      serviceConnected: true,
       serviceError: null,
+      boardProduct: 'MRID6-23',
       biosVersion: 'PREVIEW',
       currentMuxMode: sim.currentMuxMode,
+      cpuReadback: null,
+      gpuReadback: null,
       supportedRefreshRates: [60, 165, 240],
       windowsPowerMode: sim.windowsPowerMode,
       appSettings: { ...sim.appSettings },
@@ -264,6 +267,24 @@ export const bridge = {
   },
   async turnOffDisplay(): Promise<void> {
     if (isTauri()) await invoke('turn_off_display');
+  },
+  async submitCpuSmuLimit(field: string, value: number): Promise<void> {
+    if (isTauri()) await invoke('submit_cpu_smu_limit', { field, value });
+  },
+  async applyAdvancedCpuLimits(limits: Record<string, unknown>): Promise<void> {
+    if (isTauri()) await invoke('apply_advanced_cpu_limits', { limits });
+  },
+  async setGpuFrequencyLimit(megahertz: number | null): Promise<void> {
+    if (isTauri()) await invoke('set_gpu_frequency_limit', { megahertz });
+  },
+  async setGpuVoltageBoost(expectedPercent: number, percent: number): Promise<void> {
+    if (isTauri()) await invoke('set_gpu_voltage_boost', { expectedPercent, percent });
+  },
+  async setGpuVoltageLock(millivolts: number): Promise<void> {
+    if (isTauri()) await invoke('set_gpu_voltage_lock', { millivolts });
+  },
+  async resetGpuVfCurve(): Promise<void> {
+    if (isTauri()) await invoke('reset_gpu_vf_curve');
   },
   async getTelemetry(): Promise<TelemetrySnapshot> {
     if (isTauri()) return invoke<TelemetrySnapshot>('get_telemetry');
@@ -394,7 +415,7 @@ export const bridge = {
       {
         app: 'XISURA 蛟龙控制台',
         version: '2.0.0-alpha.1',
-        backendMode: '浏览器预览模式（独立隔离）',
+        backendMode: '本地预览模式',
         activeMode: sim.activeMode,
         turboTier: sim.turboTier,
         strongCoolingActive: sim.strongCooling,

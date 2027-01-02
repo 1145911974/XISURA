@@ -179,6 +179,43 @@ export interface AppSettings {
   windowHeight?: number | null;
 }
 
+export interface LiveCpuReadback {
+  temperatureLimitC?: number | null;
+  splWatts?: number | null;
+  spptWatts?: number | null;
+  maxFrequencyMhz?: number | null;
+  acMaxFrequencyMhz?: number | null;
+  dcMaxFrequencyMhz?: number | null;
+  boostEnabled?: boolean | null;
+  enabledCoreCount?: number | null;
+  installedLogicalProcessors?: number | null;
+  negativeCurveOptimizer?: number | null;
+  pboScalar?: number | null;
+  perCoreCurveOptimizer?: Record<string, number> | null;
+  stapmWatts?: number | null;
+  fastPptWatts?: number | null;
+  slowPptWatts?: number | null;
+  pptWatts?: number | null;
+  vrmCurrentMa?: number | null;
+  tdcCurrentMa?: number | null;
+  edcCurrentMa?: number | null;
+  mp1TemperatureC?: number | null;
+  rsmuTemperatureC?: number | null;
+}
+
+export interface LiveGpuReadback {
+  powerMinW?: number | null;
+  powerMaxW?: number | null;
+  powerSubmittedW?: number | null;
+  clockMinMhz?: number | null;
+  clockMaxMhz?: number | null;
+  clockSubmittedMhz?: number | null;
+  coreOffsetMhz?: number | null;
+  memOffsetMhz?: number | null;
+  voltageBoostPercent?: number | null;
+  vfNodeCount: number;
+}
+
 export interface BootstrapPayload {
   activeMode: ControlModeId;
   activePresetSlot?: number;
@@ -196,8 +233,11 @@ export interface BootstrapPayload {
   backendMode: string;
   serviceConnected?: boolean;
   serviceError?: string | null;
+  boardProduct?: string | null;
   biosVersion?: string | null;
   currentMuxMode?: MuxMode;
+  cpuReadback?: LiveCpuReadback | null;
+  gpuReadback?: LiveGpuReadback | null;
   supportedRefreshRates?: number[];
   windowsPowerMode?: 'efficiency' | 'balanced' | 'performance';
   appSettings?: AppSettings;

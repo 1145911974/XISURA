@@ -48,7 +48,12 @@ function baseClockAt(mv: number): number {
  * - Linear mode: left-click empty canvas adds key point, drag adjusts offset, right-click removes, live DragTooltip
  * - Manual mode: voltage bin stepper selector + per-bin offset stepper + readback vs preview
  */
-export function GpuVfCurve() {
+interface GpuVfCurveProps {
+  vfNodeCount?: number;
+  onResetCurve?: () => void;
+}
+
+export function GpuVfCurve({ vfNodeCount = 127, onResetCurve }: GpuVfCurveProps = {}) {
   const [mode, setMode] = useState<VfMode>('linear');
   const [nodes, setNodes] = useState<VfNode[]>(INITIAL_NODES);
   const [selectedMv, setSelectedMv] = useState<number>(875);
@@ -457,7 +462,7 @@ export function GpuVfCurve() {
       <div style={{ borderTop: '1px solid rgba(255,255,255,0.18)', padding: '0 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 14, color: 'rgba(229,233,240,0.78)' }}>
           <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#34d399' }} />
-          曲线能力已就绪（隔离预览模式）
+          驱动 V/F 曲线已同步（{vfNodeCount > 0 ? `${vfNodeCount} 节点` : '就绪'}）
         </div>
         <button
           type="button"
@@ -468,6 +473,7 @@ export function GpuVfCurve() {
             setSelectedMv(875);
             setTargetVoltage(950);
             setTargetFreq(2220);
+            onResetCurve?.();
           }}
         >
           恢复默认

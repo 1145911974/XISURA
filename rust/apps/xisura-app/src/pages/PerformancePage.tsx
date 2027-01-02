@@ -9,6 +9,7 @@ import { ProSlider } from '../components/ProSlider';
 import type {
   ControlModeId,
   CpuTuningPlan,
+  LiveCpuReadback,
   ModePreset,
   PresetCatalogState,
   TelemetrySnapshot,
@@ -19,6 +20,8 @@ interface PerformancePageProps {
   activePreset: ModePreset;
   presetCatalog: PresetCatalogState;
   telemetry: TelemetrySnapshot;
+  cpuReadback?: LiveCpuReadback | null;
+  biosVersion?: string | null;
   windowsPowerMode?: 'efficiency' | 'balanced' | 'performance';
   cpuTempHistory: Array<number | null>;
   cpuUsageHistory: Array<number | null>;
@@ -52,6 +55,8 @@ export function PerformancePage({
   activePreset,
   presetCatalog,
   telemetry,
+  cpuReadback,
+  biosVersion,
   windowsPowerMode = 'balanced',
   cpuTempHistory,
   cpuUsageHistory,
@@ -446,7 +451,7 @@ export function PerformancePage({
                   <rect x="2" y="3" width="20" height="14" rx="2" />
                   <path d="M8 21h8M12 17v4" />
                 </svg>
-                XISURA Rust 隔离服务
+                JiaolongControlService · 硬件直连
               </span>
             </div>
           </div>
@@ -493,6 +498,8 @@ export function PerformancePage({
         <div className="collapsible-inner">
           <AdvancedCpuTuningWorkspaceV2
             cpuName={telemetry.cpuName}
+            biosVersion={biosVersion}
+            cpuReadback={cpuReadback}
             coMode={coMode}
             coAll={coAll}
             perCore={perCore}

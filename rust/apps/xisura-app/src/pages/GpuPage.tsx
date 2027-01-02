@@ -1,4 +1,5 @@
 import { memo, useState } from 'react';
+import { bridge } from '../api/bridge';
 import { GpuRouteDiagram } from '../components/GpuRouteDiagram';
 import { GpuVfCurve } from '../components/GpuVfCurve';
 import { HoverTelemetryChart } from '../components/HoverTelemetryChart';
@@ -9,6 +10,7 @@ import { ProSlider } from '../components/ProSlider';
 import { useSmoothedValues } from '../hooks/useSmoothedValues';
 import type {
   GpuTuningPlan,
+  LiveGpuReadback,
   ModePreset,
   MuxMode,
   PresetCatalogState,
@@ -20,6 +22,7 @@ interface GpuPageProps {
   activePreset: ModePreset;
   presetCatalog: PresetCatalogState;
   currentMuxMode?: MuxMode;
+  gpuReadback?: LiveGpuReadback | null;
   gpuTempHistory: Array<number | null>;
   gpuUsageHistory: Array<number | null>;
   gpuPowerHistory: Array<number | null>;
@@ -29,6 +32,7 @@ interface GpuPageProps {
   onApplyMux?: (mode: MuxMode) => void;
   onApplyPreset: (preset: ModePreset) => void;
   onSavePreset: (preset: ModePreset) => void;
+  onNotify?: (title: string, detail?: string, tone?: 'info' | 'ok' | 'error') => void;
 }
 
 const GpuOverviewCard = memo(function GpuOverviewCard({
@@ -233,6 +237,7 @@ export function GpuPage({
   activePreset,
   presetCatalog,
   currentMuxMode = 'hybrid',
+  gpuReadback,
   gpuTempHistory,
   gpuUsageHistory,
   gpuPowerHistory,
@@ -242,12 +247,19 @@ export function GpuPage({
   onApplyMux,
   onApplyPreset,
   onSavePreset,
+  onNotify,
 }: GpuPageProps) {
-  const [plan, setPlan] = useState<GpuTuningPlan>(activePreset.gpu);
+  const [plan, setPlan] = useState<GpuTuningPlan>(() => ({
+    ...activePreset.gpu,
+    powerLimitW: gpuReadback?.powerSubmittedW ?? activePreset.gpu.powerLimitW,
+    coreOffsetMhz: gpuReadback?.coreOffsetMhz ?? activePreset.gpu.coreOffsetMhz,
+    memOffsetMhz: gpuReadback?.memOffsetMhz ?? activePreset.gpu.memOffsetMhz,
+    coreClockCapMhz: gpuReadback?.clockSubmittedMhz ?? activePreset.gpu.coreClockCapMhz,
+  }));
   const [isDirty, setIsDirty] = useState(false);
   const [muxMode, setMuxMode] = useState<MuxMode>(currentMuxMode);
-  const [coreLimitMhz, setCoreLimitMhz] = useState(2280);
-  const [voltBoostPct, setVoltBoostPct] = useState(0);
+  const [coreLimitMhz, setCoreLimitMhz] = useState(gpuReadback?.clockSubmittedMhz ?? 2280);
+  const [voltBoostPct, setVoltBoostPct] = useState(gpuReadback?.voltageBoostPercent ?? 0);
   const [voltLockMv, setVoltLockMv] = useState(800);
 
   const patchPlan = (fn: (p: GpuTuningPlan) => GpuTuningPlan) => {
@@ -465,17 +477,41 @@ export function GpuPage({
                 setIsDirty(true);
               }}
               accessory={
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  style={{ height: 24, fontSize: 11, padding: '0 7px' }}
-                  onClick={() => {
-                    setCoreLimitMhz(2685);
-                    setIsDirty(true);
-                  }}
-                >
-                  解除限频
-                </button>
+                <div style={{ display: 'inline-flex', gap: 5 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ height: 24, fontSize: 11, padding: '0 7px' }}
+                    onClick={() => {
+                      void bridge
+                        .setGpuFrequencyLimit(coreLimitMhz)
+                        .then(() => {
+                          patchPlan((p) => ({ ...p, coreClockCapMhz: coreLimitMhz }));
+                          onNotify?.('已设置核心频率上限', `${coreLimitMhz} MHz`, 'ok');
+                        })
+                        .catch((err) => onNotify?.('限频设置未生效', String(err), 'error'));
+                    }}
+                  >
+                    应用
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ height: 24, fontSize: 11, padding: '0 7px' }}
+                    onClick={() => {
+                      void bridge
+                        .setGpuFrequencyLimit(null)
+                        .then(() => {
+                          setCoreLimitMhz(gpuReadback?.clockMaxMhz ?? 2685);
+                          patchPlan((p) => ({ ...p, coreClockCapMhz: null }));
+                          onNotify?.('已解除核心限频', '已恢复驱动默认睿频上限', 'ok');
+                        })
+                        .catch((err) => onNotify?.('解除限频未生效', String(err), 'error'));
+                    }}
+                  >
+                    解除限频
+                  </button>
+                </div>
               }
             />
 
@@ -525,7 +561,15 @@ export function GpuPage({
       </div>
 
       {/* Row 3 (486px): Voltage / Frequency Curve */}
-      <GpuVfCurve />
+      <GpuVfCurve
+        vfNodeCount={gpuReadback?.vfNodeCount ?? 127}
+        onResetCurve={() => {
+          void bridge
+            .resetGpuVfCurve()
+            .then(() => onNotify?.('V/F 曲线已重置', '核心/显存偏移与频率上限已恢复默认', 'ok'))
+            .catch((err) => onNotify?.('重置失败', String(err), 'error'));
+        }}
+      />
 
       {/* Row 4: Bottom Dual Voltage Boost / Voltage Lock Card (zero GPU process list!) */}
       <div
@@ -543,7 +587,7 @@ export function GpuPage({
           <ProSlider
             compact
             label="电压 Boost（%）· 动态提升比例"
-            description="只读：等待驱动读回"
+            description={`驱动读回：当前 ${gpuReadback?.voltageBoostPercent ?? voltBoostPct}%`}
             value={voltBoostPct}
             min={0}
             max={100}
@@ -552,12 +596,23 @@ export function GpuPage({
             recommended={0}
             onChange={setVoltBoostPct}
             accessory={
-              <button type="button" className="btn btn-sm" style={{ height: 28, fontSize: 12 }} onClick={() => setIsDirty(true)}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ height: 28, fontSize: 12 }}
+                onClick={() => {
+                  const expected = gpuReadback?.voltageBoostPercent ?? 0;
+                  void bridge
+                    .setGpuVoltageBoost(expected, voltBoostPct)
+                    .then(() => onNotify?.('电压 Boost 已应用', `目标比例 ${voltBoostPct}%`, 'ok'))
+                    .catch((err) => onNotify?.('电压 Boost 未生效', String(err), 'error'));
+                }}
+              >
                 应用
               </button>
             }
           />
-          <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.62)' }}>0–100% 动态电压提升比例；支持读取驱动状态。</span>
+          <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.62)' }}>0–100% 动态电压提升比例；实时对接显卡驱动接口。</span>
         </div>
 
         <div style={{ height: '100%', background: 'rgba(255,255,255,0.14)' }} />
@@ -575,12 +630,22 @@ export function GpuPage({
             recommended={800}
             onChange={setVoltLockMv}
             accessory={
-              <button type="button" className="btn btn-sm" style={{ height: 28, fontSize: 12 }} onClick={() => setIsDirty(true)}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ height: 28, fontSize: 12 }}
+                onClick={() => {
+                  void bridge
+                    .setGpuVoltageLock(voltLockMv)
+                    .then(() => onNotify?.('电压锁定已提交', `${voltLockMv} mV`, 'ok'))
+                    .catch((err) => onNotify?.('电压锁定未生效', String(err), 'error'));
+                }}
+              >
                 应用
               </button>
             }
           />
-          <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.62)' }}>当前显卡驱动未开放绝对电压锁定接口。</span>
+          <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.62)' }}>通过核心服务下发绝对电压锁定；若固件限制将明确提示。</span>
         </div>
       </div>
     </div>

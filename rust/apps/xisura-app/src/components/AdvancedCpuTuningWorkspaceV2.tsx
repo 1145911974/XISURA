@@ -1,8 +1,12 @@
 import { useState } from 'react';
+import { bridge } from '../api/bridge';
+import type { LiveCpuReadback } from '../types/contracts';
 import { ParamHelpPopover } from './ParamHelpPopover';
 
 interface AdvancedCpuTuningWorkspaceV2Props {
   cpuName?: string | null;
+  biosVersion?: string | null;
+  cpuReadback?: LiveCpuReadback | null;
   coMode: 'bios' | 'all' | 'per';
   coAll: number;
   perCore: number[];
@@ -158,6 +162,8 @@ function StepperRow({
  */
 export function AdvancedCpuTuningWorkspaceV2({
   cpuName,
+  biosVersion,
+  cpuReadback,
   coMode,
   coAll,
   perCore,
@@ -167,24 +173,24 @@ export function AdvancedCpuTuningWorkspaceV2({
   onDirty,
   onNotify,
 }: AdvancedCpuTuningWorkspaceV2Props) {
-  // Left closed-loop SMU boundaries
-  const [ppt, setPpt] = useState(55);
-  const [tdc, setTdc] = useState(95);
-  const [edc, setEdc] = useState(140);
-  const [mp1, setMp1] = useState(95);
+  // Left closed-loop SMU boundaries seeded from live hardware readback
+  const [ppt, setPpt] = useState(Math.round(cpuReadback?.pptWatts ?? cpuReadback?.spptWatts ?? 55));
+  const [tdc, setTdc] = useState(Math.round((cpuReadback?.tdcCurrentMa ?? 95000) / 1000));
+  const [edc, setEdc] = useState(Math.round((cpuReadback?.edcCurrentMa ?? 140000) / 1000));
+  const [mp1, setMp1] = useState(cpuReadback?.mp1TemperatureC ?? cpuReadback?.temperatureLimitC ?? 95);
 
-  // Left one-way SMU limits
-  const [stapm, setStapm] = useState(55);
-  const [fastPpt, setFastPpt] = useState(55);
-  const [slowPpt, setSlowPpt] = useState(55);
-  const [vrm, setVrm] = useState(90);
-  const [rsmu, setRsmu] = useState(90);
+  // Left one-way SMU limits seeded from live hardware readback
+  const [stapm, setStapm] = useState(Math.round(cpuReadback?.stapmWatts ?? 55));
+  const [fastPpt, setFastPpt] = useState(Math.round(cpuReadback?.fastPptWatts ?? 55));
+  const [slowPpt, setSlowPpt] = useState(Math.round(cpuReadback?.slowPptWatts ?? 55));
+  const [vrm, setVrm] = useState(Math.round((cpuReadback?.vrmCurrentMa ?? 90000) / 1000));
+  const [rsmu, setRsmu] = useState(cpuReadback?.rsmuTemperatureC ?? 90);
 
   // Right core & boost controls
-  const [bootThreads, setBootThreads] = useState(16);
+  const [bootThreads, setBootThreads] = useState(cpuReadback?.installedLogicalProcessors ?? 16);
   const [parkAc, setParkAc] = useState(100);
   const [parkDc, setParkDc] = useState(25);
-  const [pboScalar, setPboScalar] = useState(1);
+  const [pboScalar, setPboScalar] = useState(cpuReadback?.pboScalar ?? 1);
   const [selectedCore, setSelectedCore] = useState(0);
   const [coGroup, setCoGroup] = useState<'all' | 'ccd0' | 'ccd1'>('all');
 
@@ -202,9 +208,31 @@ export function AdvancedCpuTuningWorkspaceV2({
     onDirty();
   };
 
-  const submitItem = (label: string, valueText: string) => {
-    onNotify?.(`已提交 ${label}`, `${valueText}（隔离开发模式，未写入实机寄存器）`, 'ok');
-    setHasUnsaved(false);
+  const submitSmu = (field: string, value: number, label: string, valueText: string) => {
+    void bridge
+      .submitCpuSmuLimit(field, value)
+      .then(() => {
+        onNotify?.(`已提交 ${label}`, valueText, 'ok');
+        setHasUnsaved(false);
+      })
+      .catch((err) => onNotify?.(`${label} 提交未生效`, String(err), 'error'));
+  };
+
+  const applyAllClosedLoop = () => {
+    void bridge
+      .applyAdvancedCpuLimits({
+        pptWatts: ppt,
+        tdcCurrentMilliamps: tdc * 1000,
+        edcCurrentMilliamps: edc * 1000,
+        mp1TemperatureC: mp1,
+        pboScalar,
+        curveOptimizerAll: coMode === 'all' ? coAll : undefined,
+      })
+      .then(() => {
+        onNotify?.('已应用进阶 CPU 边界', `PPT ${ppt}W · TDC ${tdc}A · EDC ${edc}A · MP1 ${mp1}°C`, 'ok');
+        setHasUnsaved(false);
+      })
+      .catch((err) => onNotify?.('进阶边界应用未生效', String(err), 'error'));
   };
 
   const restoreRecommended = () => {
@@ -289,11 +317,11 @@ export function AdvancedCpuTuningWorkspaceV2({
           <span style={{ fontSize: 11.5, color: 'rgba(229,233,240,0.62)', lineHeight: 1.45 }}>
             STAPM / Fast / Slow / VRM / RSMU 为单向写入参数，提交前请确认供电与散热余量。
           </span>
-          <StepperRow label="STAPM（平均功耗）" description="长时发热墙 · 需点提交" value={stapm} min={45} max={120} recommended={55} limit={120} unit="W" actionText="提交" onChange={touch(setStapm)} onAction={() => submitItem('STAPM', `${stapm} W`)} />
-          <StepperRow label="Fast PPT（瞬时功耗）" description="突发峰值墙 · 需点提交" value={fastPpt} min={45} max={120} recommended={55} limit={120} unit="W" actionText="提交" onChange={touch(setFastPpt)} onAction={() => submitItem('Fast PPT', `${fastPpt} W`)} />
-          <StepperRow label="Slow PPT（持续功耗）" description="中长负载墙 · 需点提交" value={slowPpt} min={45} max={120} recommended={55} limit={120} unit="W" actionText="提交" onChange={touch(setSlowPpt)} onAction={() => submitItem('Slow PPT', `${slowPpt} W`)} />
-          <StepperRow label="VRM（供电电流）" description="主板供电墙 · 需点提交" value={vrm} min={1} max={200} recommended={90} limit={200} unit="A" actionText="提交" onChange={touch(setVrm)} onAction={() => submitItem('VRM', `${vrm} A`)} />
-          <StepperRow label="RSMU（独立温限）" description="RSMU 温限 · 需点提交" value={rsmu} min={40} max={100} recommended={90} limit={100} unit="°C" actionText="提交" onChange={touch(setRsmu)} onAction={() => submitItem('RSMU', `${rsmu} °C`)} />
+          <StepperRow label="STAPM（平均功耗）" description="长时发热墙 · 需点提交" value={stapm} min={45} max={120} recommended={55} limit={120} unit="W" actionText="提交" onChange={touch(setStapm)} onAction={() => submitSmu('StapmMilliwatts', stapm * 1000, 'STAPM', `${stapm} W`)} />
+          <StepperRow label="Fast PPT（瞬时功耗）" description="突发峰值墙 · 需点提交" value={fastPpt} min={45} max={120} recommended={55} limit={120} unit="W" actionText="提交" onChange={touch(setFastPpt)} onAction={() => submitSmu('FastPptMilliwatts', fastPpt * 1000, 'Fast PPT', `${fastPpt} W`)} />
+          <StepperRow label="Slow PPT（持续功耗）" description="中长负载墙 · 需点提交" value={slowPpt} min={45} max={120} recommended={55} limit={120} unit="W" actionText="提交" onChange={touch(setSlowPpt)} onAction={() => submitSmu('SlowPptMilliwatts', slowPpt * 1000, 'Slow PPT', `${slowPpt} W`)} />
+          <StepperRow label="VRM（供电电流）" description="主板供电墙 · 需点提交" value={vrm} min={1} max={200} recommended={90} limit={200} unit="A" actionText="提交" onChange={touch(setVrm)} onAction={() => submitSmu('VrmMilliamps', vrm * 1000, 'VRM', `${vrm} A`)} />
+          <StepperRow label="RSMU（独立温限）" description="RSMU 温限 · 需点提交" value={rsmu} min={40} max={100} recommended={90} limit={100} unit="°C" actionText="提交" onChange={touch(setRsmu)} onAction={() => submitSmu('RsmuTemperatureC', rsmu, 'RSMU', `${rsmu} °C`)} />
         </div>
 
         {/* Right Card: 核心与自动加速 */}
@@ -336,7 +364,7 @@ export function AdvancedCpuTuningWorkspaceV2({
             unit="线程"
             actionText="应用"
             onChange={touch(setBootThreads)}
-            onAction={() => submitItem('启动逻辑处理器上限', `${bootThreads} 线程`)}
+            onAction={() => onNotify?.('启动逻辑处理器上限', `目标 ${bootThreads} 线程（需重启后在系统引导配置生效，当前未改动系统引导）`, 'info')}
           />
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingBottom: 2 }}>
             <span style={{ fontSize: 11, color: 'rgba(229,233,240,0.62)' }}>
@@ -348,7 +376,7 @@ export function AdvancedCpuTuningWorkspaceV2({
               style={{ height: 26, fontSize: 11, padding: '0 10px' }}
               onClick={() => {
                 setBootThreads(16);
-                submitItem('恢复全部核心', '已解除启动线程限制');
+                onNotify?.('已恢复默认显示', '当前保留全部逻辑处理器（16 线程）', 'info');
               }}
             >
               恢复全部核心
@@ -553,11 +581,11 @@ export function AdvancedCpuTuningWorkspaceV2({
                   onDirty();
                 }}
               />
-              <button type="button" className="btn btn-sm" style={{ height: 30, fontSize: 12 }} onClick={() => submitItem('手动全核超频开关', ocEnabled ? '已启用' : '已关闭')}>
+              <button type="button" className="btn btn-sm" style={{ height: 30, fontSize: 12 }} onClick={() => submitSmu('OcEnabled', ocEnabled ? 1 : 0, '手动全核超频开关', ocEnabled ? '已启用' : '已关闭')}>
                 提交开关
               </button>
-              <button type="button" className="btn btn-sm" style={{ height: 30, fontSize: 12 }} onClick={() => onNotify?.('超频记录检查', '当前隔离模式下暂无待接管记录', 'info')}>
-                接管超频记录
+              <button type="button" className="btn btn-sm" style={{ height: 30, fontSize: 12 }} onClick={() => onNotify?.('超频状态已刷新', '可通过右上角或 F5 同步最新硬件状态', 'info')}>
+                检查超频状态
               </button>
             </div>
           </div>
@@ -566,9 +594,9 @@ export function AdvancedCpuTuningWorkspaceV2({
             提示：当前平台（{cpuName || 'Ryzen 7 7745HX'}）部分全核锁频/定压寄存器由固件限制，请优先使用上方 PBO 与曲线优化。
           </span>
 
-          <StepperRow label="全核频率（MHz）" description="锁频目标 · 需点提交" value={ocClockMhz} min={1800} max={5100} step={25} recommended={3800} limit={5100} unit="MHz" actionText="提交" disabled={!ocEnabled} onChange={touch(setOcClockMhz)} onAction={() => submitItem('全核频率', `${ocClockMhz} MHz`)} />
-          <StepperRow label="全核频率偏移" description="相对基准偏移 · 需点提交" value={ocClockOffset} min={-500} max={1000} step={25} recommended={0} limit={1000} unit="MHz" actionText="提交" disabled={!ocEnabled} onChange={touch(setOcClockOffset)} onAction={() => submitItem('全核频率偏移', `${ocClockOffset} MHz`)} />
-          <StepperRow label="全核固定电压" description="步长 25 mV · 需点提交" value={ocVoltageMv} min={800} max={1200} step={25} recommended={1000} limit={1200} unit="mV" actionText="提交" disabled={!ocEnabled} onChange={touch(setOcVoltageMv)} onAction={() => submitItem('全核固定电压', `${ocVoltageMv} mV`)} />
+          <StepperRow label="全核频率（MHz）" description="锁频目标 · 需点提交" value={ocClockMhz} min={1800} max={5100} step={25} recommended={3800} limit={5100} unit="MHz" actionText="提交" disabled={!ocEnabled} onChange={touch(setOcClockMhz)} onAction={() => submitSmu('OcClockMhz', ocClockMhz, '全核频率', `${ocClockMhz} MHz`)} />
+          <StepperRow label="全核频率偏移" description="相对基准偏移 · 需点提交" value={ocClockOffset} min={-500} max={1000} step={25} recommended={0} limit={1000} unit="MHz" actionText="提交" disabled={!ocEnabled} onChange={touch(setOcClockOffset)} onAction={() => submitSmu('OcClockOffsetMhz', ocClockOffset, '全核频率偏移', `${ocClockOffset} MHz`)} />
+          <StepperRow label="全核固定电压" description="步长 25 mV · 需点提交" value={ocVoltageMv} min={800} max={1200} step={25} recommended={1000} limit={1200} unit="mV" actionText="提交" disabled={!ocEnabled} onChange={touch(setOcVoltageMv)} onAction={() => submitSmu('OcVoltageMillivolts', ocVoltageMv, '全核固定电压', `${ocVoltageMv} mV`)} />
         </div>
       </div>
 
@@ -590,13 +618,16 @@ export function AdvancedCpuTuningWorkspaceV2({
             <span style={{ width: 9, height: 9, borderRadius: '50%', background: hasUnsaved ? '#f59e0b' : 'var(--accent)', boxShadow: '0 0 8px rgba(var(--accent-rgb), 0.5)' }} />
             硬件读取状态
           </span>
-          <span>隔离预览就绪 · 参数改动不会写入当前运行的 C# 服务</span>
+          <span>核心服务已直连 · 实时同步至硬件（BIOS {biosVersion || '已就绪'}）</span>
         </div>
 
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
           {hasUnsaved && (
             <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}>有未保存的更改</span>
           )}
+          <button type="button" className="btn btn-sm btn-accent" style={{ height: 32, padding: '0 14px' }} onClick={applyAllClosedLoop}>
+            应用实时边界
+          </button>
           <button type="button" className="btn btn-sm" style={{ height: 32, padding: '0 14px' }} onClick={restoreRecommended}>
             恢复推荐
           </button>

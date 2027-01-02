@@ -11,7 +11,8 @@ use jiaolong_hardware::{MockHardwareProvider, WindowsReadOnlyTelemetryReader};
 use jiaolong_service::ServiceCoordinator;
 use serde::Serialize;
 use service_ipc::{
-    apply_quick_settings_overlay, control_mode_from_perf, ServiceDeviceState, ServiceIpcClient,
+    apply_quick_settings_overlay, control_mode_from_perf, LiveCpuReadback, LiveGpuReadback,
+    ServiceDeviceState, ServiceIpcClient,
 };
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -68,15 +69,20 @@ fn backend_mode_label(connected: bool) -> String {
     if connected {
         "JiaolongControlService · 硬件直连".to_owned()
     } else {
-        "只读回退模式（未连接核心服务）".to_owned()
+        "正在连接核心服务…".to_owned()
     }
 }
 
 struct ServiceLiveCache {
     connected: bool,
     last_error: Option<String>,
+    board_product: Option<String>,
     bios_version: Option<String>,
+    cpu_model: Option<String>,
+    gpu_name: Option<String>,
     current_mux: MuxMode,
+    cpu_readback: Option<LiveCpuReadback>,
+    gpu_readback: Option<LiveGpuReadback>,
     last_snapshot: Option<TelemetrySnapshot>,
     battery_health: Option<(Instant, Option<(f64, u64, u64)>)>,
     last_ac_state: Option<bool>,
@@ -119,8 +125,11 @@ struct BootstrapPayload {
     backend_mode: String,
     service_connected: bool,
     service_error: Option<String>,
+    board_product: Option<String>,
     bios_version: Option<String>,
     current_mux_mode: MuxMode,
+    cpu_readback: Option<LiveCpuReadback>,
+    gpu_readback: Option<LiveGpuReadback>,
     supported_refresh_rates: Vec<u32>,
     windows_power_mode: String,
     app_settings: AppSettings,
@@ -149,16 +158,24 @@ fn get_cached_battery_health(backend: &AppBackend) -> Option<(f64, u64, u64)> {
 
 fn merged_telemetry(backend: &AppBackend) -> TelemetrySnapshot {
     let mut snap = backend.live_ro.read_snapshot().unwrap_or_default();
-    let (svc_snap, active_mode, strong_cooling, active_fan_plan) = {
+    let (svc_snap, cpu_model, gpu_name, active_mode, strong_cooling, active_fan_plan) = {
         let lc = backend.live_cache.lock().unwrap();
         let rt = backend.runtime_state.lock().unwrap();
         (
             lc.last_snapshot.clone(),
+            lc.cpu_model.clone(),
+            lc.gpu_name.clone(),
             rt.active_mode,
             rt.strong_cooling,
             rt.active_fan_plan.clone(),
         )
     };
+    if cpu_model.is_some() {
+        snap.cpu_name = cpu_model;
+    }
+    if gpu_name.is_some() {
+        snap.gpu_name = gpu_name;
+    }
 
     if let Some(svc) = svc_snap {
         if svc.cpu_temp_c.is_some() {
@@ -252,15 +269,30 @@ fn merged_telemetry(backend: &AppBackend) -> TelemetrySnapshot {
     snap
 }
 
-fn sync_device_state_into_cache(backend: &AppBackend, ds: ServiceDeviceState) {
+fn sync_device_state_into_cache(backend: &AppBackend, ds: ServiceDeviceState) -> Option<ControlModeId> {
     let mut lc = backend.live_cache.lock().unwrap();
     lc.connected = true;
     lc.last_error = None;
+    if ds.board_product.is_some() {
+        lc.board_product = ds.board_product;
+    }
     if ds.bios_version.is_some() {
         lc.bios_version = ds.bios_version;
     }
+    if ds.cpu_model.is_some() {
+        lc.cpu_model = ds.cpu_model;
+    }
+    if ds.gpu_name.is_some() {
+        lc.gpu_name = ds.gpu_name;
+    }
     if let Some(mux) = ds.mux_mode {
         lc.current_mux = mux;
+    }
+    if ds.cpu_tuning.is_some() {
+        lc.cpu_readback = ds.cpu_tuning;
+    }
+    if ds.gpu_limits.is_some() {
+        lc.gpu_readback = ds.gpu_limits;
     }
     if let Some(tel) = ds.telemetry {
         lc.last_ac_state = tel.ac_power_connected;
@@ -269,6 +301,7 @@ fn sync_device_state_into_cache(backend: &AppBackend, ds: ServiceDeviceState) {
     drop(lc);
 
     let mut rt = backend.runtime_state.lock().unwrap();
+    let prev_mode = rt.active_mode;
     if let Some(perf) = ds.performance_mode {
         rt.active_mode = control_mode_from_perf(perf, rt.active_mode);
     }
@@ -280,6 +313,7 @@ fn sync_device_state_into_cache(backend: &AppBackend, ds: ServiceDeviceState) {
             rt.active_fan_plan.mode = FanControlMode::Auto;
         }
     }
+    (rt.active_mode != prev_mode).then_some(rt.active_mode)
 }
 
 async fn refresh_service_state(backend: &Arc<AppBackend>, force_reconnect: bool) -> Vec<(QuickSettingKey, bool)> {
@@ -365,9 +399,17 @@ async fn build_bootstrap_payload(backend: &Arc<AppBackend>, force_reconnect: boo
             rt.recovery_note.clone(),
         )
     };
-    let (service_connected, service_error, bios_version, current_mux_mode) = {
+    let (service_connected, service_error, board_product, bios_version, current_mux_mode, cpu_readback, gpu_readback) = {
         let lc = backend.live_cache.lock().unwrap();
-        (lc.connected, lc.last_error.clone(), lc.bios_version.clone(), lc.current_mux)
+        (
+            lc.connected,
+            lc.last_error.clone(),
+            lc.board_product.clone(),
+            lc.bios_version.clone(),
+            lc.current_mux,
+            lc.cpu_readback.clone(),
+            lc.gpu_readback.clone(),
+        )
     };
     let app_settings = backend.app_settings.lock().unwrap().clone();
     let telemetry = merged_telemetry(backend);
@@ -396,8 +438,11 @@ async fn build_bootstrap_payload(backend: &Arc<AppBackend>, force_reconnect: boo
         backend_mode: backend_mode_label(service_connected),
         service_connected,
         service_error,
+        board_product,
         bios_version,
         current_mux_mode,
+        cpu_readback,
+        gpu_readback,
         supported_refresh_rates,
         windows_power_mode,
         app_settings,
@@ -449,9 +494,7 @@ async fn set_mode(
     logical_mode: ControlModeId,
 ) -> Result<(), String> {
     let hw = logical_mode.default_hardware_mode();
-    if is_service_connected(&backend) {
-        run_ipc_cmd(backend.inner(), move |ipc| ipc.set_performance_mode(hw)).await?;
-    }
+    run_ipc_cmd(backend.inner(), move |ipc| ipc.set_performance_mode(hw)).await?;
     let _ = backend
         .coord
         .execute(HardwareCommand::SetPerformanceMode {
@@ -485,16 +528,13 @@ async fn apply_preset_slot(
     slot: u8,
 ) -> Result<(), String> {
     let clamped_slot = slot.clamp(1, 3);
-    let connected = is_service_connected(&backend);
     if mode == ControlModeId::Turbo {
         let tier = match clamped_slot {
             1 => TurboBranchTier::Quiet,
             3 => TurboBranchTier::Extreme,
             _ => TurboBranchTier::Standard,
         };
-        if connected {
-            run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_turbo_branch(tier)).await?;
-        }
+        run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_turbo_branch(tier)).await?;
         let _ = backend
             .coord
             .execute(HardwareCommand::ApplyTurboBranch {
@@ -508,9 +548,7 @@ async fn apply_preset_slot(
         rt.turbo_tier = tier;
     } else {
         let hw = mode.default_hardware_mode();
-        if connected {
-            run_ipc_cmd(backend.inner(), move |ipc| ipc.set_performance_mode(hw)).await?;
-        }
+        run_ipc_cmd(backend.inner(), move |ipc| ipc.set_performance_mode(hw)).await?;
         let _ = backend
             .coord
             .execute(HardwareCommand::SetPerformanceMode {
@@ -534,9 +572,7 @@ async fn apply_turbo_branch(
     backend: State<'_, Arc<AppBackend>>,
     tier: TurboBranchTier,
 ) -> Result<(), String> {
-    if is_service_connected(&backend) {
-        run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_turbo_branch(tier)).await?;
-    }
+    run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_turbo_branch(tier)).await?;
     let _ = backend
         .coord
         .execute(HardwareCommand::ApplyTurboBranch {
@@ -565,9 +601,7 @@ async fn set_strong_cooling(
     backend: State<'_, Arc<AppBackend>>,
     enabled: bool,
 ) -> Result<(), String> {
-    if is_service_connected(&backend) {
-        run_ipc_cmd(backend.inner(), move |ipc| ipc.set_strong_cooling(enabled)).await?;
-    }
+    run_ipc_cmd(backend.inner(), move |ipc| ipc.set_strong_cooling(enabled)).await?;
     let _ = backend
         .coord
         .execute(HardwareCommand::SetStrongCooling {
@@ -594,10 +628,8 @@ async fn apply_fan_plan(
     backend: State<'_, Arc<AppBackend>>,
     plan: FanPlan,
 ) -> Result<(), String> {
-    if is_service_connected(&backend) {
-        let svc_plan = plan.clone();
-        run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_fan_plan(&svc_plan)).await?;
-    }
+    let svc_plan = plan.clone();
+    run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_fan_plan(&svc_plan)).await?;
     let res = backend
         .coord
         .execute(HardwareCommand::ApplyFanPlan {
@@ -622,10 +654,8 @@ async fn apply_cpu_tuning(
     backend: State<'_, Arc<AppBackend>>,
     plan: CpuTuningPlan,
 ) -> Result<(), String> {
-    if is_service_connected(&backend) {
-        let svc_plan = plan.clone();
-        run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_cpu_tuning(&svc_plan)).await?;
-    }
+    let svc_plan = plan.clone();
+    run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_cpu_tuning(&svc_plan)).await?;
     let res = backend
         .coord
         .execute(HardwareCommand::ApplyCpuTuning {
@@ -640,20 +670,47 @@ async fn apply_cpu_tuning(
 }
 
 #[tauri::command]
+async fn submit_cpu_smu_limit(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+    field: String,
+    value: i32,
+) -> Result<(), String> {
+    run_ipc_cmd(backend.inner(), move |ipc| {
+        ipc.submit_cpu_smu_limit(&field, value)
+    })
+    .await?;
+    notify_state_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+async fn apply_advanced_cpu_limits(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+    limits: serde_json::Value,
+) -> Result<(), String> {
+    run_ipc_cmd(backend.inner(), move |ipc| {
+        ipc.apply_advanced_cpu_limits(limits)
+    })
+    .await?;
+    notify_state_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
 async fn apply_gpu_tuning(
     app: AppHandle,
     backend: State<'_, Arc<AppBackend>>,
     plan: GpuTuningPlan,
 ) -> Result<(), String> {
-    if is_service_connected(&backend) {
-        let current_mux = backend.live_cache.lock().unwrap().current_mux;
-        let svc_plan = plan.clone();
-        run_ipc_cmd(backend.inner(), move |ipc| {
-            ipc.apply_gpu_tuning(&svc_plan, Some(current_mux))
-        })
-        .await?;
-        backend.live_cache.lock().unwrap().current_mux = plan.mux_mode;
-    }
+    let current_mux = backend.live_cache.lock().unwrap().current_mux;
+    let svc_plan = plan.clone();
+    run_ipc_cmd(backend.inner(), move |ipc| {
+        ipc.apply_gpu_tuning(&svc_plan, Some(current_mux))
+    })
+    .await?;
+    backend.live_cache.lock().unwrap().current_mux = plan.mux_mode;
     let res = backend
         .coord
         .execute(HardwareCommand::ApplyGpuTuning {
@@ -669,14 +726,64 @@ async fn apply_gpu_tuning(
 }
 
 #[tauri::command]
+async fn set_gpu_frequency_limit(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+    megahertz: Option<i32>,
+) -> Result<(), String> {
+    run_ipc_cmd(backend.inner(), move |ipc| {
+        ipc.set_gpu_frequency_limit(megahertz)
+    })
+    .await?;
+    notify_state_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_gpu_voltage_boost(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+    expected_percent: u32,
+    percent: u32,
+) -> Result<(), String> {
+    run_ipc_cmd(backend.inner(), move |ipc| {
+        ipc.set_gpu_voltage_boost(expected_percent, percent)
+    })
+    .await?;
+    notify_state_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_gpu_voltage_lock(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+    millivolts: i32,
+) -> Result<(), String> {
+    run_ipc_cmd(backend.inner(), move |ipc| {
+        ipc.set_gpu_voltage_lock(millivolts)
+    })
+    .await?;
+    notify_state_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+async fn reset_gpu_vf_curve(
+    app: AppHandle,
+    backend: State<'_, Arc<AppBackend>>,
+) -> Result<(), String> {
+    run_ipc_cmd(backend.inner(), |ipc| ipc.reset_gpu_vf_curve()).await?;
+    notify_state_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
 async fn set_mux_mode(
     app: AppHandle,
     backend: State<'_, Arc<AppBackend>>,
     mode: MuxMode,
 ) -> Result<(), String> {
-    if !is_service_connected(&backend) {
-        return Err("未连接到 JiaolongControlService，无法切换显卡输出模式".to_owned());
-    }
     run_ipc_cmd(backend.inner(), move |ipc| ipc.set_mux_mode(mode)).await?;
     backend.live_cache.lock().unwrap().current_mux = mode;
     notify_state_changed(&app);
@@ -688,10 +795,8 @@ async fn apply_lighting(
     backend: State<'_, Arc<AppBackend>>,
     plan: KeyboardLightingPlan,
 ) -> Result<(), String> {
-    if is_service_connected(&backend) {
-        let svc_plan = plan.clone();
-        run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_lighting(&svc_plan)).await?;
-    }
+    let svc_plan = plan.clone();
+    run_ipc_cmd(backend.inner(), move |ipc| ipc.apply_lighting(&svc_plan)).await?;
     let res = backend
         .coord
         .execute(HardwareCommand::ApplyLighting {
@@ -726,12 +831,10 @@ async fn set_quick_setting(
         let _ = win_set_refresh_rate(target_hz)?;
     }
 
-    if is_service_connected(&backend) {
-        run_ipc_cmd(backend.inner(), move |ipc| {
-            ipc.set_quick_setting(key, enabled)
-        })
-        .await?;
-    }
+    run_ipc_cmd(backend.inner(), move |ipc| {
+        ipc.set_quick_setting(key, enabled)
+    })
+    .await?;
     if key == QuickSettingKey::StrongCooling {
         let mut rt = backend.runtime_state.lock().unwrap();
         rt.strong_cooling = enabled;
@@ -1242,8 +1345,9 @@ fn hide_quick_console(app: AppHandle) {
     }
 }
 
-fn spawn_service_poller(backend: Arc<AppBackend>) {
+fn spawn_service_poller(app: AppHandle, backend: Arc<AppBackend>) {
     tauri::async_runtime::spawn(async move {
+        let mut tick = 0u32;
         let mut backoff_ticks = 0u32;
         loop {
             tokio::time::sleep(Duration::from_millis(1200)).await;
@@ -1251,6 +1355,30 @@ fn spawn_service_poller(backend: Arc<AppBackend>) {
                 backoff_ticks -= 1;
                 continue;
             }
+            tick = tick.wrapping_add(1);
+            // Every ~4.8s, pull full device state so physical hotkey mode switches sync back automatically!
+            if tick % 4 == 0 {
+                let ipc = Arc::clone(&backend.service_ipc);
+                match tokio::task::spawn_blocking(move || ipc.get_device_state()).await {
+                    Ok(Ok(ds)) => {
+                        if let Some(new_mode) = sync_device_state_into_cache(&backend, ds) {
+                            apply_mode_icon(&app, new_mode);
+                            notify_state_changed(&app);
+                        }
+                    }
+                    Ok(Err(err)) => {
+                        let mut lc = backend.live_cache.lock().unwrap();
+                        lc.connected = false;
+                        lc.last_error = Some(err);
+                        backoff_ticks = 2;
+                    }
+                    Err(_) => {
+                        backoff_ticks = 2;
+                    }
+                }
+                continue;
+            }
+
             let ipc = Arc::clone(&backend.service_ipc);
             let snap_res = tokio::task::spawn_blocking(move || ipc.get_snapshot()).await;
             match snap_res {
@@ -1290,11 +1418,10 @@ fn spawn_service_poller(backend: Arc<AppBackend>) {
                     let mut lc = backend.live_cache.lock().unwrap();
                     lc.connected = false;
                     lc.last_error = Some(err);
-                    // Wait ~6s before next reconnect attempt when service is offline
-                    backoff_ticks = 5;
+                    backoff_ticks = 2;
                 }
                 Err(_) => {
-                    backoff_ticks = 5;
+                    backoff_ticks = 2;
                 }
             }
         }
@@ -1378,15 +1505,26 @@ pub fn run() {
         live_cache: Mutex::new(ServiceLiveCache {
             connected: false,
             last_error: None,
+            board_product: None,
             bios_version: None,
+            cpu_model: None,
+            gpu_name: None,
             current_mux: MuxMode::Hybrid,
+            cpu_readback: None,
+            gpu_readback: None,
             last_snapshot: None,
             battery_health: None,
             last_ac_state: None,
         }),
     });
 
+    // Eager initial connection to JiaolongControlService so frame 1 shows real hardware state!
+    if let Ok(ds) = backend.service_ipc.get_device_state() {
+        let _ = sync_device_state_into_cache(&backend, ds);
+    }
+
     let poller_backend = Arc::clone(&backend);
+    let initial_mode = backend.runtime_state.lock().unwrap().active_mode;
 
     tauri::Builder::default()
         .manage(backend)
@@ -1400,7 +1538,7 @@ pub fn run() {
                 }
             }
 
-            spawn_service_poller(poller_backend);
+            spawn_service_poller(app.handle().clone(), poller_backend);
 
             let open_item = MenuItem::with_id(app, "open", "打开控制台", true, None::<&str>)?;
             let sep1 = PredefinedMenuItem::separator(app)?;
@@ -1453,7 +1591,7 @@ pub fn run() {
                 tray = tray.icon(icon.clone());
             }
             let _ = tray.build(app)?;
-            apply_mode_icon(app.handle(), ControlModeId::Office);
+            apply_mode_icon(app.handle(), initial_mode);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -1492,7 +1630,13 @@ pub fn run() {
             set_strong_cooling,
             apply_fan_plan,
             apply_cpu_tuning,
+            submit_cpu_smu_limit,
+            apply_advanced_cpu_limits,
             apply_gpu_tuning,
+            set_gpu_frequency_limit,
+            set_gpu_voltage_boost,
+            set_gpu_voltage_lock,
+            reset_gpu_vf_curve,
             set_mux_mode,
             apply_lighting,
             set_quick_setting,

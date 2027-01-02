@@ -434,7 +434,9 @@ export function TrayQuickConsole() {
           }
         : prev,
     );
-    void bridge.applyFanPlan(plan);
+    void bridge.applyFanPlan(plan).catch(() => {
+      void bridge.getBootstrap().then(setBoot);
+    });
   };
 
   const applyFanFixed = (rpm: number) => {
@@ -457,7 +459,9 @@ export function TrayQuickConsole() {
           }
         : prev,
     );
-    void bridge.applyFanPlan(plan);
+    void bridge.applyFanPlan(plan).catch(() => {
+      void bridge.getBootstrap().then(setBoot);
+    });
   };
 
   const applyFanCurve = (profile: 'quiet' | 'balanced' | 'aggressive') => {
@@ -480,7 +484,9 @@ export function TrayQuickConsole() {
           }
         : prev,
     );
-    void bridge.applyFanPlan(plan);
+    void bridge.applyFanPlan(plan).catch(() => {
+      void bridge.getBootstrap().then(setBoot);
+    });
   };
 
   const toggleStrongCooling = (enabled: boolean) => {
@@ -495,7 +501,9 @@ export function TrayQuickConsole() {
           }
         : prev,
     );
-    void bridge.setStrongCooling(enabled);
+    void bridge.setStrongCooling(enabled).catch(() => {
+      void bridge.getBootstrap().then(setBoot);
+    });
   };
 
   const selectMode = (mode: ControlModeId) => {
@@ -511,7 +519,9 @@ export function TrayQuickConsole() {
         : prev,
     );
     syncAccentVars(mode, lightTheme);
-    void bridge.setMode(mode);
+    void bridge.setMode(mode).catch(() => {
+      void bridge.getBootstrap().then(setBoot);
+    });
     setOverlay('none');
   };
 
@@ -534,7 +544,9 @@ export function TrayQuickConsole() {
         : prev,
     );
     syncAccentVars(mode, lightTheme);
-    void bridge.applyPresetSlot(mode, slot);
+    void bridge.applyPresetSlot(mode, slot).catch(() => {
+      void bridge.getBootstrap().then(setBoot);
+    });
     setOverlay('none');
   };
 
@@ -564,7 +576,9 @@ export function TrayQuickConsole() {
         : prev,
     );
     if (key === 'strongCooling') setFanTab(next ? 'strong' : 'auto');
-    void bridge.setQuickSetting(key, next);
+    void bridge.setQuickSetting(key, next).catch(() => {
+      void bridge.getBootstrap().then(setBoot);
+    });
   };
 
   const toggleAuto = () => {

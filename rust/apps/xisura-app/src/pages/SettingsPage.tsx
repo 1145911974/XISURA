@@ -7,6 +7,7 @@ interface SettingsPageProps {
   backendMode: string;
   serviceConnected: boolean;
   serviceError?: string | null;
+  boardProduct?: string | null;
   biosVersion?: string | null;
   telemetry: TelemetrySnapshot;
   backgrounds: BackgroundAssetDescriptor[];
@@ -42,6 +43,7 @@ export function SettingsPage({
   backendMode,
   serviceConnected,
   serviceError,
+  boardProduct,
   biosVersion,
   telemetry,
   backgrounds,
@@ -130,7 +132,7 @@ export function SettingsPage({
           </div>
 
           <div
-            title={serviceError ?? (serviceConnected ? '核心服务已连接' : '当前为只读回退模式')}
+            title={serviceError ?? (serviceConnected ? '核心服务已连接' : '正在重新连接核心服务…')}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -145,7 +147,7 @@ export function SettingsPage({
             }}
           >
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: serviceConnected ? '#2EE89A' : '#F59E0B' }} />
-            {serviceConnected ? '已连接核心服务' : '只读回退模式'}
+            {serviceConnected ? '核心服务已连接' : '正在重连核心服务…'}
           </div>
         </div>
 
@@ -390,7 +392,7 @@ export function SettingsPage({
           >
             <span style={{ fontSize: 17, fontWeight: 600 }}>设备与服务</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(229,233,240,0.68)' }}>
-              {deviceOpen ? '收起' : `${serviceConnected ? '核心服务直连' : '回退模式'} · 点击展开`}
+              {deviceOpen ? '收起' : `${serviceConnected ? '核心服务直连' : '等待连接'} · 点击展开`}
               <span style={{ display: 'inline-flex', transform: deviceOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.24s cubic-bezier(0.22,1,0.36,1)' }}>▼</span>
             </span>
           </button>
@@ -400,8 +402,8 @@ export function SettingsPage({
               <div style={{ padding: '14px 20px 18px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: 14, fontSize: 13 }}>
                 <span style={{ fontSize: 14.5, fontWeight: 600 }}>设备与固件</span>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div><div className="card-hint">主板 / 型号</div><strong>{telemetry.deviceModel || 'MECHREVO 蛟龙 16 Pro'}</strong></div>
-                  <div><div className="card-hint">BIOS 版本</div><strong>{biosVersion || (serviceConnected ? '已连接（未上报）' : '未连接核心服务')}</strong></div>
+                  <div><div className="card-hint">主板 / 型号</div><strong>{boardProduct ? `${telemetry.deviceModel || 'MECHREVO 蛟龙 16 Pro'} · ${boardProduct}` : telemetry.deviceModel || 'MECHREVO 蛟龙 16 Pro'}</strong></div>
+                  <div><div className="card-hint">BIOS 版本</div><strong>{biosVersion || (serviceConnected ? '已连接（未上报）' : '待连接')}</strong></div>
                   <div><div className="card-hint">处理器</div><strong>{telemetry.cpuName || '未知'}</strong></div>
                   <div><div className="card-hint">独立显卡</div><strong>{telemetry.gpuName || '未知'}</strong></div>
                 </div>
